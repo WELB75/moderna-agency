@@ -41,7 +41,7 @@ export function Beds24ReplyForm({
   const [traduire, setTraduire] = useState(true);
   const [isPending, startTransition] = useTransition();
   const [suggestionEnCours, setSuggestionEnCours] = useState(false);
-  const [noteAgent, setNoteAgent] = useState<{ texte: string; humain: boolean } | null>(null);
+  const [noteAgent, setNoteAgent] = useState<{ texte: string; humain: boolean; sansReponse: boolean } | null>(null);
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -51,7 +51,7 @@ export function Beds24ReplyForm({
     try {
       const s = await suggererReponseIA({ reservationId, beds24InquiryId });
       if (s.reponseFr) setMessage(s.reponseFr);
-      setNoteAgent({ texte: s.reponseFr ? s.raison : s.raison || "Pas de réponse nécessaire.", humain: s.besoinHumain || !s.reponseFr });
+      setNoteAgent({ texte: s.reponseFr ? s.raison : s.raison || "Pas de réponse nécessaire.", humain: s.besoinHumain, sansReponse: !s.reponseFr && !s.besoinHumain });
     } catch (err) {
       toast.error(messageLisible(err, "Suggestion indisponible pour le moment."));
     } finally {
@@ -92,7 +92,7 @@ export function Beds24ReplyForm({
         >
           <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 flex-1">
-            <span className="font-semibold">{noteAgent.humain ? "À vérifier par un humain · " : "Brouillon IA · "}</span>
+            <span className="font-semibold">{noteAgent.humain ? "À vérifier par un humain · " : noteAgent.sansReponse ? "Rien à répondre · " : "Brouillon IA · "}</span>
             {noteAgent.texte}
           </span>
           <button type="button" onClick={() => setNoteAgent(null)} aria-label="Masquer" className="shrink-0 rounded p-0.5 hover:bg-background/60">
