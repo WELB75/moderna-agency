@@ -10,6 +10,7 @@ import { finTravailleSiPartagee } from "@/lib/planning-jours-affectation";
 import { nowInMorocco } from "@/lib/now";
 import { notifyBrahimForReservation } from "@/lib/whatsapp-agent/brahim";
 import { tracer } from "@/lib/journal";
+import { synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 
 async function nomPersonnel(personnelId: string): Promise<string | null> {
   const [p] = await getDb().select({ nom: personnel.nom }).from(personnel).where(eq(personnel.id, personnelId)).limit(1);
@@ -127,6 +128,10 @@ export async function addPersonnelAffectation(
     const d = await decrireAffectation(created.id);
     await tracer({ categorie: "personnel", action: "affectation_ajoutee", libelle: "Personnel affecté à un séjour", resume: d?.resume, villaId: d?.villaId, villaNom: d?.villaNom, reservationId });
   }
+
+  // Villa Sofya : une cuisinière ajoutée fait passer Khaoula au ménage du séjour (equipe-villa-sofya.ts).
+  const [resa] = await db.select({ villaId: reservations.villaId }).from(reservations).where(eq(reservations.id, reservationId)).limit(1);
+  if (resa?.villaId === VILLA_SOFYA_ID) await synchroniserEquipeSofya(db, [reservationId]);
 
   revalidatePath("/personnel");
   revalidatePath("/villas");

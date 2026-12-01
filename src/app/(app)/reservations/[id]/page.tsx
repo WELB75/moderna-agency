@@ -1,3 +1,4 @@
+import { synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "next/link";
 import { reservationRecaps } from "@/db/schema-recaps";
 import { notFound } from "next/navigation";
@@ -115,6 +116,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     }
   }
 
+  if (r.villaId === VILLA_SOFYA_ID) await synchroniserEquipeSofya(db, [r.id]);
   const affectations = await db
     .select({
       id: personnelAffectations.id,

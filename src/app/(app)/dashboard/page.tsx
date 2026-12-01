@@ -1,3 +1,4 @@
+import { synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "@/components/app/link";
 import { and, gte, lte, or, eq, ne, asc, desc, isNotNull, isNull, inArray } from "drizzle-orm";
 import {
@@ -223,6 +224,8 @@ export default async function DashboardPage({
   // police est liée directement à la réservation (reservationId) ; le contrat n'a pas ce lien
   // en base, on le rapproche par villa + date d'arrivée identique.
   const reservationIds = upcoming.map((r) => r.id);
+  // Villa Sofya : équipe ménage/cuisine fixe (voir equipe-villa-sofya.ts), posée avant la lecture des affectations.
+  await synchroniserEquipeSofya(db, upcoming.filter((r) => r.villaId === VILLA_SOFYA_ID).map((r) => r.id));
   const villaIdsForContrats = Array.from(new Set(upcoming.map((r) => r.villaId).filter((id): id is string => Boolean(id))));
   const [relatedFiches, relatedContrats, relatedAffectations, recapRows] = await Promise.all([
     reservationIds.length > 0

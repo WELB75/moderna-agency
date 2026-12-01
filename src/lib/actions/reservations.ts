@@ -353,9 +353,12 @@ export async function updateGuestPhone(reservationId: string, phone: string) {
   if (!reservationId) throw new Error("Réservation introuvable.");
 
   const db = getDb();
+  // Un @pseudo WhatsApp (sans numéro) est gardé tel quel, en minuscules et sans espace.
+  const saisie = phone.trim();
+  const valeur = /[a-z]/i.test(saisie) ? `@${saisie.replace(/[@\s]/g, "").toLowerCase()}` : saisie;
   await db
     .update(reservations)
-    .set({ guestPhone: phone.trim() || null, updatedAt: new Date() })
+    .set({ guestPhone: valeur || null, updatedAt: new Date() })
     .where(eq(reservations.id, reservationId));
 
   const info = await infoResaJournal(reservationId);

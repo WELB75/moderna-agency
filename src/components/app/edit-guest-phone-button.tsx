@@ -35,7 +35,7 @@ export function EditGuestPhoneButton({ reservationId, guestPhone }: { reservatio
     startTransition(async () => {
       try {
         await updateGuestPhone(reservationId, value);
-        toast.success("Numéro mis à jour.");
+        toast.success("Contact WhatsApp mis à jour.");
         setOpen(false);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Erreur.");
@@ -71,11 +71,11 @@ export function EditGuestPhoneButton({ reservationId, guestPhone }: { reservatio
           onChange={(e) => setValue(e.target.value)}
           onPointerDown={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
-          placeholder="+33... ou +212..."
+          placeholder="+33... ou @pseudo"
           autoFocus
         />
         <p className="text-xs text-muted-foreground">
-          Toujours avec l&apos;indicatif pays (+33, +212...) — sans ça, un numéro local est traité comme marocain par défaut.
+          Toujours avec l&apos;indicatif pays (+33, +212...) — sans ça, un numéro local est traité comme marocain par défaut. Si le voyageur n&apos;a qu&apos;un nom d&apos;utilisateur WhatsApp, écris-le avec le @ (ex. @jeremy.oreilly).
         </p>
         <Button
           type="button"
