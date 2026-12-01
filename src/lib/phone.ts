@@ -3,14 +3,14 @@
 // optionnel est pré-rempli dans le champ de saisie (encore modifiable avant l'envoi).
 // Depuis le passage de WhatsApp aux noms d'utilisateur, certains voyageurs n'ont plus de numéro
 // visible, seulement un @pseudo : on le saisit à la main dans le champ téléphone de la réservation
-// (Kamel, 2026-12-01) et le lien devient wa.me/u/<pseudo>.
+// (Kamel, 2026-12-01) et le lien devient wa.me/<pseudo>.
 export function estPseudoWhatsApp(raw: string | null | undefined): boolean {
   return Boolean(raw && /^@\s*[a-z0-9._]{3,}$/i.test(raw.trim()));
 }
 
 export function toWhatsAppUrl(rawPhone: string, message?: string): string {
   if (estPseudoWhatsApp(rawPhone)) {
-    const base = `https://wa.me/u/${rawPhone.replace(/[@\s]/g, "").toLowerCase()}`;
+    const base = `https://wa.me/${rawPhone.replace(/[@\s]/g, "").toLowerCase()}`;
     return message ? `${base}?text=${encodeURIComponent(message)}` : base;
   }
   let normalized = rawPhone.replace(/[^\d+]/g, "");
