@@ -190,6 +190,40 @@ export default async function StatistiquesPage({
     return { ca, tauxOccupation: nuitsDisponibles > 0 ? (nuitees / nuitsDisponibles) * 100 : 0 };
   });
 
+  // Même calcul pour l'année précédente (CA et taux d'occupation du portefeuille), superposé en
+  // autre couleur sur les graphiques d'ensemble. Une seule requête de plus, pas de détail par logement.
+  const anneePrec = year - 1;
+  const debutPrec = anneeStart(anneePrec);
+  const finPrecExclusive = anneeEnd(anneePrec);
+  const reservationsPrec = (
+    await db
+      .select({
+        villaId: reservations.villaId,
+        checkIn: reservations.checkIn,
+        checkOut: reservations.checkOut,
+        loyerTotal: reservations.loyerTotal,
+        devisePaiement: reservations.devisePaiement,
+      })
+      .from(reservations)
+      .where(and(ne(reservations.status, "annulee"), lt(reservations.checkIn, finPrecExclusive), isNotNull(reservations.villaId)))
+  ).filter((r) => r.villaId && villaIds.has(r.villaId) && new Date(r.checkOut) > debutPrec);
+  const portfolioMoisPrec: PortfolioMoisStats[] = Array.from({ length: 12 }, (_, m) => {
+    const joursDansLeMois = new Date(anneePrec, m + 1, 0).getDate();
+    const nuitsDisponibles = allVillas.length * joursDansLeMois;
+    let ca = 0;
+    let nuitees = 0;
+    for (const r of reservationsPrec) {
+      const checkIn = new Date(r.checkIn);
+      const checkOut = new Date(r.checkOut);
+      const nuits = nuiteesDansLeMois(checkIn, checkOut, anneePrec, m);
+      if (nuits <= 0) continue;
+      nuitees += nuits;
+      const loyerTotal = r.loyerTotal ? Number(r.loyerTotal) : 0;
+      if (loyerTotal > 0) ca += versEuros(montantProrata(loyerTotal, checkIn, checkOut, anneePrec, m), r.devisePaiement, madParEur);
+    }
+    return { ca, tauxOccupation: nuitsDisponibles > 0 ? (nuitees / nuitsDisponibles) * 100 : 0 };
+  });
+
   return (
     <div className="space-y-6">
       <div>
@@ -201,7 +235,7 @@ export default async function StatistiquesPage({
 
       <PerformanceEtActions now={new Date()} unreadChatCount={unreadChatCount} perimetre={perimetre} />
 
-      <StatistiquesCharts mois={portfolioMois} perimetre={perimetre} />
+      <StatistiquesCharts mois={portfolioMois} moisPrecedent={portfolioMoisPrec} annee={year} perimetre={perimetre} />
 
       <StatistiquesCanauxLogements year={year} parCanal={parCanal} logements={[...anneeParVilla.values()]} />
 
