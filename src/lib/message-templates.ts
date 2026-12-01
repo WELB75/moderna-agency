@@ -56,13 +56,13 @@ export function buildArrivalMessage(
         ? "tomorrow"
         : `on ${format(checkIn, "MMMM d", { locale: enUS })}`;
 
-    const base = `Hello ${guestName},\n\nI hope you are doing well.\n\nThis is Kamel, regarding your check-in ${when}.\n\nDo you have an idea of your arrival time at ${lieuEn}?`;
+    const base = `Hello ${guestName},\n\nI hope you are doing well.\n\nThis is Mohamed, regarding your check-in ${when}.\n\nDo you have an idea of your arrival time at ${lieuEn}?`;
 
     const fiche = ficheLink
       ? `For the police registration form (required for the security of ${residenceEn} and to protect you as well as the owner): each adult fills in their own form, it takes 2 minutes. Take a photo of your passport's photo page, the fields fill in automatically, then check and sign.\n\n👉 Link to forward to the other travellers:\n\n${ficheLink}\n\nPlease do it now if you can, at the latest the day before your arrival. Whatever is saved stays saved.`
       : null;
 
-    return [base, fiche, cuisineEn, "Thank you,\nKamel, Moderna Agency"].filter(Boolean).join("\n\n");
+    return [base, fiche, cuisineEn, "Thank you,\nMohamed, Moderna Agency"].filter(Boolean).join("\n\n");
   }
 
   const quand = isSameDay(checkIn, now)
@@ -71,13 +71,13 @@ export function buildArrivalMessage(
       ? "de demain"
       : `du ${format(checkIn, "d MMMM", { locale: fr })}`;
 
-  const base = `Bonjour ${guestName},\n\nJ'espère que vous allez bien.\n\nC'est Kamel, pour votre check-in ${quand}.\n\nAvez-vous une idée de votre horaire d'arrivée à ${lieuFr} ?`;
+  const base = `Bonjour ${guestName},\n\nJ'espère que vous allez bien.\n\nC'est Mohamed, pour votre check-in ${quand}.\n\nAvez-vous une idée de votre horaire d'arrivée à ${lieuFr} ?`;
 
   const fiche = ficheLink
     ? `Pour la fiche de police (obligatoire, sécurité ${residenceFr} et protection du client comme du propriétaire) : chaque adulte remplit sa propre fiche, en 2 minutes. Prenez en photo la page de votre passeport avec votre photo, les champs se remplissent automatiquement, il ne reste qu'à vérifier et signer.\n\n👉 Lien à transférer aux autres voyageurs :\n\n${ficheLink}\n\nFaites-le dès maintenant si possible, et au plus tard la veille de votre arrivée. Ce qui est enregistré reste enregistré.`
     : null;
 
-  return [base, fiche, cuisineFr, "Merci,\nKamel, Moderna Agency"].filter(Boolean).join("\n\n");
+  return [base, fiche, cuisineFr, "Merci,\nMohamed, Moderna Agency"].filter(Boolean).join("\n\n");
 }
 
 // Message envoyé avec la localisation du domaine, pour que le client trouve facilement le
@@ -91,10 +91,10 @@ export function buildLocationMessage(
 ): string {
   if (lang === "en") {
     const links = wazeUrl ? `🚗 Google Maps: ${mapsUrl}\n🚗 Waze: ${wazeUrl}` : mapsUrl;
-    return `Hello ${guestName},\n\nHere is the location of ${domaineNom} for your arrival.\n\n${links}\n\nFeel free to message us if you need help finding the way. See you soon!\n\nKamel, Moderna Agency`;
+    return `Hello ${guestName},\n\nHere is the location of ${domaineNom} for your arrival.\n\n${links}\n\nFeel free to message us if you need help finding the way. See you soon!\n\nMohamed, Moderna Agency`;
   }
   const links = wazeUrl ? `🚗 Google Maps : ${mapsUrl}\n🚗 Waze : ${wazeUrl}` : mapsUrl;
-  return `Bonjour ${guestName},\n\nVoici la localisation du ${domaineNom} pour votre arrivée.\n\n${links}\n\nN'hésitez pas à nous écrire si vous avez besoin d'aide pour trouver le chemin. À bientôt !\n\nKamel, Moderna Agency`;
+  return `Bonjour ${guestName},\n\nVoici la localisation du ${domaineNom} pour votre arrivée.\n\n${links}\n\nN'hésitez pas à nous écrire si vous avez besoin d'aide pour trouver le chemin. À bientôt !\n\nMohamed, Moderna Agency`;
 }
 
 // Message unique de bienvenue, envoyé une fois que les infos pratiques sont prêtes (guide, code,
@@ -190,9 +190,9 @@ export function buildCheckoutMessage(guestName: string, villaNom: string, lang: 
 // prochaine fois (voir staff.ts, findNextCandidate).
 export function buildDepartureMessage(guestName: string, lang: MessageLang = "fr"): string {
   if (lang === "en") {
-    return `Hello ${guestName},\n\nThank you very much for your stay with us. We hope you had a wonderful time and a safe trip back.\n\nOne last thing: could you rate the housekeeping/cooking service from 1 to 5? It really helps us assign the best team members going forward.\n\nIt was a pleasure hosting you, and we hope to welcome you again soon!\n\nKamel, Moderna Agency`;
+    return `Hello ${guestName},\n\nThank you very much for your stay with us. We hope you had a wonderful time and a safe trip back.\n\nOne last thing: could you rate the housekeeping/cooking service from 1 to 5? It really helps us assign the best team members going forward.\n\nIt was a pleasure hosting you, and we hope to welcome you again soon!\n\nMohamed, Moderna Agency`;
   }
-  return `Bonjour ${guestName},\n\nMerci beaucoup pour votre séjour parmi nous. Nous espérons que vous avez passé un excellent moment et que vous avez fait bon voyage.\n\nUne dernière chose : pourriez-vous noter de 1 à 5 le service ménage/cuisine ? Ça nous aide vraiment à affecter les meilleures personnes la prochaine fois.\n\nCe fut un plaisir de vous accueillir, et nous espérons vous revoir bientôt !\n\nKamel, Moderna Agency`;
+  return `Bonjour ${guestName},\n\nMerci beaucoup pour votre séjour parmi nous. Nous espérons que vous avez passé un excellent moment et que vous avez fait bon voyage.\n\nUne dernière chose : pourriez-vous noter de 1 à 5 le service ménage/cuisine ? Ça nous aide vraiment à affecter les meilleures personnes la prochaine fois.\n\nCe fut un plaisir de vous accueillir, et nous espérons vous revoir bientôt !\n\nMohamed, Moderna Agency`;
 }
 
 // Message envoyé au gardien/sécurité du domaine (en arabe, car ils ne lisent pas le français) :
