@@ -315,9 +315,12 @@ export function tarifsOptionsLogement(l: { villaId: string | null; type: "villa"
   if (type === "appartement") {
     return { menage: connu?.menage ?? 20, cuisine: null, cuisinePetitDej: null, cuisineDejeuner: null, cuisineIncluse: false, piscine: null, menageJournalier: 20, menageJournalierIncluse: false };
   }
+  const inclus = l.villaId !== null && VILLAS_MENAGE_INCLUS.includes(l.villaId);
   return {
     ...TARIFS_PAR_DEFAUT,
-    menage: connu?.menage ?? TARIFS_PAR_DEFAUT.menage,
+    // Villa Sofya (Kamel, 2026-12-01) : plus aucun frais de ménage à facturer, tout est dans le loyer.
+    menage: inclus ? 0 : (connu?.menage ?? TARIFS_PAR_DEFAUT.menage),
+    menageFinIncluse: inclus,
     cuisineIncluse: l.repasInclus,
     menageJournalierIncluse: l.villaId !== null && VILLAS_MENAGE_INCLUS.includes(l.villaId),
   };

@@ -172,6 +172,7 @@ export type TarifsOptions = {
   piscine: number | null; // null : pas de piscine chauffée à facturer (appartement)
   menageJournalier: number | null;
   menageJournalierIncluse: boolean; // femme de ménage comprise dans le loyer (Villa Sofya)
+  menageFinIncluse?: boolean; // ménage de fin de séjour compris dans le loyer, rien à facturer en plus (Villa Sofya)
 };
 
 // Tarifs en euros (convertis au taux fixe de 10 pour les dirhams : 60 € = 600 MAD). Cuisinière : deux
@@ -191,6 +192,7 @@ export const OPTIONS_RAPIDES: { categorie: CategorieLigne; label: string; parJou
 export function prixOption(categorie: CategorieLigne, tarifs: TarifsOptions, fraisMenage: number | null): number | null {
   switch (categorie) {
     case "menage":
+      if (tarifs.menageFinIncluse) return null;
       return fraisMenage && fraisMenage > 0 ? fraisMenage : tarifs.menage;
     case "cuisine":
       return tarifs.cuisineIncluse ? null : tarifs.cuisine;
@@ -205,7 +207,7 @@ export function prixOption(categorie: CategorieLigne, tarifs: TarifsOptions, fra
 
 // Option déjà comprise dans le loyer de ce logement : affichée « incluse », pas cochable.
 export function optionIncluse(categorie: CategorieLigne, tarifs: TarifsOptions): boolean {
-  return (categorie === "cuisine" && tarifs.cuisineIncluse) || (categorie === "menage_journalier" && tarifs.menageJournalierIncluse);
+  return (categorie === "menage" && Boolean(tarifs.menageFinIncluse)) || (categorie === "cuisine" && tarifs.cuisineIncluse) || (categorie === "menage_journalier" && tarifs.menageJournalierIncluse);
 }
 
 export type ContexteOptions = { nuits: number; fraisMenage: number | null; loyerTotal: number | null; tarifs: TarifsOptions };
