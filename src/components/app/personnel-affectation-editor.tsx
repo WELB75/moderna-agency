@@ -89,6 +89,7 @@ export function PersonnelAffectationEditor({
   minimal = false,
   villaTarifContext = null,
   brahimPrevenuAt = null,
+  inclusDansOffre = false,
 }: {
   reservationId: string;
   role: "menage" | "cuisine";
@@ -100,6 +101,8 @@ export function PersonnelAffectationEditor({
   // personnel-tarifs.ts. Omis (villa hors Noria ou contexte non transmis), retombe sur le tarif
   // villa standard, comme avant.
   villaTarifContext?: VillaTarifContext | null;
+  // Ménage compris dans l'offre de la villa (Sofya) : aucun montant, ni facturé au client ni payé en plus.
+  inclusDansOffre?: boolean;
   // Noms des personnes dont le ménage/cuisine est payé directement par le propriétaire pour
   // cette villa : aucun montant ni bouton de paiement ne doit apparaître pour elles côté
   // agence. Les autres personnes affectées à la même réservation restent payées normalement.
@@ -355,6 +358,7 @@ export function PersonnelAffectationEditor({
               onSetQualiteNote={handleSetQualiteNote}
               montantVisible={!estPayeParProprietaire(payeParProprietaireNoms, a.nom)}
               tarifJournalier={tarifMenageJournalier(villaTarifContext)}
+              inclus={inclusDansOffre}
             />
           ) : (
             <CuisineBadge
@@ -622,6 +626,7 @@ function MenageBadge({
   onSetQualiteNote,
   montantVisible,
   tarifJournalier,
+  inclus = false,
 }: {
   a: PersonnelAssigne;
   disabled: boolean;
@@ -635,6 +640,7 @@ function MenageBadge({
   onSetQualiteNote: (affectationId: string, qualiteNote: number | null) => void;
   montantVisible: boolean;
   tarifJournalier: number;
+  inclus?: boolean;
 }) {
   const fait = Boolean(a.faitAt);
   const [jours, setJours] = useState(a.nbJours != null ? String(a.nbJours) : "");
@@ -701,7 +707,11 @@ function MenageBadge({
         {fait ? <Check className="h-3.5 w-3.5 shrink-0" /> : <Circle className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
         <span className="truncate">{a.nom}</span>
       </button>
-      {montantVisible ? (
+      {inclus ? (
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground" title="Ménage compris dans l'offre de la villa pour tout le séjour">
+          Incluse dans l&apos;offre
+        </span>
+      ) : montantVisible ? (
         <span className="ml-auto shrink-0 text-sm tabular-nums text-muted-foreground">{montantApercu} MAD</span>
       ) : (
         <span className="ml-auto shrink-0 text-xs text-muted-foreground" title="Payé directement par le propriétaire, pas par l'agence">

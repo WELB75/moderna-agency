@@ -1,3 +1,4 @@
+import { VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "next/link";
 import Image from "next/image";
 import { format, differenceInCalendarDays } from "date-fns";
@@ -419,6 +420,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
               options={r.menageOptions}
               payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
               villaTarifContext={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+              inclusDansOffre={r.villaId === VILLA_SOFYA_ID}
             />
           </>
         )}

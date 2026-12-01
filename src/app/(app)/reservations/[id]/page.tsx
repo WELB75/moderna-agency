@@ -160,6 +160,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
 
   const cashAPrevoir = affectations.reduce((sum, a) => {
     if (a.payeAt || estPayeParProprietaire(r.personnelPayeParProprietaireNoms, a.nom)) return sum;
+    if (r.villaId === VILLA_SOFYA_ID && a.role === "menage" && a.moment === "sejour") return sum; // compris dans l'offre
     const montant =
       a.role === "menage"
         ? montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres })

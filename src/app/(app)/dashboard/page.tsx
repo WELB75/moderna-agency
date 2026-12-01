@@ -391,6 +391,7 @@ export default async function DashboardPage({
     // pour les villas dont le propriétaire paie directement le personnel.
     const cashAPrevoir = (affectationsByReservationForCash.get(r.id) ?? []).reduce((sum, a) => {
       if (a.payeAt || estPayeParProprietaire(r.personnelPayeParProprietaireNoms, a.nom)) return sum;
+      if (r.villaId === VILLA_SOFYA_ID && a.role === "menage" && a.moment === "sejour") return sum; // compris dans l'offre
       const montant =
         a.role === "menage"
           ? montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres })
