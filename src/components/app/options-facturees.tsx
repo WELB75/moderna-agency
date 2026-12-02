@@ -9,13 +9,14 @@ import {
   ajouterOptionLibre,
   basculerOptionFacturee,
   changerDeviseReservation,
+  definirSoldeReservation,
   changerQuantiteOption,
   modifierOptionFacturee,
   modifierOptionLibre,
   retirerOptionLibre,
 } from "@/lib/actions/compta-reservation";
 import { DEVISES_RESERVATION, codeDevise } from "@/lib/devises";
-import { FORMULES_CUISINE, OPTIONS_RAPIDES, formaterMontant, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, totalFacture, type LigneFacture, type TarifsOptions } from "@/lib/compta-reservation-format";
+import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, totalFacture, type LigneFacture, type TarifsOptions } from "@/lib/compta-reservation-format";
 
 // Cases à cocher des options facturées, sur la carte du tableau de bord : un clic ajoute la ligne
 // avec son prix et sa quantité par défaut (voir OPTIONS_RAPIDES), un second la retire. Le détail
@@ -28,6 +29,7 @@ export function OptionsFacturees({
   loyerTotal: loyerInitial,
   fraisMenage: fraisInitial,
   tarifs: tarifsInitiaux,
+  soldeManuel: soldeInitial = false,
   onChange,
   lienDetail = true,
 }: {
@@ -38,13 +40,14 @@ export function OptionsFacturees({
   loyerTotal: number | null;
   fraisMenage: number | null;
   tarifs: TarifsOptions;
+  soldeManuel?: boolean;
   // Appelé après chaque enregistrement réussi (la fenêtre de note s'en sert pour rafraîchir à la fermeture).
   onChange?: () => void;
   lienDetail?: boolean;
 }) {
   // État local mis à jour avec la réponse de chaque action : la carte reste dépliée, rien ne recharge.
-  const [etat, setEtat] = useState<EtatOptions>({ lignes: lignesInitiales, devise: deviseInitiale, tarifs: tarifsInitiaux, loyerTotal: loyerInitial, montantPaye: payeInitial, fraisMenage: fraisInitial });
-  const { lignes, devise, tarifs, loyerTotal, montantPaye, fraisMenage } = etat;
+  const [etat, setEtat] = useState<EtatOptions>({ lignes: lignesInitiales, devise: deviseInitiale, tarifs: tarifsInitiaux, loyerTotal: loyerInitial, montantPaye: payeInitial, fraisMenage: fraisInitial, soldeManuel: soldeInitial });
+  const { lignes, devise, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel } = etat;
   const [enCours, startTransition] = useTransition();
   const [actif, setActif] = useState<string | null>(null);
   const [libelleLibre, setLibelleLibre] = useState("");
@@ -65,8 +68,12 @@ export function OptionsFacturees({
     });
   }
 
-  const total = lignes.length > 0 ? totalFacture(lignes) : (loyerTotal ?? 0);
-  const reste = Math.max(0, Math.round((total - (montantPaye ?? 0)) * 100) / 100);
+  // Totaux devise par devise : des euros et des dirhams ne s'additionnent jamais.
+  const ventilation = ventiler({ devise, loyerTotal, montantPaye, lignes, couts: [], soldeManuel });
+  const totalTexte = lignes.length > 0 ? formaterTotaux(totauxParDevise(lignes, devise), devise) : formaterMontant(loyerTotal ?? 0, devise);
+  const resteParDevise = ventilation.parDevise.filter((p) => p.reste > 0);
+  const reste = resteParDevise.length;
+  const resteTexte = formaterTotaux(resteParDevise.map((p) => ({ devise: p.devise, montant: p.reste })), devise);
 
   return (
     <div className="space-y-2">
@@ -120,7 +127,7 @@ export function OptionsFacturees({
                   <span className="block truncate">{o.label}</span>
                   <span className="block text-xs text-muted-foreground">
                     {coche && ligne
-                      ? `${ligne.quantite} ${o.parJour ? "jour" + (ligne.quantite > 1 ? "s" : "") : "×"} × ${formaterMontant(ligne.prixUnitaire, devise)}`
+                      ? `${ligne.quantite} ${o.parJour ? "jour" + (ligne.quantite > 1 ? "s" : "") : "×"} × ${formaterMontant(ligne.prixUnitaire, deviseDeLigne(ligne, devise))}`
                       : incluse
                         ? "Incluse dans le loyer"
                         : `${formaterMontant(prix ?? 0, devise)}${o.parJour ? " / jour" : ""}`}
@@ -153,7 +160,7 @@ export function OptionsFacturees({
                       </button>
                     </span>
                   ) : null}
-                  <span className="w-16 shrink-0 text-right font-medium tabular-nums">{formaterMontant(montantLigne(ligne), devise)}</span>
+                  <span className="w-16 shrink-0 text-right font-medium tabular-nums">{formaterMontant(montantLigne(ligne), deviseDeLigne(ligne, devise))}</span>
                 </>
               ) : null}
               {coche && ligne ? (
@@ -258,7 +265,7 @@ export function OptionsFacturees({
                 }}
                 className="h-8 w-20 rounded-lg border border-border bg-background px-2 text-sm tabular-nums disabled:opacity-60"
               />
-              <span className="w-16 shrink-0 text-right font-medium tabular-nums">{formaterMontant(montantLigne(l), devise)}</span>
+              <span className="w-16 shrink-0 text-right font-medium tabular-nums">{formaterMontant(montantLigne(l), deviseDeLigne(l, devise))}</span>
               <button
                 type="button"
                 aria-label={`Retirer : ${l.libelle}`}
@@ -331,11 +338,21 @@ export function OptionsFacturees({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-muted/60 px-3 py-2 text-sm">
-        <span className="font-semibold">Total facturé {formaterMontant(total, devise)}</span>
+        <span className="font-semibold">Total facturé {totalTexte}</span>
         <span className={reste > 0 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}>
-          {reste > 0 ? `Reste à encaisser ${formaterMontant(reste, devise)}` : "Soldé"}
+          {reste > 0 ? `Reste à encaisser ${resteTexte}` : "Soldé"}
         </span>
       </div>
+      {(lignes.length > 0 || (loyerTotal ?? 0) > 0) ? (
+        <button
+          type="button"
+          disabled={enCours}
+          onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
+          className="text-xs text-primary underline underline-offset-2 disabled:opacity-60"
+        >
+          {soldeManuel ? "Annuler « soldé »" : "Marquer comme soldé"}
+        </button>
+      ) : null}
       {lienDetail ? (
       <Link href={`/reservations/${reservationId}`} className="inline-block text-xs text-primary underline underline-offset-2">
         Détail financier complet (prix, autres postes, règlement)

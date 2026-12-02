@@ -36,7 +36,44 @@ export type LigneFacture = {
   libelle: string;
   quantite: number;
   prixUnitaire: number;
+  // Devise propre à la ligne (EUR, MAD...). Absente = devise de la réservation : toutes les lignes
+  // existantes gardent donc leur comportement d'origine (une seule devise par réservation).
+  devise?: string | null;
 };
+
+// Code de devise normalisé ("DH", "dhs" => "MAD").
+export function codeDeviseLigne(devise: string | null | undefined): string {
+  const code = (devise ?? "").trim().toUpperCase();
+  if (estDirham(code)) return "MAD";
+  return code || "EUR";
+}
+
+export function deviseDeLigne(l: Pick<LigneFacture, "devise">, deviseReservation: string): string {
+  return codeDeviseLigne(l.devise || deviseReservation);
+}
+
+export type TotalDevise = { devise: string; montant: number };
+
+// Totaux des lignes PAR DEVISE, jamais additionnés entre devises différentes. La devise de la
+// réservation passe en premier, même sans ligne (pour que « 0 € » ne disparaisse pas par surprise
+// seulement quand il n'y a aucune ligne du tout : sans ligne, la liste est vide).
+export function totauxParDevise(lignes: LigneFacture[], deviseReservation: string): TotalDevise[] {
+  const par = new Map<string, number>();
+  for (const l of lignes) {
+    const d = deviseDeLigne(l, deviseReservation);
+    par.set(d, (par.get(d) ?? 0) + montantLigne(l));
+  }
+  const principale = codeDeviseLigne(deviseReservation);
+  return [...par.entries()]
+    .map(([devise, montant]) => ({ devise, montant: arrondir(montant) }))
+    .sort((a, b) => (a.devise === principale ? -1 : b.devise === principale ? 1 : a.devise.localeCompare(b.devise)));
+}
+
+// « 2 495 € + 2 500 MAD » ; « 0 € » si la liste est vide.
+export function formaterTotaux(totaux: TotalDevise[], deviseParDefaut: string): string {
+  if (totaux.length === 0) return formaterMontant(0, deviseParDefaut);
+  return totaux.map((t) => formaterMontant(t.montant, t.devise)).join(" + ");
+}
 
 export function arrondir(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -107,15 +144,21 @@ export function convertir(montant: number, de: string, vers: string, madParEur: 
   return deMad ? montant / madParEur : montant * madParEur;
 }
 
+export type VentilationDevise = { devise: string; facture: number; encaisse: number; reste: number };
+
 export type Ventilation = {
   devise: string;
-  facture: number;
+  facture: number; // total ramené dans la devise de la réservation (rapports) ; l'écran affiche parDevise
   encaisse: number;
   reste: number;
   ecartFacture: number; // facturé − loyer enregistré (0 = les lignes expliquent exactement le loyer)
   couts: CoutSejour[];
   totalCouts: number;
   solde: number; // encaissé − coûts du séjour (avant commission de la plateforme)
+  // Facturé / encaissé / reste calculés devise par devise (une ligne par devise utilisée).
+  parDevise: VentilationDevise[];
+  // Marquée soldée à la main (virement reçu ou envoyé au propriétaire) : plus rien à encaisser.
+  soldeManuel: boolean;
 };
 
 export function ventiler(entree: {
@@ -124,20 +167,48 @@ export function ventiler(entree: {
   montantPaye: number | null;
   lignes: LigneFacture[];
   couts: CoutSejour[];
+  // Taux du dirham : requis pour ramener des lignes de devises différentes à la devise de la
+  // réservation dans les totaux uniques (rapports). Sans lui, les devises ne sont jamais mélangées.
+  madParEur?: number;
+  soldeManuel?: boolean;
 }): Ventilation {
-  const facture = totalFacture(entree.lignes);
+  const principale = codeDeviseLigne(entree.devise);
+  const soldeManuel = Boolean(entree.soldeManuel);
+  const totaux = totauxParDevise(entree.lignes, entree.devise);
+  const mixte = totaux.some((t) => t.devise !== principale);
+  // Total unique dans la devise de la réservation : les lignes d'une autre devise sont converties.
+  const facture = mixte && entree.madParEur
+    ? arrondir(entree.lignes.reduce((s, l) => s + convertir(montantLigne(l), deviseDeLigne(l, entree.devise), principale, entree.madParEur!), 0))
+    : totalFacture(entree.lignes);
   const encaisse = arrondir(entree.montantPaye ?? 0);
   const total = entree.lignes.length > 0 ? facture : arrondir(entree.loyerTotal ?? 0);
   const totalCouts = arrondir(entree.couts.reduce((s, c) => s + c.montant, 0));
+
+  // Par devise : l'encaissé enregistré (montantPaye) est dans la devise de la réservation ; les
+  // autres devises n'ont pas d'encaissement saisi, leur reste est donc leur facturé, sauf solde manuel.
+  const parDevise: VentilationDevise[] = (entree.lignes.length > 0 ? totaux : [{ devise: principale, montant: total }]).map((t) => {
+    const enc = t.devise === principale ? encaisse : 0;
+    const reste = soldeManuel ? 0 : arrondir(Math.max(0, t.montant - enc));
+    return { devise: t.devise, facture: t.montant, encaisse: soldeManuel ? Math.max(enc, t.montant) : enc, reste };
+  });
+  if (parDevise.length === 0) parDevise.push({ devise: principale, facture: 0, encaisse, reste: 0 });
+
+  const resteTotal = soldeManuel
+    ? 0
+    : mixte && entree.madParEur
+      ? arrondir(parDevise.reduce((s, p) => s + convertir(p.reste, p.devise, principale, entree.madParEur!), 0))
+      : arrondir(Math.max(0, total - encaisse));
   return {
     devise: entree.devise,
     facture,
     encaisse,
-    reste: arrondir(Math.max(0, total - encaisse)),
-    ecartFacture: entree.lignes.length > 0 && entree.loyerTotal != null ? arrondir(facture - entree.loyerTotal) : 0,
+    reste: resteTotal,
+    ecartFacture: entree.lignes.length > 0 && entree.loyerTotal != null && !mixte ? arrondir(facture - entree.loyerTotal) : 0,
     couts: entree.couts,
     totalCouts,
     solde: arrondir(encaisse - totalCouts),
+    parDevise,
+    soldeManuel,
   };
 }
 

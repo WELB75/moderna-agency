@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { cashEntries, domaines, personnel, personnelAffectations, reservations, villas } from "@/db/schema";
 import { normaliseCanal } from "@/lib/canal";
 import { periodeBounds } from "@/lib/caisse-periode";
-import { calculerCouts, lignesDesReservations, tarifsOptionsLogement } from "@/lib/compta-reservation";
+import { calculerCouts, lignesDesReservations, reservationsSoldees, tarifsOptionsLogement } from "@/lib/compta-reservation";
 import {
   arrondir,
   convertir,
@@ -105,7 +105,7 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
     .sort((a, b) => a.checkOut.getTime() - b.checkOut.getTime());
 
   const ids = resas.map((r) => r.id);
-  const lignesParResa = await lignesDesReservations(ids);
+  const [lignesParResa, soldees] = await Promise.all([lignesDesReservations(ids), reservationsSoldees(ids)]);
 
   const affectations = ids.length
     ? await db
@@ -144,7 +144,8 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
     const aEUR = (m: number) => arrondir(convertir(m, deviseOrigine, devise, madParEur));
 
     const lignesOrigine = lignesParResa.get(r.id) ?? [];
-    const lignesEur = lignesOrigine.map((l) => ({ ...l, prixUnitaire: aEUR(l.prixUnitaire) }));
+    // Chaque ligne est convertie depuis SA devise (celle de la réservation si elle n'en a pas).
+    const lignesEur = lignesOrigine.map((l) => ({ ...l, devise: "EUR", prixUnitaire: arrondir(convertir(l.prixUnitaire, l.devise || deviseOrigine, devise, madParEur)) }));
 
     const couts = calculerCouts({
       devise,
@@ -163,6 +164,7 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
       montantPaye: r.montantPaye != null ? aEUR(Number(r.montantPaye)) : null,
       lignes: lignesEur,
       couts,
+      soldeManuel: soldees.has(r.id),
     });
 
     const parCat = (cat: string) => arrondir(lignesEur.filter((l) => l.categorie === cat).reduce((s, l) => s + l.quantite * l.prixUnitaire, 0));
