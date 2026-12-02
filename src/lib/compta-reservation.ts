@@ -42,6 +42,18 @@ export function assurerTableLignes(): Promise<void> {
         )
       `);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS reservation_lignes_resa_idx ON reservation_lignes (reservation_id, ordre)`);
+      // Devise propre à chaque ligne (EUR, MAD...) : NULL = devise de la réservation, donc rien ne
+      // change pour les lignes existantes. Ajout non destructif, comme la table elle-même.
+      await db.execute(sql`ALTER TABLE reservation_lignes ADD COLUMN IF NOT EXISTS devise text`);
+      // Réservations marquées « soldées » à la main (virement reçu, ou envoyé au propriétaire) :
+      // table à part pour ne pas toucher à reservations (pas de migration à lancer sur Neon).
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS reservation_soldes (
+          reservation_id uuid PRIMARY KEY REFERENCES reservations(id) ON DELETE CASCADE,
+          solde_at timestamptz NOT NULL DEFAULT now(),
+          par text
+        )
+      `);
     })().catch((err) => {
       tablePrete = null;
       throw err;
@@ -50,7 +62,7 @@ export function assurerTableLignes(): Promise<void> {
   return tablePrete;
 }
 
-type LigneBrute = { id: string; reservation_id: string; categorie: string; libelle: string; quantite: string; prix_unitaire: string };
+type LigneBrute = { id: string; reservation_id: string; categorie: string; libelle: string; quantite: string; prix_unitaire: string; devise: string | null };
 
 function versLigne(r: LigneBrute): LigneFacture {
   return {
@@ -59,16 +71,30 @@ function versLigne(r: LigneBrute): LigneFacture {
     libelle: r.libelle,
     quantite: Number(r.quantite),
     prixUnitaire: Number(r.prix_unitaire),
+    devise: r.devise ? r.devise : null,
   };
 }
 
 export async function lignesDeLaReservation(reservationId: string): Promise<LigneFacture[]> {
   await assurerTableLignes();
   const res = await getDb().execute(sql`
-    SELECT id, reservation_id, categorie, libelle, quantite, prix_unitaire
+    SELECT id, reservation_id, categorie, libelle, quantite, prix_unitaire, devise
     FROM reservation_lignes WHERE reservation_id = ${reservationId} ORDER BY ordre, created_at
   `);
   return (res.rows as LigneBrute[]).map(versLigne);
+}
+
+export async function reservationEstSoldee(reservationId: string): Promise<boolean> {
+  await assurerTableLignes();
+  const res = await getDb().execute(sql`SELECT 1 FROM reservation_soldes WHERE reservation_id = ${reservationId} LIMIT 1`);
+  return res.rows.length > 0;
+}
+
+export async function reservationsSoldees(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  await assurerTableLignes();
+  const res = await getDb().execute(sql`SELECT reservation_id FROM reservation_soldes WHERE reservation_id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`);
+  return new Set((res.rows as { reservation_id: string }[]).map((r) => r.reservation_id));
 }
 
 export async function lignesDesReservations(ids: string[]): Promise<Map<string, LigneFacture[]>> {
@@ -76,7 +102,7 @@ export async function lignesDesReservations(ids: string[]): Promise<Map<string, 
   if (ids.length === 0) return parResa;
   await assurerTableLignes();
   const res = await getDb().execute(sql`
-    SELECT id, reservation_id, categorie, libelle, quantite, prix_unitaire
+    SELECT id, reservation_id, categorie, libelle, quantite, prix_unitaire, devise
     FROM reservation_lignes WHERE reservation_id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)}) ORDER BY ordre, created_at
   `);
   for (const r of res.rows as LigneBrute[]) {
@@ -185,6 +211,7 @@ export type ComptaReservation = {
   // Airbnb / Booking.com seulement : nuitées, ménage, frais de service hôte, net (null si autre canal)
   revenus: RevenusPlateforme | null;
   revenusEnAttente: boolean; // canal Airbnb/Booking mais détail pas encore reçu de Beds24
+  soldeManuel: boolean;
 };
 
 // Coûts du séjour, sans double compte : pour le ménage et la cuisine, si la caisse contient déjà
@@ -224,7 +251,7 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
   const devise = r.devise || "EUR";
   const nuits = Math.max(0, differenceInCalendarDays(r.checkOut, r.checkIn));
   const madParEur = madParEurFourni ?? (await getMadParEur());
-  const lignes = await lignesDeLaReservation(reservationId);
+  const [lignes, soldeManuel] = await Promise.all([lignesDeLaReservation(reservationId), reservationEstSoldee(reservationId)]);
 
   const affectations = await db
     .select({
@@ -296,7 +323,8 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
     moyenPaiement: r.moyenPaiement,
     notesPaiement: r.notesPaiement,
     lignes,
-    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts }),
+    soldeManuel,
+    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts, madParEur, soldeManuel }),
   };
 }
 

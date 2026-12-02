@@ -1,11 +1,11 @@
-import { chargerContexteOptions, lignesDeLaReservation } from "@/lib/compta-reservation";
+import { chargerContexteOptions, lignesDeLaReservation, reservationEstSoldee } from "@/lib/compta-reservation";
 import type { ContexteOptions, LigneFacture } from "@/lib/compta-reservation-format";
 import { OptionsFacturees } from "@/components/app/options-facturees";
 
-async function lireDonnees(reservationId: string): Promise<{ lignes: LigneFacture[]; contexte: ContexteOptions & { montantPaye: number | null; devise: string } } | null> {
+async function lireDonnees(reservationId: string): Promise<{ lignes: LigneFacture[]; soldeManuel: boolean; contexte: ContexteOptions & { montantPaye: number | null; devise: string } } | null> {
   try {
-    const [lignes, contexte] = await Promise.all([lignesDeLaReservation(reservationId), chargerContexteOptions(reservationId)]);
-    return contexte ? { lignes, contexte } : null;
+    const [lignes, contexte, soldeManuel] = await Promise.all([lignesDeLaReservation(reservationId), chargerContexteOptions(reservationId), reservationEstSoldee(reservationId)]);
+    return contexte ? { lignes, contexte, soldeManuel } : null;
   } catch (err) {
     // Une erreur de lecture ne doit jamais casser la carte du tableau de bord : on n'affiche rien.
     console.error("Carte réservation : options facturées illisibles", err);
@@ -17,7 +17,7 @@ async function lireDonnees(reservationId: string): Promise<{ lignes: LigneFactur
 export async function OptionsFactureesServeur({ reservationId, devise }: { reservationId: string; devise: string }) {
   const donnees = await lireDonnees(reservationId);
   if (!donnees) return null;
-  const { lignes, contexte } = donnees;
+  const { lignes, contexte, soldeManuel } = donnees;
   return (
     <OptionsFacturees
       reservationId={reservationId}
@@ -27,6 +27,7 @@ export async function OptionsFactureesServeur({ reservationId, devise }: { reser
       montantPaye={contexte.montantPaye}
       fraisMenage={contexte.fraisMenage}
       tarifs={contexte.tarifs}
+      soldeManuel={soldeManuel}
     />
   );
 }

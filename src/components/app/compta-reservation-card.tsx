@@ -1,6 +1,7 @@
 "use client";
 
 import { nettoyerTexteCollé } from "@/lib/texte-propre";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Plus, Receipt, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,16 +9,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { enregistrerLignesReservation, enregistrerNotePaiement } from "@/lib/actions/compta-reservation";
+import { definirSoldeReservation, enregistrerLignesReservation, enregistrerNotePaiement } from "@/lib/actions/compta-reservation";
+import { DEVISES_RESERVATION } from "@/lib/devises";
 import {
   CATEGORIES_LIGNES,
   arrondir,
+  deviseDeLigne,
   formaterMontant,
+  formaterTotaux,
+  codeDeviseLigne,
   libelleCategorie,
   lireNombre,
   montantLigne,
   suggererLignes,
-  totalFacture,
+  totauxParDevise,
   totalParCategorie,
   type CategorieLigne,
   type LigneFacture,
@@ -41,13 +46,21 @@ type Props = {
   revenusEnAttente: boolean;
 };
 
-type LigneEdition = { cle: string; categorie: CategorieLigne; libelle: string; quantite: string; prixUnitaire: string };
+type LigneEdition = { cle: string; categorie: CategorieLigne; libelle: string; quantite: string; prixUnitaire: string; devise: string };
 
 let compteur = 0;
 const nouvelleCle = () => `l${++compteur}`;
 
-function enEdition(l: LigneFacture): LigneEdition {
-  return { cle: nouvelleCle(), categorie: l.categorie, libelle: l.libelle, quantite: String(l.quantite), prixUnitaire: String(l.prixUnitaire) };
+// Chaque ligne porte sa devise (celle de la réservation si elle n'en avait pas) : enregistrée telle
+// quelle, elle ne bouge plus quand on change la devise de la réservation.
+function enEdition(l: LigneFacture, deviseResa: string): LigneEdition {
+  return { cle: nouvelleCle(), categorie: l.categorie, libelle: l.libelle, quantite: String(l.quantite), prixUnitaire: String(l.prixUnitaire), devise: deviseDeLigne(l, deviseResa) };
+}
+
+// Devise proposée pour une nouvelle ligne : le séjour suit la réservation (EUR pour Airbnb), les
+// extras (cuisinière, piscine, repas...) se règlent sur place en dirhams.
+function deviseParDefaut(categorie: CategorieLigne, deviseResa: string): string {
+  return categorie === "sejour" || categorie === "menage" ? codeDeviseLigne(deviseResa) : "MAD";
 }
 
 export function ComptaReservationCard(props: Props) {
@@ -60,7 +73,27 @@ export function ComptaReservationCard(props: Props) {
     caisse: v.couts.filter((c) => c.categorie === "caisse"),
   };
   const aPrevoir = v.couts.some((c) => !c.reel);
-  const solde = v.reste === 0 && (props.loyerTotal ?? v.facture) > 0;
+  const solde = v.parDevise.every((p) => p.reste === 0) && (props.loyerTotal ?? v.facture) > 0;
+  const router = useRouter();
+  const [enCoursSolde, startSolde] = useTransition();
+  const totauxFactures = formaterTotaux(
+    lignes.length > 0 ? v.parDevise.map((p) => ({ devise: p.devise, montant: p.facture })) : [],
+    devise
+  );
+  const encaisseTexte = formaterTotaux(v.parDevise.filter((p) => p.encaisse > 0).map((p) => ({ devise: p.devise, montant: p.encaisse })), devise);
+  const resteTexte = formaterTotaux(v.parDevise.filter((p) => p.reste > 0).map((p) => ({ devise: p.devise, montant: p.reste })), devise);
+
+  function basculerSolde() {
+    startSolde(async () => {
+      try {
+        await definirSoldeReservation(props.reservationId, !v.soldeManuel);
+        toast.success(v.soldeManuel ? "Solde annulé." : "Réservation marquée comme soldée.");
+        router.refresh();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Erreur.");
+      }
+    });
+  }
 
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
@@ -76,10 +109,17 @@ export function ComptaReservationCard(props: Props) {
 
       {/* Les trois chiffres que la comptable cherche d'abord */}
       <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
-        <Chiffre label="Facturé" valeur={formaterMontant(lignes.length > 0 ? v.facture : (props.loyerTotal ?? 0), devise)} />
-        <Chiffre label="Encaissé" valeur={formaterMontant(v.encaisse, devise)} ton={v.encaisse > 0 ? "vert" : undefined} />
-        <Chiffre label={solde ? "Soldé" : "Reste à encaisser"} valeur={solde ? "OK" : formaterMontant(v.reste, devise)} ton={solde ? "vert" : v.reste > 0 ? "ambre" : undefined} />
+        <Chiffre label="Facturé" valeur={lignes.length > 0 ? totauxFactures : formaterMontant(props.loyerTotal ?? 0, devise)} />
+        <Chiffre label="Encaissé" valeur={encaisseTexte} ton={v.parDevise.some((p) => p.encaisse > 0) ? "vert" : undefined} />
+        <Chiffre label={solde ? "Soldé" : "Reste à encaisser"} valeur={solde ? (v.soldeManuel ? "OK (marqué soldé)" : "OK") : resteTexte} ton={solde ? "vert" : "ambre"} />
       </dl>
+      {v.facture > 0 || (props.loyerTotal ?? 0) > 0 ? (
+        <div className="flex justify-end">
+          <Button type="button" variant="outline" size="sm" disabled={enCoursSolde} onClick={basculerSolde}>
+            {v.soldeManuel ? "Annuler « soldé »" : "Marquer comme soldé"}
+          </Button>
+        </div>
+      ) : null}
 
       {lignes.length > 0 ? (
         <div className="space-y-1.5">
@@ -90,15 +130,15 @@ export function ComptaReservationCard(props: Props) {
                 <div className="min-w-0">
                   <p className="break-words font-medium">{l.libelle}</p>
                   <p className="text-xs text-muted-foreground">
-                    {l.quantite} × {formaterMontant(l.prixUnitaire, devise)}
+                    {l.quantite} × {formaterMontant(l.prixUnitaire, deviseDeLigne(l, devise))}
                   </p>
                 </div>
-                <p className="shrink-0 font-medium tabular-nums">{formaterMontant(montantLigne(l), devise)}</p>
+                <p className="shrink-0 font-medium tabular-nums">{formaterMontant(montantLigne(l), deviseDeLigne(l, devise))}</p>
               </li>
             ))}
             <li className="flex items-center justify-between gap-3 bg-muted/50 px-3 py-2 text-sm font-semibold">
               <span>Total</span>
-              <span className="tabular-nums">{formaterMontant(v.facture, devise)}</span>
+              <span className="tabular-nums">{formaterTotaux(totauxParDevise(lignes, devise), devise)}</span>
             </li>
           </ul>
           {v.ecartFacture !== 0 ? (
@@ -109,7 +149,7 @@ export function ComptaReservationCard(props: Props) {
           ) : null}
           {parCategorie.length > 1 ? (
             <p className="text-xs text-muted-foreground">
-              {parCategorie.map((c) => `${libelleCategorie(c.categorie)} ${formaterMontant(c.montant, devise)}`).join(" · ")}
+              {parCategorie.map((c) => `${libelleCategorie(c.categorie)} ${formaterTotaux(totauxParDevise(lignes.filter((l) => l.categorie === c.categorie), devise), devise)}`).join(" · ")}
             </p>
           ) : null}
         </div>
@@ -243,16 +283,19 @@ function EditeurDetail({
   lignes,
   lignesDeNote,
 }: Props & { ouvert: boolean; onOpenChange: (o: boolean) => void }) {
-  const [rows, setRows] = useState<LigneEdition[]>(() => lignes.map(enEdition));
+  const [rows, setRows] = useState<LigneEdition[]>(() => lignes.map((l) => enEdition(l, devise)));
   const [note, setNote] = useState(notesPaiement ?? "");
   const [aligner, setAligner] = useState(false);
   const [enCours, startTransition] = useTransition();
 
-  const total = useMemo(
-    () => totalFacture(rows.map((r) => ({ categorie: r.categorie, libelle: r.libelle, quantite: lireNombre(r.quantite), prixUnitaire: lireNombre(r.prixUnitaire) }))),
-    [rows]
+  const totaux = useMemo(
+    () => totauxParDevise(rows.map((r) => ({ categorie: r.categorie, libelle: r.libelle, quantite: lireNombre(r.quantite), prixUnitaire: lireNombre(r.prixUnitaire), devise: r.devise })), devise),
+    [rows, devise]
   );
-  const ecart = loyerTotal != null ? arrondir(total - loyerTotal) : 0;
+  // Un seul total n'existe que si toutes les lignes sont dans la même devise (celle de la réservation).
+  const memeDevise = totaux.length <= 1 && (totaux[0]?.devise ?? codeDeviseLigne(devise)) === codeDeviseLigne(devise);
+  const total = totaux[0]?.montant ?? 0;
+  const ecart = loyerTotal != null && memeDevise ? arrondir(total - loyerTotal) : 0;
 
   function maj(cle: string, champ: keyof LigneEdition, valeur: string) {
     setRows((prev) => prev.map((r) => (r.cle === cle ? { ...r, [champ]: valeur } : r)));
@@ -261,7 +304,7 @@ function EditeurDetail({
   function ajouter(categorie: CategorieLigne) {
     const def = CATEGORIES_LIGNES.find((c) => c.id === categorie);
     const quantite = def && def.unite !== "forfait" ? String(Math.max(1, nuits)) : "1";
-    setRows((prev) => [...prev, { cle: nouvelleCle(), categorie, libelle: def?.label ?? "", quantite, prixUnitaire: "" }]);
+    setRows((prev) => [...prev, { cle: nouvelleCle(), categorie, libelle: def?.label ?? "", quantite, prixUnitaire: "", devise: deviseParDefaut(categorie, devise) }]);
   }
 
   function preremplir() {
@@ -271,7 +314,7 @@ function EditeurDetail({
       toast.error("Le loyer n'est pas renseigné : rien à proposer.");
       return;
     }
-    setRows(proposees.map(enEdition));
+    setRows(proposees.map((l) => enEdition(l, devise)));
   }
 
   function enregistrer() {
@@ -279,8 +322,8 @@ function EditeurDetail({
       try {
         await enregistrerLignesReservation(
           reservationId,
-          rows.map((r) => ({ categorie: r.categorie, libelle: r.libelle, quantite: r.quantite, prixUnitaire: r.prixUnitaire })),
-          aligner
+          rows.map((r) => ({ categorie: r.categorie, libelle: r.libelle, quantite: r.quantite, prixUnitaire: r.prixUnitaire, devise: r.devise })),
+          aligner && memeDevise
         );
         if ((notesPaiement ?? "") !== note.trim()) await enregistrerNotePaiement(reservationId, note);
         toast.success("Détail financier enregistré.");
@@ -297,7 +340,7 @@ function EditeurDetail({
         <DialogHeader>
           <DialogTitle>Détail financier du séjour</DialogTitle>
           <DialogDescription>
-            Une ligne par poste, comme le devis envoyé au client. Montants en {devise === "EUR" ? "euros" : devise}.
+            Une ligne par poste, comme le devis envoyé au client. Chaque ligne a sa devise : le séjour peut être en euros et les extras en dirhams.
           </DialogDescription>
         </DialogHeader>
 
@@ -336,7 +379,7 @@ function EditeurDetail({
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
-                <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                <div className="grid grid-cols-[1fr_1fr_5.5rem_auto] items-end gap-2">
                   <label className="space-y-0.5 text-xs text-muted-foreground">
                     Quantité
                     <Input inputMode="decimal" value={r.quantite} onChange={(e) => maj(r.cle, "quantite", e.target.value)} />
@@ -345,8 +388,23 @@ function EditeurDetail({
                     Prix unitaire
                     <Input inputMode="decimal" value={r.prixUnitaire} onChange={(e) => maj(r.cle, "prixUnitaire", e.target.value)} />
                   </label>
+                  <label className="space-y-0.5 text-xs text-muted-foreground">
+                    Devise
+                    <select
+                      value={r.devise}
+                      onChange={(e) => maj(r.cle, "devise", e.target.value)}
+                      aria-label="Devise de la ligne"
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
+                    >
+                      {DEVISES_RESERVATION.map((d) => (
+                        <option key={d.code} value={d.code}>
+                          {d.code}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <p className="pb-2 text-right text-sm font-semibold tabular-nums">
-                    {formaterMontant(montantLigne({ quantite: lireNombre(r.quantite), prixUnitaire: lireNombre(r.prixUnitaire) }), devise)}
+                    {formaterMontant(montantLigne({ quantite: lireNombre(r.quantite), prixUnitaire: lireNombre(r.prixUnitaire) }), r.devise)}
                   </p>
                 </div>
                 <p className="text-[11px] text-muted-foreground">{libelleCategorie(r.categorie)}</p>
@@ -357,10 +415,10 @@ function EditeurDetail({
 
         <div className="flex items-center justify-between rounded-xl bg-muted/60 px-3 py-2 text-sm font-semibold">
           <span>Total facturé</span>
-          <span className="tabular-nums">{formaterMontant(total, devise)}</span>
+          <span className="tabular-nums">{formaterTotaux(totaux, devise)}</span>
         </div>
 
-        {rows.length > 0 && ecart !== 0 && loyerTotal != null ? (
+        {rows.length > 0 && memeDevise && ecart !== 0 && loyerTotal != null ? (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={aligner} onChange={(e) => setAligner(e.target.checked)} />
             <span>

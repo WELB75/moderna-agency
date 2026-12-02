@@ -22,6 +22,9 @@ import {
   totalFacture,
   totalParCategorie,
   ventiler,
+  totauxParDevise,
+  formaterTotaux,
+  deviseDeLigne,
   type CoutSejour,
   type LigneFacture,
 } from "./compta-reservation-format.ts";
@@ -231,4 +234,73 @@ test("prixFormuleCuisine : 20 (un repas seul) / 30 (les deux) euros par jour, ri
   assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Petit-déjeuner et déjeuner"), 30);
   assert.equal(prixFormuleCuisine({ ...TARIFS_PAR_DEFAUT, cuisineIncluse: true }, "Déjeuner"), null);
   assert.equal(prixFormuleCuisine({ ...TARIFS_PAR_DEFAUT, cuisine: null, cuisinePetitDej: null, cuisineDejeuner: null }, "Petit-déjeuner"), null);
+});
+
+// ---- Devise par ligne (cas Julia Albertini, Villa Sofya) ----
+
+const julia: LigneFacture[] = [
+  { categorie: "sejour", libelle: "Séjour (7 nuits)", quantite: 1, prixUnitaire: 2495, devise: "EUR" },
+  { categorie: "piscine", libelle: "Piscine chauffée", quantite: 6, prixUnitaire: 300, devise: "MAD" },
+  { categorie: "cuisine", libelle: "Service cuisinière", quantite: 1, prixUnitaire: 300, devise: "MAD" },
+  { categorie: "autre", libelle: "Dîner", quantite: 1, prixUnitaire: 200, devise: "MAD" },
+  { categorie: "autre", libelle: "Petit Dej", quantite: 1, prixUnitaire: 200, devise: "MAD" },
+];
+
+test("devise par ligne : toutes les lignes en euros, comportement d'origine", () => {
+  const lignes: LigneFacture[] = [
+    { categorie: "sejour", libelle: "Séjour", quantite: 5, prixUnitaire: 300 },
+    { categorie: "piscine", libelle: "Piscine", quantite: 5, prixUnitaire: 30, devise: "EUR" },
+  ];
+  assert.deepEqual(totauxParDevise(lignes, "EUR"), [{ devise: "EUR", montant: 1650 }]);
+  const v = ventiler({ devise: "EUR", loyerTotal: 1650, montantPaye: 1000, lignes, couts: [] });
+  assert.equal(v.facture, 1650);
+  assert.equal(v.reste, 650);
+  assert.equal(v.parDevise.length, 1);
+  assert.equal(v.soldeManuel, false);
+});
+
+test("devise par ligne : toutes les lignes en dirhams", () => {
+  const lignes: LigneFacture[] = [{ categorie: "sejour", libelle: "Séjour", quantite: 3, prixUnitaire: 1000 }];
+  const v = ventiler({ devise: "MAD", loyerTotal: 3000, montantPaye: 1000, lignes, couts: [] });
+  assert.deepEqual(v.parDevise, [{ devise: "MAD", facture: 3000, encaisse: 1000, reste: 2000 }]);
+  assert.match(formaterTotaux(totauxParDevise(lignes, "MAD"), "MAD"), /^3\s000\sMAD$/);
+});
+
+test("devise par ligne : mixte, jamais de somme entre devises", () => {
+  assert.deepEqual(totauxParDevise(julia, "EUR"), [
+    { devise: "EUR", montant: 2495 },
+    { devise: "MAD", montant: 2500 },
+  ]);
+  const texte = formaterTotaux(totauxParDevise(julia, "EUR"), "EUR");
+  assert.match(texte, /2\s?495 € \+ 2\s?500 MAD/);
+  const v = ventiler({ devise: "EUR", loyerTotal: 2495, montantPaye: 2495, lignes: julia, couts: [] });
+  // Euros réglés ; les extras en dirhams restent à encaisser tant qu'aucun solde n'est posé.
+  assert.deepEqual(v.parDevise, [
+    { devise: "EUR", facture: 2495, encaisse: 2495, reste: 0 },
+    { devise: "MAD", facture: 2500, encaisse: 0, reste: 2500 },
+  ]);
+  assert.equal(v.ecartFacture, 0);
+});
+
+test("devise par ligne : total unique converti seulement avec le taux (rapports)", () => {
+  const sans = ventiler({ devise: "EUR", loyerTotal: 2495, montantPaye: 2495, lignes: julia, couts: [] });
+  const avec = ventiler({ devise: "EUR", loyerTotal: 2495, montantPaye: 2495, lignes: julia, couts: [], madParEur: 10 });
+  assert.equal(avec.facture, 2745); // 2 495 € + 2 500 MAD / 10
+  assert.equal(avec.reste, 250);
+  assert.notEqual(sans.facture, 2745);
+});
+
+test("virement reçu ou envoyé au propriétaire : « soldé » met le reste à zéro", () => {
+  const v = ventiler({ devise: "EUR", loyerTotal: 2495, montantPaye: 2495, lignes: julia, couts: [], soldeManuel: true });
+  assert.equal(v.reste, 0);
+  assert.equal(v.soldeManuel, true);
+  assert.ok(v.parDevise.every((p) => p.reste === 0));
+  const mad = v.parDevise.find((p) => p.devise === "MAD");
+  assert.equal(mad?.encaisse, 2500);
+});
+
+test("une ligne sans devise suit la devise de la réservation, DH vaut MAD", () => {
+  assert.equal(deviseDeLigne({ devise: null }, "MAD"), "MAD");
+  assert.equal(deviseDeLigne({}, "eur"), "EUR");
+  assert.equal(deviseDeLigne({ devise: "DH" }, "EUR"), "MAD");
 });

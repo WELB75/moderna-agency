@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { reservations } from "@/db/schema";
-import { assurerTableLignes, chargerContexteOptions, lignesDeLaReservation } from "@/lib/compta-reservation";
+import { assurerTableLignes, chargerContexteOptions, lignesDeLaReservation, reservationEstSoldee } from "@/lib/compta-reservation";
 import {
   CATEGORIES_LIGNES,
   OPTIONS_RAPIDES,
@@ -30,7 +30,11 @@ import {
 import { tracer } from "@/lib/journal";
 import { DEVISES_RESERVATION, codeDevise, convertirMontant } from "@/lib/devises";
 
-export type LigneSaisie = { categorie: string; libelle: string; quantite: string | number; prixUnitaire: string | number };
+export type LigneSaisie = { categorie: string; libelle: string; quantite: string | number; prixUnitaire: string | number; devise?: string | null };
+
+// Devises acceptées sur une ligne ; vide = devise de la réservation.
+const DEVISES_LIGNE = new Set<string>(DEVISES_RESERVATION.map((d) => d.code));
+const deviseLigneValide = (d: string | null | undefined): string | null => (d && DEVISES_LIGNE.has(d) ? d : null);
 
 const CATEGORIES_VALIDES = new Set<string>(CATEGORIES_LIGNES.map((c) => c.id));
 
@@ -49,6 +53,7 @@ export async function enregistrerLignesReservation(reservationId: string, lignes
       libelle: String(l.libelle ?? "").trim().slice(0, 140),
       quantite: arrondir(Math.max(0, lireNombre(l.quantite))),
       prixUnitaire: arrondir(lireNombre(l.prixUnitaire)),
+      devise: deviseLigneValide(l.devise),
     }))
     .filter((l) => l.libelle !== "" || l.prixUnitaire !== 0);
 
@@ -64,12 +69,16 @@ export async function enregistrerLignesReservation(reservationId: string, lignes
   for (const l of propres) {
     const libelle = l.libelle || CATEGORIES_LIGNES.find((c) => c.id === l.categorie)?.label || "Ligne";
     await db.execute(sql`
-      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre)
-      VALUES (${reservationId}, ${l.categorie}, ${libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++})
+      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise)
+      VALUES (${reservationId}, ${l.categorie}, ${libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise})
     `);
   }
 
   const total = totalFacture(propres);
+  // « Aligner » met le loyer au total des lignes : impossible (et faux) quand les devises sont
+  // mélangées, on n'additionne jamais des euros et des dirhams.
+  const devises = new Set(propres.map((l) => l.devise ?? "_resa"));
+  if (aligner && propres.length > 0 && devises.size > 1) throw new Error("Le loyer ne peut pas être aligné quand les lignes sont dans plusieurs devises.");
   if (aligner && propres.length > 0) {
     await db.update(reservations).set({ loyerTotal: total.toFixed(2), updatedAt: new Date() }).where(eq(reservations.id, reservationId));
   }
@@ -102,15 +111,15 @@ export async function enregistrerNotePaiement(reservationId: string, note: strin
 
 // ---- Cases à cocher du tableau de bord ----
 
-async function remplacerLignes(reservationId: string, lignes: { categorie: CategorieLigne; libelle: string; quantite: number; prixUnitaire: number }[]) {
+async function remplacerLignes(reservationId: string, lignes: { categorie: CategorieLigne; libelle: string; quantite: number; prixUnitaire: number; devise?: string | null }[]) {
   await assurerTableLignes();
   const db = getDb();
   await db.execute(sql`DELETE FROM reservation_lignes WHERE reservation_id = ${reservationId}`);
   let ordre = 0;
   for (const l of lignes) {
     await db.execute(sql`
-      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre)
-      VALUES (${reservationId}, ${l.categorie}, ${l.libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++})
+      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise)
+      VALUES (${reservationId}, ${l.categorie}, ${l.libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise ?? null})
     `);
   }
   // Pas de revalidatePath ici : il recharge la page en cours (le tableau de bord) et referme la
@@ -128,12 +137,12 @@ export async function rafraichirApresOptions(reservationId: string) {
 
 // État renvoyé au tableau de bord après chaque clic : la carte se met à jour sur place, sans
 // recharger la page (qui refermerait la carte dépliée).
-export type EtatOptions = { lignes: LigneFacture[]; devise: string; tarifs: TarifsOptions; loyerTotal: number | null; montantPaye: number | null; fraisMenage: number | null };
+export type EtatOptions = { lignes: LigneFacture[]; devise: string; tarifs: TarifsOptions; loyerTotal: number | null; montantPaye: number | null; fraisMenage: number | null; soldeManuel: boolean };
 
 async function etatOptions(reservationId: string): Promise<EtatOptions> {
-  const [lignes, contexte] = await Promise.all([lignesDeLaReservation(reservationId), chargerContexteOptions(reservationId)]);
+  const [lignes, contexte, soldeManuel] = await Promise.all([lignesDeLaReservation(reservationId), chargerContexteOptions(reservationId), reservationEstSoldee(reservationId)]);
   if (!contexte) throw new Error("Réservation introuvable.");
-  return { lignes, devise: contexte.devise, tarifs: contexte.tarifs, loyerTotal: contexte.loyerTotal, montantPaye: contexte.montantPaye, fraisMenage: contexte.fraisMenage };
+  return { lignes, devise: contexte.devise, tarifs: contexte.tarifs, loyerTotal: contexte.loyerTotal, montantPaye: contexte.montantPaye, fraisMenage: contexte.fraisMenage, soldeManuel };
 }
 
 // Coche ou décoche une option facturée (cuisinière, piscine chauffée, ménage...) d'un seul clic.
@@ -220,7 +229,8 @@ export async function changerDeviseReservation(reservationId: string, devise: st
     const conv = async (v: string | null) => (v == null ? null : (await convertirMontant(Number(v), ancienne, code)).toFixed(2));
     const [loyerTotal, montantPaye, caution, fraisMenage] = await Promise.all([conv(r.loyerTotal), conv(r.montantPaye), conv(r.caution), conv(r.fraisMenage)]);
     const actuelles = await lignesDeLaReservation(reservationId);
-    const converties = await Promise.all(actuelles.map(async (l) => ({ ...l, prixUnitaire: await convertirMontant(l.prixUnitaire, ancienne, code) })));
+    // Une ligne qui a sa propre devise la garde : seules les lignes « devise de la réservation » sont converties.
+    const converties = await Promise.all(actuelles.map(async (l) => (l.devise ? l : { ...l, prixUnitaire: await convertirMontant(l.prixUnitaire, ancienne, code) })));
     await db.update(reservations).set({ devisePaiement: code, loyerTotal, montantPaye, caution, fraisMenage, updatedAt: new Date() }).where(eq(reservations.id, reservationId));
     if (actuelles.length > 0) await remplacerLignes(reservationId, converties);
   }
@@ -270,5 +280,31 @@ export async function modifierOptionLibre(reservationId: string, index: number, 
   const actuelles = await lignesDeLaReservation(reservationId);
   if (!actuelles[index] || actuelles[index].categorie !== "autre") throw new Error("Option introuvable.");
   await remplacerLignes(reservationId, modifierLigneIndex(actuelles, index, patch));
+  return etatOptions(reservationId);
+}
+
+
+// Marque la réservation comme soldée (ou annule) : un virement reçu, ou envoyé au propriétaire, règle
+// ce qui restait à encaisser, sans avoir à saisir un encaissement dans chaque devise.
+export async function definirSoldeReservation(reservationId: string, solde: boolean): Promise<EtatOptions> {
+  await auth.protect();
+  if (!reservationId) throw new Error("Réservation introuvable.");
+  await assurerTableLignes();
+  const db = getDb();
+  if (solde) {
+    await db.execute(sql`INSERT INTO reservation_soldes (reservation_id) VALUES (${reservationId}) ON CONFLICT (reservation_id) DO NOTHING`);
+  } else {
+    await db.execute(sql`DELETE FROM reservation_soldes WHERE reservation_id = ${reservationId}`);
+  }
+  await tracer({
+    categorie: "paiement",
+    action: solde ? "reservation_soldee" : "solde_annule",
+    libelle: solde ? "Réservation marquée comme soldée" : "Solde de la réservation annulé",
+    reservationId,
+  });
+  revalidatePath(`/reservations/${reservationId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/caisse/rapport/reservations");
+  revalidatePath("/comptabilite");
   return etatOptions(reservationId);
 }
