@@ -84,7 +84,8 @@ export function NuitsIsoleesPanel({ onRapport, rechargement }: { onRapport: (r: 
   let resume: string;
   if (chargement) resume = "Analyse des nuits isolées dans Beds24…";
   else if (!rapport) resume = "Analyse des nuits isolées indisponible pour le moment.";
-  else if (rapport.erreur && total === 0) resume = `Analyse impossible : ${rapport.erreur}`;
+  // Message lisible ; le détail technique (réponse brute de Beds24, parfois du JSON) reste en infobulle.
+  else if (rapport.erreur && total === 0) resume = "Analyse impossible pour le moment (Beds24 ne répond pas).";
   else if (rapport.plancherBloquant) resume = "Beds24 bloque à 2 nuits (séjour minimum de la chambre) : impossible de débloquer.";
   else if (total === 0) resume = "Aucune nuit isolée sur les 12 prochains mois.";
   else
@@ -119,7 +120,7 @@ export function NuitsIsoleesPanel({ onRapport, rechargement }: { onRapport: (r: 
         <CalendarCheck2 className={`h-5 w-5 shrink-0 ${aDebloquer > 0 ? "text-amber-500" : "text-green-600"}`} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Nuits isolées</p>
-          <p className="text-xs text-muted-foreground">{resume}</p>
+          <p className="text-xs text-muted-foreground" title={rapport?.erreur ?? undefined}>{resume}</p>
         </div>
         {aDebloquer > 0 ? (
           <Button size="sm" onClick={debloquer} disabled={isPending}>
