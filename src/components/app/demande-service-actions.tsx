@@ -23,11 +23,13 @@ export function DemandeServiceActions({ id, statut }: { id: string; statut: Stat
     <div className="flex flex-wrap gap-1.5">
       {statut === "demandee" ? (
         <>
-          <Button size="sm" className="h-9" disabled={enCours} onClick={() => changer("confirmee")}>
+          {/* Contour bordeaux, pas un aplat : six « Confirmer » pleins l'un sous l'autre écrasaient la
+              liste (2026-12-04). « Indisponible » passe en bouton discret. */}
+          <Button size="sm" variant="outline" className="h-9 border-primary/40 text-primary hover:bg-primary/10 hover:text-primary" disabled={enCours} onClick={() => changer("confirmee")}>
             <Check className="h-3.5 w-3.5" />
             Confirmer
           </Button>
-          <Button size="sm" variant="outline" className="h-9" disabled={enCours} onClick={() => changer("refusee")}>
+          <Button size="sm" variant="ghost" className="h-9 text-muted-foreground" disabled={enCours} onClick={() => changer("refusee")}>
             <X className="h-3.5 w-3.5" />
             Indisponible
           </Button>

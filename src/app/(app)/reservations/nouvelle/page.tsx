@@ -1,7 +1,6 @@
 import { asc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { villas, domaines, personnel } from "@/db/schema";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { AddReservationWizard } from "@/components/app/add-reservation-wizard";
 import { villaEstGeree } from "@/lib/domaines-actifs";
 import { buildVillaPriceDefaults } from "@/lib/whatsapp-agent/villas";
@@ -52,24 +51,18 @@ export default async function NouvelleReservationPage() {
     <div className="mx-auto max-w-xl space-y-6">
       <div>
         <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Nouvelle réservation</h1>
-        <p className="text-sm text-muted-foreground">Réservations en direct : prix PriceLabs, promo, suivi de l&apos;avance et lien de partage.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Réservation en direct, étape par étape : logement, séjour, voyageur, prix, personnel.</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Ajouter une réservation</CardTitle>
-          <CardDescription>Choisis le logement, puis les infos principales — étape par étape.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AddReservationWizard
-            domaines={allDomaines}
-            villas={allVillas}
-            menageOptionsByDomaine={menageOptionsByDomaine}
-            cuisineOptionsByDomaine={cuisineOptionsByDomaine}
-            villaPriceDefaults={buildVillaPriceDefaults()}
-          />
-        </CardContent>
-      </Card>
+      {/* L'assistant a déjà sa propre carte : plus de seconde carte autour, ni de second titre
+          (« Ajouter une réservation » sous « Nouvelle réservation »). */}
+      <AddReservationWizard
+        domaines={allDomaines}
+        villas={allVillas}
+        menageOptionsByDomaine={menageOptionsByDomaine}
+        cuisineOptionsByDomaine={cuisineOptionsByDomaine}
+        villaPriceDefaults={buildVillaPriceDefaults()}
+      />
     </div>
   );
 }

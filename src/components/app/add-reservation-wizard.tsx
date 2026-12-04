@@ -343,23 +343,13 @@ export function AddReservationWizard({
     else router.push(`/villas/${villaId}`);
   }
 
-  // Barre de progression fine + halo doux façon "Apple Intelligence" — Kamel, 2026-09-15 :
-  // premier essai jugé "pas propre" (contour dur, couleurs trop saturées, épais). Repris en halo
-  // FLOUTÉ derrière une carte plate classique (bordure fine normale, fond opaque intact) plutôt
-  // qu'un contour peint par-dessus : palette pastel douce (bleu/violet/rose/orange clairs),
-  // fort flou (blur-2xl), faible opacité — la carte garde son look plat Stripe habituel, le halo
-  // n'est qu'une lueur ambiante discrète qui tourne lentement derrière.
+  // Barre de progression fine. Le halo pastel tournant derrière la carte (essai « Apple
+  // Intelligence » du 2026-09-15) est retiré le 2026-12-04 : c'était le seul élément décoratif de
+  // ce genre dans l'app, à contre-courant de la demande « minimaliste » de Kamel ce jour-là.
   const progressPercent = Math.round(((step + 1) / STEPS.length) * 100);
 
   return (
     <div className="relative">
-      <div
-        aria-hidden
-        className="search-ring-spin pointer-events-none max-md:hidden absolute inset-[-15%] rounded-3xl opacity-40 blur-2xl"
-        style={{
-          background: "conic-gradient(from 0deg, #93c5fd, #c4b5fd, #f9a8d4, #fdba74, #93c5fd)",
-        }}
-      />
       <div className="relative space-y-4 rounded-2xl border border-border bg-card p-4">
         <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
           <div
