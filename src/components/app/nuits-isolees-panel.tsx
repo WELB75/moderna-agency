@@ -84,7 +84,8 @@ export function NuitsIsoleesPanel({ onRapport, rechargement }: { onRapport: (r: 
   let resume: string;
   if (chargement) resume = "Analyse des nuits isolées dans Beds24…";
   else if (!rapport) resume = "Analyse des nuits isolées indisponible pour le moment.";
-  else if (rapport.erreur && total === 0) resume = `Analyse impossible : ${rapport.erreur}`;
+  // Message lisible ; le détail technique (réponse brute de Beds24, parfois du JSON) reste en infobulle.
+  else if (rapport.erreur && total === 0) resume = "Analyse impossible pour le moment (Beds24 ne répond pas).";
   else if (rapport.plancherBloquant) resume = "Beds24 bloque à 2 nuits (séjour minimum de la chambre) : impossible de débloquer.";
   else if (total === 0) resume = "Aucune nuit isolée sur les 12 prochains mois.";
   else
@@ -92,13 +93,34 @@ export function NuitsIsoleesPanel({ onRapport, rechargement }: { onRapport: (r: 
       aDebloquer > 0 ? ` · ${aDebloquer} encore bloquée${aDebloquer > 1 ? "s" : ""} par les nuits min.` : " · toutes réservables"
     }`;
 
+  // Rien à débloquer et rien à détailler : une ligne discrète au lieu d'une carte entière — sur
+  // téléphone, la carte « Aucune nuit isolée » repoussait la grille d'un quart d'écran (2026-12-04).
+  if (rapport && !rapport.erreur && !rapport.plancherBloquant && total === 0 && !chargement) {
+    return (
+      <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+        <CalendarCheck2 className="h-3.5 w-3.5 shrink-0 text-green-600" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{resume}</span>
+        <button
+          type="button"
+          onClick={debloquer}
+          disabled={isPending}
+          title="Réécrire les nuits minimum dans Beds24 (18 mois)"
+          aria-label="Réécrire les nuits minimum dans Beds24"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isPending ? "animate-spin" : ""}`} />
+        </button>
+      </p>
+    );
+  }
+
   return (
     <Card className="gap-0 py-0">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <CalendarCheck2 className={`h-5 w-5 shrink-0 ${aDebloquer > 0 ? "text-amber-500" : "text-green-600"}`} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Nuits isolées</p>
-          <p className="text-xs text-muted-foreground">{resume}</p>
+          <p className="text-xs text-muted-foreground" title={rapport?.erreur ?? undefined}>{resume}</p>
         </div>
         {aDebloquer > 0 ? (
           <Button size="sm" onClick={debloquer} disabled={isPending}>

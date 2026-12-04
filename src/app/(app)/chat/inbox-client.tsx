@@ -109,11 +109,14 @@ function FicheSejour({ c }: { c: InboxConversation }) {
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", ouverte && "rotate-180")} />
       </button>
-      <div className={cn("grid-cols-2 gap-x-4 gap-y-3 px-4 pb-3 md:grid md:grid-cols-4 md:py-3", ouverte ? "grid" : "hidden")}>
+      {/* Colonnes « auto-fit » sur ordinateur (2026-12-04) : quatre blocs quand la conversation est
+          large, deux par deux quand elle est étroite (barre latérale ouverte, portable) — avant,
+          quatre colonnes fixes coupaient tout : « 18 → 2… », « Villa S… », libellés collés. */}
+      <div className={cn("grid-cols-2 gap-x-4 gap-y-3 px-4 pb-3 md:grid md:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] md:py-3", ouverte ? "grid" : "hidden")}>
         {blocs.map((b) => (
           <div key={b.label} className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{b.label}</p>
-            <p className={cn("truncate text-sm", b.valeur ? "font-semibold" : "text-muted-foreground")}>{b.valeur ?? "—"}</p>
+            <p className="text-xs text-muted-foreground">{b.label}</p>
+            <p className={cn("text-sm leading-snug [overflow-wrap:anywhere]", b.valeur ? "font-semibold" : "text-muted-foreground")}>{b.valeur ?? "—"}</p>
           </div>
         ))}
       </div>
