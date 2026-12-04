@@ -104,7 +104,9 @@ export function ReservationAgendaCard({
   // police ni contrat à suivre.
   const suivreDocuments = isIn && !surPlace && !isProprietaire && !isBloque;
   // Somme à récupérer auprès du client, dès le résumé (pas pour un blocage ni un séjour propriétaire).
-  const montrerAEncaisser = !isBloque && !isProprietaire && !isDone;
+  // Reste affichée après la validation du check-in / check-out : une somme due ne doit pas
+  // disparaître parce que le client est parti, seulement quand elle est encaissée.
+  const montrerAEncaisser = !isBloque && !isProprietaire;
 
   return (
     <details
