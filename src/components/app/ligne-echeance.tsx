@@ -235,7 +235,7 @@ export function LigneEcheance({
         <span className="min-w-0 truncate text-[10.5px] text-muted-foreground">
           {guestName} · {formatUtcDayMonthTime(checkIn)}
         </span>
-        <span className="flex flex-wrap gap-1">{badges}</span>
+        <span className="flex flex-wrap gap-x-3 gap-y-1">{badges}</span>
       </span>
 
       {/* ---- PC étroit (sm → xl) : deux lignes, rien de tronqué ---- */}
@@ -249,7 +249,7 @@ export function LigneEcheance({
             <span className="whitespace-nowrap text-[11px] leading-tight text-muted-foreground">
               {typeTexte} · arrivée {formatUtcDayMonthTime(checkIn)}
             </span>
-            <span className="flex flex-wrap gap-1">{badges}</span>
+            <span className="flex flex-wrap gap-x-3 gap-y-1">{badges}</span>
           </span>
         </span>
         <span className="text-right">{delai}</span>
@@ -275,23 +275,36 @@ export function LigneEcheance({
   );
 }
 
-// « ok » fait, « partiel » passeports en cours, « envoye » lien parti, « urgent » sous 24 h,
-// « afaire » à traiter (contour net, texte lisible), « na » sans objet (grisé, sans contour).
+// 2026-12-04 (Kamel : « les petites bulles "Fiche à envoyer", etc. — on peut trouver autre chose
+// comme design ») : plus de bulles à contour. Chaque état est un point de couleur suivi de son
+// texte, sans cadre — trois états tiennent sur une ligne de téléphone et la carte respire.
+// Point creux = à faire ; vert = fait ; ambre = en cours (passeports) ; bleu = lien envoyé ;
+// rouge = à faire sous 24 h ; « sans objet » : pas de point, texte gris.
 type EtatBadge = "ok" | "partiel" | "envoye" | "urgent" | "afaire" | "na";
 
-const BADGE: Record<EtatBadge, string> = {
-  ok: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  partiel: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  envoye: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400",
-  urgent: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
-  afaire: "border-foreground/25 bg-background text-foreground",
-  na: "border-transparent text-muted-foreground/60",
+const POINT_ETAT: Record<EtatBadge, string> = {
+  ok: "bg-emerald-500",
+  partiel: "bg-amber-500",
+  envoye: "bg-sky-500",
+  urgent: "bg-red-500",
+  afaire: "border border-foreground/50",
+  na: "hidden",
+};
+
+const TEXTE_ETAT: Record<EtatBadge, string> = {
+  ok: "text-muted-foreground",
+  partiel: "text-foreground",
+  envoye: "text-foreground",
+  urgent: "font-medium text-red-600 dark:text-red-400",
+  afaire: "text-foreground",
+  na: "text-muted-foreground/60",
 };
 
 function Badge({ etat, children }: { etat: EtatBadge; children: React.ReactNode }) {
   return (
-    <span className={cn("inline-flex max-w-full items-center truncate rounded-full border px-1.5 py-px text-[10px] leading-4 sm:px-2 sm:text-[11px]", BADGE[etat])}>
-      {children}
+    <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5 text-[11px] leading-4 sm:text-xs", TEXTE_ETAT[etat])}>
+      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", POINT_ETAT[etat])} aria-hidden />
+      <span className="truncate">{children}</span>
     </span>
   );
 }
