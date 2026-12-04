@@ -68,7 +68,13 @@ function VillaCodeField({
         </div>
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="break-all text-lg font-semibold tracking-wider">{value ?? "Non renseigné"}</p>
+          {/* Valeur vide : petite et grise — « Non renseigné » en gras prenait autant de place qu'un
+              vrai code (2026-12-04). */}
+          {value ? (
+            <p className="break-all text-lg font-semibold tracking-wider">{value}</p>
+          ) : (
+            <p className="text-sm text-muted-foreground/70">Non renseigné</p>
+          )}
         </div>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
