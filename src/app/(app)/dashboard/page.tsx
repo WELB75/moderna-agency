@@ -45,6 +45,9 @@ import { Wrench, ChevronLeft, ChevronRight, MoreVertical, Home } from "lucide-re
 import { nowInMorocco } from "@/lib/now";
 import { normaliseCanal } from "@/lib/canal";
 import { lienPlateforme } from "@/lib/lien-plateforme";
+import { lignesDesReservations, reservationsSoldees } from "@/lib/compta-reservation";
+import { resteAEncaisserTexte, ventiler } from "@/lib/compta-reservation-format";
+import { estCanalPlateforme } from "@/lib/revenus-plateforme";
 import { villaEstGeree } from "@/lib/domaines-actifs";
 import {
   montantMenageDu,
@@ -375,6 +378,29 @@ export default async function DashboardPage({
     return allClients.find((c) => phonesMatch(c.telephone, guestPhone)) ?? null;
   }
 
+  // Reste à encaisser par réservation, pour la pastille du résumé des cartes : lignes facturées et
+  // « soldé » lus en deux requêtes pour toute la page. Une erreur de lecture n'empêche jamais
+  // l'accueil de s'afficher (pas de pastille, c'est tout).
+  const idsResas = upcoming.map((r) => r.id);
+  const [lignesParResa, resasSoldees] = await Promise.all([lignesDesReservations(idsResas), reservationsSoldees(idsResas)]).catch((err) => {
+    console.error("Accueil : reste à encaisser illisible", err);
+    return [null, null] as const;
+  });
+  const aEncaisserDe = (r: (typeof upcoming)[number]): string | null => {
+    if (!lignesParResa || !resasSoldees) return null;
+    return resteAEncaisserTexte(
+      ventiler({
+        devise: r.devisePaiement || "EUR",
+        loyerTotal: r.loyerTotal != null ? Number(r.loyerTotal) : null,
+        montantPaye: r.montantPaye != null ? Number(r.montantPaye) : null,
+        lignes: lignesParResa.get(r.id) ?? [],
+        couts: [],
+        soldeManuel: resasSoldees.has(r.id),
+        plateforme: estCanalPlateforme(r.canal),
+      })
+    );
+  };
+
   const upcomingWithDocs = upcoming.map((r) => {
     const ficheStatut = ficheStatutByReservation.get(r.id) ?? null;
     const ficheId = ficheIdByReservation.get(r.id) ?? null;
@@ -403,6 +429,7 @@ export default async function DashboardPage({
       ...r,
       ...{ rawData: undefined }, // jamais envoyé au navigateur : seul le lien en sort
       lienPlateforme: lienPlateforme(r),
+      aEncaisser: aEncaisserDe(r),
       personnelPayeParProprietaireNoms: r.personnelPayeParProprietaireNoms ?? [],
       repasInclusDansLoyer: r.repasInclusDansLoyer ?? false,
       ficheStatut,

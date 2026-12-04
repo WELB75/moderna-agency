@@ -106,6 +106,9 @@ export type ReservationRow = {
   cuisineOptions: PersonnelOption[];
   cashAPrevoir: number;
   clientConnu: { nom: string; telephone: string | null; notes: string | null } | null;
+  // Reste à encaisser auprès du client, déjà formaté (« 7 950 MAD ») ; null ou absent : rien.
+  // Airbnb / Booking : les extras seulement (voir ventiler). Calculé sur l'accueil.
+  aEncaisser?: string | null;
   // Lien direct vers la réservation sur Airbnb / Booking.com (voir lib/lien-plateforme.ts).
   lienPlateforme?: { url: string; libelle: string } | null;
   // Récapitulatif d'une réservation directe créée dans l'app (promo, avance, remarque interne,

@@ -44,6 +44,7 @@ import { GuestWhatsAppButton } from "@/components/app/guest-whatsapp-button";
 import { EditGuestPhoneButton } from "@/components/app/edit-guest-phone-button";
 import { EditNotesButton } from "@/components/app/edit-notes-button";
 import { CopierLienServices } from "@/components/app/copier-lien-services";
+import { AEncaisserChip } from "@/components/app/a-encaisser-chip";
 import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
 import { CanalDot } from "@/components/app/canal-badge";
 import { SectionLabel } from "@/components/app/dashboard-ui";
@@ -102,6 +103,8 @@ export function ReservationAgendaCard({
   // Blocage (dates fermées, séjour propriétaire importé...) : pas de voyageur, donc ni fiche
   // police ni contrat à suivre.
   const suivreDocuments = isIn && !surPlace && !isProprietaire && !isBloque;
+  // Somme à récupérer auprès du client, dès le résumé (pas pour un blocage ni un séjour propriétaire).
+  const montrerAEncaisser = !isBloque && !isProprietaire && !isDone;
 
   return (
     <details
@@ -181,8 +184,9 @@ export function ReservationAgendaCard({
             {isIn && nuits > 0 ? <span className="hidden shrink-0 text-xs sm:inline">· {nuits} nuit{nuits > 1 ? "s" : ""}</span> : null}
           </p>
         </div>
-          {statuts.length > 0 || r.notes || suivreDocuments ? (
-            <p className="col-start-3 col-end-5 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:col-end-4">
+          {statuts.length > 0 || r.notes || suivreDocuments || montrerAEncaisser ? (
+            <p className="col-start-3 col-end-5 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:col-end-4">
+              {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal sm:hidden" /> : null}
               {/* Fiche police + contrat : un seul compte à rebours jusqu'à la limite J-1 (24 h
                   avant l'arrivée), au lieu de deux mentions "Fiche police" / "Contrat" sans
                   notion d'urgence. */}
@@ -202,7 +206,10 @@ export function ReservationAgendaCard({
           ) : null}
 
         {/* État / compte à rebours : sous l'heure et la photo sur téléphone, à droite sur PC */}
-        <div className="col-start-1 col-end-3 row-start-2 justify-self-center sm:col-start-4 sm:col-end-5 sm:row-start-1 sm:row-end-3 sm:justify-self-end">
+        <div className="col-start-1 col-end-3 row-start-2 flex items-center gap-2 justify-self-center sm:col-start-4 sm:col-end-5 sm:row-start-1 sm:row-end-3 sm:justify-self-end">
+          {/* PC : la somme à encaisser juste avant le compte à rebours. Téléphone : dans la ligne
+              d'états (pas la place ici, sous l'heure et la photo). */}
+          {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="hidden sm:inline-flex" /> : null}
           {isDone && (surPlace ? r.checkoutValideAt : valideAt) ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               <CircleCheck className="h-3.5 w-3.5" />
