@@ -225,28 +225,16 @@ export function ReservationAgendaCard({
       </summary>
 
       {/* ---- Détail ---- */}
-      <div className="space-y-5 border-t border-border px-4 pb-4 pt-4">
+      <div className="space-y-4 border-t border-border px-4 pb-4 pt-3">
         {/* Repères : logement, client, dates à gauche ; voyageurs, codes, plateforme à droite ;
             alertes (client connu, cash, note, récap) en dessous. */}
         <div className="space-y-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-            <div className="min-w-0 space-y-1 text-sm">
-              <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                {r.villaId ? (
-                  <Link href={`/villas/${r.villaId}`} className="font-medium text-primary underline-offset-4 hover:underline">
-                    {r.villaNom ?? "Fiche du logement"}
-                    {r.villaNumero ? <span className="font-normal text-muted-foreground"> · n°{r.villaNumero}</span> : null}
-                  </Link>
-                ) : null}
-                <span className="inline-flex min-w-0 items-center gap-0.5">
-                  <span className="truncate font-medium">{r.guestName}</span>
-                  {r.guestPhone ? <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} /> : null}
-                  <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} />
-                  <EditNotesButton reservationId={r.id} notes={r.notes} />
-                </span>
-                {!isBloque && !isProprietaire ? <CopierLienServices reservationId={r.id} /> : null}
-              </p>
-              <p className="text-muted-foreground">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+            {/* 2026-12-04 (Kamel : « minimaliste, économiser le plus d'espace possible ») : une
+                seule ligne — dates, fiche du logement, outils. Le nom du logement et du voyageur
+                ne sont plus répétés ici : ils sont déjà dans le résumé, juste au-dessus. */}
+            <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              <span>
                 {isIn ? (
                   <>
                     Du {format(new Date(r.checkIn), "d MMM 'à' HH:mm", { locale: fr })} au {format(new Date(r.checkOut), "d MMM 'à' HH:mm", { locale: fr })}
@@ -255,8 +243,18 @@ export function ReservationAgendaCard({
                 ) : (
                   <>Arrivé le {format(new Date(r.checkIn), "d MMM", { locale: fr })} · départ le {format(target, "d MMM 'à' HH:mm", { locale: fr })}</>
                 )}
-              </p>
-            </div>
+              </span>
+              <span className="inline-flex items-center gap-0.5">
+                <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} />
+                <EditNotesButton reservationId={r.id} notes={r.notes} />
+              </span>
+              {r.villaId ? (
+                <Link href={`/villas/${r.villaId}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                  Fiche du logement
+                </Link>
+              ) : null}
+              {!isBloque && !isProprietaire ? <CopierLienServices reservationId={r.id} /> : null}
+            </p>
             <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
               {r.nbAdultes !== null || r.nbEnfants !== null ? (
                 <Badge variant="outline" className="gap-1 text-xs font-medium">
@@ -307,7 +305,7 @@ export function ReservationAgendaCard({
                 reservationId={r.id}
                 role="menage"
                 moment="depart"
-                label="Ménage de départ · cliquer sur un nom pour confirmer fait"
+                label={r.menageDepartAssignes.length > 0 ? "Ménage de départ · touchez un nom quand c'est fait" : "Ménage de départ"}
                 assigned={r.menageDepartAssignes}
                 options={r.menageOptions}
                 payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
@@ -339,7 +337,7 @@ export function ReservationAgendaCard({
                   reservationId={r.id}
                   role="menage"
                   moment="sejour"
-                  label="Ménage pendant le séjour (si demandé par le client)"
+                  label="Ménage pendant le séjour"
                   assigned={r.menageSejourAssignes}
                   options={r.menageOptions}
                   payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
@@ -348,18 +346,10 @@ export function ReservationAgendaCard({
                 />
               </>
             )}
-            <div className="pt-1">
+            {/* Sur place : arrivée et départ côte à côte, pas deux barres pleine largeur empilées. */}
+            <div className={cn("grid gap-2 pt-1", surPlace && "sm:grid-cols-2")}>
               <ValidateCheckinCheckoutButton reservationId={r.id} kind={kind} valideAt={valideAt} validePar={validePar} />
-              {surPlace ? (
-                <div className="pt-2">
-                  <ValidateCheckinCheckoutButton
-                    reservationId={r.id}
-                    kind="out"
-                    valideAt={r.checkoutValideAt}
-                    validePar={r.checkoutValidePar}
-                  />
-                </div>
-              ) : null}
+              {surPlace ? <ValidateCheckinCheckoutButton reservationId={r.id} kind="out" valideAt={r.checkoutValideAt} validePar={r.checkoutValidePar} /> : null}
             </div>
           </div>
 
