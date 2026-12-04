@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 type Vue = "jour" | "planning" | "liste";
 
 const VUES: { key: Vue; label: string; icon: typeof CalendarDays }[] = [
-  { key: "planning", label: "Vue planning", icon: GanttChartSquare },
-  { key: "jour", label: "Vue jour", icon: CalendarDays },
-  { key: "liste", label: "Vue liste", icon: List },
+  { key: "planning", label: "Planning", icon: GanttChartSquare },
+  { key: "jour", label: "Jour", icon: CalendarDays },
+  { key: "liste", label: "Liste", icon: List },
 ];
 
 const ONGLETS_JOUR: OngletJour[] = ["tout", "departs", "arrivees", "sur-place"];
@@ -44,11 +44,14 @@ export default async function CalendrierPage({
   const seulementVillas = await villasSeulement();
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      {/* 2026-12-04 : « Planning / Jour / Liste » (les trois tiennent sur un téléphone sans défiler,
+          « Vue liste » était hors écran) et phrase d'explication masquée sur téléphone : la grille
+          doit arriver le plus haut possible. */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Calendrier</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-[1.625rem] font-semibold leading-tight tracking-tight md:text-[2rem]">Calendrier</h1>
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             {vue === "planning"
               ? "Prix et réservations en direct de chaque villa, synchronisés depuis PriceLabs."
               : vue === "liste"
@@ -56,7 +59,7 @@ export default async function CalendrierPage({
                 : "Départs, arrivées et ménages à organiser, jour par jour."}
           </p>
         </div>
-        <nav className="flex w-full gap-1 overflow-x-auto rounded-lg border bg-card p-1 sm:w-auto" aria-label="Vues du calendrier">
+        <nav className="flex w-full gap-1 rounded-xl bg-muted p-1 sm:w-auto" aria-label="Vues du calendrier">
           {VUES.map((v) => {
             const Icon = v.icon;
             return (
@@ -64,8 +67,8 @@ export default async function CalendrierPage({
                 key={v.key}
                 href={`/calendrier?vue=${v.key}`}
                 className={cn(
-                  "inline-flex min-h-11 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors sm:min-h-0 sm:flex-none",
-                  vue === v.key ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition-colors sm:flex-none",
+                  vue === v.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <Icon className="h-4 w-4" />

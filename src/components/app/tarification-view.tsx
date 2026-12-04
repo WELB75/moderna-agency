@@ -150,14 +150,11 @@ export function TarificationView({
             ))}
           </div>
           )}
-          {plusAncienneSynchro ? (
-            <p className="text-xs text-muted-foreground">
-              Prix mis à jour {formatDistanceToNow(parseISO(plusAncienneSynchro), { addSuffix: true, locale: fr })}
-            </p>
-          ) : null}
-          <Button variant="outline" size="sm" onClick={actualiser} disabled={loading} className="flex-1 sm:flex-none">
+          {/* 2026-12-04 : la fraîcheur des prix est dans le bouton (« Prix · il y a 2 heures »), plus
+              sur une ligne à part — une ligne de moins avant la grille sur téléphone. */}
+          <Button variant="outline" size="sm" onClick={actualiser} disabled={loading} className="h-9 flex-1 sm:flex-none" title="Actualiser les prix depuis PriceLabs">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            Actualiser les prix
+            {loading ? "Actualisation…" : plusAncienneSynchro ? `Prix · ${formatDistanceToNow(parseISO(plusAncienneSynchro), { addSuffix: true, locale: fr })}` : "Actualiser les prix"}
           </Button>
         </div>
       </div>
@@ -238,6 +235,8 @@ const LIGNES_DETAIL = [
 // Ce nombre doit rester aligné sur JOURS_PASSES_RESERVATIONS (lib/pricelabs/sync.ts).
 const JOURS_PASSES_PLANNING = 180;
 const JOURS_VISIBLES_AVANT_AUJOURDHUI = 4;
+// Le mois affiché en en-tête est celui de ce jour-là dans la vue (0 = premier jour visible).
+const DECALAGE_REPERE_MOIS = 3;
 
 // Fenêtre de colonnes réellement rendues (virtualisation horizontale). La grille compte 545 jours
 // × 16 logements ≈ 9 000 cases (plus 5 lignes × 545 par logement déplié) : tout rendre figeait le
@@ -421,7 +420,7 @@ function TarificationGrid({
   // Fenêtre initiale centrée sur l'ouverture (aujourd'hui), pas sur la colonne 0 : évite de rendre
   // janvier pour défiler aussitôt vers aujourd'hui.
   const [fenetre, setFenetre] = useState<Fenetre>(() => fenetrePour(debutVue, 1200, COL_WIDTH, dateStrings.length));
-  const [premierIndexVisible, setPremierIndexVisible] = useState(JOURS_PASSES_PLANNING - JOURS_VISIBLES_AVANT_AUJOURDHUI);
+  const [premierIndexVisible, setPremierIndexVisible] = useState(JOURS_PASSES_PLANNING - JOURS_VISIBLES_AVANT_AUJOURDHUI + DECALAGE_REPERE_MOIS);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -448,7 +447,10 @@ function TarificationGrid({
     if (rafRef.current !== null) return;
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
-      const premier = Math.round(el.scrollLeft / COL_WIDTH);
+      // Repère du mois affiché : le 4e jour visible, pas le premier. Sinon, ouvert sur « aujourd'hui »
+      // un 4 décembre (la vue commence 4 jours avant, le 30 novembre), l'en-tête annonçait
+      // « Novembre » au-dessus d'une semaine de décembre (2026-12-04).
+      const premier = Math.min(Math.round(el.scrollLeft / COL_WIDTH) + DECALAGE_REPERE_MOIS, dateStrings.length - 1);
       // Le mois en en-tête ne change qu'à la frontière d'un mois : on ne met à jour l'état que là.
       setPremierIndexVisible((prev) => (dateStrings[prev]?.slice(0, 7) === dateStrings[premier]?.slice(0, 7) ? prev : premier));
       const prochaine = fenetrePour(el.scrollLeft, largeurVisible, COL_WIDTH, dateStrings.length);
@@ -516,9 +518,8 @@ function TarificationGrid({
         <Button variant="outline" onClick={() => scrollRef.current?.scrollTo({ left: debutVue, behavior: "smooth" })}>
           Aujourd&apos;hui
         </Button>
-        <span className="text-sm font-medium">{compact ? "Aller à" : "Allez à"}</span>
         <Select value={format(dateEnTete, "yyyy-MM")} onValueChange={allerAuMois}>
-          <SelectTrigger className={compact ? "w-40 flex-1" : "w-48"}>
+          <SelectTrigger aria-label="Aller au mois" className={compact ? "w-40 flex-1 capitalize" : "w-44 capitalize"}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -529,7 +530,7 @@ function TarificationGrid({
             ))}
           </SelectContent>
         </Select>
-        <div className="flex w-full flex-wrap items-center gap-3 text-xs text-muted-foreground md:ml-auto md:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-3 px-1 text-xs text-muted-foreground sm:ml-auto sm:w-auto sm:px-0">
           {(["airbnb", "booking", "direct"] as const).map((key) => (
             <span key={key} className="inline-flex items-center gap-1.5">
               <CanalDot source={key} size="xs" />
