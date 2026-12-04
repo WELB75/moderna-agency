@@ -3,13 +3,11 @@ import Image from "next/image";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { villas, domaines } from "@/db/schema";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { AddVillaDialog } from "@/components/app/add-villa-dialog";
 import { AddDomaineDialog } from "@/components/app/add-domaine-dialog";
-import { DomaineBadge } from "@/components/app/domaine-badge";
 import { filtrerDomainesActifs, logementEstIntegre } from "@/lib/domaines-actifs";
-import { Building2, ChevronRight } from "lucide-react";
+import { Building2 } from "lucide-react";
 
 export default async function VillasPage() {
   const db = getDb();
@@ -51,8 +49,8 @@ export default async function VillasPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Hébergements</h1>
-          <p className="text-sm text-muted-foreground">{allVillas.length} hébergement(s) enregistré(s)</p>
+          <h1 className="text-[1.625rem] font-semibold leading-tight tracking-tight md:text-[2rem]">Hébergements</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{resumeParc(allVillas)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <AddDomaineDialog />
@@ -69,48 +67,55 @@ export default async function VillasPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {allVillas.map((villa) => (
-            <Link key={villa.id} href={`/villas/${villa.id}`}>
-              <Card className="overflow-hidden py-0 transition-colors hover:border-primary/50">
-                {villa.photoUrl ? (
-                  <div className="relative h-32 w-full">
+        // 2026-12-04 (Kamel, passe design : « minimaliste, économiser l'espace tout en restant
+        // aéré ») : la photo en grand, le nom, une ligne « Villa n°16 · Domaine Moderna II ».
+        // Le badge « Beds24 lié » disparaît (c'est l'état normal de tous les logements) : seul un
+        // logement NON relié au calendrier est signalé. Deux colonnes dès le téléphone.
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+          {allVillas.map((villa) => {
+            const lie = Boolean(villa.beds24RoomId || villa.icalUrl);
+            return (
+              <Link
+                key={villa.id}
+                href={`/villas/${villa.id}`}
+                className="group overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-primary/50"
+              >
+                <div className="relative aspect-[16/10] w-full bg-muted">
+                  {villa.photoUrl ? (
                     <Image
                       src={villa.photoUrl}
                       alt=""
                       fill
-                      sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
-                      className="object-cover"
+                      sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, 50vw"
+                      className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
-                  </div>
-                ) : null}
-                <CardHeader className="flex flex-row items-center justify-between gap-2 pt-6">
-                  <div className="min-w-0">
-                    {villa.domaineNom ? <DomaineBadge nom={villa.domaineNom} className="mb-1 text-xs" /> : null}
-                    <CardTitle className="break-words text-base">{villa.nom}</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      {villa.type === "appartement" ? "Appartement" : "Villa"} n°{villa.numero}
-                    </p>
-                  </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                </CardHeader>
-                <CardContent className="flex flex-wrap gap-2 pb-6">
-                  {villa.beds24RoomId ? (
-                    <Badge variant="secondary">Beds24 lié</Badge>
-                  ) : villa.icalUrl ? (
-                    <Badge variant="secondary">Superhote lié</Badge>
                   ) : (
-                    <Badge variant="outline">Non lié</Badge>
+                    <span className="flex h-full items-center justify-center text-muted-foreground/50">
+                      <Building2 className="h-7 w-7" aria-hidden />
+                    </span>
                   )}
-                  {villa.adresse ? (
-                    <span className="min-w-0 break-words text-xs text-muted-foreground">{villa.adresse}</span>
-                  ) : null}
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
+                </div>
+                <div className="space-y-0.5 px-3 py-2.5 sm:px-3.5 sm:py-3">
+                  <p className="truncate text-sm font-semibold sm:text-[15px]">{villa.nom}</p>
+                  <p className="truncate text-xs text-muted-foreground sm:text-[13px]">
+                    {villa.type === "appartement" ? "Appartement" : "Villa"} n°{villa.numero}
+                    {villa.domaineNom ? ` · ${villa.domaineNom}` : ""}
+                  </p>
+                  {!lie ? <p className="pt-1 text-xs font-medium text-amber-700 dark:text-amber-400">Pas relié au calendrier</p> : null}
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>
   );
+}
+
+// « 12 villas · 3 appartements » (au lieu de « 15 hébergement(s) enregistré(s) »).
+function resumeParc(liste: { type: string | null }[]): string {
+  const appartements = liste.filter((v) => v.type === "appartement").length;
+  const villas = liste.length - appartements;
+  const morceaux = [villas > 0 ? `${villas} villa${villas > 1 ? "s" : ""}` : null, appartements > 0 ? `${appartements} appartement${appartements > 1 ? "s" : ""}` : null].filter(Boolean);
+  return morceaux.length > 0 ? morceaux.join(" · ") : "Aucun hébergement";
 }
