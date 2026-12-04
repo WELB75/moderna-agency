@@ -218,7 +218,16 @@ type Dims = {
   compact: boolean;
 };
 const DIMS_BUREAU: Dims = { col: 64, sidebar: 260, row: 64, headerMonth: 56, headerDays: 64, detailRow: 44, compact: false };
-const DIMS_MOBILE: Dims = { col: 52, sidebar: 104, row: 60, headerMonth: 48, headerDays: 56, detailRow: 44, compact: true };
+// Téléphone (2026-12-04, capture de Kamel sur iPhone) : colonne des logements à 88 px au lieu de
+// 104 — le mot « Villa » n'y est plus répété devant chaque nom (voir nomCompact), les noms
+// tiennent sur une ligne et la grille gagne un tiers de jour visible.
+const DIMS_MOBILE: Dims = { col: 52, sidebar: 88, row: 56, headerMonth: 48, headerDays: 56, detailRow: 44, compact: true };
+
+// « Villa Wimiliim » → « Wimiliim » dans la colonne étroite du téléphone (le nom complet reste en infobulle).
+function nomCompact(nom: string): string {
+  const court = nom.replace(/^villa\s+/i, "").trim();
+  return court.length > 0 ? court : nom;
+}
 
 // Lignes de détail affichées sous une villa dépliée, dans l'ordre de SuperHote v2.
 const LIGNES_DETAIL = [
@@ -548,7 +557,7 @@ function TarificationGrid({
               style={{ height: HEADER_MONTH_HEIGHT + HEADER_DAYS_HEIGHT }}
             >
               <span className={`font-semibold ${compact ? "text-xs leading-tight" : "text-sm"}`}>
-                {villas.length} hébergement{villas.length > 1 ? "s" : ""}
+                {villas.length} {compact ? "logement" : "hébergement"}{villas.length > 1 ? "s" : ""}
               </span>
               {lectureSeule ? null : (
               <button
@@ -584,7 +593,7 @@ function TarificationGrid({
                         <Building2 className="h-4 w-4 text-muted-foreground" />
                       </div>
                     )}
-                    <span className={`min-w-0 flex-1 font-semibold ${compact ? "line-clamp-2 text-xs leading-tight" : "truncate text-sm"}`}>{v.nom}</span>
+                    <span className={`min-w-0 flex-1 font-semibold ${compact ? "line-clamp-2 text-[13px] leading-tight" : "truncate text-sm"}`} title={v.nom}>{compact ? nomCompact(v.nom) : v.nom}</span>
                     {/* Prix PriceLabs indisponibles : petit signal dans la colonne des villas plutôt
                         qu'un texte dans la ligne, qui passait sous les barres de réservation. Le
                         détail (quelle erreur, de quand datent les prix affichés) est dans la ligne
