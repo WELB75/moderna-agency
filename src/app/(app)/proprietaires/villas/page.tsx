@@ -33,7 +33,7 @@ export default async function ProprietairesVillasPage() {
           <ChevronLeft className="h-4 w-4" />
           Propriétaires
         </Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Villas</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Villas</h1>
         <p className="text-sm text-muted-foreground">Par domaine</p>
       </div>
 

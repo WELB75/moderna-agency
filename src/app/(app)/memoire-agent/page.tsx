@@ -45,7 +45,7 @@ export default async function MemoireAgentPage() {
   return (
     <div className="max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Mémoire de l&apos;agent</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Mémoire de l&apos;agent</h1>
         <p className="text-sm text-muted-foreground">
           Ce que l&apos;agent IA a appris des conversations Airbnb, Booking.com et WhatsApp (ligne de l&apos;agence) : ce que les
           voyageurs demandent et ce que l&apos;équipe répond. Quand tu génères une réponse dans Messages, l&apos;agent s&apos;appuie sur ces fiches (celles de

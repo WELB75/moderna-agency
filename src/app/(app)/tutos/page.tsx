@@ -8,7 +8,7 @@ export default function TutosPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Tutos</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Tutos</h1>
         <p className="text-sm text-muted-foreground">Des procédures simples, photo après photo, à suivre de la première étape jusqu&apos;à la fin.</p>
       </div>
       <ul className="divide-y rounded-xl border bg-card">

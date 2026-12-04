@@ -27,7 +27,7 @@ export default async function WhatsAppAgencePage() {
   if (!moi || moi.role !== "admin") {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">WhatsApp de l&apos;agence</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">WhatsApp de l&apos;agence</h1>
         <Card>
           <CardContent className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
             <KeyRound className="h-5 w-5 shrink-0" />
@@ -45,7 +45,7 @@ export default async function WhatsAppAgencePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">WhatsApp de l&apos;agence</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">WhatsApp de l&apos;agence</h1>
         <p className="text-sm text-muted-foreground">
           Affiche les conversations du +212 6 68 73 09 09 dans{" "}
           <Link href="/chat" className="underline underline-offset-2">

@@ -18,7 +18,7 @@ export default async function AccesPage() {
   if (!moi || moi.role !== "admin") {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Accès</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Accès</h1>
         <Card>
           <CardContent className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
             <KeyRound className="h-5 w-5 shrink-0" />
@@ -33,7 +33,7 @@ export default async function AccesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Accès</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Accès</h1>
         <p className="text-sm text-muted-foreground">
           Comptes qui peuvent ouvrir le back-office. Un nouveau compte reste bloqué tant qu&apos;il n&apos;est pas autorisé ici.
         </p>

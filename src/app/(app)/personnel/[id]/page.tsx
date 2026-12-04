@@ -129,7 +129,7 @@ export default async function PersonnelDetailPage({ params }: { params: Promise<
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <h1 className="text-2xl font-semibold tracking-tight">{p.nom}</h1>
+            <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">{p.nom}</h1>
             <PersonnelEnqueteBadge personnelId={p.id} enquete={p.enquete} />
           </div>
           <p className="text-sm text-muted-foreground">

@@ -17,7 +17,7 @@ export default async function NouvelInventairePage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Nouvel inventaire</h1>
+      <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Nouvel inventaire</h1>
       <NewChecklistForm villas={allVillas} defaultVillaId={villaId} defaultType={type} />
     </div>
   );

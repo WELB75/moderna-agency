@@ -17,7 +17,7 @@ export default async function TutoPage({ params }: { params: Promise<{ slug: str
         Tous les tutos
       </Link>
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{tuto.titre}</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">{tuto.titre}</h1>
         <CopyLinkButton path={`/tuto/${tuto.code}`} label="Copier le lien à partager" successMessage="Lien du tuto copié." />
       </div>
       <TutoFrise tuto={tuto} />

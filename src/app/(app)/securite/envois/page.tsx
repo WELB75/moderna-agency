@@ -31,7 +31,7 @@ export default async function SuiviSecuritePage() {
         <Link href="/securite" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-3.5 w-3.5" /> Sécurité
         </Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Suivi sécurité</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Suivi sécurité</h1>
         <p className="text-sm text-muted-foreground">
           {format(now, "EEEE d MMMM", { locale: fr })} — arrivées des 4 prochains jours. Touche une carte pour voir le message envoyé, le lien et
           les réponses de l&apos;agent.
@@ -48,7 +48,7 @@ export default async function SuiviSecuritePage() {
         <p className="text-sm text-muted-foreground">Aucun domaine pour l&apos;instant.</p>
       ) : (
         <Tabs defaultValue={domaines[0].id}>
-          <TabsList className="h-11 w-full flex-nowrap justify-start gap-1 overflow-x-auto bg-muted p-1">
+          <TabsList className="w-full flex-nowrap justify-start overflow-x-auto">
             {domaines.map((d) => {
               const alertes = d.dossiers.filter((x) => x.aVenir && x.envois.length === 0).length;
               return (

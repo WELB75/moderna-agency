@@ -80,7 +80,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Notes</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Notes</h1>
         <p className="text-sm text-muted-foreground">
           Suivi de chaque logement par catégorie : état, travaux, aléas, cautions et argent, demandes. Les vocaux envoyés à l&apos;agent
           Telegram arrivent ici, déjà classés.

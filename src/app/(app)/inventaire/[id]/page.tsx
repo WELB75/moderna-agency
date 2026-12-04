@@ -129,7 +129,7 @@ export default async function ChecklistDetailPage({ params }: { params: Promise<
     <div className="space-y-6 pb-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">
             {checklist.type === "entree" ? "État des lieux d'entrée" : "État des lieux de sortie"}
           </h1>
           <p className="text-sm text-muted-foreground">

@@ -50,7 +50,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
 
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Comptabilité</h1>
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Comptabilité</h1>
           <p className="text-sm text-muted-foreground">
             Séjours terminés du {format(debut, "d MMM", { locale: fr })} au {format(finAffichee, "d MMM yyyy", { locale: fr })} · {lignes.length} séjour{lignes.length > 1 ? "s" : ""}
           </p>

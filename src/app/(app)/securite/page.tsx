@@ -33,7 +33,7 @@ export default async function SecuritePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Sécurité</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Sécurité</h1>
         <p className="text-sm text-muted-foreground">
           {format(now, "EEEE d MMMM yyyy", { locale: fr })} — qui arrive, qui est sur place et où en sont les fiches
           police. Un lien par domaine à envoyer à son agent de sécurité : ne jamais mélanger les domaines.
@@ -51,7 +51,7 @@ export default async function SecuritePage() {
         <p className="text-sm text-muted-foreground">Aucun domaine pour l&apos;instant.</p>
       ) : (
         <Tabs defaultValue={domaines[0].id}>
-          <TabsList className="h-11 w-full flex-nowrap justify-start gap-1 overflow-x-auto bg-muted p-1">
+          <TabsList className="w-full flex-nowrap justify-start overflow-x-auto">
             {domaines.map((d) => {
               const alertes = d.logements.filter((l) => ficheACompleter(l.sejour)).length;
               return (

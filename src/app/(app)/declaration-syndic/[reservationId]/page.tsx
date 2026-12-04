@@ -32,7 +32,7 @@ export default async function DeclarationSyndicPage({ params }: { params: Promis
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Déclaration syndic</h1>
+            <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Déclaration syndic</h1>
             <p className="text-sm text-muted-foreground">
               {d.guestName} · {d.villaNom}
               {d.numeroAppartement ? ` (n°${d.numeroAppartement})` : ""} · du {d.du} au {d.au}

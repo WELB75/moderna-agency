@@ -1,5 +1,6 @@
 "use client";
 
+import { formaterMontant } from "@/lib/compta-reservation-format";
 import { useMemo } from "react";
 import { Line, LineChart, CartesianGrid, XAxis, YAxis, Pie, PieChart, Cell } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -176,7 +177,7 @@ export function CaisseStats({ entries }: { entries: Entry[] }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
           <CardContent className="py-4">
-            <p className="text-2xl font-semibold">{totalThisMonth.toFixed(2)} DH</p>
+            <p className="text-2xl font-semibold">{formaterMontant(totalThisMonth, "MAD")}</p>
             <p className="text-sm text-muted-foreground">
               Dépensé ce mois-ci
               {trend !== null ? (
@@ -205,7 +206,7 @@ export function CaisseStats({ entries }: { entries: Entry[] }) {
               {responsables[0]?.nom ?? "—"}
             </p>
             <p className="text-sm text-muted-foreground">
-              Plus gros total ({responsables[0]?.total.toFixed(2) ?? 0} DH)
+              Plus gros total ({formaterMontant(responsables[0]?.total ?? 0, "MAD")})
             </p>
           </CardContent>
         </Card>
@@ -314,7 +315,7 @@ export function CaisseStats({ entries }: { entries: Entry[] }) {
                       {v.count} dépense{v.count > 1 ? "s" : ""}
                     </p>
                   </div>
-                  <p className="font-semibold">{v.total.toFixed(2)} DH</p>
+                  <p className="font-semibold">{formaterMontant(v.total, "MAD")}</p>
                 </div>
               ))
             )}
@@ -337,7 +338,7 @@ export function CaisseStats({ entries }: { entries: Entry[] }) {
                   {r.count} mouvement{r.count > 1 ? "s" : ""}
                 </p>
               </div>
-              <p className="font-semibold">{r.total.toFixed(2)} DH</p>
+              <p className="font-semibold">{formaterMontant(r.total, "MAD")}</p>
             </div>
           ))}
         </CardContent>
