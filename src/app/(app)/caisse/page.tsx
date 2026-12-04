@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { formaterMontant } from "@/lib/compta-reservation-format";
 import { desc, eq, ne, gte, lt, and } from "drizzle-orm";
 import { subDays, subMonths, addMonths, format } from "date-fns";
@@ -6,7 +7,6 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { getDb } from "@/db";
 import { cashEntries, caisseReconciliations, villas, domaines, reservations } from "@/db/schema";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddCashEntryDialog } from "@/components/app/add-cash-entry-dialog";
@@ -313,10 +313,10 @@ function CaissePanel({
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Loyers perçus (clients)
               </p>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <SummaryCard label="Total loyers reçus" value={totalLoyer} devise={devise} highlight />
-                <SummaryCard label="Extras (petit-déj, options...)" value={totalExtra} devise={devise} />
-                <SummaryCard label="Dépenses payées avec mes loyers" value={totalDepenseLoyers} devise={devise} />
+              <div className={BANDEAU}>
+                <SummaryCard label="Loyers reçus" value={totalLoyer} devise={devise} highlight />
+                <SummaryCard label="Extras" value={totalExtra} devise={devise} />
+                <SummaryCard label="Dépenses sur mes loyers" value={totalDepenseLoyers} devise={devise} />
               </div>
             </div>
 
@@ -332,10 +332,10 @@ function CaissePanel({
                 </p>
                 <CaisseReconciliationButton moyenPaiement={moyenPaiement} />
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className={BANDEAU}>
                 <SummaryCard label="Solde société" value={soldeSociete} devise={devise} highlight />
-                <SummaryCard label="Total confié (société)" value={totalRemise} devise={devise} />
-                <SummaryCard label="Total restitué" value={totalRestitution} devise={devise} />
+                <SummaryCard label="Confié" value={totalRemise} devise={devise} />
+                <SummaryCard label="Restitué" value={totalRestitution} devise={devise} />
               </div>
             </div>
           </div>
@@ -382,10 +382,10 @@ function BrahimPanel({
         return (
           <div key={devise} className="space-y-2">
             {devises.length > 1 ? <p className="text-sm font-medium text-muted-foreground">{devise}</p> : null}
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className={BANDEAU}>
               <SummaryCard label="Solde Brahim" value={solde} devise={devise} highlight />
-              <SummaryCard label="Total confié" value={totalRemise} devise={devise} />
-              <SummaryCard label="Total restitué" value={totalRestitution} devise={devise} />
+              <SummaryCard label="Confié" value={totalRemise} devise={devise} />
+              <SummaryCard label="Restitué" value={totalRestitution} devise={devise} />
             </div>
           </div>
         );
@@ -395,6 +395,11 @@ function BrahimPanel({
     </div>
   );
 }
+
+// 2026-12-04 : un bandeau à trois cases séparées par un filet (comme « Arrivées / Départs / Sur
+// place » sur l'accueil) à la place de trois grosses cartes — six cartes à « 0.00 MAD »
+// repoussaient les mouvements, qui sont l'essentiel de la page, sous l'écran. Un zéro est grisé.
+const BANDEAU = "grid grid-cols-3 divide-x divide-border overflow-hidden rounded-2xl border border-border bg-card";
 
 function SummaryCard({
   label,
@@ -408,13 +413,11 @@ function SummaryCard({
   highlight?: boolean;
 }) {
   return (
-    <Card>
-      <CardContent className="py-4">
-        <p className={highlight ? "text-2xl font-semibold text-primary" : "text-2xl font-semibold"}>
-          {formaterMontant(value, devise)}
-        </p>
-        <p className="text-sm text-muted-foreground">{label}</p>
-      </CardContent>
-    </Card>
+    <div className="min-w-0 px-3 py-2.5 sm:px-4 sm:py-3">
+      <p className={cn("text-base font-semibold leading-tight tabular-nums sm:text-xl", value === 0 ? "text-muted-foreground/50" : highlight ? "text-primary" : "")}>
+        {formaterMontant(value, devise)}
+      </p>
+      <p className="mt-0.5 text-xs leading-snug text-muted-foreground sm:text-[13px]">{label}</p>
+    </div>
   );
 }
