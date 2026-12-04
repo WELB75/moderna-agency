@@ -176,16 +176,17 @@ export function LigneEcheance({
   const ficheEtat: EtatBadge = ficheOk ? "ok" : passeportsRecus ? "partiel" : ficheEnAttenteEnvoyee ? "envoye" : tone === "urgent" ? "urgent" : "afaire";
   const contratEtat: EtatBadge = !contratRequis ? "na" : contratOk ? "ok" : tone === "urgent" ? "urgent" : "afaire";
   const cautionEtat: EtatBadge = cautionStatut === "recue" ? "ok" : cautionStatut === "a_recevoir" ? "afaire" : "na";
-  const typeTexte = villaType === "appartement" ? "Appartement" : villaType === "villa" ? "Villa" : "Logement";
+  // Plus de mot « Villa » / « Appartement » sous le nom (Kamel, 2026-12-04 : « c'est bon, on a
+  // compris ») : la couleur du liseré le dit déjà.
   const badges = (
     <>
-      <span className="sm:flex sm:min-w-0">
+      <span className="flex min-w-0">
         <Badge etat={ficheEtat}>{ficheTexte}</Badge>
       </span>
-      <span className="sm:flex sm:min-w-0">
+      <span className="flex min-w-0">
         <Badge etat={contratEtat}>{contratTexte}</Badge>
       </span>
-      <span className="sm:flex sm:min-w-0">
+      <span className="flex min-w-0">
         <Badge etat={cautionEtat}>{cautionTexte}</Badge>
       </span>
     </>
@@ -205,7 +206,7 @@ export function LigneEcheance({
       title={e.detail}
       className={cn(
         // Téléphone : bulle compacte dans la bande défilante.
-        "flex w-[10.25rem] shrink-0 snap-start flex-col gap-1.5 rounded-xl border border-l-[3px] bg-card px-2.5 py-2 transition-colors hover:bg-muted/40",
+        "flex w-[9.25rem] shrink-0 snap-start flex-col gap-0.5 rounded-xl border border-l-[3px] bg-card px-2.5 py-1.5 transition-colors hover:bg-muted/40",
         // PC : ligne de grille dans le bloc, plus de bordure propre, séparée par un filet.
         // Colonnes fixes ou en fr, jamais « auto » : chaque ligne est sa propre grille, et une colonne
         // auto prenait une largeur différente selon le texte, donc rien n'était aligné d'une ligne à
@@ -225,17 +226,20 @@ export function LigneEcheance({
       <span className={cn("hidden h-2 w-2 shrink-0 rounded-full sm:block", POINT[tone])} aria-hidden />
 
       {/* ---- Téléphone : bulle compacte ---- */}
+      {/* 2026-12-04 (Kamel, sur iPhone : « la bulle est encore trop grosse », « on ne voit pas
+          15 heures quand le nom est trop grand », « sans caution à la troisième ligne ») : bulle
+          plus étroite et plus serrée ; une information par ligne — logement, voyageur, puis la
+          date d'arrivée sur SA ligne avec le délai à droite, puis les trois états l'un sous l'autre. */}
       <span className="contents sm:hidden">
-        <span className="flex min-w-0 items-baseline justify-between gap-2">
-          <span className="min-w-0 truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
-          <span className={cn("shrink-0 text-[11.5px] tabular-nums", TEXTE[tone])} suppressHydrationWarning>
+        <span className="truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
+        <span className="truncate text-[11px] leading-tight text-muted-foreground">{guestName}</span>
+        <span className="flex items-baseline justify-between gap-2 text-[11px] leading-tight">
+          <span className="whitespace-nowrap text-muted-foreground">{formatUtcDayMonthTime(checkIn)}</span>
+          <span className={cn("shrink-0 tabular-nums", TEXTE[tone])} suppressHydrationWarning>
             {valeur}
           </span>
         </span>
-        <span className="min-w-0 truncate text-[10.5px] text-muted-foreground">
-          {guestName} · {formatUtcDayMonthTime(checkIn)}
-        </span>
-        <span className="flex flex-wrap gap-x-3 gap-y-1">{badges}</span>
+        <span className="mt-1 flex flex-col gap-0.5">{badges}</span>
       </span>
 
       {/* ---- PC étroit (sm → xl) : deux lignes, rien de tronqué ---- */}
@@ -247,7 +251,7 @@ export function LigneEcheance({
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="whitespace-nowrap text-[11px] leading-tight text-muted-foreground">
-              {typeTexte} · arrivée {formatUtcDayMonthTime(checkIn)}
+              arrivée {formatUtcDayMonthTime(checkIn)}
             </span>
             <span className="flex flex-wrap gap-x-3 gap-y-1">{badges}</span>
           </span>
@@ -259,7 +263,7 @@ export function LigneEcheance({
       <span className="hidden xl:contents">
         <span className="min-w-0">
           <span className="block truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
-          <span className="block text-[11px] leading-tight text-muted-foreground">{typeTexte}</span>
+
         </span>
         {/* Nom, et l'arrivée dessous, comme le type sous le nom de la villa : même structure. */}
         <span className="min-w-0">

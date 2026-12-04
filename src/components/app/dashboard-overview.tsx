@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { and, gte, lt, ne } from "drizzle-orm";
-import { currentUser } from "@clerk/nextjs/server";
 import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BedDouble, LogIn, LogOut, type LucideIcon } from "lucide-react";
@@ -24,8 +23,6 @@ import { cn } from "@/lib/utils";
 // Sur… » dès 400px de large.
 export async function DashboardOverview({ now }: { now: Date }) {
   const db = getDb();
-  const user = await currentUser().catch(() => null);
-  const prenom = user?.firstName ?? null;
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
 
@@ -44,7 +41,7 @@ export async function DashboardOverview({ now }: { now: Date }) {
   const departs = resa.filter((r) => isSameDay(new Date(r.checkOut), now));
   const surPlace = resa.filter((r) => new Date(r.checkIn) < todayStart && new Date(r.checkOut) > todayEnd);
 
-  return <JourneeBandeau prenom={prenom} now={now} arrivees={arrivees.length} departs={departs.length} surPlace={surPlace.length} />;
+  return <JourneeBandeau now={now} arrivees={arrivees.length} departs={departs.length} surPlace={surPlace.length} />;
 }
 
 // Majuscule sur la première lettre seulement : « Vendredi 4 décembre 2026 », pas « Vendredi 4
@@ -57,18 +54,15 @@ function premiereMajuscule(texte: string): string {
 // un seul bandeau à trois cases, séparées par un filet — un seul objet à lire, le chiffre en
 // grand, le libellé dessous, la même forme sur téléphone et sur ordinateur (avant : icône + chiffre
 // empilés sur téléphone, côte à côte sur PC, soit deux dessins à entretenir).
-export function JourneeBandeau({ prenom, now, arrivees, departs, surPlace }: { prenom: string | null; now: Date; arrivees: number; departs: number; surPlace: number }) {
+export function JourneeBandeau({ now, arrivees, departs, surPlace }: { now: Date; arrivees: number; departs: number; surPlace: number }) {
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-      {/* 2026-12-04 (Kamel) : plus de « Bonjour Kamel » en grand. La date devient le titre, en haut
-          à gauche ; le prénom, discret, en haut à droite. */}
-      <div className="flex min-w-0 items-baseline justify-between gap-3 lg:shrink-0 lg:flex-col lg:items-start lg:justify-start lg:gap-1">
-        <h1 className="min-w-0 text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">
-          {premiereMajuscule(format(now, "EEEE d MMMM", { locale: fr }))}
-          <span className="ml-1.5 font-normal text-muted-foreground">{format(now, "yyyy")}</span>
-        </h1>
-        {prenom ? <p className="shrink-0 text-sm text-muted-foreground">{prenom}</p> : null}
-      </div>
+      {/* 2026-12-04 (Kamel) : plus de « Bonjour Kamel », puis plus de prénom du tout (« retire le
+          prénom, ça ne sert à rien ») — pour toute l'équipe. La date est le titre. */}
+      <h1 className="min-w-0 text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem] lg:shrink-0">
+        {premiereMajuscule(format(now, "EEEE d MMMM", { locale: fr }))}
+        <span className="ml-1.5 font-normal text-muted-foreground">{format(now, "yyyy")}</span>
+      </h1>
 
       <section className="min-w-0 lg:w-full lg:max-w-[28rem]" aria-label="Votre journée">
         <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-2xl border border-border bg-card">

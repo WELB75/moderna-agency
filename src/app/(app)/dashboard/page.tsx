@@ -615,12 +615,15 @@ export default async function DashboardPage({
             étaient côte à côte et on ne savait pas si « Cette semaine » filtrait les onglets ou
             l'inverse. La loupe n'est plus répétée ici : la recherche est déjà dans l'en-tête. */}
         <div className="flex items-center gap-2 sm:gap-3">
-          <TabsList className="h-11 min-w-0 flex-1 gap-1 rounded-xl bg-muted p-1 lg:h-10 lg:max-w-md">
+          {/* 2026-12-04 (Kamel : « les petits onglets Moderna 1, Moderna 2, Noria, il faut les
+              retravailler, je n'aime pas ») : plus de bloc gris avec un bouton bordeaux plein.
+              De simples mots sur une ligne, l'onglet ouvert en noir avec un trait bordeaux dessous. */}
+          <TabsList variant="line" className="h-10 min-w-0 flex-1 justify-start gap-5 rounded-none border-b border-border p-0 sm:gap-7">
             {DASHBOARD_DOMAINES.map((d) => (
               <TabsTrigger
                 key={d}
                 value={d}
-                className="h-9 min-w-0 flex-1 rounded-lg px-2 text-[13px] font-semibold sm:text-sm lg:h-8 data-active:bg-primary data-active:text-primary-foreground data-active:shadow-none"
+                className="h-10 flex-none rounded-none px-0 text-sm font-medium text-muted-foreground after:bg-primary group-data-horizontal/tabs:after:bottom-[-1px] data-active:font-semibold data-active:text-foreground"
               >
                 <span className="truncate sm:hidden">{domaineLabelCourt(d)}</span>
                 <span className="hidden truncate sm:inline">{domaineLabel(d)}</span>
@@ -631,7 +634,7 @@ export default async function DashboardPage({
           {/* Synchro/import : rarement utilisés au quotidien, repliés derrière un seul bouton. */}
           <details className="group relative shrink-0">
             <summary
-              className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-xl border border-border bg-card text-muted-foreground marker:content-none hover:text-foreground lg:h-10 lg:w-10 [&::-webkit-details-marker]:hidden"
+              className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground marker:content-none hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
               aria-label="Options"
               title="Options"
             >
