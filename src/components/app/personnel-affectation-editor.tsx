@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { X, Check, Circle, Coffee, UtensilsCrossed, Star, MessageCircle, StickyNote, ShoppingBasket, ChefHat } from "lucide-react";
+import { X, Check, Star, MessageCircle, StickyNote, ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,15 @@ const CHIP =
   "inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-9 max-md:px-2.5";
 const CHIP_OFF = "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground";
 const CHIP_ON = "border-foreground bg-foreground text-background hover:bg-foreground";
+// 2026-12-04 (Kamel : « pas du tout ergonomique et pas facile d'utilisation, facilite tout des deux
+// côtés check-in et check-out ») : l'action principale d'une personne est un bouton qui DIT ce qu'il
+// fait — « Marquer fait » / « Marquer payée » — et devient vert « Fait » / « Payée » une fois cliqué.
+// Avant : un petit cercle dans le nom (ménage) ou un montant à cocher (cuisine), qu'il fallait
+// deviner, d'où la consigne « cliquer sur un nom pour confirmer fait » au-dessus.
+const ETAT =
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-10 max-md:px-3 max-md:text-[13px]";
+const ETAT_A_FAIRE = "border-border bg-background text-foreground hover:bg-muted";
+const ETAT_FAIT = "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600/90";
 
 export type PersonnelAssigne = {
   affectationId: string;
@@ -438,7 +447,7 @@ export function PersonnelAffectationEditor({
               }
             >
               <ShoppingBasket className="h-3.5 w-3.5" />
-              {isNotifyingBrahim ? "Envoi…" : brahimPrevenu ? "Brahim prévenu" : "Prévenir Brahim"}
+              {isNotifyingBrahim ? "Envoi…" : brahimPrevenu ? "Brahim prévenu (courses)" : "Prévenir Brahim (courses)"}
             </button>
           ) : null}
         </div>
@@ -486,9 +495,9 @@ function JoursChip({
 // pour le ménage et la cuisine.
 function PersonneRow({ children, reglages }: { children: React.ReactNode; reglages?: React.ReactNode }) {
   return (
-    <div className="w-full min-w-0 rounded-xl border border-border bg-background px-2.5 py-2 text-sm">
-      <div className="flex min-w-0 items-center gap-2">{children}</div>
-      {reglages ? <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{reglages}</div> : null}
+    <div className="w-full min-w-0 rounded-xl border border-border bg-background text-sm">
+      <div className="flex min-w-0 items-center gap-1.5 py-2 pl-3 pr-1.5">{children}</div>
+      {reglages ? <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 px-3 py-1.5">{reglages}</div> : null}
     </div>
   );
 }
@@ -692,32 +701,23 @@ function MenageBadge({
         </>
       }
     >
-      {/* Bouton (pas juste un nom à plat) pour que ce soit visuellement clair que c'est
-          cliquable : cercle vide = pas encore fait, encre pleine avec coche = confirmé. */}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{a.nom}</span>
+        <span className="block text-xs text-muted-foreground">
+          {inclus ? "Compris dans l'offre" : montantVisible ? <span className="tabular-nums">{montantApercu} MAD</span> : "Payé par le propriétaire"}
+        </span>
+      </span>
       <button
         type="button"
         onClick={() => onToggleFait(a.affectationId, !fait)}
         disabled={disabled}
-        className={cn(
-          "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-10",
-          fait ? CHIP_ON : "border-border bg-background hover:bg-muted"
-        )}
-        title={fait ? "Confirmé fait — cliquer pour annuler" : "Cliquer pour confirmer que le travail a été fait"}
+        aria-pressed={fait}
+        className={cn(ETAT, fait ? ETAT_FAIT : ETAT_A_FAIRE)}
+        title={fait ? "Ménage confirmé fait — cliquer pour annuler" : "Confirmer que le ménage a été fait"}
       >
-        {fait ? <Check className="h-3.5 w-3.5 shrink-0" /> : <Circle className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-        <span className="truncate">{a.nom}</span>
+        {fait ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
+        {fait ? "Fait" : "Marquer fait"}
       </button>
-      {inclus ? (
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground" title="Ménage compris dans l'offre de la villa pour tout le séjour">
-          Incluse dans l&apos;offre
-        </span>
-      ) : montantVisible ? (
-        <span className="ml-auto shrink-0 text-sm tabular-nums text-muted-foreground">{montantApercu} MAD</span>
-      ) : (
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground" title="Payé directement par le propriétaire, pas par l'agence">
-          Payé par proprio
-        </span>
-      )}
       {a.telephone ? <WhatsAppContactButton telephone={a.telephone} nom={a.nom} /> : null}
       <button
         type="button"
@@ -780,23 +780,35 @@ function CuisineBadge({
             onChange={setJours}
             onBlur={handleBlur}
             disabled={disabled}
-            placeholder="nb"
-            title="Nombre de jours si ce n'est pas tout le séjour"
+            placeholder="1"
+            title="Nombre de jours de cuisine"
           />
-          <button
-            type="button"
-            onClick={() => onToggleAvecDejeuner(a.affectationId, !a.avecDejeuner)}
-            disabled={disabled}
-            className={cn(CHIP, a.avecDejeuner ? CHIP_ON : CHIP_OFF)}
-            title={
-              a.avecDejeuner
-                ? "Petit-déjeuner + déjeuner (200 MAD/jour) — cliquer pour repasser à petit-déjeuner seul"
-                : "Petit-déjeuner seul (100 MAD/jour) — cliquer pour ajouter le déjeuner (200 MAD/jour)"
-            }
-          >
-            {a.avecDejeuner ? <UtensilsCrossed className="h-3 w-3" /> : <Coffee className="h-3 w-3" />}
-            {a.avecDejeuner ? "+ Déjeuner" : "PDJ seul"}
-          </button>
+          {/* Deux choix écrits en clair, pas une bascule « PDJ seul » à deviner. */}
+          <span className="inline-flex shrink-0 rounded-lg bg-muted p-0.5" role="radiogroup" aria-label="Repas préparés">
+            {[
+              { avec: false, label: "Petit-déj", titre: `Petit-déjeuner seul (${TARIF_CUISINE_PETIT_DEJEUNER} MAD/jour)` },
+              { avec: true, label: "Petit-déj + déjeuner", titre: `Petit-déjeuner et déjeuner (${TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER} MAD/jour)` },
+            ].map((f) => {
+              const choisi = Boolean(a.avecDejeuner) === f.avec;
+              return (
+                <button
+                  key={f.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={choisi}
+                  disabled={disabled || choisi}
+                  title={f.titre}
+                  onClick={() => onToggleAvecDejeuner(a.affectationId, f.avec)}
+                  className={cn(
+                    "h-6 rounded-md px-2 text-[11px] font-medium transition-colors max-md:h-8 max-md:text-xs",
+                    choisi ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground disabled:opacity-50"
+                  )}
+                >
+                  {f.label}
+                </button>
+              );
+            })}
+          </span>
           <QualiteNoteControl
             qualiteNote={a.qualiteNote}
             disabled={disabled}
@@ -812,26 +824,25 @@ function CuisineBadge({
         </>
       }
     >
-      <span className="inline-flex h-8 min-w-0 items-center gap-1.5 text-sm font-medium max-md:h-10">
-        <ChefHat className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate">{a.nom}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{a.nom}</span>
+        <span className="block text-xs text-muted-foreground">
+          {montantVisible ? <span className="tabular-nums">{montantApercu} MAD</span> : "Payée par le propriétaire"}
+        </span>
       </span>
       {montantVisible ? (
         <button
           type="button"
           onClick={() => onTogglePaid(a.affectationId, paye)}
           disabled={disabled}
-          className={cn(CHIP, "ml-auto tabular-nums", paye ? CHIP_ON : CHIP_OFF)}
-          title={paye ? "Payée — cliquer pour annuler (retire aussi la dépense de la caisse)" : `Cliquer pour marquer payée (${montantApercu} MAD) — ajouté directement à la caisse`}
+          aria-pressed={paye}
+          className={cn(ETAT, paye ? ETAT_FAIT : ETAT_A_FAIRE)}
+          title={paye ? "Payée — cliquer pour annuler (retire aussi la dépense de la caisse)" : `Marquer payée (${montantApercu} MAD) : la dépense est ajoutée à la caisse`}
         >
-          {paye ? <Check className="h-3 w-3" /> : <Circle className="h-3 w-3" />}
-          {paye ? "Payée" : `${montantApercu} MAD`}
+          {paye ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
+          {paye ? "Payée" : "Marquer payée"}
         </button>
-      ) : (
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground" title="Payé directement par le propriétaire, pas par l'agence">
-          Payé par proprio
-        </span>
-      )}
+      ) : null}
       {a.telephone ? <WhatsAppContactButton telephone={a.telephone} nom={a.nom} /> : null}
       <button
         type="button"
