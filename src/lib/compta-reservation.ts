@@ -17,6 +17,7 @@ import {
   type TarifsOptions,
   type LigneFacture,
   type Ventilation,
+  reparerSejourConverti,
 } from "@/lib/compta-reservation-format";
 import { convertirDetailNote, lireDetailNote } from "@/lib/compta-note";
 import { calculerRevenusPlateforme, estCanalPlateforme, prixBeds24DeRawData, type RevenusPlateforme } from "@/lib/revenus-plateforme";
@@ -63,7 +64,14 @@ export function assurerTableLignes(): Promise<void> {
   return tablePrete;
 }
 
-type LigneBrute = { id: string; reservation_id: string; categorie: string; libelle: string; quantite: string; prix_unitaire: string; devise: string | null };
+type LigneBrute = { id: string; reservation_id: string; categorie: string; libelle: string; quantite: string; prix_unitaire: string; devise: string | null; loyer_total?: string | null; devise_paiement?: string | null };
+
+// Toute lecture des lignes passe par ici : un séjour gonflé ×10 ou ×100 par l'ancien bouton de
+// devise est ramené au loyer enregistré (voir reparerSejourConverti), partout à la fois.
+function reparer(lignes: LigneFacture[], brute: LigneBrute | undefined): LigneFacture[] {
+  if (!brute) return lignes;
+  return reparerSejourConverti(lignes, brute.loyer_total != null ? Number(brute.loyer_total) : null, brute.devise_paiement || "EUR");
+}
 
 function versLigne(r: LigneBrute): LigneFacture {
   return {
@@ -79,10 +87,12 @@ function versLigne(r: LigneBrute): LigneFacture {
 export async function lignesDeLaReservation(reservationId: string): Promise<LigneFacture[]> {
   await assurerTableLignes();
   const res = await getDb().execute(sql`
-    SELECT id, reservation_id, categorie, libelle, quantite, prix_unitaire, devise
-    FROM reservation_lignes WHERE reservation_id = ${reservationId} ORDER BY ordre, created_at
+    SELECT l.id, l.reservation_id, l.categorie, l.libelle, l.quantite, l.prix_unitaire, l.devise, r.loyer_total, r.devise_paiement
+    FROM reservation_lignes l LEFT JOIN reservations r ON r.id = l.reservation_id
+    WHERE l.reservation_id = ${reservationId} ORDER BY l.ordre, l.created_at
   `);
-  return (res.rows as LigneBrute[]).map(versLigne);
+  const rows = res.rows as LigneBrute[];
+  return reparer(rows.map(versLigne), rows[0]);
 }
 
 export async function reservationEstSoldee(reservationId: string): Promise<boolean> {
@@ -103,14 +113,18 @@ export async function lignesDesReservations(ids: string[]): Promise<Map<string, 
   if (ids.length === 0) return parResa;
   await assurerTableLignes();
   const res = await getDb().execute(sql`
-    SELECT id, reservation_id, categorie, libelle, quantite, prix_unitaire, devise
-    FROM reservation_lignes WHERE reservation_id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)}) ORDER BY ordre, created_at
+    SELECT l.id, l.reservation_id, l.categorie, l.libelle, l.quantite, l.prix_unitaire, l.devise, r.loyer_total, r.devise_paiement
+    FROM reservation_lignes l LEFT JOIN reservations r ON r.id = l.reservation_id
+    WHERE l.reservation_id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)}) ORDER BY l.ordre, l.created_at
   `);
+  const premiere = new Map<string, LigneBrute>();
   for (const r of res.rows as LigneBrute[]) {
     const liste = parResa.get(r.reservation_id) ?? [];
     liste.push(versLigne(r));
     parResa.set(r.reservation_id, liste);
+    if (!premiere.has(r.reservation_id)) premiere.set(r.reservation_id, r);
   }
+  for (const [id, liste] of parResa) parResa.set(id, reparer(liste, premiere.get(id)));
   return parResa;
 }
 

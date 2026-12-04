@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  reparerSejourConverti,
   TARIFS_PAR_DEFAUT,
   basculerOption,
   deviseDesExtras,
@@ -350,4 +351,32 @@ test("devise des extras : celle des extras saisis, sinon le dirham (réglés sur
   const apres = basculerOption([sofya[0]], "piscine", { nuits: 4, fraisMenage: null, loyerTotal: 1537, tarifs: { ...TARIFS_PAR_DEFAUT, piscine: 300 } }, "MAD");
   assert.equal(apres[0].devise ?? null, null);
   assert.deepEqual(apres[1], { categorie: "piscine", libelle: "Piscine chauffée", quantite: 4, prixUnitaire: 300, devise: "MAD" });
+});
+
+test("séjour converti deux fois en dirhams : ramené au loyer enregistré", () => {
+  // Jeremy Oreilly, Villa Sofya : 4 × 38 425 « € » pour un loyer Airbnb de 1 537 €.
+  const lignes = [
+    { categorie: "sejour" as const, libelle: "Séjour", quantite: 4, prixUnitaire: 38425 },
+    { categorie: "cuisine" as const, libelle: "Cuisinière", quantite: 4, prixUnitaire: 300, devise: "MAD" },
+  ];
+  const r = reparerSejourConverti(lignes, 1537, "EUR");
+  assert.equal(r[0].prixUnitaire, 384.25);
+  assert.equal(r[1].prixUnitaire, 300); // les extras ne bougent pas
+  // Une seule conversion (×10), avec un ménage de départ compté dans le loyer.
+  const avecMenage = reparerSejourConverti(
+    [
+      { categorie: "sejour" as const, libelle: "Séjour", quantite: 2, prixUnitaire: 2000 },
+      { categorie: "menage" as const, libelle: "Ménage", quantite: 1, prixUnitaire: 60 },
+    ],
+    460,
+    "EUR"
+  );
+  assert.equal(avecMenage[0].prixUnitaire, 200);
+});
+
+test("séjour qui diffère du loyer sans rapport ×10 ou ×100 : jamais touché", () => {
+  const lignes = [{ categorie: "sejour" as const, libelle: "Séjour", quantite: 4, prixUnitaire: 400 }];
+  assert.deepEqual(reparerSejourConverti(lignes, 1537, "EUR"), lignes);
+  assert.deepEqual(reparerSejourConverti(lignes, null, "EUR"), lignes);
+  assert.deepEqual(reparerSejourConverti(lignes, 1600, "EUR"), lignes);
 });

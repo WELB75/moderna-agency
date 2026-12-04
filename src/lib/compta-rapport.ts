@@ -102,6 +102,9 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
       .where(and(ne(reservations.status, "annulee"), gte(reservations.checkOut, debut), lt(reservations.checkOut, finExclusive)))
   )
     .filter((r) => normaliseCanal(r.canal) !== "bloque" && villaEstGeree(r.villaNom))
+    // Blocage saisi comme une réservation « Direct » (« Travaux Azur », sans loyer) : ce n'est pas
+    // un séjour, il ne compte ni dans le nombre de séjours ni dans les lignes à compléter.
+    .filter((r) => !(r.loyerTotal == null || Number(r.loyerTotal) === 0 ? /^\s*(travaux|blocage|propri[eé]taire|m[eé]nage|famille)(\s|$)/i.test(r.guestName ?? "") : false))
     .sort((a, b) => a.checkOut.getTime() - b.checkOut.getTime());
 
   const ids = resas.map((r) => r.id);
