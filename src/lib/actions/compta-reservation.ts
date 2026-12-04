@@ -136,9 +136,11 @@ export async function rafraichirApresOptions(reservationId: string) {
 }
 
 // État renvoyé au tableau de bord après chaque clic : la carte se met à jour sur place, sans
-// recharger la page (qui refermerait la carte dépliée). Défini dans lib/compta-reservation.ts
-// (partagé avec le composant serveur de la carte).
-export type { EtatOptions };
+// recharger la page (qui refermerait la carte dépliée). Le type EtatOptions s'importe depuis
+// lib/compta-reservation.ts, JAMAIS réexporté d'ici : dans un fichier « use server », le
+// `export type { EtatOptions }` du 2026-12-04 était gardé comme un export réel par la compilation
+// des actions serveur, d'où « ReferenceError: EtatOptions is not defined » au chargement du module
+// en production — toutes les actions de la carte (prix, jours, devise, soldé) échouaient.
 
 const etatOptions = etatOptionsReservation;
 
