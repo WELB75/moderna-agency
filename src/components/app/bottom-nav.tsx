@@ -106,27 +106,27 @@ export function BottomNav() {
           <SheetHeader>
             <SheetTitle>Plus</SheetTitle>
           </SheetHeader>
-          <ul
-            className="space-y-1 px-4 pb-safe-or-6"
-          >
+          {/* 2026-12-04 : une grille d'icônes sur trois colonnes au lieu d'une longue liste à
+              faire défiler — tout le menu tient sur un écran de téléphone. */}
+          <ul className="grid grid-cols-3 gap-2 px-4 pb-safe-or-6">
             {overflowItems.map((item) => {
               const active = isNavItemActive(pathname, searchParams, item.href);
               const Icon = item.icon;
               const badgeCount = item.href === "/chat" ? unreadChatCount : 0;
               return (
-                <li key={item.href}>
+                <li key={item.href} className="min-w-0">
                   <Link
                     href={item.href}
                     onClick={() => setOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 rounded-md px-3 py-3 text-base font-medium transition-colors data-[pending=true]:bg-primary/10 data-[pending=true]:text-primary",
-                      active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted active:bg-muted"
+                      "relative flex h-full min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl px-1.5 py-2.5 text-center text-xs font-medium leading-tight transition-colors data-[pending=true]:bg-primary/10 data-[pending=true]:text-primary",
+                      active ? "bg-primary/10 text-primary" : "bg-muted/50 text-foreground active:bg-muted"
                     )}
                   >
-                    <Icon className="h-4.5 w-4.5 shrink-0" />
-                    {item.label}
+                    <Icon className="h-5 w-5 shrink-0" />
+                    <span className="line-clamp-2">{item.label}</span>
                     {badgeCount > 0 ? (
-                      <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
+                      <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
                         {badgeCount}
                       </span>
                     ) : null}

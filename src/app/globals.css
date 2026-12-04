@@ -344,3 +344,10 @@
     stroke-dashoffset: 0 !important;
   }
 }
+
+/* Icônes plus fines (Kamel, 2026-12-04 : « pas assez minimal et fin »). Lucide dessine à 2 px par
+   défaut ; 1.5 px partout où l'épaisseur n'a pas été choisie exprès (les icônes qui passent un
+   strokeWidth gardent le leur). La propriété CSS l'emporte sur l'attribut du SVG. */
+svg.lucide[stroke-width="2"] {
+  stroke-width: 1.5;
+}

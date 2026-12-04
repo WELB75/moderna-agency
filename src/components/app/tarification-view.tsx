@@ -221,7 +221,9 @@ const DIMS_BUREAU: Dims = { col: 64, sidebar: 260, row: 64, headerMonth: 56, hea
 // Téléphone (2026-12-04, capture de Kamel sur iPhone) : colonne des logements à 88 px au lieu de
 // 104 — le mot « Villa » n'y est plus répété devant chaque nom (voir nomCompact), les noms
 // tiennent sur une ligne et la grille gagne un tiers de jour visible.
-const DIMS_MOBILE: Dims = { col: 52, sidebar: 88, row: 56, headerMonth: 48, headerDays: 56, detailRow: 44, compact: true };
+// headerMonth à 8 : sur téléphone le mois n'est plus écrit dans la grille, il l'est déjà dans le
+// sélecteur juste au-dessus (« Décembre 2026 » apparaissait deux fois, l'un sous l'autre).
+const DIMS_MOBILE: Dims = { col: 52, sidebar: 88, row: 56, headerMonth: 8, headerDays: 56, detailRow: 44, compact: true };
 
 // « Villa Wimiliim » → « Wimiliim » dans la colonne étroite du téléphone (le nom complet reste en infobulle).
 function nomCompact(nom: string): string {
@@ -647,8 +649,8 @@ function TarificationGrid({
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
-            <div className={`pointer-events-none absolute top-0 z-30 flex flex-col justify-center leading-tight ${compact ? "left-2" : "left-16"}`} style={{ height: HEADER_MONTH_HEIGHT }}>
-              <span className={`font-bold ${compact ? "text-base" : "text-lg"}`} style={{ color: "var(--planning-today)" }}>
+            <div className={`pointer-events-none absolute left-16 top-0 z-30 flex-col justify-center leading-tight ${compact ? "hidden" : "flex"}`} style={{ height: HEADER_MONTH_HEIGHT }}>
+              <span className="text-lg font-bold" style={{ color: "var(--planning-today)" }}>
                 {libelleMois(dateEnTete)}
               </span>
               <span className="text-xs text-muted-foreground">{format(dateEnTete, "yyyy")}</span>
@@ -714,7 +716,9 @@ function TarificationGrid({
                   {positionMaintenant !== null ? (
                     <div
                       aria-hidden
-                      className="pointer-events-none absolute top-0 bottom-0 z-20 w-0.5"
+                      // Téléphone : trait fin et à demi transparent — plein, il barrait le prix du
+                      // jour (« 262€ ») dans des colonnes de 52 px.
+                      className={`pointer-events-none absolute top-0 bottom-0 z-20 ${compact ? "w-px opacity-40" : "w-0.5"}`}
                       style={{ left: positionMaintenant, backgroundColor: "var(--planning-today)" }}
                     />
                   ) : null}
