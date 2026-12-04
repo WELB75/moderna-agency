@@ -262,7 +262,7 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           {villa.domaineNom ? <DomaineBadge nom={villa.domaineNom} className="mb-1" /> : null}
-          <h1 className="break-words text-2xl font-semibold tracking-tight">{villa.nom}</h1>
+          <h1 className="break-words text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">{villa.nom}</h1>
           <p className="break-words text-sm text-muted-foreground">
             {typeLabel} n°{villa.numero}
             {villa.numeroImmeuble ? ` · Immeuble ${villa.numeroImmeuble}` : ""}
@@ -316,29 +316,51 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
       {/* Le lien sécurité est propre à chaque réservation (voir la carte de la réservation,
           bouton "Message sécurité") — plus de lien permanent par villa ici : un ancien lien ne
           doit jamais pouvoir montrer les occupants d'un séjour suivant. Kamel, 2026-08-20. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <ProprietaireAccessButton villaId={villa.id} token={villa.lienProprietaireToken} />
-      </div>
-      {/* Lien à part "calendrier seul" (planning de ce logement, lecture seule) — voir
-          lib/calendrier-partage.ts. Change aussi si le lien propriétaire est régénéré. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <CopyLinkButton
-          path={`/cal/${calendrierToken(villa.lienProprietaireToken)}`}
-          label="Copier le lien calendrier"
-          successMessage="Lien calendrier copié : il ne montre que le planning de ce logement."
-        />
-        <Link
-          href={`/cal/${calendrierToken(villa.lienProprietaireToken)}`}
-          target="_blank"
-          rel="noreferrer"
-          className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-        >
-          Aperçu du lien calendrier
-        </Link>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <GuestAccessButton villaId={villa.id} token={villa.lienClientToken} />
-      </div>
+      {/* 2026-12-04 : les liens à partager regroupés dans un seul bloc titré, un par ligne avec à
+          qui il sert — avant, cinq boutons éparpillés sur trois rangées sans explication. */}
+      <section className="rounded-2xl border border-border bg-card" aria-label="Liens à partager">
+        <h2 className="border-b border-border px-4 py-2.5 text-sm font-semibold">Liens à partager</h2>
+        <div className="divide-y divide-border">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
+            <p className="text-sm">
+              Propriétaire <span className="text-muted-foreground">· son espace complet</span>
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <ProprietaireAccessButton villaId={villa.id} token={villa.lienProprietaireToken} />
+            </div>
+          </div>
+          {/* Lien à part "calendrier seul" (planning de ce logement, lecture seule) — voir
+              lib/calendrier-partage.ts. Change aussi si le lien propriétaire est régénéré. */}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
+            <p className="text-sm">
+              Calendrier seul <span className="text-muted-foreground">· planning en lecture seule</span>
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/cal/${calendrierToken(villa.lienProprietaireToken)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs text-muted-foreground underline-offset-2 hover:underline"
+              >
+                Aperçu
+              </Link>
+              <CopyLinkButton
+                path={`/cal/${calendrierToken(villa.lienProprietaireToken)}`}
+                label="Copier le lien calendrier"
+                successMessage="Lien calendrier copié : il ne montre que le planning de ce logement."
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
+            <p className="text-sm">
+              Voyageur <span className="text-muted-foreground">· page d&apos;accueil et QR code</span>
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <GuestAccessButton villaId={villa.id} token={villa.lienClientToken} />
+            </div>
+          </div>
+        </div>
+      </section>
 
       <ContactsSection
         contacts={villaContacts}

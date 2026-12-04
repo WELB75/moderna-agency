@@ -51,7 +51,7 @@ export function VillaProprietaire({
         </div>
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">Propriétaire</p>
-          <p className="break-words font-semibold">{proprietaireNom ?? "Non renseigné"}</p>
+          <p className={proprietaireNom ? "break-words font-semibold" : "text-sm text-muted-foreground/70"}>{proprietaireNom ?? "Non renseigné"}</p>
           {proprietaireTelephone ? <PhoneLink phone={proprietaireTelephone} className="mt-1" /> : null}
         </div>
       </div>
