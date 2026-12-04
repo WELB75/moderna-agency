@@ -305,7 +305,7 @@ export function ReservationAgendaCard({
                 reservationId={r.id}
                 role="menage"
                 moment="depart"
-                label={r.menageDepartAssignes.length > 0 ? "Ménage de départ · touchez un nom quand c'est fait" : "Ménage de départ"}
+                label="Ménage de départ"
                 assigned={r.menageDepartAssignes}
                 options={r.menageOptions}
                 payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
