@@ -436,3 +436,11 @@ export function modifierLigneIndex(lignes: LigneFacture[], index: number, patch:
 export function changerQuantite(lignes: LigneFacture[], categorie: CategorieLigne, delta: number): LigneFacture[] {
   return lignes.map((l) => (l.categorie === categorie ? { ...l, quantite: Math.max(1, Math.round(l.quantite + delta)) } : l));
 }
+
+// « 7 950 MAD », « 300 € + 1 200 MAD », ou null s'il ne reste rien à encaisser. Pour le résumé des
+// cartes de l'accueil (Kamel, 2026-12-04 : « voir au premier coup d'œil ce qu'on doit récupérer
+// comme argent avant que le client parte »).
+export function resteAEncaisserTexte(v: Pick<Ventilation, "parDevise" | "devise">): string | null {
+  const restes = v.parDevise.filter((p) => p.reste > 0.009);
+  return restes.length > 0 ? formaterTotaux(restes.map((p) => ({ devise: p.devise, montant: p.reste })), v.devise) : null;
+}

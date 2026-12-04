@@ -15,7 +15,8 @@ import {
 } from "@/lib/actions/compta-reservation";
 import type { EtatOptions } from "@/lib/compta-reservation";
 import { DEVISES_RESERVATION, codeDevise } from "@/lib/devises";
-import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption } from "@/lib/compta-reservation-format";
+import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, resteAEncaisserTexte } from "@/lib/compta-reservation-format";
+import { annoncerAEncaisser } from "@/components/app/a-encaisser-chip";
 
 // Cases à cocher des options facturées, sur la carte du tableau de bord : un clic ajoute la ligne
 // avec son prix et sa quantité par défaut (voir OPTIONS_RAPIDES), un second la retire. Le détail
@@ -53,7 +54,13 @@ export function OptionsFacturees({
     setActif(cle);
     startTransition(async () => {
       try {
-        setEtat(await action());
+        const apres = await action();
+        setEtat(apres);
+        // La pastille « À encaisser » du résumé de la carte suit le nouveau total.
+        annoncerAEncaisser({
+          reservationId,
+          texte: resteAEncaisserTexte(ventiler({ devise: apres.devise, loyerTotal: apres.loyerTotal, montantPaye: apres.montantPaye, lignes: apres.lignes, couts: [], soldeManuel: apres.soldeManuel, plateforme: apres.plateforme })),
+        });
         onChange?.();
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Erreur.");
