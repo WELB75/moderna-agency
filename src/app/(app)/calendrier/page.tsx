@@ -50,7 +50,7 @@ export default async function CalendrierPage({
           doit arriver le plus haut possible. */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[1.625rem] font-semibold leading-tight tracking-tight md:text-[2rem]">Calendrier</h1>
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Calendrier</h1>
           <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             {vue === "planning"
               ? "Prix et réservations en direct de chaque villa, synchronisés depuis PriceLabs."

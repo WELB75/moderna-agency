@@ -77,7 +77,7 @@ export default async function AvisPage({ searchParams }: { searchParams: Promise
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Avis</h1>
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Avis</h1>
           <p className="text-sm text-muted-foreground">Avis Airbnb et Booking.com, récupérés chaque matin via Beds24 — note unifiée sur 10 (Airbnb × 2).</p>
         </div>
         <AvisActualiser />

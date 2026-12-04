@@ -1,5 +1,6 @@
 "use client";
 
+import { formaterMontant } from "@/lib/compta-reservation-format";
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { format } from "date-fns";
@@ -81,7 +82,7 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                   ) : null}
                   <span className="font-semibold">
                     {e.type === "remise" || e.type === "loyer" || e.type === "extra" ? "+" : "-"}
-                    {Number(e.montant).toFixed(2)} {e.devise}
+                    {formaterMontant(Number(e.montant), e.devise)}
                   </span>
                 </div>
                 {e.description ? <p className="mt-1 text-sm">{e.description}</p> : null}

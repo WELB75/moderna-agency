@@ -51,7 +51,7 @@ export default async function NouvelleReservationPage() {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Nouvelle réservation</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Nouvelle réservation</h1>
         <p className="text-sm text-muted-foreground">Réservations en direct : prix PriceLabs, promo, suivi de l&apos;avance et lien de partage.</p>
       </div>
 

@@ -1,3 +1,4 @@
+import { formaterMontant } from "@/lib/compta-reservation-format";
 import { desc, eq, ne, gte, lt, and } from "drizzle-orm";
 import { subDays, subMonths, addMonths, format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -152,7 +153,7 @@ export default async function CaissePage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Caisse</h1>
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Caisse</h1>
           <p className="text-sm text-muted-foreground">Argent confié, dépenses et restitutions</p>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -410,7 +411,7 @@ function SummaryCard({
     <Card>
       <CardContent className="py-4">
         <p className={highlight ? "text-2xl font-semibold text-primary" : "text-2xl font-semibold"}>
-          {value.toFixed(2)} {devise}
+          {formaterMontant(value, devise)}
         </p>
         <p className="text-sm text-muted-foreground">{label}</p>
       </CardContent>

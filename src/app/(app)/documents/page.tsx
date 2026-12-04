@@ -222,7 +222,7 @@ export default async function DocumentsPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Documents</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Documents</h1>
         <p className="text-sm text-muted-foreground">
           Fiche police et conditions de séjour de chaque voyageur, en un seul lien
         </p>

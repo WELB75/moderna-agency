@@ -39,7 +39,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Journal</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Journal</h1>
         <p className="text-sm text-muted-foreground">
           Qui s&apos;est connecté et qui a fait quoi dans l&apos;application (réservations, paiements, caisse, logements,
           équipe...), à quelle heure (heure du Maroc) et depuis quel appareil. Pour les réservations et blocages : si les

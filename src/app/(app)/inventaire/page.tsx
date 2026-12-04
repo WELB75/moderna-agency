@@ -80,7 +80,7 @@ export default async function InventairePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Inventaire</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Inventaire</h1>
         <p className="text-sm text-muted-foreground">États des lieux et procédures à suivre</p>
       </div>
 

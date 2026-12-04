@@ -48,7 +48,7 @@ export default async function ClientsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Clients</h1>
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Clients</h1>
           <p className="text-sm text-muted-foreground">
             Habitudes et préférences des voyageurs, pour les reconnaître s&apos;ils reviennent.
           </p>

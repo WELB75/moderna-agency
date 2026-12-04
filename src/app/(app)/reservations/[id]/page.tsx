@@ -264,7 +264,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
       </Link>
 
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{row.guestName}</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">{row.guestName}</h1>
         <p className="text-sm text-muted-foreground">
           {row.villaNom ? `${row.villaNom} (n°${row.villaNumero})` : "Villa non renseignée"}
         </p>

@@ -618,12 +618,12 @@ export default async function DashboardPage({
           {/* 2026-12-04 (Kamel : « les petits onglets Moderna 1, Moderna 2, Noria, il faut les
               retravailler, je n'aime pas ») : plus de bloc gris avec un bouton bordeaux plein.
               De simples mots sur une ligne, l'onglet ouvert en noir avec un trait bordeaux dessous. */}
-          <TabsList variant="line" className="h-10 min-w-0 flex-1 justify-start gap-5 rounded-none border-b border-border p-0 sm:gap-7">
+          <TabsList className="min-w-0 flex-1 sm:gap-7">
             {DASHBOARD_DOMAINES.map((d) => (
               <TabsTrigger
                 key={d}
                 value={d}
-                className="h-10 flex-none rounded-none px-0 text-sm font-medium text-muted-foreground after:bg-primary group-data-horizontal/tabs:after:bottom-[-1px] data-active:font-semibold data-active:text-foreground"
+                className="px-0"
               >
                 <span className="truncate sm:hidden">{domaineLabelCourt(d)}</span>
                 <span className="hidden truncate sm:inline">{domaineLabel(d)}</span>

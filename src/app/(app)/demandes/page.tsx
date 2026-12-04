@@ -82,7 +82,7 @@ export default async function DemandesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Demandes voyageurs</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Demandes voyageurs</h1>
         <p className="text-sm text-muted-foreground">
           Services et activités choisis par les voyageurs depuis leur lien. Le lien à envoyer se copie depuis ici ou depuis la carte de la réservation.
         </p>

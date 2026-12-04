@@ -49,7 +49,7 @@ export default async function VillasPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[1.625rem] font-semibold leading-tight tracking-tight md:text-[2rem]">Hébergements</h1>
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Hébergements</h1>
           <p className="mt-1 text-sm text-muted-foreground">{resumeParc(allVillas)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
