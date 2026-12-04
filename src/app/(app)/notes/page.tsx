@@ -74,7 +74,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   const puce = (actif: boolean) =>
     cn(
       "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors",
-      actif ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:text-foreground"
+      actif ? "border-primary/25 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-foreground/20 hover:text-foreground"
     );
 
   return (
@@ -96,11 +96,13 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       <div className="space-y-3">
         <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0">
           <Link href={lien({ ...base, cat: "" })} className={puce(!categorieChoisie)}>
-            Toutes · {apresEtat.length}
+            Toutes
+            {apresEtat.length > 0 ? <span className="tabular-nums opacity-70">{apresEtat.length}</span> : null}
           </Link>
           {CATEGORIES_NOTES.map((c) => (
             <Link key={c.key} href={lien({ ...base, cat: c.key })} className={puce(categorieChoisie === c.key)}>
-              {c.label} · {parCategorie.get(c.key) ?? 0}
+              {c.label}
+              {parCategorie.get(c.key) ? <span className="tabular-nums opacity-70">{parCategorie.get(c.key)}</span> : null}
             </Link>
           ))}
         </div>

@@ -712,33 +712,33 @@ export default async function PersonnelPage({
       <PersonnelTabs defaultTab={ongletActif}>
         <TabsList className="w-full flex-nowrap justify-start overflow-x-auto">
           <TabsTrigger value="equipe" className="shrink-0">
-            <Users className="h-4 w-4" />
+            <Users className="hidden h-4 w-4 2xl:block" />
             Équipe
           </TabsTrigger>
           <TabsTrigger value="affectations" className="shrink-0">
-            <CalendarClock className="h-4 w-4" />
+            <CalendarClock className="hidden h-4 w-4 2xl:block" />
             Affectations
           </TabsTrigger>
           <TabsTrigger value="planning" className="shrink-0">
-            <CalendarDays className="h-4 w-4" />
+            <CalendarDays className="hidden h-4 w-4 2xl:block" />
             Planning
           </TabsTrigger>
           <TabsTrigger value="carte" className="shrink-0">
-            <MapPin className="h-4 w-4" />
+            <MapPin className="hidden h-4 w-4 2xl:block" />
             Carte
           </TabsTrigger>
           <TabsTrigger value="statistiques" className="shrink-0">
-            <BarChart3 className="h-4 w-4" />
+            <BarChart3 className="hidden h-4 w-4 2xl:block" />
             Statistiques
           </TabsTrigger>
           <TabsTrigger value="historique" className="shrink-0">
-            <History className="h-4 w-4" />
+            <History className="hidden h-4 w-4 2xl:block" />
             Historique
           </TabsTrigger>
           <TabsTrigger value="paiements" className="shrink-0">
-            <Wallet className="h-4 w-4" />
+            <Wallet className="hidden h-4 w-4 2xl:block" />
             Paiements
-            {totalDu > 0 ? <Badge className="ml-1">{totalDu} MAD</Badge> : null}
+            {totalDu > 0 ? <span className="text-xs font-normal tabular-nums text-primary">{totalDu} MAD</span> : null}
           </TabsTrigger>
         </TabsList>
 

@@ -55,21 +55,15 @@ export function SecuriteLogements({ logements }: { logements: SecuriteLogementRe
               type="button"
               onClick={() => setFiltre(f.id)}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                selectionne
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors",
+                selectionne ? "border-primary/25 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-foreground/20 hover:text-foreground"
               )}
             >
               {f.label}
               <span
                 className={cn(
-                  "rounded-full px-1.5 tabular-nums",
-                  selectionne
-                    ? "bg-primary-foreground/20"
-                    : f.id === "a_completer" && n > 0
-                      ? "bg-red-500/15 text-red-600 dark:text-red-400"
-                      : "bg-muted"
+                  "tabular-nums",
+                  f.id === "a_completer" && n > 0 ? "font-semibold text-red-600 dark:text-red-400" : "opacity-70"
                 )}
               >
                 {n}
