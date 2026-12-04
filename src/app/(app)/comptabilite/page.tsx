@@ -20,13 +20,26 @@ import { formaterMontant } from "@/lib/compta-reservation-format";
 const BASE = "/comptabilite";
 const eur = (n: number) => formaterMontant(n, "EUR");
 const LIBELLE_CANAL: Record<CanalKey, string> = { airbnb: "Airbnb", booking: "Booking.com", direct: "Direct", autre: "Autre", bloque: "Blocage" };
-const COLONNES: { cle: keyof Omit<DetailComptable, "source">; titre: string }[] = [
-  { cle: "location", titre: "Prix location sans extra" },
-  { cle: "menageCheckout", titre: "Frais de ménage check-out" },
-  { cle: "cuisine", titre: "Extra cuisinière" },
-  { cle: "menageExtra", titre: "Extra ménage" },
-  { cle: "pompeAChaleur", titre: "Extra pompe à chaleur" },
+// `titre` : l'intitulé complet, celui du rapport imprimé / PDF envoyé à la comptable.
+// `court` : à l'écran (2026-12-04) — les intitulés complets cassaient les en-têtes du tableau en un
+// mot par ligne (« Frais / de / ménage / check- / out ») et débordaient des tuiles.
+const COLONNES: { cle: keyof Omit<DetailComptable, "source">; titre: string; court: string }[] = [
+  { cle: "location", titre: "Prix location sans extra", court: "Location" },
+  { cle: "menageCheckout", titre: "Frais de ménage check-out", court: "Ménage départ" },
+  { cle: "cuisine", titre: "Extra cuisinière", court: "Cuisinière" },
+  { cle: "menageExtra", titre: "Extra ménage", court: "Ménage extra" },
+  { cle: "pompeAChaleur", titre: "Extra pompe à chaleur", court: "Pompe à chaleur" },
 ];
+
+// Intitulé court à l'écran, complet à l'impression.
+function Intitule({ court, complet }: { court: string; complet: string }) {
+  return (
+    <>
+      <span className="print:hidden" title={complet}>{court}</span>
+      <span className="hidden print:inline">{complet}</span>
+    </>
+  );
+}
 
 export default async function ComptabilitePage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const { mois } = await searchParams;
@@ -81,16 +94,18 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
 
       {/* Totaux de la période */}
       <section className="space-y-2" aria-label="Totaux de la période">
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6">
-          {COLONNES.map((c) => (
-            <Cartouche key={c.cle} label={c.titre} valeur={eur(total[c.cle])} />
-          ))}
+        {/* 2026-12-04 : les trois chiffres qui comptent d'abord, en grand ; le détail par poste
+            dessous, dans un seul bandeau à filets (plus neuf tuiles de même poids). */}
+        <dl className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-2xl border border-border bg-card print:rounded-none">
           <Cartouche label="Total facturé" valeur={eur(totalDetail(total))} fort />
+          <Cartouche label="Encaissé" valeur={eur(rapport.totaux.encaisse)} fort />
+          <Cartouche label="Reste à encaisser" valeur={eur(rapport.totaux.reste)} fort alerte={rapport.totaux.reste > 0} />
         </dl>
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 print:grid-cols-3">
-          <Cartouche label="Encaissé" valeur={eur(rapport.totaux.encaisse)} />
-          <Cartouche label="Reste à encaisser" valeur={eur(rapport.totaux.reste)} />
-          {avecAutres ? <Cartouche label="Autres extras (inclus dans le total)" valeur={eur(total.autresExtras)} /> : null}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-border bg-card px-3.5 py-3 sm:grid-cols-3 lg:flex lg:flex-wrap lg:gap-x-8 print:grid-cols-6 print:rounded-none">
+          {COLONNES.map((c) => (
+            <Cartouche key={c.cle} label={<Intitule court={c.court} complet={c.titre} />} valeur={eur(total[c.cle])} />
+          ))}
+          {avecAutres ? <Cartouche label="Autres extras" valeur={eur(total.autresExtras)} /> : null}
         </dl>
       </section>
 
@@ -126,16 +141,16 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
 
           <section className="hidden space-y-4 md:block print:block" aria-label="Détail par séjour">
             <div className="overflow-x-auto rounded-xl border print:overflow-visible print:rounded-none print:border-none">
-              <table className="w-full text-[11px] print:text-[10px]">
+              <table className="w-full text-xs print:text-[10px]">
                 <thead>
                   <tr className="border-b bg-muted/50 text-left print:bg-transparent">
                     <th className="p-2 font-medium print:p-1">Départ</th>
                     <th className="p-2 font-medium print:p-1">Client · logement</th>
                     <th className="p-2 font-medium print:p-1">Canal</th>
                     {COLONNES.map((c) => (
-                      <th key={c.cle} className="p-2 text-right font-medium print:p-1">{c.titre}</th>
+                      <th key={c.cle} className="whitespace-nowrap p-2 text-right font-medium print:whitespace-normal print:p-1"><Intitule court={c.court} complet={c.titre} /></th>
                     ))}
-                    {avecAutres ? <th className="p-2 text-right font-medium print:p-1">Autres extras</th> : null}
+                    {avecAutres ? <th className="whitespace-nowrap p-2 text-right font-medium print:p-1">Autres extras</th> : null}
                     <th className="p-2 text-right font-medium print:p-1">Total</th>
                     <th className="p-2 text-right font-medium print:p-1">Encaissé</th>
                   </tr>
@@ -206,11 +221,19 @@ function Liste({ titre, lignes, avecReste }: { titre: string; lignes: LigneRappo
   );
 }
 
-function Cartouche({ label, valeur, fort }: { label: string; valeur: string; fort?: boolean }) {
+function Cartouche({ label, valeur, fort, alerte }: { label: React.ReactNode; valeur: string; fort?: boolean; alerte?: boolean }) {
+  if (fort) {
+    return (
+      <div className="min-w-0 px-3 py-3 sm:px-4 print:p-2">
+        <dd className={`text-base font-semibold leading-tight tabular-nums sm:text-xl ${alerte ? "text-amber-700 dark:text-amber-400" : ""}`}>{valeur}</dd>
+        <dt className="mt-0.5 text-xs text-muted-foreground print:text-[9px]">{label}</dt>
+      </div>
+    );
+  }
   return (
-    <div className={`rounded-xl border p-3 print:p-2 ${fort ? "bg-muted/40" : ""}`}>
+    <div className="min-w-0 print:p-1">
       <dt className="text-xs text-muted-foreground print:text-[9px]">{label}</dt>
-      <dd className="mt-0.5 text-base font-semibold tabular-nums">{valeur}</dd>
+      <dd className="text-sm font-semibold tabular-nums">{valeur}</dd>
     </div>
   );
 }
