@@ -1,9 +1,7 @@
-import { FileClock } from "lucide-react";
 import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-documents";
 import { calculerEcheance } from "@/lib/echeance-documents";
 import { villasSeulement } from "@/lib/vue-villas";
 import { ListeEcheances } from "@/components/app/liste-echeances";
-import { SectionLabel } from "@/components/app/dashboard-ui";
 
 // « Prochaines échéances » — Fouad, 2026-10-31 : « je voulais un vrai compteur qu'on voit tout le
 // temps. Par exemple pour la villa Sophia j'ai une réservation vendredi prochain et j'aimerais
@@ -59,16 +57,20 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
 
   return (
     <section aria-label="Prochaines échéances" className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex items-center gap-2">
-          <FileClock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          <SectionLabel>
-            Prochaines échéances · fiche police, contrat et caution avant J-1 · {aSurveiller.length}
-          </SectionLabel>
+      {/* 2026-12-04 : un vrai titre, la règle dessous. L'ancien libellé en petites capitales
+          (« PROCHAINES ÉCHÉANCES · FICHE POLICE, CONTRAT ET CAUTION AVANT J-1 · 14 ») prenait
+          trois lignes sur téléphone. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 px-1">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold">
+            À régler avant l&apos;arrivée
+            <span className="ml-1.5 font-normal text-muted-foreground">· {aSurveiller.length}</span>
+          </h2>
+          <p className="text-xs text-muted-foreground">Fiche police, contrat et caution, au plus tard 24 h avant</p>
         </div>
         <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-primary" aria-hidden />Villa</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-teal-500/80" aria-hidden />Appartement</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-[3px] rounded-full bg-primary" aria-hidden />Villa</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-[3px] rounded-full bg-teal-500/80" aria-hidden />Appartement</span>
         </div>
       </div>
       <ListeEcheances
