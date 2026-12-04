@@ -754,9 +754,10 @@ function VillasLibresRow({
           ) : (
             <span className="flex flex-wrap gap-1.5 pt-1">
               {villas.map((v) => (
-                <Link key={v.id} href={`/villas/${v.id}`}>
+                <Link key={v.id} href={`/villas/${v.id}`} title={v.nom}>
                   <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                    n°{v.numero}
+                    {/* Pas de numéro en base (Noria) : le nom plutôt qu'un « n°? » (Kamel, 2026-12-04). */}
+                    {v.numero && v.numero.trim() !== "" && v.numero.trim() !== "?" ? `n°${v.numero}` : v.nom}
                   </Badge>
                 </Link>
               ))}
