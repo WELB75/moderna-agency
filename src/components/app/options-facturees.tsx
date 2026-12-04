@@ -2,52 +2,49 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ArrowRight, Check, Minus, Plus, X } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, Minus, Plus, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  type EtatOptions,
   ajouterOptionLibre,
   basculerOptionFacturee,
-  changerDeviseReservation,
+  changerDeviseExtras,
   definirSoldeReservation,
   changerQuantiteOption,
   modifierOptionFacturee,
   modifierOptionLibre,
   retirerOptionLibre,
 } from "@/lib/actions/compta-reservation";
+import type { EtatOptions } from "@/lib/compta-reservation";
+import { canalLabel } from "@/lib/canal";
 import { DEVISES_RESERVATION, codeDevise } from "@/lib/devises";
-import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, totalFacture, type LigneFacture, type TarifsOptions } from "@/lib/compta-reservation-format";
+import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption } from "@/lib/compta-reservation-format";
 
 // Cases à cocher des options facturées, sur la carte du tableau de bord : un clic ajoute la ligne
 // avec son prix et sa quantité par défaut (voir OPTIONS_RAPIDES), un second la retire. Le détail
 // complet (prix libres, autres postes, règlement) reste sur la fiche de la réservation.
+//
+// Kamel, 2026-12-04 : « ici c'est du Airbnb, donc au final on doit juste encaisser les extras ».
+// Deux logiques selon le canal (EtatOptions.plateforme) :
+// - Airbnb / Booking.com : le loyer est encaissé par la plateforme, on ne l'affiche plus dans un
+//   « total facturé » ; le bloc s'appelle « Extras sur place », son total est ce que l'équipe doit
+//   encaisser, et « Extras encaissés » (reservation_soldes) le solde ;
+// - direct : total facturé = loyer + options, reste = total − encaissé, « Marquer comme soldé ».
+// Le sélecteur de devise ne concerne que les extras (changerDeviseExtras) : le loyer garde sa devise.
 export function OptionsFacturees({
   reservationId,
-  lignes: lignesInitiales,
-  devise: deviseInitiale,
-  montantPaye: payeInitial,
-  loyerTotal: loyerInitial,
-  fraisMenage: fraisInitial,
-  tarifs: tarifsInitiaux,
-  soldeManuel: soldeInitial = false,
+  etat: etatInitial,
   onChange,
   lienDetail = true,
 }: {
   reservationId: string;
-  lignes: LigneFacture[];
-  devise: string;
-  montantPaye: number | null;
-  loyerTotal: number | null;
-  fraisMenage: number | null;
-  tarifs: TarifsOptions;
-  soldeManuel?: boolean;
+  etat: EtatOptions;
   // Appelé après chaque enregistrement réussi (la fenêtre de note s'en sert pour rafraîchir à la fermeture).
   onChange?: () => void;
   lienDetail?: boolean;
 }) {
   // État local mis à jour avec la réponse de chaque action : la carte reste dépliée, rien ne recharge.
-  const [etat, setEtat] = useState<EtatOptions>({ lignes: lignesInitiales, devise: deviseInitiale, tarifs: tarifsInitiaux, loyerTotal: loyerInitial, montantPaye: payeInitial, fraisMenage: fraisInitial, soldeManuel: soldeInitial });
-  const { lignes, devise, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel } = etat;
+  const [etat, setEtat] = useState<EtatOptions>(etatInitial);
+  const { lignes, devise, deviseExtras, plateforme, canal, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel } = etat;
   const [enCours, startTransition] = useTransition();
   const [actif, setActif] = useState<string | null>(null);
   const [libelleLibre, setLibelleLibre] = useState("");
@@ -69,29 +66,36 @@ export function OptionsFacturees({
   }
 
   // Totaux devise par devise : des euros et des dirhams ne s'additionnent jamais.
-  const ventilation = ventiler({ devise, loyerTotal, montantPaye, lignes, couts: [], soldeManuel });
+  const ventilation = ventiler({ devise, loyerTotal, montantPaye, lignes, couts: [], soldeManuel, plateforme });
   const totalTexte = lignes.length > 0 ? formaterTotaux(totauxParDevise(lignes, devise), devise) : formaterMontant(loyerTotal ?? 0, devise);
   const resteParDevise = ventilation.parDevise.filter((p) => p.reste > 0);
   const reste = resteParDevise.length;
-  const resteTexte = formaterTotaux(resteParDevise.map((p) => ({ devise: p.devise, montant: p.reste })), devise);
+  const resteTexte = formaterTotaux(resteParDevise.map((p) => ({ devise: p.devise, montant: p.reste })), deviseExtras);
+  const extrasTexte = ventilation.extras.length > 0 ? formaterTotaux(ventilation.extras, deviseExtras) : null;
+  const aDesExtras = ventilation.extras.length > 0 || !plateforme;
+  // Prix affichés des options : dans la devise des extras (les tarifs de l'état le sont déjà).
+  const prixTexte = (montant: number) => formaterMontant(montant, deviseExtras);
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Options facturées</p>
-        <select
-          aria-label="Devise de la réservation"
-          value={codeDevise(devise)}
-          disabled={enCours}
-          onChange={(e) => agir("devise", () => changerDeviseReservation(reservationId, e.target.value))}
-          className="h-8 rounded-lg border border-border bg-background px-2 text-xs disabled:opacity-60"
-        >
-          {DEVISES_RESERVATION.map((d) => (
-            <option key={d.code} value={d.code}>
-              {d.label}
-            </option>
-          ))}
-        </select>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{plateforme ? "Extras sur place" : "Options facturées"}</p>
+        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          Devise des extras
+          <select
+            aria-label="Devise des extras"
+            value={codeDevise(deviseExtras)}
+            disabled={enCours}
+            onChange={(e) => agir("devise", () => changerDeviseExtras(reservationId, e.target.value))}
+            className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground disabled:opacity-60"
+          >
+            {DEVISES_RESERVATION.map((d) => (
+              <option key={d.code} value={d.code}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <ul className="space-y-1.5">
         {OPTIONS_RAPIDES.map((o) => {
@@ -114,7 +118,7 @@ export function OptionsFacturees({
                 aria-checked={coche}
                 aria-label={o.label}
                 disabled={enCours || incluse}
-                onClick={() => agir(o.categorie, () => basculerOptionFacturee(reservationId, o.categorie))}
+                onClick={() => agir(o.categorie, () => basculerOptionFacturee(reservationId, o.categorie, deviseExtras))}
                 className="flex min-h-9 min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-60"
               >
                 <span
@@ -130,7 +134,7 @@ export function OptionsFacturees({
                       ? `${ligne.quantite} ${o.parJour ? "jour" + (ligne.quantite > 1 ? "s" : "") : "×"} × ${formaterMontant(ligne.prixUnitaire, deviseDeLigne(ligne, devise))}`
                       : incluse
                         ? "Incluse dans le loyer"
-                        : `${formaterMontant(prix ?? 0, devise)}${o.parJour ? " / jour" : ""}`}
+                        : `${prixTexte(prix ?? 0)}${o.parJour ? " / jour" : ""}`}
                     {occupe ? " …" : ""}
                   </span>
                 </span>
@@ -180,7 +184,7 @@ export function OptionsFacturees({
                             className={`min-h-8 rounded-lg border px-2.5 text-xs transition-colors disabled:opacity-60 ${choisie ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}
                           >
                             {f}
-                            <span className="ml-1 opacity-80">{formaterMontant(prixFormuleCuisine(tarifs, f) ?? 0, devise)}/j</span>
+                            <span className="ml-1 opacity-80">{formaterMontant(prixFormuleCuisine(tarifs, f) ?? 0, deviseDeLigne(ligne, devise))}/j</span>
                           </button>
                         );
                       })}
@@ -289,7 +293,7 @@ export function OptionsFacturees({
               return;
             }
             agir("libre-ajout", async () => {
-              const apres = await ajouterOptionLibre(reservationId, { libelle: libelleLibre, quantite: Number.isFinite(quantite) && quantite >= 1 ? quantite : 1, prixUnitaire: prix });
+              const apres = await ajouterOptionLibre(reservationId, { libelle: libelleLibre, quantite: Number.isFinite(quantite) && quantite >= 1 ? quantite : 1, prixUnitaire: prix }, deviseExtras);
               setLibelleLibre("");
               setPrixLibre("");
               setQuantiteLibre("1");
@@ -337,38 +341,80 @@ export function OptionsFacturees({
         </form>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-muted/60 px-3 py-2 text-sm">
-        <span className="font-semibold">Total facturé {totalTexte}</span>
-        <span className={reste > 0 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}>
-          {reste > 0 ? `Reste à encaisser ${resteTexte}` : "Soldé"}
-        </span>
-      </div>
-      {/* Actions secondaires en petits boutons, pas en liens soulignés qui faisaient « page brute »
-          au milieu de la carte (Kamel, 2026-12-04). */}
-      {(lignes.length > 0 || (loyerTotal ?? 0) > 0) || lienDetail ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(lignes.length > 0 || (loyerTotal ?? 0) > 0) ? (
-            <button
-              type="button"
-              disabled={enCours}
-              onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
-            >
-              <Check className="h-3.5 w-3.5" />
-              {soldeManuel ? "Annuler « soldé »" : "Marquer comme soldé"}
-            </button>
-          ) : null}
-          {lienDetail ? (
-            <Link
-              href={`/reservations/${reservationId}`}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              Détail financier complet
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          ) : null}
+      {plateforme ? (
+        // Airbnb / Booking : le loyer est déjà encaissé par la plateforme, on ne montre que ce qui
+        // reste à encaisser sur place.
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-muted/60 px-3 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="block font-semibold">{soldeManuel ? "Extras encaissés" : "À encaisser sur place"}</span>
+              <span className="block text-xs text-muted-foreground">Le loyer est encaissé par {canalLabel(canal)}</span>
+            </span>
+            <span className={`text-base font-semibold tabular-nums ${!aDesExtras || soldeManuel ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
+              {aDesExtras && extrasTexte ? extrasTexte : "Aucun extra"}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {extrasTexte ? (
+              <button
+                type="button"
+                disabled={enCours}
+                onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
+                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+                  soldeManuel
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
+                    : "border-border bg-background text-foreground hover:bg-muted"
+                }`}
+              >
+                {soldeManuel ? <Undo2 className="h-3.5 w-3.5" /> : <CircleCheck className="h-3.5 w-3.5" />}
+                {soldeManuel ? "Annuler « extras encaissés »" : "Extras encaissés"}
+              </button>
+            ) : null}
+            {lienDetail ? (
+              <Link
+                href={`/reservations/${reservationId}`}
+                className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                Détail financier complet
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : null}
+          </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-muted/60 px-3 py-2 text-sm">
+            <span className="font-semibold">Total facturé {totalTexte}</span>
+            <span className={reste > 0 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}>
+              {reste > 0 ? `Reste à encaisser ${resteTexte}` : "Soldé"}
+            </span>
+          </div>
+          {/* Actions secondaires en petits boutons, pas en liens soulignés qui faisaient « page brute »
+              au milieu de la carte (Kamel, 2026-12-04). */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(lignes.length > 0 || (loyerTotal ?? 0) > 0) ? (
+              <button
+                type="button"
+                disabled={enCours}
+                onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {soldeManuel ? "Annuler « soldé »" : "Marquer comme soldé"}
+              </button>
+            ) : null}
+            {lienDetail ? (
+              <Link
+                href={`/reservations/${reservationId}`}
+                className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                Détail financier complet
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

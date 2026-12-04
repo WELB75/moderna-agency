@@ -8,6 +8,7 @@ import { tarifMenageJournalier, TARIF_CUISINE_PETIT_DEJEUNER, TARIF_CUISINE_PETI
 import {
   arrondir,
   convertir,
+  deviseDesExtras,
   ventiler,
   type CategorieLigne,
   TARIFS_PAR_DEFAUT,
@@ -324,7 +325,7 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
     notesPaiement: r.notesPaiement,
     lignes,
     soldeManuel,
-    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts, madParEur, soldeManuel }),
+    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts, madParEur, soldeManuel, plateforme }),
   };
 }
 
@@ -354,8 +355,8 @@ export function tarifsOptionsLogement(l: { villaId: string | null; type: "villa"
   };
 }
 
-// Tarifs définis en euros, convertis dans la devise de la réservation (MAD, USD, GBP).
-async function tarifsEnDevise(t: TarifsOptions, devise: string): Promise<TarifsOptions> {
+// Tarifs définis en euros, convertis dans la devise voulue (MAD, USD, GBP).
+export async function tarifsEnDevise(t: TarifsOptions, devise: string): Promise<TarifsOptions> {
   if (codeDevise(devise) === "EUR") return t;
   const c = (m: number | null) => (m === null ? Promise.resolve(null) : tarifEnDevise(m, devise));
   const [menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier] = await Promise.all([
@@ -369,7 +370,11 @@ async function tarifsEnDevise(t: TarifsOptions, devise: string): Promise<TarifsO
   return { ...t, menage: menage ?? t.menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier };
 }
 
-export async function chargerContexteOptions(reservationId: string): Promise<(ContexteOptions & { montantPaye: number | null; devise: string }) | null> {
+export type ContexteOptionsReservation = ContexteOptions & { montantPaye: number | null; devise: string; canal: string | null; plateforme: boolean };
+
+// `deviseTarifs` : devise dans laquelle exprimer les tarifs des options (celle des extras) ; par
+// défaut la devise de la réservation.
+export async function chargerContexteOptions(reservationId: string, deviseTarifs?: string | null): Promise<ContexteOptionsReservation | null> {
   const [r] = await getDb()
     .select({
       checkIn: reservations.checkIn,
@@ -378,6 +383,7 @@ export async function chargerContexteOptions(reservationId: string): Promise<(Co
       montantPaye: reservations.montantPaye,
       fraisMenage: reservations.fraisMenage,
       devise: reservations.devisePaiement,
+      canal: reservations.canal,
       villaId: reservations.villaId,
       type: villas.type,
       repasInclus: villas.repasInclusDansLoyer,
@@ -390,10 +396,48 @@ export async function chargerContexteOptions(reservationId: string): Promise<(Co
   const devise = r.devise || "EUR";
   return {
     devise,
+    canal: r.canal,
+    plateforme: estCanalPlateforme(r.canal),
     nuits: Math.max(1, differenceInCalendarDays(r.checkOut, r.checkIn)),
     loyerTotal: r.loyerTotal != null ? Number(r.loyerTotal) : null,
     montantPaye: r.montantPaye != null ? Number(r.montantPaye) : null,
     fraisMenage: r.fraisMenage != null ? Number(r.fraisMenage) : null,
-    tarifs: await tarifsEnDevise(tarifsOptionsLogement({ villaId: r.villaId, type: r.type ?? null, repasInclus: Boolean(r.repasInclus) }), devise),
+    tarifs: await tarifsEnDevise(tarifsOptionsLogement({ villaId: r.villaId, type: r.type ?? null, repasInclus: Boolean(r.repasInclus) }), deviseTarifs || devise),
+  };
+}
+
+// État renvoyé à la carte du tableau de bord (et à la fenêtre de note) : lignes, devise de la
+// réservation (celle du loyer), devise des extras et tarifs des options dans cette devise.
+// `deviseExtras` absente : celle des extras déjà saisis, sinon la devise de la réservation.
+export type EtatOptions = {
+  lignes: LigneFacture[];
+  devise: string;
+  deviseExtras: string;
+  canal: string | null;
+  plateforme: boolean;
+  tarifs: TarifsOptions;
+  loyerTotal: number | null;
+  montantPaye: number | null;
+  fraisMenage: number | null;
+  soldeManuel: boolean;
+};
+
+export async function etatOptionsReservation(reservationId: string, deviseExtras?: string | null): Promise<EtatOptions> {
+  const [lignes, base, soldeManuel] = await Promise.all([lignesDeLaReservation(reservationId), chargerContexteOptions(reservationId), reservationEstSoldee(reservationId)]);
+  if (!base) throw new Error("Réservation introuvable.");
+  const extras = deviseExtras ? codeDevise(deviseExtras) : deviseDesExtras(lignes, base.devise, base.plateforme);
+  const contexte = codeDevise(extras) === codeDevise(base.devise) ? base : await chargerContexteOptions(reservationId, extras);
+  if (!contexte) throw new Error("Réservation introuvable.");
+  return {
+    lignes,
+    devise: contexte.devise,
+    deviseExtras: extras,
+    canal: contexte.canal,
+    plateforme: contexte.plateforme,
+    tarifs: contexte.tarifs,
+    loyerTotal: contexte.loyerTotal,
+    montantPaye: contexte.montantPaye,
+    fraisMenage: contexte.fraisMenage,
+    soldeManuel,
   };
 }

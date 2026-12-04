@@ -669,6 +669,7 @@ function ReservationListItem({
             cautionPayee={r.cautionPayee}
             devisePaiement={r.devisePaiement}
               moyenPaiement={r.moyenPaiement}
+              canal={r.canal}
           />
         </div>
       )}

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   TARIFS_PAR_DEFAUT,
   basculerOption,
+  deviseDesExtras,
+  estExtra,
   optionIncluse,
   prixFormuleCuisine,
   prixOption,
@@ -303,4 +305,49 @@ test("une ligne sans devise suit la devise de la réservation, DH vaut MAD", () 
   assert.equal(deviseDeLigne({ devise: null }, "MAD"), "MAD");
   assert.equal(deviseDeLigne({}, "eur"), "EUR");
   assert.equal(deviseDeLigne({ devise: "DH" }, "EUR"), "MAD");
+});
+
+// Kamel, 2026-12-04 : sur Airbnb / Booking, le loyer est encaissé par la plateforme ; seuls les
+// extras (cuisinière, chauffeur...) restent à encaisser sur place, dans leur propre devise.
+const sofya: LigneFacture[] = [
+  { categorie: "sejour", libelle: "Séjour (4 nuits)", quantite: 1, prixUnitaire: 1537 },
+  { categorie: "cuisine", libelle: "Petit-déjeuner et déjeuner", quantite: 4, prixUnitaire: 3000, devise: "MAD" },
+  { categorie: "autre", libelle: "Chauffeur Privé", quantite: 1, prixUnitaire: 6750, devise: "MAD" },
+];
+
+test("plateforme : le loyer ne reste jamais « à encaisser », seuls les extras le sont", () => {
+  // montantPaye à 0 : le virement Airbnb n'est pas encore arrivé, ça ne change rien à ce qu'on encaisse sur place.
+  const v = ventiler({ devise: "EUR", loyerTotal: 1537, montantPaye: 0, lignes: sofya, couts: [], plateforme: true });
+  assert.deepEqual(v.extras, [{ devise: "MAD", montant: 18750 }]);
+  assert.deepEqual(v.parDevise, [
+    { devise: "EUR", facture: 1537, encaisse: 1537, reste: 0 },
+    { devise: "MAD", facture: 18750, encaisse: 0, reste: 18750 },
+  ]);
+  // Extras encaissés sur place : plus rien à encaisser.
+  const solde = ventiler({ devise: "EUR", loyerTotal: 1537, montantPaye: 0, lignes: sofya, couts: [], plateforme: true, soldeManuel: true });
+  assert.ok(solde.parDevise.every((p) => p.reste === 0));
+  assert.equal(solde.parDevise.find((p) => p.devise === "MAD")?.encaisse, 18750);
+  // Sans ligne détaillée : le loyer compte comme encaissé, rien à encaisser.
+  const brut = ventiler({ devise: "EUR", loyerTotal: 1537, montantPaye: 0, lignes: [], couts: [], plateforme: true });
+  assert.equal(brut.reste, 0);
+  assert.equal(brut.encaisse, 1537);
+});
+
+test("plateforme : le ménage de fin de séjour est facturé par la plateforme, pas un extra", () => {
+  const menage: LigneFacture = { categorie: "menage", libelle: "Frais de ménage", quantite: 1, prixUnitaire: 60 };
+  assert.equal(estExtra(menage, true), false);
+  assert.equal(estExtra(menage, false), true);
+  assert.equal(estExtra({ categorie: "sejour" }, false), false);
+  assert.equal(estExtra({ categorie: "cuisine" }, true), true);
+});
+
+test("devise des extras : celle des extras saisis, sinon le dirham (réglés sur place)", () => {
+  assert.equal(deviseDesExtras(sofya, "EUR", true), "MAD");
+  assert.equal(deviseDesExtras([sofya[0]], "EUR", true), "MAD");
+  assert.equal(deviseDesExtras([{ ...sofya[1], devise: "EUR" }], "EUR", true), "EUR");
+  assert.equal(deviseDesExtras([], "EUR", false), "MAD");
+  // La ligne créée depuis la carte porte la devise des extras, le séjour garde celle du loyer.
+  const apres = basculerOption([sofya[0]], "piscine", { nuits: 4, fraisMenage: null, loyerTotal: 1537, tarifs: { ...TARIFS_PAR_DEFAUT, piscine: 300 } }, "MAD");
+  assert.equal(apres[0].devise ?? null, null);
+  assert.deepEqual(apres[1], { categorie: "piscine", libelle: "Piscine chauffée", quantite: 4, prixUnitaire: 300, devise: "MAD" });
 });

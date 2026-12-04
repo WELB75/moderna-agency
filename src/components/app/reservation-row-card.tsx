@@ -480,6 +480,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
               cautionPayee={r.cautionPayee}
               devisePaiement={r.devisePaiement}
               moyenPaiement={r.moyenPaiement}
+              canal={r.canal}
             />
           )}
 

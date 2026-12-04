@@ -165,6 +165,8 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
       lignes: lignesEur,
       couts,
       soldeManuel: soldees.has(r.id),
+      // Airbnb / Booking : le loyer est encaissé par la plateforme, seuls les extras restent dus.
+      plateforme: estCanalPlateforme(r.canal),
     });
 
     const parCat = (cat: string) => arrondir(lignesEur.filter((l) => l.categorie === cat).reduce((s, l) => s + l.quantite * l.prixUnitaire, 0));
