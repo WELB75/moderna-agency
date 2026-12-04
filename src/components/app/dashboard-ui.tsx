@@ -90,3 +90,36 @@ export function StatusDot({
     </span>
   );
 }
+
+// Bandeau de chiffres commun (2026-12-04, Kamel : « règle tout ») : une seule forme pour les
+// compteurs de tête de page — Sécurité, États des lieux, Documents avaient chacun leurs tuiles
+// (icône dans un carré, libellé en petites capitales, libellé tronqué « Arrivées aujo… »).
+// Chiffre en grand, libellé dessous sur deux lignes au besoin, un zéro grisé. Cases séparées par
+// un filet (grille à 1 px d'écart sur fond de bordure), deux par ligne sur téléphone.
+export type ChiffreBandeau = { label: string; valeur: string | number; ton?: "attente" | "urgent" | "ok" };
+
+export function BandeauChiffres({ items, className }: { items: ChiffreBandeau[]; className?: string }) {
+  return (
+    <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border", items.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-4", className)}>
+      {items.map((i) => {
+        const zero = i.valeur === 0 || i.valeur === "0";
+        return (
+          <div key={i.label} className="min-w-0 bg-card px-3.5 py-3 sm:px-4">
+            <dd
+              className={cn(
+                "text-xl font-semibold leading-tight tabular-nums sm:text-2xl",
+                zero && !i.ton && "text-muted-foreground/50",
+                i.ton === "attente" && "text-amber-600 dark:text-amber-400",
+                i.ton === "urgent" && "text-red-600 dark:text-red-400",
+                i.ton === "ok" && "text-emerald-600 dark:text-emerald-400"
+              )}
+            >
+              {i.valeur}
+            </dd>
+            <dt className="mt-0.5 text-xs leading-snug text-muted-foreground sm:text-[13px]">{i.label}</dt>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}

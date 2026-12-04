@@ -1,3 +1,4 @@
+import { BandeauChiffres } from "@/components/app/dashboard-ui";
 import Link from "next/link";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { addDays, endOfDay, format } from "date-fns";
@@ -157,12 +158,14 @@ export async function DocumentsArrivees({ now }: { now: Date }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Compteur label={`Arrivées sur ${NB_JOURS} jours`} valeur={aVenir.length} />
-        <Compteur label="Dossiers complets" valeur={`${complets} / ${aVenir.length}`} />
-        <Compteur label="Fiches à relancer" valeur={aRelancer} tone={aRelancer > 0 ? "attente" : undefined} />
-        <Compteur label="Sur place sans fiche" valeur={sansFiche} tone={sansFiche > 0 ? "urgent" : undefined} />
-      </div>
+      <BandeauChiffres
+        items={[
+          { label: `Arrivées sur ${NB_JOURS} jours`, valeur: aVenir.length },
+          { label: "Dossiers complets", valeur: `${complets} / ${aVenir.length}` },
+          { label: "Fiches à relancer", valeur: aRelancer, ton: aRelancer > 0 ? "attente" : undefined },
+          { label: "Sur place sans fiche", valeur: sansFiche, ton: sansFiche > 0 ? "urgent" : undefined },
+        ]}
+      />
       <p className="text-xs text-muted-foreground">
         Le lien client part automatiquement par Beds24 à J-2 (10h) : le voyageur y remplit sa fiche police puis signe les
         conditions de séjour, déjà pré-remplies depuis sa réservation et sa pièce d&apos;identité. Même lien pour tout (fiche
@@ -216,19 +219,3 @@ export async function DocumentsArrivees({ now }: { now: Date }) {
   );
 }
 
-function Compteur({ label, valeur, tone }: { label: string; valeur: string | number; tone?: "attente" | "urgent" }) {
-  return (
-    <div className="rounded-xl border bg-card px-3 py-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p
-        className={cn(
-          "mt-1 text-2xl font-bold",
-          tone === "attente" && "text-amber-600 dark:text-amber-400",
-          tone === "urgent" && "text-red-600 dark:text-red-400"
-        )}
-      >
-        {valeur}
-      </p>
-    </div>
-  );
-}
