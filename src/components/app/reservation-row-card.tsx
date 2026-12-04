@@ -187,12 +187,17 @@ export function LienPlateforme({ lien }: { lien: { url: string; libelle: string 
       target="_blank"
       rel="noopener noreferrer"
       title={`${lien.libelle} (nouvel onglet)`}
+      // Contour aux couleurs de la plateforme plutôt qu'un aplat rouge / bleu : le lien reste
+      // reconnaissable d'un coup d'œil sans se battre avec l'action principale de la carte
+      // (« Valider le check-in ») — Kamel, 2026-12-04.
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90",
-        booking ? "bg-[#003580]" : "bg-[#ff385c]"
+        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border bg-transparent px-2 text-[11px] font-semibold transition-colors",
+        booking
+          ? "border-[#003580]/40 text-[#003580] hover:bg-[#003580]/10 dark:border-[#6b9bff]/40 dark:text-[#8db4ff] dark:hover:bg-[#6b9bff]/10"
+          : "border-[#ff385c]/40 text-[#e0304f] hover:bg-[#ff385c]/10 dark:text-[#ff5c7a] dark:hover:bg-[#ff385c]/10"
       )}
     >
-      <ExternalLink className="h-3.5 w-3.5" />
+      <ExternalLink className="h-3 w-3" />
       {lien.libelle}
     </a>
   );

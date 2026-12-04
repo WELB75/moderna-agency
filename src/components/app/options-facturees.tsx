@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Check, Minus, Plus, X } from "lucide-react";
+import { ArrowRight, Check, Minus, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   type EtatOptions,
@@ -343,20 +343,31 @@ export function OptionsFacturees({
           {reste > 0 ? `Reste à encaisser ${resteTexte}` : "Soldé"}
         </span>
       </div>
-      {(lignes.length > 0 || (loyerTotal ?? 0) > 0) ? (
-        <button
-          type="button"
-          disabled={enCours}
-          onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
-          className="text-xs text-primary underline underline-offset-2 disabled:opacity-60"
-        >
-          {soldeManuel ? "Annuler « soldé »" : "Marquer comme soldé"}
-        </button>
-      ) : null}
-      {lienDetail ? (
-      <Link href={`/reservations/${reservationId}`} className="inline-block text-xs text-primary underline underline-offset-2">
-        Détail financier complet (prix, autres postes, règlement)
-      </Link>
+      {/* Actions secondaires en petits boutons, pas en liens soulignés qui faisaient « page brute »
+          au milieu de la carte (Kamel, 2026-12-04). */}
+      {(lignes.length > 0 || (loyerTotal ?? 0) > 0) || lienDetail ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(lignes.length > 0 || (loyerTotal ?? 0) > 0) ? (
+            <button
+              type="button"
+              disabled={enCours}
+              onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {soldeManuel ? "Annuler « soldé »" : "Marquer comme soldé"}
+            </button>
+          ) : null}
+          {lienDetail ? (
+            <Link
+              href={`/reservations/${reservationId}`}
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              Détail financier complet
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

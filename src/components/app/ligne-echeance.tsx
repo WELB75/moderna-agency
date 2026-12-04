@@ -22,6 +22,16 @@ import { calculerEcheance, dureeCourte, echeanceDocuments } from "@/lib/echeance
 //   l'urgence pour ne jamais se battre avec le rouge (Fouad : « un petit code couleur pour les
 //   villas et les appartements »).
 //
+// 2026-12-04, Kamel (passe design/ergonomie) : sur un écran de portable ou une fenêtre réduite
+// (sidebar ouverte, ~750 px de contenu), la grille à 7 colonnes tronquait tout — « Villa Wi… »,
+// « Hannah Mah… », « arrivée 08/12 1… ». Trois gabarits désormais, un seul composant :
+// - téléphone (< sm) : la bulle inchangée ;
+// - PC étroit (sm → xl) : deux lignes par arrivée — « Villa · Voyageur » puis « type · arrivée »
+//   et les trois pastilles — le délai à droite ;
+// - PC large (xl+) : la grille à 7 colonnes alignées, comme avant.
+// Et les pastilles distinguent enfin « à faire » (contour, texte net) de « sans objet » (grisé, sans
+// contour) : avant, « Fiche à envoyer » et « Sans caution » avaient exactement le même aspect.
+//
 // Client pour le tic ; suppressHydrationWarning parce que la seconde diffère entre serveur et navigateur.
 
 // Devise de la caution : euros par défaut, dirhams quand la réservation est saisie en MAD / DH.
@@ -125,7 +135,7 @@ export function LigneEcheance({
     titre = "sans papiers depuis";
     valeur = `+${chrono(now.getTime() - checkIn.getTime())}`;
   } else if (e.etat === "retard") {
-    titre = "limite J-1 dépassée de";
+    titre = "J-1 dépassée de";
     valeur = `+${chrono(reste)}`;
   } else if (enDirect) {
     titre = "avant la limite J-1";
@@ -163,6 +173,32 @@ export function LigneEcheance({
         : "Sans caution";
   const lisere = LISERE[villaType ?? "inconnu"];
 
+  const ficheEtat: EtatBadge = ficheOk ? "ok" : passeportsRecus ? "partiel" : ficheEnAttenteEnvoyee ? "envoye" : tone === "urgent" ? "urgent" : "afaire";
+  const contratEtat: EtatBadge = !contratRequis ? "na" : contratOk ? "ok" : tone === "urgent" ? "urgent" : "afaire";
+  const cautionEtat: EtatBadge = cautionStatut === "recue" ? "ok" : cautionStatut === "a_recevoir" ? "afaire" : "na";
+  const typeTexte = villaType === "appartement" ? "Appartement" : villaType === "villa" ? "Villa" : "Logement";
+  const badges = (
+    <>
+      <span className="sm:flex sm:min-w-0">
+        <Badge etat={ficheEtat}>{ficheTexte}</Badge>
+      </span>
+      <span className="sm:flex sm:min-w-0">
+        <Badge etat={contratEtat}>{contratTexte}</Badge>
+      </span>
+      <span className="sm:flex sm:min-w-0">
+        <Badge etat={cautionEtat}>{cautionTexte}</Badge>
+      </span>
+    </>
+  );
+  const delai = (
+    <>
+      <span className={cn("block text-[12.5px] leading-tight tabular-nums", TEXTE[tone])} suppressHydrationWarning>
+        {valeur}
+      </span>
+      <span className="block text-[10.5px] leading-tight text-muted-foreground">{titre}</span>
+    </>
+  );
+
   return (
     <Link
       href={`/reservations/${reservationId}`}
@@ -176,7 +212,9 @@ export function LigneEcheance({
         // l'autre (Fouad, 2026-10-31 : « tout doit être droit, bien propre et aligné »). Les deux
         // badges ont chacun leur colonne de largeur fixe, calés à gauche : les « P » de Passeports
         // et les « C » de Contrat tombent au même endroit sur toutes les lignes.
-        "sm:grid sm:w-auto sm:h-[46px] sm:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_8.75rem_6.5rem_7.5rem_8rem] sm:items-center sm:gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:border-l-[3px] sm:border-b-border sm:bg-transparent sm:px-3 sm:py-0",
+        // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 7 colonnes.
+        "sm:grid sm:w-auto sm:grid-cols-[14px_minmax(0,1fr)_7rem] sm:items-center sm:gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:border-l-[3px] sm:border-b-border sm:bg-transparent sm:px-3 sm:py-2",
+        "xl:h-[46px] xl:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_8.75rem_6.5rem_7.5rem_8rem] xl:py-0",
         lisere,
         // En dernier : tailwind-merge garde la dernière classe `display`, donc placé avant « sm:grid »
         // le masquage était silencieusement écarté et toutes les lignes s'affichaient sur PC.
@@ -186,75 +224,73 @@ export function LigneEcheance({
       {/* Point d'état (PC seulement ; sur téléphone la couleur du délai suffit). */}
       <span className={cn("hidden h-2 w-2 shrink-0 rounded-full sm:block", POINT[tone])} aria-hidden />
 
-      {/* Téléphone : villa + délai sur la même ligne. PC : colonne villa. */}
-      <span className="flex min-w-0 items-baseline justify-between gap-2 sm:block">
-        <span className="min-w-0">
-          <span className="block truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
-          <span className="hidden text-[11px] leading-tight text-muted-foreground sm:block">
-            {villaType === "appartement" ? "Appartement" : villaType === "villa" ? "Villa" : "Logement"}
+      {/* ---- Téléphone : bulle compacte ---- */}
+      <span className="contents sm:hidden">
+        <span className="flex min-w-0 items-baseline justify-between gap-2">
+          <span className="min-w-0 truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
+          <span className={cn("shrink-0 text-[11.5px] tabular-nums", TEXTE[tone])} suppressHydrationWarning>
+            {valeur}
           </span>
         </span>
-        <span className={cn("shrink-0 text-[11.5px] tabular-nums sm:hidden", TEXTE[tone])} suppressHydrationWarning>
-          {valeur}
+        <span className="min-w-0 truncate text-[10.5px] text-muted-foreground">
+          {guestName} · {formatUtcDayMonthTime(checkIn)}
         </span>
+        <span className="flex flex-wrap gap-1">{badges}</span>
       </span>
 
-      {/* Téléphone : « Nom · 05/11 15:00 » sur une ligne. PC : nom, et l'arrivée dessous, comme
-          le type sous le nom de la villa, pour que les deux colonnes aient la même structure. */}
-      <span className="min-w-0 truncate text-[10.5px] text-muted-foreground sm:hidden">
-        {guestName} · {formatUtcDayMonthTime(checkIn)}
-      </span>
-      <span className="hidden min-w-0 sm:block">
-        <span className="block truncate text-[13px] leading-tight text-foreground">{guestName}</span>
-        <span className="block truncate text-[11px] leading-tight text-muted-foreground">arrivée {formatUtcDayMonthTime(checkIn)}</span>
-      </span>
-
-      {/* Téléphone : les deux badges côte à côte. PC : chacun dans sa colonne (display: contents). */}
-      <span className="flex flex-wrap gap-1 sm:contents">
-        <span className="sm:flex sm:min-w-0">
-          <Badge ok={ficheOk} partiel={passeportsRecus} envoye={ficheEnAttenteEnvoyee} urgent={tone === "urgent"}>
-            {ficheTexte}
-          </Badge>
+      {/* ---- PC étroit (sm → xl) : deux lignes, rien de tronqué ---- */}
+      <span className="hidden sm:contents xl:hidden">
+        <span className="min-w-0 space-y-1">
+          <span className="flex min-w-0 items-baseline gap-x-2">
+            <span className="min-w-0 truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
+            <span className="min-w-0 truncate text-[13px] leading-tight text-foreground">{guestName}</span>
+          </span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="whitespace-nowrap text-[11px] leading-tight text-muted-foreground">
+              {typeTexte} · arrivée {formatUtcDayMonthTime(checkIn)}
+            </span>
+            <span className="flex flex-wrap gap-1">{badges}</span>
+          </span>
         </span>
-        <span className="sm:flex sm:min-w-0">
-          <Badge ok={contratOk && contratRequis} partiel={false} envoye={false} urgent={contratRequis && tone === "urgent"}>
-            {contratTexte}
-          </Badge>
-        </span>
-        <span className="sm:flex sm:min-w-0">
-          <Badge ok={cautionStatut === "recue"} partiel={false} envoye={false} urgent={false}>
-            {cautionTexte}
-          </Badge>
-        </span>
+        <span className="text-right">{delai}</span>
       </span>
 
-      {/* PC : délai aligné à droite, avec son libellé dessous. */}
-      <span className="hidden text-right sm:block">
-        <span className={cn("block text-[12.5px] leading-tight tabular-nums", TEXTE[tone])} suppressHydrationWarning>
-          {valeur}
+      {/* ---- PC large (xl+) : une ligne, colonnes alignées ---- */}
+      <span className="hidden xl:contents">
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
+          <span className="block text-[11px] leading-tight text-muted-foreground">{typeTexte}</span>
         </span>
-        <span className="block text-[10.5px] leading-tight text-muted-foreground">{titre}</span>
+        {/* Nom, et l'arrivée dessous, comme le type sous le nom de la villa : même structure. */}
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] leading-tight text-foreground">{guestName}</span>
+          <span className="block truncate text-[11px] leading-tight text-muted-foreground">arrivée {formatUtcDayMonthTime(checkIn)}</span>
+        </span>
+        {/* Chaque pastille dans sa colonne de largeur fixe (voir le commentaire de la grille). */}
+        <span className="contents">{badges}</span>
+        {/* Délai aligné à droite, libellé dessous. */}
+        <span className="text-right">{delai}</span>
       </span>
     </Link>
   );
 }
 
-function Badge({ ok, partiel, envoye, urgent, children }: { ok: boolean; partiel: boolean; envoye: boolean; urgent: boolean; children: React.ReactNode }) {
+// « ok » fait, « partiel » passeports en cours, « envoye » lien parti, « urgent » sous 24 h,
+// « afaire » à traiter (contour net, texte lisible), « na » sans objet (grisé, sans contour).
+type EtatBadge = "ok" | "partiel" | "envoye" | "urgent" | "afaire" | "na";
+
+const BADGE: Record<EtatBadge, string> = {
+  ok: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  partiel: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  envoye: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400",
+  urgent: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+  afaire: "border-foreground/25 bg-background text-foreground",
+  na: "border-transparent text-muted-foreground/60",
+};
+
+function Badge({ etat, children }: { etat: EtatBadge; children: React.ReactNode }) {
   return (
-    <span
-      className={cn(
-        "inline-flex max-w-full items-center truncate rounded-full border px-1.5 py-px text-[10px] leading-4 sm:px-2 sm:text-[11px]",
-        ok
-          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-          : partiel
-            ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-            : envoye
-              ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400"
-              : urgent
-                ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
-                : "border-border text-muted-foreground"
-      )}
-    >
+    <span className={cn("inline-flex max-w-full items-center truncate rounded-full border px-1.5 py-px text-[10px] leading-4 sm:px-2 sm:text-[11px]", BADGE[etat])}>
       {children}
     </span>
   );

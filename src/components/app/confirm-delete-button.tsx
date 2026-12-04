@@ -31,8 +31,10 @@ export function ConfirmDeleteButton({
 
   return (
     <AlertDialog>
+      {/* Gris au repos, rouge seulement au survol : la corbeille ne doit pas crier à côté des
+          actions utiles (Kamel, 2026-12-04). */}
       <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive max-md:h-10 max-md:min-w-10">
+        <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive max-md:h-10 max-md:min-w-10">
           <Trash2 className="h-4 w-4" />
           {label}
         </Button>
