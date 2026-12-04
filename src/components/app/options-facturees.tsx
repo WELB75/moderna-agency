@@ -2,20 +2,18 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ArrowRight, Check, CircleCheck, Minus, Plus, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, Plus, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   ajouterOptionLibre,
   basculerOptionFacturee,
   changerDeviseExtras,
   definirSoldeReservation,
-  changerQuantiteOption,
   modifierOptionFacturee,
   modifierOptionLibre,
   retirerOptionLibre,
 } from "@/lib/actions/compta-reservation";
 import type { EtatOptions } from "@/lib/compta-reservation";
-import { canalLabel } from "@/lib/canal";
 import { DEVISES_RESERVATION, codeDevise } from "@/lib/devises";
 import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption } from "@/lib/compta-reservation-format";
 
@@ -44,7 +42,7 @@ export function OptionsFacturees({
 }) {
   // État local mis à jour avec la réponse de chaque action : la carte reste dépliée, rien ne recharge.
   const [etat, setEtat] = useState<EtatOptions>(etatInitial);
-  const { lignes, devise, deviseExtras, plateforme, canal, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel } = etat;
+  const { lignes, devise, deviseExtras, plateforme, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel } = etat;
   const [enCours, startTransition] = useTransition();
   const [actif, setActif] = useState<string | null>(null);
   const [libelleLibre, setLibelleLibre] = useState("");
@@ -76,103 +74,82 @@ export function OptionsFacturees({
   // Prix affichés des options : dans la devise des extras (les tarifs de l'état le sont déjà).
   const prixTexte = (montant: number) => formaterMontant(montant, deviseExtras);
 
+  const symbole = (d: string) => formaterMontant(0, d).replace(/^0\s*/, "");
+  const peutSolder = lignes.length > 0 || (loyerTotal ?? 0) > 0;
+  const incluses = OPTIONS_RAPIDES.filter((o) => optionIncluse(o.categorie, tarifs) && !lignes.some((l) => l.categorie === o.categorie));
+
+  // 2026-12-04 (Kamel : « trop grossier, il faut être minimaliste et économiser le plus d'espace
+  // possible tout en restant aéré ») : une seule liste à filets au lieu d'une pile de cartes.
+  // - une option non cochée = une ligne de 40 px (case, nom, prix à droite) ;
+  // - cochée = deux lignes : nom + total, puis « 4 j × 300 MAD » modifiable sur place (et la
+  //   formule de la cuisinière en trois petits boutons) ; les options libres ont la même forme ;
+  // - les options comprises dans le loyer ne prennent plus une carte chacune : une phrase grise ;
+  // - l'ajout d'une option libre tient sur une ligne, en bas de la liste ;
+  // - le total et son bouton (« Encaissé » / « Soldé ») sur une seule barre.
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{plateforme ? "Extras sur place" : "Options facturées"}</p>
-        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          Devise des extras
-          <select
-            aria-label="Devise des extras"
-            value={codeDevise(deviseExtras)}
-            disabled={enCours}
-            onChange={(e) => agir("devise", () => changerDeviseExtras(reservationId, e.target.value))}
-            className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground disabled:opacity-60"
-          >
-            {DEVISES_RESERVATION.map((d) => (
-              <option key={d.code} value={d.code}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{plateforme ? "Extras sur place" : "Options facturées"}</p>
+        <select
+          aria-label="Devise des extras"
+          title="Devise des extras"
+          value={codeDevise(deviseExtras)}
+          disabled={enCours}
+          onChange={(e) => agir("devise", () => changerDeviseExtras(reservationId, e.target.value))}
+          className="h-7 rounded-md border border-border bg-background px-1.5 text-xs text-foreground disabled:opacity-60"
+        >
+          {DEVISES_RESERVATION.map((d) => (
+            <option key={d.code} value={d.code}>
+              {d.label}
+            </option>
+          ))}
+        </select>
       </div>
-      <ul className="space-y-1.5">
+
+      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border text-sm">
         {OPTIONS_RAPIDES.map((o) => {
           const ligne = lignes.find((l) => l.categorie === o.categorie);
           const prix = prixOption(o.categorie, tarifs, fraisMenage);
-          // Option sans objet pour ce logement (cuisinière/piscine en appartement) : masquée, sauf si une
-          // ligne existe déjà (on doit pouvoir la décocher).
-          const incluse = optionIncluse(o.categorie, tarifs) && !ligne;
-          if (prix === null && !ligne && !incluse) return null;
-          const coche = Boolean(ligne);
+          // Sans objet pour ce logement, ou comprise dans le loyer (dite en une phrase sous la liste).
+          if (!ligne && (prix === null || optionIncluse(o.categorie, tarifs))) return null;
           const occupe = enCours && actif === o.categorie;
+          const d = ligne ? deviseDeLigne(ligne, devise) : deviseExtras;
           return (
-            <li
-              key={o.categorie}
-              className={`flex flex-wrap items-center gap-2 rounded-xl border px-2.5 py-2 text-sm transition-colors ${coche ? "border-primary/40 bg-primary/5" : "border-border"}`}
-            >
+            <li key={o.categorie} className={ligne ? "bg-primary/[0.04]" : undefined}>
               <button
                 type="button"
                 role="checkbox"
-                aria-checked={coche}
+                aria-checked={Boolean(ligne)}
                 aria-label={o.label}
-                disabled={enCours || incluse}
+                disabled={enCours}
                 onClick={() => agir(o.categorie, () => basculerOptionFacturee(reservationId, o.categorie, deviseExtras))}
-                className="flex min-h-9 min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-60"
+                className="flex min-h-10 w-full items-center gap-2.5 px-3 py-2 text-left disabled:opacity-60"
               >
-                <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${coche ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background"}`}
-                  aria-hidden
-                >
-                  {coche ? <Check className="h-3.5 w-3.5" /> : null}
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate">{o.label}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {coche && ligne
-                      ? `${ligne.quantite} ${o.parJour ? "jour" + (ligne.quantite > 1 ? "s" : "") : "×"} × ${formaterMontant(ligne.prixUnitaire, deviseDeLigne(ligne, devise))}`
-                      : incluse
-                        ? "Incluse dans le loyer"
-                        : `${prixTexte(prix ?? 0)}${o.parJour ? " / jour" : ""}`}
-                    {occupe ? " …" : ""}
-                  </span>
+                <Coche active={Boolean(ligne)} />
+                <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                <span className={ligne ? "shrink-0 font-medium tabular-nums" : "shrink-0 text-xs tabular-nums text-muted-foreground"}>
+                  {occupe ? "…" : ligne ? formaterMontant(montantLigne(ligne), d) : `${prixTexte(prix ?? 0)}${o.parJour ? " / j" : ""}`}
                 </span>
               </button>
-
-              {coche && ligne ? (
-                <>
-                  {o.parJour ? (
-                    <span className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label={`Un jour de moins : ${o.label}`}
-                        disabled={enCours || ligne.quantite <= 1}
-                        onClick={() => agir(o.categorie, () => changerQuantiteOption(reservationId, o.categorie, -1))}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-muted disabled:opacity-40"
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Un jour de plus : ${o.label}`}
-                        disabled={enCours}
-                        onClick={() => agir(o.categorie, () => changerQuantiteOption(reservationId, o.categorie, 1))}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-muted disabled:opacity-40"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </span>
-                  ) : null}
-                  <span className="w-16 shrink-0 text-right font-medium tabular-nums">{formaterMontant(montantLigne(ligne), deviseDeLigne(ligne, devise))}</span>
-                </>
-              ) : null}
-              {coche && ligne ? (
-                <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 pb-0.5 pl-7">
+              {ligne ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2.5 pl-[2.375rem] pr-3">
+                  <Calcul
+                    cle={o.categorie}
+                    quantite={ligne.quantite}
+                    prix={ligne.prixUnitaire}
+                    unite={o.parJour ? "j" : null}
+                    symbole={symbole(d)}
+                    libelle={o.label}
+                    desactive={enCours}
+                    maxQuantite={90}
+                    onQuantite={(v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { quantite: v }))}
+                    onPrix={(v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { prixUnitaire: v }))}
+                  />
                   {o.categorie === "cuisine" ? (
-                    <span className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Formule de la cuisinière">
+                    <span className="inline-flex rounded-lg bg-muted p-0.5" role="radiogroup" aria-label="Formule de la cuisinière">
                       {FORMULES_CUISINE.map((f) => {
                         const choisie = formuleCuisine(ligne.libelle) === f;
+                        const tarif = prixFormuleCuisine(tarifs, f);
                         return (
                           <button
                             key={f}
@@ -180,241 +157,237 @@ export function OptionsFacturees({
                             role="radio"
                             aria-checked={choisie}
                             disabled={enCours}
+                            title={`${f}${tarif !== null ? ` : ${formaterMontant(tarif, d)} par jour` : ""}`}
                             onClick={() => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { formule: f }))}
-                            className={`min-h-8 rounded-lg border px-2.5 text-xs transition-colors disabled:opacity-60 ${choisie ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}
+                            className={`h-6 rounded-md px-2 text-[11px] font-medium transition-colors disabled:opacity-60 ${choisie ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                           >
-                            {f}
-                            <span className="ml-1 opacity-80">{formaterMontant(prixFormuleCuisine(tarifs, f) ?? 0, deviseDeLigne(ligne, devise))}/j</span>
+                            {FORMULE_COURTE[f]}
                           </button>
                         );
                       })}
                     </span>
                   ) : null}
-                  {o.parJour ? (
-                    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      {o.categorie === "cuisine" || o.categorie === "menage_journalier" ? "Jours de présence" : "Jours"}
-                      <input
-                        key={`${o.categorie}-q-${ligne.quantite}`}
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={90}
-                        defaultValue={ligne.quantite}
-                        disabled={enCours}
-                        onBlur={(e) => {
-                          const v = Math.round(Number(e.target.value));
-                          if (Number.isFinite(v) && v >= 1 && v <= 90 && v !== ligne.quantite) agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { quantite: v }));
-                        }}
-                        className="h-8 w-16 rounded-lg border border-border bg-background px-2 text-sm tabular-nums text-foreground disabled:opacity-60"
-                      />
-                    </label>
-                  ) : null}
-                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    Prix {o.parJour ? "par jour" : ""}
-                    <input
-                      key={`${o.categorie}-${ligne.prixUnitaire}`}
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="any"
-                      defaultValue={ligne.prixUnitaire}
-                      disabled={enCours}
-                      onBlur={(e) => {
-                        const v = Number(e.target.value.replace(",", "."));
-                        if (Number.isFinite(v) && v >= 0 && v !== ligne.prixUnitaire) agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { prixUnitaire: v }));
-                      }}
-                      className="h-8 w-20 rounded-lg border border-border bg-background px-2 text-sm tabular-nums text-foreground disabled:opacity-60"
-                    />
-                  </label>
                 </div>
               ) : null}
             </li>
           );
         })}
-      </ul>
 
-      <div className="space-y-1.5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Autres options</p>
-        {lignes.map((l, i) =>
-          l.categorie !== "autre" ? null : (
-            <div key={`${l.id ?? i}`} className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 px-2.5 py-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">{l.libelle}</span>
-              <input
-                key={`q-${i}-${l.quantite}`}
-                aria-label={`Nombre : ${l.libelle}`}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                defaultValue={l.quantite}
-                disabled={enCours}
-                onBlur={(e) => {
-                  const v = Math.round(Number(e.target.value));
-                  if (Number.isFinite(v) && v >= 1 && v !== l.quantite) agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { quantite: v }));
-                }}
-                className="h-8 w-14 rounded-lg border border-border bg-background px-2 text-sm tabular-nums disabled:opacity-60"
-              />
-              <span className="text-xs text-muted-foreground">×</span>
-              <input
-                key={`p-${i}-${l.prixUnitaire}`}
-                aria-label={`Prix : ${l.libelle}`}
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                defaultValue={l.prixUnitaire}
-                disabled={enCours}
-                onBlur={(e) => {
-                  const v = Number(e.target.value.replace(",", "."));
-                  if (Number.isFinite(v) && v >= 0 && v !== l.prixUnitaire) agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { prixUnitaire: v }));
-                }}
-                className="h-8 w-20 rounded-lg border border-border bg-background px-2 text-sm tabular-nums disabled:opacity-60"
-              />
-              <span className="w-16 shrink-0 text-right font-medium tabular-nums">{formaterMontant(montantLigne(l), deviseDeLigne(l, devise))}</span>
-              <button
-                type="button"
-                aria-label={`Retirer : ${l.libelle}`}
-                disabled={enCours}
-                onClick={() => agir(`libre-${i}`, () => retirerOptionLibre(reservationId, i))}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-muted disabled:opacity-40"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )
-        )}
-        <form
-          className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-border p-2.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const prix = Number(prixLibre.replace(",", "."));
-            const quantite = Math.round(Number(quantiteLibre));
-            if (!libelleLibre.trim() || !Number.isFinite(prix) || prix < 0) {
-              toast.error("Écrivez le nom de l'option et son prix.");
-              return;
-            }
-            agir("libre-ajout", async () => {
-              const apres = await ajouterOptionLibre(reservationId, { libelle: libelleLibre, quantite: Number.isFinite(quantite) && quantite >= 1 ? quantite : 1, prixUnitaire: prix }, deviseExtras);
-              setLibelleLibre("");
-              setPrixLibre("");
-              setQuantiteLibre("1");
-              return apres;
-            });
-          }}
-        >
-          <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-muted-foreground">
-            Nouvelle option
+        {lignes.map((l, i) => {
+          if (l.categorie !== "autre") return null;
+          const d = deviseDeLigne(l, devise);
+          return (
+            <li key={`${l.id ?? i}`} className="bg-primary/[0.04]">
+              <div className="flex min-h-10 items-center gap-2.5 py-1 pl-3 pr-1.5">
+                <Coche active />
+                <span className="min-w-0 flex-1 truncate">{l.libelle}</span>
+                <span className="shrink-0 font-medium tabular-nums">{enCours && actif === `libre-${i}` ? "…" : formaterMontant(montantLigne(l), d)}</span>
+                <button
+                  type="button"
+                  aria-label={`Retirer : ${l.libelle}`}
+                  title="Retirer"
+                  disabled={enCours}
+                  onClick={() => agir(`libre-${i}`, () => retirerOptionLibre(reservationId, i))}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="pb-2.5 pl-[2.375rem] pr-3">
+                <Calcul
+                  cle={`libre-${i}`}
+                  quantite={l.quantite}
+                  prix={l.prixUnitaire}
+                  unite={null}
+                  symbole={symbole(d)}
+                  libelle={l.libelle}
+                  desactive={enCours}
+                  maxQuantite={365}
+                  onQuantite={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { quantite: v }))}
+                  onPrix={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { prixUnitaire: v }))}
+                />
+              </div>
+            </li>
+          );
+        })}
+
+        <li>
+          <form
+            className="flex items-center gap-1.5 py-1.5 pl-3 pr-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const prix = Number(prixLibre.replace(",", "."));
+              const quantite = Math.round(Number(quantiteLibre));
+              if (!libelleLibre.trim() || prixLibre.trim() === "" || !Number.isFinite(prix) || prix < 0) {
+                toast.error("Écrivez le nom de l'option et son prix.");
+                return;
+              }
+              agir("libre-ajout", async () => {
+                const apres = await ajouterOptionLibre(reservationId, { libelle: libelleLibre, quantite: Number.isFinite(quantite) && quantite >= 1 ? quantite : 1, prixUnitaire: prix }, deviseExtras);
+                setLibelleLibre("");
+                setPrixLibre("");
+                setQuantiteLibre("1");
+                return apres;
+              });
+            }}
+          >
             <input
               value={libelleLibre}
               onChange={(e) => setLibelleLibre(e.target.value)}
-              placeholder="Ex. transfert aéroport, lit bébé"
+              aria-label="Nouvelle option"
+              placeholder="Autre option…"
               maxLength={140}
-              className="h-9 rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+              className="h-8 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            Prix
-            <input
-              value={prixLibre}
-              onChange={(e) => setPrixLibre(e.target.value)}
-              inputMode="decimal"
-              placeholder="0"
-              className="h-9 w-20 rounded-lg border border-border bg-background px-2 text-sm tabular-nums text-foreground"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            Nombre
             <input
               value={quantiteLibre}
               onChange={(e) => setQuantiteLibre(e.target.value)}
+              aria-label="Nombre"
+              title="Nombre"
               inputMode="numeric"
-              className="h-9 w-16 rounded-lg border border-border bg-background px-2 text-sm tabular-nums text-foreground"
+              className={`${CHAMP} w-10`}
             />
-          </label>
-          <button
-            type="submit"
-            disabled={enCours}
-            className="flex h-9 items-center gap-1 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Ajouter
-          </button>
-        </form>
-      </div>
+            <span className="text-xs text-muted-foreground">×</span>
+            <input
+              value={prixLibre}
+              onChange={(e) => setPrixLibre(e.target.value)}
+              aria-label={`Prix en ${symbole(deviseExtras)}`}
+              inputMode="decimal"
+              placeholder={`Prix ${symbole(deviseExtras)}`}
+              className={`${CHAMP} w-[4.5rem]`}
+            />
+            <button
+              type="submit"
+              disabled={enCours}
+              aria-label="Ajouter l'option"
+              title="Ajouter l'option"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground disabled:opacity-60"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </form>
+        </li>
+      </ul>
 
-      {plateforme ? (
-        // Airbnb / Booking : le loyer est déjà encaissé par la plateforme, on ne montre que ce qui
-        // reste à encaisser sur place.
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-muted/60 px-3 py-2 text-sm">
-            <span className="min-w-0">
-              <span className="block font-semibold">{soldeManuel ? "Extras encaissés" : "À encaisser sur place"}</span>
-              <span className="block text-xs text-muted-foreground">Le loyer est encaissé par {canalLabel(canal)}</span>
-            </span>
-            <span className={`text-base font-semibold tabular-nums ${!aDesExtras || soldeManuel ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
+      {incluses.length > 0 ? (
+        <p className="px-1 text-xs text-muted-foreground">Compris dans le loyer : {incluses.map((o) => o.label.charAt(0).toLowerCase() + o.label.slice(1)).join(", ")}.</p>
+      ) : null}
+
+      {/* Total + son bouton, sur une barre. Airbnb / Booking : seuls les extras restent à encaisser. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-muted/60 py-1.5 pl-3 pr-1.5 text-sm">
+        {plateforme ? (
+          <>
+            <span className="min-w-0 flex-1 font-medium">{soldeManuel ? "Extras encaissés" : "À encaisser sur place"}</span>
+            <span className={`font-semibold tabular-nums ${!extrasTexte || soldeManuel ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
               {aDesExtras && extrasTexte ? extrasTexte : "Aucun extra"}
             </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {extrasTexte ? (
-              <button
-                type="button"
-                disabled={enCours}
-                onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
-                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-60 ${
-                  soldeManuel
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
-                    : "border-border bg-background text-foreground hover:bg-muted"
-                }`}
-              >
-                {soldeManuel ? <Undo2 className="h-3.5 w-3.5" /> : <CircleCheck className="h-3.5 w-3.5" />}
-                {soldeManuel ? "Annuler « extras encaissés »" : "Extras encaissés"}
-              </button>
-            ) : null}
-            {lienDetail ? (
-              <Link
-                href={`/reservations/${reservationId}`}
-                className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                Détail financier complet
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-muted/60 px-3 py-2 text-sm">
-            <span className="font-semibold">Total facturé {totalTexte}</span>
-            <span className={reste > 0 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}>
-              {reste > 0 ? `Reste à encaisser ${resteTexte}` : "Soldé"}
-            </span>
-          </div>
-          {/* Actions secondaires en petits boutons, pas en liens soulignés qui faisaient « page brute »
-              au milieu de la carte (Kamel, 2026-12-04). */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(lignes.length > 0 || (loyerTotal ?? 0) > 0) ? (
-              <button
-                type="button"
-                disabled={enCours}
-                onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
-              >
-                <Check className="h-3.5 w-3.5" />
-                {soldeManuel ? "Annuler « soldé »" : "Marquer comme soldé"}
-              </button>
-            ) : null}
-            {lienDetail ? (
-              <Link
-                href={`/reservations/${reservationId}`}
-                className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                Détail financier complet
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      )}
+          </>
+        ) : (
+          <>
+            <span className="min-w-0 flex-1 font-medium">Total {totalTexte}</span>
+            <span className={`tabular-nums ${reste > 0 ? "font-semibold text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>{reste > 0 ? `Reste ${resteTexte}` : "Soldé"}</span>
+          </>
+        )}
+        {(plateforme ? Boolean(extrasTexte) : peutSolder) ? (
+          <button
+            type="button"
+            disabled={enCours}
+            onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+          >
+            {soldeManuel ? <Undo2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+            {soldeManuel ? "Annuler" : plateforme ? "Encaissé" : "Soldé"}
+          </button>
+        ) : (
+          <span className="w-1.5" aria-hidden />
+        )}
+      </div>
+
+      {lienDetail ? (
+        <Link href={`/reservations/${reservationId}`} className="inline-flex items-center gap-1 px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+          Détail financier complet
+          <ArrowRight className="h-3 w-3" />
+        </Link>
+      ) : null}
     </div>
+  );
+}
+
+const CHAMP = "h-7 rounded-md border border-border bg-background px-1.5 text-center text-[13px] tabular-nums text-foreground disabled:opacity-60";
+
+const FORMULE_COURTE: Record<(typeof FORMULES_CUISINE)[number], string> = {
+  "Petit-déjeuner": "Petit-déj",
+  "Déjeuner": "Déjeuner",
+  "Petit-déjeuner et déjeuner": "Les deux",
+};
+
+function Coche({ active }: { active: boolean }) {
+  return (
+    <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${active ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40 bg-background"}`} aria-hidden>
+      {active ? <Check className="h-3 w-3" /> : null}
+    </span>
+  );
+}
+
+// « 4 j × 300 MAD » modifiable sur place : enregistre quand on quitte le champ (ou Entrée).
+function Calcul({
+  cle,
+  quantite,
+  prix,
+  unite,
+  symbole,
+  libelle,
+  desactive,
+  maxQuantite,
+  onQuantite,
+  onPrix,
+}: {
+  cle: string;
+  quantite: number;
+  prix: number;
+  unite: string | null;
+  symbole: string;
+  libelle: string;
+  desactive: boolean;
+  maxQuantite: number;
+  onQuantite: (v: number) => void;
+  onPrix: (v: number) => void;
+}) {
+  const valider = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") e.currentTarget.blur();
+  };
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <input
+        key={`${cle}-q-${quantite}`}
+        aria-label={`${unite ? "Jours" : "Nombre"} : ${libelle}`}
+        inputMode="numeric"
+        defaultValue={quantite}
+        disabled={desactive}
+        onKeyDown={valider}
+        onBlur={(e) => {
+          const v = Math.round(Number(e.target.value));
+          if (Number.isFinite(v) && v >= 1 && v <= maxQuantite && v !== quantite) onQuantite(v);
+          else e.target.value = String(quantite);
+        }}
+        className={`${CHAMP} w-10`}
+      />
+      <span>{unite ? `${unite} ×` : "×"}</span>
+      <input
+        key={`${cle}-p-${prix}`}
+        aria-label={`Prix${unite ? " par jour" : ""} : ${libelle}`}
+        inputMode="decimal"
+        defaultValue={prix}
+        disabled={desactive}
+        onKeyDown={valider}
+        onBlur={(e) => {
+          const v = Number(e.target.value.replace(",", "."));
+          if (e.target.value.trim() !== "" && Number.isFinite(v) && v >= 0 && v !== prix) onPrix(v);
+          else e.target.value = String(prix);
+        }}
+        className={`${CHAMP} w-[4.5rem]`}
+      />
+      <span>{symbole}</span>
+    </span>
   );
 }
