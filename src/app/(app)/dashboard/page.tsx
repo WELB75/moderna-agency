@@ -851,7 +851,7 @@ function Agenda({
           const libelles = bloc.days.map((d) => libelleJour(d, semaineCourante, true).toLowerCase());
           const texte = libelles.length === 1 ? libelles[0] : `${libelles.slice(0, -1).join(", ")} et ${libelles[libelles.length - 1]}`;
           return (
-            <p key={bloc.days[0].toISOString()} className="px-1 py-1 text-sm text-muted-foreground">
+            <p key={format(bloc.days[0], "yyyy-MM-dd")} className="px-1 py-1 text-sm text-muted-foreground">
 {texte.charAt(0).toUpperCase() + texte.slice(1)} : rien de prévu.
             </p>
           );
@@ -861,7 +861,13 @@ function Agenda({
         const nbOut = bloc.items.length - nbIn;
         const aujourdhui = semaineCourante && isToday(bloc.day);
         return (
-          <div key={bloc.day.toISOString()} className="space-y-2">
+          // Clé = le JOUR, pas l'instant. `bloc.day` vient de « maintenant + i jours » et porte donc
+          // l'heure à la milliseconde : avec toISOString(), la clé changeait à chaque rendu serveur.
+          // Chaque clic qui enregistre (cuisinière, femme de ménage, petit-déjeuner…) rafraîchit
+          // l'accueil ; React croyait alors à un nouveau bloc, le reconstruisait, et toutes les
+          // cartes dépliées se refermaient — Kamel, 2026-12-04 : « ça enregistre, mais il faut
+          // revenir, recommencer, recliquer ».
+          <div key={format(bloc.day, "yyyy-MM-dd")} className="space-y-2">
             <div className="sticky top-safe-header z-10 -mx-4 bg-background md:-mx-6">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 bg-muted/40 px-4 py-2 md:px-6">
                 {/* « Lundi · 7 décembre », ou « Aujourd'hui · vendredi 4 décembre » : le jour de la
