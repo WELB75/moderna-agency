@@ -4,7 +4,6 @@ import { fr } from "date-fns/locale";
 import { getDb } from "@/db";
 import { clients, reservations, villas, domaines } from "@/db/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { AddClientDialog } from "@/components/app/add-client-dialog";
 import { EditClientDialog } from "@/components/app/edit-client-dialog";
 import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
@@ -64,9 +63,9 @@ export default async function ClientsPage() {
           {clientsWithStays.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucun client enregistré pour l&apos;instant.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-border/60">
               {clientsWithStays.map((c) => (
-                <div key={c.id} className="space-y-2 rounded-md border p-3">
+                <div key={c.id} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
                       <p className="break-words font-medium">{c.nom}</p>
@@ -74,9 +73,9 @@ export default async function ClientsPage() {
                         {c.telephone ? <PhoneLink phone={c.telephone} /> : null}
                         {c.email ? <span className="break-all text-sm text-muted-foreground">{c.email}</span> : null}
                         {c.stays.length > 0 ? (
-                          <Badge variant="secondary">
+                          <span className="text-sm text-muted-foreground">
                             {c.stays.length} séjour{c.stays.length > 1 ? "s" : ""}
-                          </Badge>
+                          </span>
                         ) : null}
                       </div>
                     </div>
@@ -97,7 +96,7 @@ export default async function ClientsPage() {
                   ) : null}
 
                   {c.stays.length > 0 ? (
-                    <div className="space-y-1 border-t pt-2 text-sm text-muted-foreground">
+                    <div className="space-y-0.5 text-sm text-muted-foreground">
                       {c.stays.map((s) => (
                         <div key={s.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                           <span className="min-w-0 break-words">

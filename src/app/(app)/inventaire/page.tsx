@@ -123,12 +123,12 @@ export default async function InventairePage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-border/60">
               {checklists.map((c) => (
                 <Link
                   key={c.id}
                   href={`/inventaire/${c.id}`}
-                  className="flex items-center justify-between gap-3 rounded-md border bg-card p-3 hover:border-primary/50"
+                  className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2.5 hover:bg-muted/50"
                 >
                   <div className="min-w-0">
                     <p className="font-medium">

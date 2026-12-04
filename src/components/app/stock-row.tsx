@@ -33,7 +33,7 @@ export function StockRow({
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+    <div className="flex min-h-11 items-center justify-between gap-3 py-1.5">
       <span className="min-w-0 break-words text-sm">{label}</span>
       {editing ? (
         <div className="flex shrink-0 items-center gap-1.5">

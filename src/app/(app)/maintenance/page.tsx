@@ -14,7 +14,7 @@ import { PhoneLink } from "@/components/app/phone-link";
 import { deleteTechnician } from "@/lib/actions/technicians";
 import { sortByUrgence } from "@/lib/intervention-urgence";
 import { filtrerDomainesActifs, domaineEstActif, idsDomainesActifs, idsVillasActives, villaEstGeree } from "@/lib/domaines-actifs";
-import { Users, ListTodo, Clock, CheckCircle2 } from "lucide-react";
+import { Users, ListTodo, CheckCircle2 } from "lucide-react";
 
 export default async function MaintenancePage() {
   const db = getDb();
@@ -190,23 +190,6 @@ export default async function MaintenancePage() {
             </Card>
           ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-md border bg-amber-500/5 border-amber-500/40 px-3 py-3 text-center">
-                  <p className="text-2xl font-semibold leading-none">{tachesEnAttente.length}</p>
-                  <p className="mt-1 flex items-center justify-center gap-1 text-xs text-muted-foreground">
-                    <Clock className="h-3 w-3" />
-                    En attente
-                  </p>
-                </div>
-                <div className="rounded-md border bg-emerald-500/5 border-emerald-500/40 px-3 py-3 text-center">
-                  <p className="text-2xl font-semibold leading-none">{tachesTerminees.length}</p>
-                  <p className="mt-1 flex items-center justify-center gap-1 text-xs text-muted-foreground">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Terminées
-                  </p>
-                </div>
-              </div>
-
               <IncidentsRecents incidents={villaInterventions} />
 
               <Tabs defaultValue="a-faire">

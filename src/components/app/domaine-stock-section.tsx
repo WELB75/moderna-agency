@@ -32,7 +32,7 @@ export function DomaineStockSection({
       <CardHeader>
         <CardTitle className="text-base">{domaineNom}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="divide-y divide-border/60">
         {products.map((p) => (
           <StockRow
             key={p.id}

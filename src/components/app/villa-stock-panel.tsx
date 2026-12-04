@@ -54,7 +54,7 @@ export function VillaStockPanel({
         </SelectContent>
       </Select>
 
-      <div className="space-y-2">
+      <div className="divide-y divide-border/60">
         {products.map((p) => (
           <StockRow
             key={p.id}
