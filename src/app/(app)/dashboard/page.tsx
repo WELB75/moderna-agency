@@ -847,7 +847,8 @@ function Agenda({
       ) : null}
       {blocs.map((bloc) => {
         if (bloc.type === "vides") {
-          const libelles = bloc.days.map((d) => libelleJour(d, semaineCourante, true));
+          // En minuscules dans la phrase (« Aujourd'hui, demain et dimanche 6 »), majuscule remise au début.
+          const libelles = bloc.days.map((d) => libelleJour(d, semaineCourante, true).toLowerCase());
           const texte = libelles.length === 1 ? libelles[0] : `${libelles.slice(0, -1).join(", ")} et ${libelles[libelles.length - 1]}`;
           return (
             <p key={bloc.days[0].toISOString()} className="px-1 py-1 text-sm text-muted-foreground">
