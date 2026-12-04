@@ -55,7 +55,7 @@ export default async function SuiviSecuritePage() {
                 <TabsTrigger
                   key={d.id}
                   value={d.id}
-                  className="h-9 shrink-0 gap-2 rounded-md px-4 text-sm font-semibold data-active:bg-primary data-active:text-primary-foreground data-active:shadow-none"
+                  className="shrink-0 gap-2"
                 >
                   {d.nom}
                   {alertes > 0 ? <span className="h-2 w-2 rounded-full bg-amber-500" aria-label={`${alertes} envoi(s) à faire`} /> : null}

@@ -91,7 +91,7 @@ export default async function ClientsPage() {
                   </div>
 
                   {c.notes ? (
-                    <p className="rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-sm text-amber-800 dark:text-amber-400">
+                    <p className="text-sm text-muted-foreground">
                       {c.notes}
                     </p>
                   ) : null}

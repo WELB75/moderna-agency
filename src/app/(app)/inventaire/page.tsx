@@ -1,3 +1,4 @@
+import { BandeauChiffres } from "@/components/app/dashboard-ui";
 import Link from "next/link";
 import { desc, eq, asc } from "drizzle-orm";
 import { format } from "date-fns";
@@ -80,7 +81,7 @@ export default async function InventairePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Inventaire</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">États des lieux</h1>
         <p className="text-sm text-muted-foreground">États des lieux et procédures à suivre</p>
       </div>
 
@@ -166,40 +167,14 @@ export default async function InventairePage() {
         </TabsContent>
 
         <TabsContent value="stock" className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Card>
-              <CardContent className="py-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Produits suivis
-                </p>
-                <p className="mt-1 text-2xl font-bold">{allProducts.length}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="py-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Stock au bureau
-                </p>
-                <p className="mt-1 text-2xl font-bold">{stockBureau}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="py-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Stock domaines + villas
-                </p>
-                <p className="mt-1 text-2xl font-bold">{stockDomaines + stockVillasTotal}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="py-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Ruptures au bureau
-                </p>
-                <p className="mt-1 text-2xl font-bold">{produitsEnRuptureBureau}</p>
-              </CardContent>
-            </Card>
-          </div>
+          <BandeauChiffres
+            items={[
+              { label: "Produits suivis", valeur: allProducts.length },
+              { label: "Stock au bureau", valeur: stockBureau },
+              { label: "Stock domaines et villas", valeur: stockDomaines + stockVillasTotal },
+              { label: "Ruptures au bureau", valeur: produitsEnRuptureBureau, ton: produitsEnRuptureBureau > 0 ? "urgent" : undefined },
+            ]}
+          />
 
           <Tabs defaultValue="stock-domaines">
             <TabsList>

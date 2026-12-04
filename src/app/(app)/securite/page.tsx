@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { BedDouble, ExternalLink, IdCard, LogIn, ShieldAlert, type LucideIcon } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BandeauChiffres } from "@/components/app/dashboard-ui";
 import { CopyLinkButton } from "@/components/app/copy-link-button";
 import { SecuriteLogements, SecuriteWhatsAppButton } from "@/components/app/securite-logements";
 import { dernierEnvoiParAgent } from "@/lib/securite-envois-util";
@@ -40,12 +41,14 @@ export default async function SecuritePage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={LogIn} label="Arrivées aujourd'hui" value={String(arrivees)} tone="emerald" />
-        <Stat icon={BedDouble} label="Logements occupés" value={`${occupes}/${tous.length}`} tone="primary" />
-        <Stat icon={ShieldAlert} label="Fiches police à compléter" value={String(aCompleter)} tone={aCompleter > 0 ? "red" : "muted"} />
-        <Stat icon={IdCard} label="Personnes enregistrées" value={String(personnesEnregistrees)} tone="muted" />
-      </div>
+      <BandeauChiffres
+        items={[
+          { label: "Arrivées aujourd'hui", valeur: arrivees },
+          { label: "Logements occupés", valeur: `${occupes}/${tous.length}` },
+          { label: "Fiches police à compléter", valeur: aCompleter, ton: aCompleter > 0 ? "urgent" : undefined },
+          { label: "Personnes enregistrées", valeur: personnesEnregistrees },
+        ]}
+      />
 
       {domaines.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucun domaine pour l&apos;instant.</p>
@@ -58,10 +61,10 @@ export default async function SecuritePage() {
                 <TabsTrigger
                   key={d.id}
                   value={d.id}
-                  className="h-9 shrink-0 gap-2 rounded-md px-4 text-sm font-semibold data-active:bg-primary data-active:text-primary-foreground data-active:shadow-none"
+                  className="shrink-0 gap-2"
                 >
                   {d.nom}
-                  <span className="rounded-full bg-background/20 px-1.5 text-xs tabular-nums">{d.logements.length}</span>
+                  <span className="text-xs font-normal tabular-nums text-muted-foreground">{d.logements.length}</span>
                   {alertes > 0 ? (
                     <span className="h-2 w-2 rounded-full bg-red-500" aria-label={`${alertes} fiche(s) à compléter`} />
                   ) : null}
@@ -162,23 +165,4 @@ function ResumeEnvois({ suivi }: { suivi: DomaineSuiviSecurite | undefined }) {
   );
 }
 
-const TONES = {
-  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  primary: "bg-primary/10 text-primary",
-  red: "bg-red-500/10 text-red-600 dark:text-red-400",
-  muted: "bg-muted text-muted-foreground",
-} as const;
 
-function Stat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string; tone: keyof typeof TONES }) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border bg-card p-3 sm:p-4">
-      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", TONES[tone])}>
-        <Icon className="h-4 w-4" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
-        <p className="text-xs leading-tight text-muted-foreground sm:text-sm md:truncate">{label}</p>
-      </div>
-    </div>
-  );
-}
