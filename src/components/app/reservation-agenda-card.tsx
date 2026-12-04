@@ -369,10 +369,11 @@ export function ReservationAgendaCard({
                   cautionPayee={r.cautionPayee}
                   devisePaiement={r.devisePaiement}
               moyenPaiement={r.moyenPaiement}
+              canal={r.canal}
                 />
               </div>
               {r.loyerTotal === null ? <p className="text-sm text-muted-foreground">Aucun montant renseigné.</p> : null}
-              <OptionsFactureesServeur reservationId={r.id} devise={r.devisePaiement} />
+              <OptionsFactureesServeur reservationId={r.id} />
             </div>
           )}
         </div>

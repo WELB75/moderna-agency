@@ -26,6 +26,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { updatePaymentInfo, markSoldeRecu, markCautionRecue } from "@/lib/actions/reservations";
+import { canalLabel } from "@/lib/canal";
+import { formaterMontant } from "@/lib/compta-reservation-format";
+import { estCanalPlateforme } from "@/lib/revenus-plateforme";
 
 // Loyer encaissé directement par le propriétaire de la villa (virement ou argent), pas par l'agence.
 function estRecuParProprietaire(moyen: string | null | undefined): boolean {
@@ -40,6 +43,7 @@ export function PaymentSummary({
   cautionPayee,
   devisePaiement,
   moyenPaiement,
+  canal,
 }: {
   reservationId?: string;
   loyerTotal: string | null;
@@ -48,6 +52,9 @@ export function PaymentSummary({
   cautionPayee: boolean;
   devisePaiement: string;
   moyenPaiement?: string | null;
+  // Airbnb / Booking.com : le loyer est encaissé par la plateforme, jamais « à payer » à l'agence
+  // (Kamel, 2026-12-04) ; on ne propose donc ni reste ni « reçu en espèces ».
+  canal?: string | null;
 }) {
   const [isPending, startTransition] = useTransition();
 
@@ -57,7 +64,8 @@ export function PaymentSummary({
 
   const total = Number(loyerTotal);
   const paye = Number(montantPaye ?? 0);
-  const solde = total - paye;
+  const plateforme = estCanalPlateforme(canal);
+  const solde = plateforme ? 0 : total - paye;
   const d = devisePaiement;
 
   function handleSoldeRecu(moyen: "especes" | "virement" | "proprietaire") {
@@ -87,15 +95,26 @@ export function PaymentSummary({
   return (
     <div className="mt-2 space-y-2 rounded-md border p-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span>
-          Loyer : {paye.toFixed(2)} {d} / {total.toFixed(2)} {d}
-        </span>
-        {solde > 0.009 ? (
-          <Badge variant="destructive">Reste {solde.toFixed(2)} {d} à payer</Badge>
+        {plateforme ? (
+          <>
+            <span>Loyer {formaterMontant(total, d)}</span>
+            <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+              Encaissé par {canalLabel(canal)}
+            </Badge>
+          </>
         ) : (
           <>
-            <Badge variant="outline">Loyer soldé</Badge>
-            {estRecuParProprietaire(moyenPaiement) ? <Badge variant="outline">Reçu par le propriétaire</Badge> : null}
+            <span>
+              Loyer : {formaterMontant(paye, d)} / {formaterMontant(total, d)}
+            </span>
+            {solde > 0.009 ? (
+              <Badge variant="destructive">Reste {formaterMontant(solde, d)} à payer</Badge>
+            ) : (
+              <>
+                <Badge variant="outline">Loyer soldé</Badge>
+                {estRecuParProprietaire(moyenPaiement) ? <Badge variant="outline">Reçu par le propriétaire</Badge> : null}
+              </>
+            )}
           </>
         )}
       </div>
@@ -114,7 +133,7 @@ export function PaymentSummary({
       ) : null}
       {caution !== null && (
         <div className="flex flex-wrap items-center gap-2">
-          <span>Caution : {Number(caution).toFixed(2)} {d}</span>
+          <span>Caution : {formaterMontant(Number(caution), d)}</span>
           {cautionPayee ? (
             <Badge variant="outline">Caution reçue</Badge>
           ) : (

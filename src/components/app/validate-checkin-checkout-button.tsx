@@ -76,7 +76,10 @@ export function ValidateCheckinCheckoutButton({
     // [vert] doivent etre au meme niveau et dans le meme style que les boutons noir".
     <Button
       type="button"
-      className="w-full justify-start rounded-xl bg-emerald-600 py-5 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+      // bg-none! : la variante « default » porte .btn-brand (dégradé bordeaux déclaré hors @layer dans
+      // globals.css, donc plus fort que n'importe quel utilitaire) — sans ça le bouton s'affichait
+      // rose délavé au lieu de vert (Kamel, 2026-12-04 : « pas clair »).
+      className="w-full justify-start rounded-xl bg-emerald-600 bg-none! py-5 text-white shadow-none hover:bg-emerald-700 hover:shadow-none! dark:bg-emerald-600 dark:hover:bg-emerald-700"
       disabled={isPending}
       onClick={(e) => {
         e.stopPropagation();

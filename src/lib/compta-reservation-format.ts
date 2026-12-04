@@ -52,6 +52,34 @@ export function deviseDeLigne(l: Pick<LigneFacture, "devise">, deviseReservation
   return codeDeviseLigne(l.devise || deviseReservation);
 }
 
+// Kamel, 2026-12-04 : « ici c'est du Airbnb, donc au final on doit juste encaisser les extras, car
+// sur Airbnb et Booking c'est déjà encaissé automatiquement ». Sur une réservation de plateforme,
+// le séjour et les frais de ménage de fin de séjour sont facturés et encaissés par la plateforme ;
+// ce que l'équipe encaisse sur place, ce sont les extras (cuisinière, piscine, ménage pendant le
+// séjour, options libres). En direct, tout est à encaisser par l'agence.
+export function estExtra(l: Pick<LigneFacture, "categorie">, plateforme: boolean): boolean {
+  if (l.categorie === "sejour") return false;
+  if (plateforme && l.categorie === "menage") return false;
+  return true;
+}
+
+// Devise dans laquelle les extras sont facturés : celle des lignes d'extras déjà saisies (la plus
+// fréquente), sinon le dirham — les extras se règlent sur place (même règle que le détail financier
+// de la fiche, deviseParDefaut dans compta-reservation-card.tsx). Le loyer, lui, garde toujours la
+// devise de la réservation : on ne convertit plus jamais un loyer depuis la carte (c'est ce qui
+// avait transformé un séjour de 1 537 € en 153 700 MAD après deux changements de devise).
+export function deviseDesExtras(lignes: LigneFacture[], deviseReservation: string, plateforme: boolean): string {
+  const compte = new Map<string, number>();
+  for (const l of lignes) {
+    if (!estExtra(l, plateforme)) continue;
+    const d = deviseDeLigne(l, deviseReservation);
+    compte.set(d, (compte.get(d) ?? 0) + 1);
+  }
+  let meilleure: string | null = null;
+  for (const [d, n] of compte) if (meilleure === null || n > (compte.get(meilleure) ?? 0)) meilleure = d;
+  return meilleure ?? "MAD";
+}
+
 export type TotalDevise = { devise: string; montant: number };
 
 // Totaux des lignes PAR DEVISE, jamais additionnés entre devises différentes. La devise de la
@@ -159,6 +187,11 @@ export type Ventilation = {
   parDevise: VentilationDevise[];
   // Marquée soldée à la main (virement reçu ou envoyé au propriétaire) : plus rien à encaisser.
   soldeManuel: boolean;
+  // Réservation Airbnb / Booking.com : le loyer est encaissé par la plateforme, seuls les extras
+  // restent à encaisser sur place (voir estExtra).
+  plateforme: boolean;
+  // Total des extras par devise (vide hors plateforme ou sans extra).
+  extras: TotalDevise[];
 };
 
 export function ventiler(entree: {
@@ -171,10 +204,15 @@ export function ventiler(entree: {
   // réservation dans les totaux uniques (rapports). Sans lui, les devises ne sont jamais mélangées.
   madParEur?: number;
   soldeManuel?: boolean;
+  // Airbnb / Booking.com : loyer (séjour + ménage de fin de séjour) encaissé par la plateforme ;
+  // « reste à encaisser » = les extras seulement, « soldé » = extras encaissés sur place.
+  plateforme?: boolean;
 }): Ventilation {
   const principale = codeDeviseLigne(entree.devise);
   const soldeManuel = Boolean(entree.soldeManuel);
+  const plateforme = Boolean(entree.plateforme);
   const totaux = totauxParDevise(entree.lignes, entree.devise);
+  const extras = plateforme ? totauxParDevise(entree.lignes.filter((l) => estExtra(l, true)), entree.devise) : [];
   const mixte = totaux.some((t) => t.devise !== principale);
   // Total unique dans la devise de la réservation : les lignes d'une autre devise sont converties.
   const facture = mixte && entree.madParEur
@@ -187,28 +225,43 @@ export function ventiler(entree: {
   // Par devise : l'encaissé enregistré (montantPaye) est dans la devise de la réservation ; les
   // autres devises n'ont pas d'encaissement saisi, leur reste est donc leur facturé, sauf solde manuel.
   const parDevise: VentilationDevise[] = (entree.lignes.length > 0 ? totaux : [{ devise: principale, montant: total }]).map((t) => {
+    if (plateforme) {
+      // Tout ce qui n'est pas un extra est encaissé par la plateforme, quoi que dise montantPaye
+      // (le virement Airbnb arrive après le séjour, ça ne change rien à ce que l'équipe doit encaisser).
+      const extra = extras.find((e) => e.devise === t.devise)?.montant ?? 0;
+      const parPlateforme = arrondir(t.montant - extra);
+      const reste = soldeManuel ? 0 : extra;
+      return { devise: t.devise, facture: t.montant, encaisse: arrondir(parPlateforme + (soldeManuel ? extra : 0)), reste };
+    }
     const enc = t.devise === principale ? encaisse : 0;
     const reste = soldeManuel ? 0 : arrondir(Math.max(0, t.montant - enc));
     return { devise: t.devise, facture: t.montant, encaisse: soldeManuel ? Math.max(enc, t.montant) : enc, reste };
   });
   if (parDevise.length === 0) parDevise.push({ devise: principale, facture: 0, encaisse, reste: 0 });
 
+  const versPrincipale = (p: VentilationDevise, champ: "reste" | "encaisse") =>
+    p.devise === principale ? p[champ] : entree.madParEur ? convertir(p[champ], p.devise, principale, entree.madParEur) : 0;
   const resteTotal = soldeManuel
     ? 0
-    : mixte && entree.madParEur
-      ? arrondir(parDevise.reduce((s, p) => s + convertir(p.reste, p.devise, principale, entree.madParEur!), 0))
+    : plateforme || (mixte && entree.madParEur)
+      ? arrondir(parDevise.reduce((s, p) => s + versPrincipale(p, "reste"), 0))
       : arrondir(Math.max(0, total - encaisse));
+  // Plateforme : l'encaissé est ce que la plateforme a facturé (+ les extras une fois soldés), pas
+  // le montantPaye saisi à la main.
+  const encaisseTotal = plateforme ? arrondir(parDevise.reduce((s, p) => s + versPrincipale(p, "encaisse"), 0)) : encaisse;
   return {
     devise: entree.devise,
     facture,
-    encaisse,
+    encaisse: encaisseTotal,
     reste: resteTotal,
     ecartFacture: entree.lignes.length > 0 && entree.loyerTotal != null && !mixte ? arrondir(facture - entree.loyerTotal) : 0,
     couts: entree.couts,
     totalCouts,
-    solde: arrondir(encaisse - totalCouts),
+    solde: arrondir(encaisseTotal - totalCouts),
     parDevise,
     soldeManuel,
+    plateforme,
+    extras,
   };
 }
 
@@ -283,20 +336,24 @@ export function optionIncluse(categorie: CategorieLigne, tarifs: TarifsOptions):
 
 export type ContexteOptions = { nuits: number; fraisMenage: number | null; loyerTotal: number | null; tarifs: TarifsOptions };
 
-export function ligneParDefaut(categorie: CategorieLigne, contexte: ContexteOptions): LigneFacture | null {
+// `devise` : devise des extras (les tarifs du contexte doivent déjà être dans cette devise) ; elle est
+// écrite sur la ligne, pour que la ligne garde son prix si la devise de la réservation change un jour.
+export function ligneParDefaut(categorie: CategorieLigne, contexte: ContexteOptions, devise?: string | null): LigneFacture | null {
   const opt = OPTIONS_RAPIDES.find((o) => o.categorie === categorie);
   const prix = prixOption(categorie, contexte.tarifs, contexte.fraisMenage);
   if (!opt || prix === null) return null;
   const libelle = categorie === "cuisine" ? libelleCuisine("Petit-déjeuner et déjeuner") : opt.label;
-  return { categorie, libelle, quantite: opt.parJour ? Math.max(1, contexte.nuits) : 1, prixUnitaire: prix };
+  const ligne: LigneFacture = { categorie, libelle, quantite: opt.parJour ? Math.max(1, contexte.nuits) : 1, prixUnitaire: prix };
+  if (devise) ligne.devise = codeDeviseLigne(devise);
+  return ligne;
 }
 
 // Coche / décoche une option : la retire si elle est déjà dans la liste, sinon l'ajoute. Quand rien
 // n'est encore détaillé, la ligne "séjour" (d'après le loyer connu) est créée d'abord, pour que le
 // total facturé reste cohérent avec le loyer au lieu de ne contenir que l'option.
-export function basculerOption(lignes: LigneFacture[], categorie: CategorieLigne, contexte: ContexteOptions): LigneFacture[] {
+export function basculerOption(lignes: LigneFacture[], categorie: CategorieLigne, contexte: ContexteOptions, devise?: string | null): LigneFacture[] {
   if (lignes.some((l) => l.categorie === categorie)) return lignes.filter((l) => l.categorie !== categorie);
-  const nouvelle = ligneParDefaut(categorie, contexte);
+  const nouvelle = ligneParDefaut(categorie, contexte, devise);
   if (!nouvelle) return lignes;
   const base = lignes.length > 0 ? lignes : suggererLignes({ loyerTotal: contexte.loyerTotal, fraisMenage: contexte.fraisMenage, nuits: contexte.nuits });
   // Le ménage de fin de séjour est déjà dans la suggestion quand les frais de ménage sont connus.
@@ -351,13 +408,16 @@ export function modifierLigne(lignes: LigneFacture[], categorie: CategorieLigne,
 export function ajouterLigneLibre(
   lignes: LigneFacture[],
   saisie: { libelle: string; quantite: number; prixUnitaire: number },
-  contexte: Pick<ContexteOptions, "nuits" | "fraisMenage" | "loyerTotal">
+  contexte: Pick<ContexteOptions, "nuits" | "fraisMenage" | "loyerTotal">,
+  devise?: string | null
 ): LigneFacture[] | null {
   const libelle = saisie.libelle.trim().slice(0, 140);
   if (!libelle || !Number.isFinite(saisie.prixUnitaire) || saisie.prixUnitaire < 0) return null;
   const quantite = Number.isFinite(saisie.quantite) ? Math.max(1, Math.round(saisie.quantite)) : 1;
   const base = lignes.length > 0 ? lignes : suggererLignes({ loyerTotal: contexte.loyerTotal, fraisMenage: contexte.fraisMenage, nuits: contexte.nuits });
-  return [...base, { categorie: "autre", libelle, quantite, prixUnitaire: arrondir(saisie.prixUnitaire) }];
+  const nouvelle: LigneFacture = { categorie: "autre", libelle, quantite, prixUnitaire: arrondir(saisie.prixUnitaire) };
+  if (devise) nouvelle.devise = codeDeviseLigne(devise);
+  return [...base, nouvelle];
 }
 
 export function retirerLigneIndex(lignes: LigneFacture[], index: number): LigneFacture[] {

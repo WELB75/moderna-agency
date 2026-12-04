@@ -111,12 +111,13 @@ export function ComptaReservationCard(props: Props) {
       <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
         <Chiffre label="Facturé" valeur={lignes.length > 0 ? totauxFactures : formaterMontant(props.loyerTotal ?? 0, devise)} />
         <Chiffre label="Encaissé" valeur={encaisseTexte} ton={v.parDevise.some((p) => p.encaisse > 0) ? "vert" : undefined} />
-        <Chiffre label={solde ? "Soldé" : "Reste à encaisser"} valeur={solde ? (v.soldeManuel ? "OK (marqué soldé)" : "OK") : resteTexte} ton={solde ? "vert" : "ambre"} />
+        {/* Airbnb / Booking : le loyer est encaissé par la plateforme, le reste ce sont les extras sur place. */}
+        <Chiffre label={solde ? "Soldé" : v.plateforme ? "Extras à encaisser" : "Reste à encaisser"} valeur={solde ? (v.soldeManuel ? "OK (marqué soldé)" : "OK") : resteTexte} ton={solde ? "vert" : "ambre"} />
       </dl>
       {v.facture > 0 || (props.loyerTotal ?? 0) > 0 ? (
         <div className="flex justify-end">
           <Button type="button" variant="outline" size="sm" disabled={enCoursSolde} onClick={basculerSolde}>
-            {v.soldeManuel ? "Annuler « soldé »" : "Marquer comme soldé"}
+            {v.soldeManuel ? "Annuler « soldé »" : v.plateforme ? "Extras encaissés" : "Marquer comme soldé"}
           </Button>
         </div>
       ) : null}

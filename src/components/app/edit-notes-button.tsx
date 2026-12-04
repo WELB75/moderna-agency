@@ -137,17 +137,7 @@ export function EditNotesButton({
 
           <div className="max-h-[45vh] overflow-y-auto rounded-xl border border-border p-3">
             {options ? (
-              <OptionsFacturees
-                reservationId={reservationId}
-                lignes={options.lignes}
-                devise={options.devise}
-                montantPaye={options.montantPaye}
-                loyerTotal={options.loyerTotal}
-                fraisMenage={options.fraisMenage}
-                tarifs={options.tarifs}
-                onChange={() => setOptionsModifiees(true)}
-                lienDetail={false}
-              />
+              <OptionsFacturees reservationId={reservationId} etat={options} onChange={() => setOptionsModifiees(true)} lienDetail={false} />
             ) : (
               <p className="text-sm text-muted-foreground">{optionsErreur ? "Options facturées indisponibles pour le moment." : "Chargement des options facturées..."}</p>
             )}
