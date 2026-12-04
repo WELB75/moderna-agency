@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { updateReservationNotes } from "@/lib/actions/reservations";
-import { lireEtatOptions, rafraichirApresOptions, type EtatOptions } from "@/lib/actions/compta-reservation";
+import { lireEtatOptions, rafraichirApresOptions } from "@/lib/actions/compta-reservation";
+import type { EtatOptions } from "@/lib/compta-reservation";
 import { OptionsFacturees } from "@/components/app/options-facturees";
 
 // La carte réservation entière est un <Link> cliquable, et les événements React remontent aussi à
