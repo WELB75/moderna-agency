@@ -8,6 +8,7 @@ import { PrintButton } from "@/components/app/print-button";
 import { domaineEstActif } from "@/lib/domaines-actifs";
 import { periodeAncre, periodeBounds } from "@/lib/caisse-periode";
 import { CATEGORIE_LABELS, TYPE_LABELS, type Entry } from "@/lib/caisse-labels";
+import { chargerRapportCompta } from "@/lib/compta-rapport";
 
 const MOYEN_LABELS: Record<string, string> = {
   especes: "Espèces",
@@ -58,6 +59,12 @@ export default async function CaisseRapportPage({
   const entriesSociete = entries.filter((e) => e.caisse === "societe");
   const entriesBrahim = entries.filter((e) => e.caisse === "brahim");
 
+  // Loyers réellement encaissés sur les réservations de la période (séjours terminés), en euros :
+  // la comptable (2026-12-04) ne retrouvait pas dans le PDF le « montant total des loyers perçus ».
+  // Les loyers de la caisse ne couvrent que ce qui est saisi à la main ; Airbnb, Booking et les
+  // virements vivent dans les réservations.
+  const rapportResa = await chargerRapportCompta(moisAncre).catch(() => null);
+
   // Cosmétique seulement (les bornes de la requête restent celles de la période comptable
   // complète, sans quoi une période en cours afficherait "jusqu'au 10" alors qu'on est le 3).
   const maintenant = new Date();
@@ -86,6 +93,8 @@ export default async function CaisseRapportPage({
           <p className="text-xs text-muted-foreground">Édité le {format(maintenant, "d MMMM yyyy", { locale: fr })}</p>
         </div>
       </div>
+
+      <Synthese entries={entriesSociete} encaisseReservations={rapportResa ? { total: rapportResa.totaux.encaisse, facture: rapportResa.totaux.facture, reste: rapportResa.totaux.reste, nb: rapportResa.lignes.length } : null} />
 
       <RapportSection titre="Caisse société" entries={entriesSociete} />
       {entriesBrahim.length > 0 ? <RapportSection titre="Caisse Brahim" entries={entriesBrahim} /> : null}
@@ -209,6 +218,106 @@ function TotauxDevise({ entries, devise }: { entries: Entry[]; devise: string })
           </p>
         </div>
       ))}
+    </div>
+  );
+}
+
+
+// Synthèse en tête du PDF : tous les totaux de la période réunis, par devise puis par moyen de
+// paiement, avec en premier le montant total des loyers perçus (demande de la comptable, 2026-12-04).
+function Synthese({
+  entries,
+  encaisseReservations,
+}: {
+  entries: Entry[];
+  encaisseReservations: { total: number; facture: number; reste: number; nb: number } | null;
+}) {
+  const devises = entries.length > 0 ? Array.from(new Set(entries.map((e) => e.devise))).sort() : ["MAD"];
+  const somme = (liste: Entry[], type: string, financePar?: string) =>
+    liste.filter((e) => e.type === type && (!financePar || e.financePar === financePar)).reduce((s, e) => s + Number(e.montant), 0);
+  const fmt = (v: number, d: string) => `${v.toFixed(2)} ${d}`;
+
+  return (
+    <div className="space-y-3 break-inside-avoid rounded-md border p-3 print:rounded-none print:p-2">
+      <h2 className="text-base font-semibold">Synthèse de la période</h2>
+
+      {encaisseReservations ? (
+        <div>
+          <p className="text-xs text-muted-foreground print:text-[9px]">
+            Montant total des loyers perçus sur les réservations ({encaisseReservations.nb} séjours terminés dans la période)
+          </p>
+          <p className="text-lg font-semibold">{fmt(encaisseReservations.total, "EUR")}</p>
+          <p className="text-xs text-muted-foreground print:text-[9px]">
+            Total facturé {fmt(encaisseReservations.facture, "EUR")} · reste à encaisser {fmt(encaisseReservations.reste, "EUR")} (tous canaux, convertis en euros)
+          </p>
+        </div>
+      ) : null}
+
+      {devises.map((devise) => {
+        const enDevise = entries.filter((e) => e.devise === devise);
+        const moyens = ["especes", "virement", "carte"] as const;
+        const ligne = (liste: Entry[]) => [
+          somme(liste, "loyer"),
+          somme(liste, "extra"),
+          somme(liste, "remise"),
+          somme(liste, "depense", "societe"),
+          somme(liste, "depense", "loyers_perso"),
+          somme(liste, "restitution"),
+        ];
+        const tot = ligne(enDevise);
+        const solde = tot[2] - tot[3] - tot[5];
+        const lignes = [
+          ["Total loyers reçus (caisse)", tot[0]],
+          ["Extras (petit-déj, options...)", tot[1]],
+          ["Total confié (remise)", tot[2]],
+          ["Dépenses (financées société)", tot[3]],
+          ["Dépenses (financées loyers perso)", tot[4]],
+          ["Total restitué", tot[5]],
+          ["Solde de la période", solde],
+        ] as const;
+        return (
+          <div key={devise} className="space-y-2">
+            <p className="text-sm font-medium">{devise}</p>
+            <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4 print:grid-cols-4 print:text-xs">
+              {lignes.map(([label, value]) => (
+                <div key={label}>
+                  <p className="text-xs text-muted-foreground print:text-[9px]">{label}</p>
+                  <p className="font-semibold">{fmt(value, devise)}</p>
+                </div>
+              ))}
+            </div>
+            <table className="w-full text-[11px] print:text-[9px]">
+              <thead>
+                <tr className="border-b text-left">
+                  <th className="p-1 font-medium">Moyen de paiement</th>
+                  <th className="p-1 text-right font-medium">Loyers</th>
+                  <th className="p-1 text-right font-medium">Extras</th>
+                  <th className="p-1 text-right font-medium">Confié</th>
+                  <th className="p-1 text-right font-medium">Dépenses société</th>
+                  <th className="p-1 text-right font-medium">Dépenses loyers perso</th>
+                  <th className="p-1 text-right font-medium">Restitué</th>
+                </tr>
+              </thead>
+              <tbody>
+                {moyens.map((m) => {
+                  const l = ligne(enDevise.filter((e) => e.moyenPaiement === m));
+                  if (l.every((v) => v === 0)) return null;
+                  return (
+                    <tr key={m} className="border-b last:border-0">
+                      <td className="p-1">{MOYEN_LABELS[m]}</td>
+                      {l.map((v, i) => (
+                        <td key={i} className="p-1 text-right tabular-nums">
+                          {v.toFixed(2)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
     </div>
   );
 }
