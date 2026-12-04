@@ -444,3 +444,30 @@ export function resteAEncaisserTexte(v: Pick<Ventilation, "parDevise" | "devise"
   const restes = v.parDevise.filter((p) => p.reste > 0.009);
   return restes.length > 0 ? formaterTotaux(restes.map((p) => ({ devise: p.devise, montant: p.reste })), v.devise) : null;
 }
+
+// Séjour multiplié par 10 ou 100 (Kamel, 2026-12-04 : « 348 988 € de location en un mois ? »).
+// L'ancien bouton de devise (retiré le 4 décembre) convertissait TOUTES les lignes en dirhams,
+// loyer compris ; la synchro Beds24 remettait ensuite la réservation en euros, et un second clic
+// reconvertissait. Résultat sur deux séjours Airbnb de Villa Sofya : « 4 × 38 425 € » pour un loyer
+// de 1 537 €, et 332 700 € de location fantôme dans la comptabilité.
+// Réparation à la lecture : si les lignes « séjour » valent exactement 10 ou 100 fois le loyer
+// enregistré (avec ou sans le ménage de départ), on les ramène au loyer. Un écart quelconque
+// (remise, nuit ajoutée) n'est jamais touché : seul ce rapport exact signe la double conversion.
+export function reparerSejourConverti(lignes: LigneFacture[], loyerTotal: number | null, deviseReservation: string): LigneFacture[] {
+  if (loyerTotal == null || !(loyerTotal > 0)) return lignes;
+  const principale = codeDeviseLigne(deviseReservation);
+  const dansDevise = (l: LigneFacture) => deviseDeLigne(l, deviseReservation) === principale;
+  const sejours = lignes.filter((l) => l.categorie === "sejour" && dansDevise(l));
+  if (sejours.length === 0) return lignes;
+  const totalSejour = sejours.reduce((s, l) => s + montantLigne(l), 0);
+  const menage = lignes.filter((l) => l.categorie === "menage" && dansDevise(l)).reduce((s, l) => s + montantLigne(l), 0);
+  const cibles = [loyerTotal, loyerTotal - menage].filter((c) => c > 0);
+  for (const facteur of [100, 10]) {
+    for (const cible of cibles) {
+      if (Math.abs(totalSejour / facteur - cible) <= Math.max(0.05, cible * 0.001)) {
+        return lignes.map((l) => (l.categorie === "sejour" && dansDevise(l) ? { ...l, prixUnitaire: arrondir(l.prixUnitaire / facteur) } : l));
+      }
+    }
+  }
+  return lignes;
+}
