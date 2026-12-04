@@ -303,8 +303,8 @@ function ApercuLogements({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-base font-semibold">{titre}</h2>
-          <span className="text-sm text-green-600 dark:text-green-400">{nbDispo} disponible(s)</span>
-          <span className="text-sm text-red-600 dark:text-red-400">{nbOccupe} occupé(s)</span>
+          <span className="text-sm text-green-600 dark:text-green-400">{nbDispo} disponible{nbDispo > 1 ? "s" : ""}</span>
+          <span className="text-sm text-red-600 dark:text-red-400">{nbOccupe} occupé{nbOccupe > 1 ? "s" : ""}</span>
         </div>
         <div className="flex gap-1.5">
           {(
