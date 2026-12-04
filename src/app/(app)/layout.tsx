@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* overflow-x-clip (pas hidden) : coupe les débordements horizontaux sans faire de <main>
             un conteneur de défilement, sinon les en-têtes collants (jours de l'accueil) ne
             collent plus. */}
-        <main className="min-w-0 flex-1 overflow-x-clip pb-20 md:pb-6">
+        <main className="min-w-0 flex-1 overflow-x-clip pb-36 md:pb-6">
           <div className="mx-auto w-full max-w-7xl min-w-0 p-4 md:p-6">{children}</div>
         </main>
       </div>

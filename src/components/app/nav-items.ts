@@ -77,8 +77,13 @@ export const navGroups: NavGroup[] = [
 export const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
 
 // Les 4 entrées visibles en permanence dans la barre du bas sur téléphone ; le reste passe
-// dans "Plus".
-export const mobilePrimaryHrefs = ["/dashboard", "/calendrier", "/chat", "/villas"];
+// dans "Plus". Kamel, 2026-12-04 : « à la place d'Hébergements tu mets Devis, comme ça on peut
+// faire un devis rapide » (Hébergements reste dans « Plus »). Messages reste au centre : le
+// bouton flottant « + » (nouvelle réservation) est posé juste au-dessus (voir bottom-nav.tsx).
+export const mobilePrimaryHrefs = ["/dashboard", "/calendrier", "/chat", "/devis"];
+
+// Libellés raccourcis pour la barre du bas (« Tableau de bord » et « Devis rapide » y étaient coupés).
+export const mobileLabels: Record<string, string> = { "/dashboard": "Accueil", "/devis": "Devis" };
 
 export function isNavItemActive(pathname: string, searchParams: URLSearchParams, href: string): boolean {
   const [itemPath, itemQuery] = href.split("?");
