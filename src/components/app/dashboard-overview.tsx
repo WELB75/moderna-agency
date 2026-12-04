@@ -44,22 +44,32 @@ export async function DashboardOverview({ now }: { now: Date }) {
   const departs = resa.filter((r) => isSameDay(new Date(r.checkOut), now));
   const surPlace = resa.filter((r) => new Date(r.checkIn) < todayStart && new Date(r.checkOut) > todayEnd);
 
+  return <JourneeBandeau prenom={prenom} now={now} arrivees={arrivees.length} departs={departs.length} surPlace={surPlace.length} />;
+}
+
+// Majuscule sur la première lettre seulement : « Vendredi 4 décembre 2026 », pas « Vendredi 4
+// Décembre 2026 » (la classe `capitalize` mettait une majuscule à chaque mot).
+function premiereMajuscule(texte: string): string {
+  return texte.charAt(0).toUpperCase() + texte.slice(1);
+}
+
+// 2026-12-04 (Kamel, passe design) : les trois compteurs ne sont plus trois cartes séparées mais
+// un seul bandeau à trois cases, séparées par un filet — un seul objet à lire, le chiffre en
+// grand, le libellé dessous, la même forme sur téléphone et sur ordinateur (avant : icône + chiffre
+// empilés sur téléphone, côte à côte sur PC, soit deux dessins à entretenir).
+export function JourneeBandeau({ prenom, now, arrivees, departs, surPlace }: { prenom: string | null; now: Date; arrivees: number; departs: number; surPlace: number }) {
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
       <div className="min-w-0 shrink-0">
-        <h1 className="text-2xl font-semibold tracking-tight md:text-[1.75rem]">
-          {prenom ? `Bonjour ${prenom}` : "Bonjour"}
-        </h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          <span className="capitalize">{format(now, "EEEE d MMMM yyyy", { locale: fr })}</span>
-        </p>
+        <h1 className="text-[1.625rem] font-semibold leading-tight tracking-tight md:text-[2rem]">{prenom ? `Bonjour ${prenom}` : "Bonjour"}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{premiereMajuscule(format(now, "EEEE d MMMM yyyy", { locale: fr }))}</p>
       </div>
 
-      <section className="min-w-0 lg:w-full lg:max-w-[30rem]" aria-label="Votre journée">
-        <div className="grid grid-cols-3 gap-2 md:gap-3">
-          <DayStat icon={LogIn} label="Arrivées" count={arrivees.length} tone="emerald" />
-          <DayStat icon={LogOut} label="Départs" count={departs.length} tone="rose" />
-          <DayStat icon={BedDouble} label="Sur place" count={surPlace.length} tone="primary" />
+      <section className="min-w-0 lg:w-full lg:max-w-[28rem]" aria-label="Votre journée">
+        <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <DayStat icon={LogIn} label="Arrivées" count={arrivees} tone="emerald" />
+          <DayStat icon={LogOut} label="Départs" count={departs} tone="rose" />
+          <DayStat icon={BedDouble} label="Sur place" count={surPlace} tone="primary" />
         </div>
       </section>
     </div>
@@ -67,26 +77,19 @@ export async function DashboardOverview({ now }: { now: Date }) {
 }
 
 const TONES = {
-  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  rose: "bg-red-500/10 text-red-600 dark:text-red-400",
-  primary: "bg-primary/10 text-primary",
+  emerald: "text-emerald-600 dark:text-emerald-400",
+  rose: "text-red-600 dark:text-red-400",
+  primary: "text-primary",
 } as const;
 
 function DayStat({ icon: Icon, label, count, tone }: { icon: LucideIcon; label: string; count: number; tone: keyof typeof TONES }) {
   return (
-    <Link
-      href="/calendrier?vue=jour"
-      className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-border bg-card px-3 py-2.5 transition-colors hover:border-primary/40 sm:flex-row sm:items-center sm:gap-3"
-    >
-      <span className="flex items-center gap-2 sm:contents">
-        <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9 sm:rounded-xl", TONES[tone])}>
-          <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-        </span>
-        <span className="text-xl font-semibold leading-none tabular-nums sm:hidden">{count}</span>
-      </span>
-      <span className="min-w-0 leading-tight">
-        <span className="hidden text-xl font-semibold tabular-nums sm:block">{count}</span>
-        <span className="block whitespace-nowrap text-xs text-muted-foreground sm:truncate sm:text-[13px]">{label}</span>
+    <Link href="/calendrier?vue=jour" className="group/stat flex min-w-0 flex-col gap-1 px-3.5 py-3 transition-colors hover:bg-muted/50 sm:px-4">
+      {/* Un zéro s'efface (gris) : l'œil va d'abord aux cases où il se passe quelque chose. */}
+      <span className={cn("text-[1.75rem] font-semibold leading-none tabular-nums tracking-tight", count === 0 && "text-muted-foreground/50")}>{count}</span>
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-[13px]">
+        <Icon className={cn("h-3.5 w-3.5 shrink-0", TONES[tone])} aria-hidden />
+        <span className="truncate">{label}</span>
       </span>
     </Link>
   );

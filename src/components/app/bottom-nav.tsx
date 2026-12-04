@@ -43,19 +43,21 @@ export function BottomNav() {
                 <Link
                   href={item.href}
                   className={cn(
-                    "flex flex-col items-center gap-1 px-1 py-2.5 text-[10px] font-medium leading-none transition-colors active:bg-muted/60 data-[pending=true]:text-primary",
+                    "flex flex-col items-center gap-1 px-1 py-2 text-[10.5px] font-medium leading-none transition-colors active:bg-muted/60 data-[pending=true]:text-primary",
                     active ? "text-primary" : "text-muted-foreground"
                   )}
                 >
-                  <span className="relative">
+                  {/* Pastille derrière l'icône de la page ouverte : on sait où l'on est sans lire. */}
+                  <span className={cn("relative flex h-7 w-12 items-center justify-center rounded-full transition-colors", active && "bg-primary/15")}>
                     <Icon className="h-5 w-5 shrink-0" />
                     {badgeCount > 0 ? (
-                      <span className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-semibold text-primary-foreground">
+                      <span className="absolute right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-semibold text-primary-foreground">
                         {badgeCount}
                       </span>
                     ) : null}
                   </span>
-                  <span className="w-full truncate text-center">{item.label}</span>
+                  {/* « Tableau de bord » était coupé en « Tableau d… » sur téléphone. */}
+                  <span className="w-full truncate text-center">{item.href === "/dashboard" ? "Accueil" : item.label}</span>
                 </Link>
               </li>
             );
@@ -66,11 +68,11 @@ export function BottomNav() {
                 type="button"
                 onClick={() => setOpen(true)}
                 className={cn(
-                  "flex w-full flex-col items-center gap-1 px-1 py-2.5 text-[10px] font-medium leading-none transition-colors",
+                  "flex w-full flex-col items-center gap-1 px-1 py-2 text-[10.5px] font-medium leading-none transition-colors",
                   isOverflowActive ? "text-primary" : "text-muted-foreground"
                 )}
               >
-                <span className="relative">
+                <span className={cn("relative flex h-7 w-12 items-center justify-center rounded-full", isOverflowActive && "bg-primary/15")}>
                   <MoreHorizontal className="h-5 w-5 shrink-0" />
                   {overflowHasUnread ? (
                     <span className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-semibold text-primary-foreground">

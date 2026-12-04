@@ -111,13 +111,19 @@ export function ReservationAgendaCard({
         isDone && "opacity-70 open:opacity-100"
       )}
     >
-      <summary className="flex cursor-pointer list-none items-start gap-3 p-3 marker:content-none select-none sm:items-center sm:px-4 [&::-webkit-details-marker]:hidden">
+      {/* Grille, pas flex (2026-12-04, Kamel : « parfait sur ordi et smartphone ») : sur téléphone
+          le compte à rebours et les états descendent sur une deuxième ligne pleine largeur, au
+          lieu de se serrer à droite du nom et de le réduire à « V… ». Sur PC, une seule rangée :
+          heure, photo, texte (états dessous), compte à rebours, chevron. Placement en
+          col-start / col-end et row-start / row-end uniquement : col-span et row-span écrivent le
+          raccourci grid-column / grid-row et écrasent le col-start voisin selon l'écran. */}
+      <summary className="grid cursor-pointer list-none grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3 marker:content-none select-none sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:gap-y-0.5 sm:px-4 [&::-webkit-details-marker]:hidden">
         {/* Heure + sens */}
-        <div className="flex w-12 shrink-0 flex-col items-center gap-1 pt-0.5 sm:pt-0">
+        <div className="col-start-1 row-start-1 flex w-14 flex-col items-center gap-1 sm:row-end-3">
           <span className="text-base font-semibold tabular-nums leading-none">{format(target, "HH:mm")}</span>
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+              "inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] font-semibold",
               isBloque
                 ? "bg-yellow-400/15 text-yellow-700 dark:text-yellow-400"
                 : isIn && !surPlace
@@ -126,18 +132,18 @@ export function ReservationAgendaCard({
             )}
           >
             {isIn && !surPlace ? <LogIn className="h-3 w-3" /> : <LogOut className="h-3 w-3" />}
-            {isIn && !surPlace ? "In" : "Out"}
+            {isIn && !surPlace ? "Arrivée" : "Départ"}
           </span>
         </div>
 
         {/* Logement (la fiche s'ouvre depuis le détail, pas depuis le résumé : sur téléphone, on
             tape naturellement sur la photo pour déplier la carte, pas pour changer de page) */}
-        <span className="shrink-0 self-center">
+        <span className="col-start-2 row-start-1 sm:row-end-3">
           <VillaVignette photoUrl={r.villaPhotoUrl} numero={r.villaNumero} nom={r.villaNom} type={r.villaType} size="md" />
         </span>
 
         {/* Texte principal */}
-        <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="col-start-3 row-start-1 min-w-0 space-y-0.5">
           <p className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-sm font-semibold">{r.villaNom ?? "Logement non renseigné"}</span>
             {r.villaType === "appartement" && r.numeroImmeuble ? (
@@ -174,8 +180,9 @@ export function ReservationAgendaCard({
             ) : null}
             {isIn && nuits > 0 ? <span className="hidden shrink-0 text-xs sm:inline">· {nuits} nuit{nuits > 1 ? "s" : ""}</span> : null}
           </p>
+        </div>
           {statuts.length > 0 || r.notes || suivreDocuments ? (
-            <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            <p className="col-start-3 col-end-5 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:col-end-4">
               {/* Fiche police + contrat : un seul compte à rebours jusqu'à la limite J-1 (24 h
                   avant l'arrivée), au lieu de deux mentions "Fiche police" / "Contrat" sans
                   notion d'urgence. */}
@@ -193,10 +200,9 @@ export function ReservationAgendaCard({
               ) : null}
             </p>
           ) : null}
-        </div>
 
-        {/* État / compte à rebours + chevron */}
-        <div className="flex shrink-0 flex-col items-end gap-1.5 self-center sm:flex-row sm:items-center sm:gap-2">
+        {/* État / compte à rebours : sous l'heure et la photo sur téléphone, à droite sur PC */}
+        <div className="col-start-1 col-end-3 row-start-2 justify-self-center sm:col-start-4 sm:col-end-5 sm:row-start-1 sm:row-end-3 sm:justify-self-end">
           {isDone && (surPlace ? r.checkoutValideAt : valideAt) ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               <CircleCheck className="h-3.5 w-3.5" />
@@ -205,8 +211,8 @@ export function ReservationAgendaCard({
           ) : (
             <Countdown target={target} className="rounded-full" />
           )}
-          <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
         </div>
+        <ChevronDown className="col-start-4 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5 sm:row-end-3" aria-hidden />
       </summary>
 
       {/* ---- Détail ---- */}

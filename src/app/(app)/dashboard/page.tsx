@@ -824,7 +824,7 @@ function Agenda({
           const texte = libelles.length === 1 ? libelles[0] : `${libelles.slice(0, -1).join(", ")} et ${libelles[libelles.length - 1]}`;
           return (
             <p key={bloc.days[0].toISOString()} className="px-1 py-1 text-sm text-muted-foreground">
-              <span className="capitalize">{texte}</span> : rien de prévu.
+{texte.charAt(0).toUpperCase() + texte.slice(1)} : rien de prévu.
             </p>
           );
         }
@@ -836,8 +836,12 @@ function Agenda({
           <div key={bloc.day.toISOString()} className="space-y-2">
             <div className="sticky top-safe-header z-10 -mx-4 bg-background md:-mx-6">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 bg-muted/40 px-4 py-2 md:px-6">
-                <h3 className="text-[15px] font-semibold capitalize">{libelleJour(bloc.day, semaineCourante, false)}</h3>
-                <span className="text-sm text-muted-foreground">{format(bloc.day, "EEEE d MMMM", { locale: fr })}</span>
+                {/* « Lundi · 7 décembre », ou « Aujourd'hui · vendredi 4 décembre » : le jour de la
+                    semaine n'est plus écrit deux fois (« Lundi lundi 7 décembre »). */}
+                <h3 className="text-[15px] font-semibold first-letter:uppercase">{libelleJour(bloc.day, semaineCourante, false)}</h3>
+                <span className="text-sm text-muted-foreground">
+                  {format(bloc.day, semaineCourante && (isToday(bloc.day) || isTomorrow(bloc.day)) ? "EEEE d MMMM" : "d MMMM", { locale: fr })}
+                </span>
                 <span className="ml-auto text-xs text-muted-foreground">
                   {nbIn > 0 ? `${nbIn} arrivée${nbIn > 1 ? "s" : ""}` : null}
                   {nbIn > 0 && nbOut > 0 ? " · " : null}
