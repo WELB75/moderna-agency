@@ -60,9 +60,14 @@ function premiereMajuscule(texte: string): string {
 export function JourneeBandeau({ prenom, now, arrivees, departs, surPlace }: { prenom: string | null; now: Date; arrivees: number; departs: number; surPlace: number }) {
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-      <div className="min-w-0 shrink-0">
-        <h1 className="text-[1.625rem] font-semibold leading-tight tracking-tight md:text-[2rem]">{prenom ? `Bonjour ${prenom}` : "Bonjour"}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{premiereMajuscule(format(now, "EEEE d MMMM yyyy", { locale: fr }))}</p>
+      {/* 2026-12-04 (Kamel) : plus de « Bonjour Kamel » en grand. La date devient le titre, en haut
+          à gauche ; le prénom, discret, en haut à droite. */}
+      <div className="flex min-w-0 items-baseline justify-between gap-3 lg:shrink-0 lg:flex-col lg:items-start lg:justify-start lg:gap-1">
+        <h1 className="min-w-0 text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">
+          {premiereMajuscule(format(now, "EEEE d MMMM", { locale: fr }))}
+          <span className="ml-1.5 font-normal text-muted-foreground">{format(now, "yyyy")}</span>
+        </h1>
+        {prenom ? <p className="shrink-0 text-sm text-muted-foreground">{prenom}</p> : null}
       </div>
 
       <section className="min-w-0 lg:w-full lg:max-w-[28rem]" aria-label="Votre journée">

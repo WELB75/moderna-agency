@@ -134,7 +134,7 @@ export function GlobalSearchOverlay() {
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          aria-label="Rechercher"
+          aria-label="Rechercher un voyageur, une villa ou une intervention"
           autoComplete="off"
           enterKeyHint="search"
           value={query}
@@ -144,7 +144,9 @@ export function GlobalSearchOverlay() {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Voyageur, villa, intervention…"
+          // « Voyageur, villa, intervention… » était coupé sur téléphone (« interventic ») : trois
+          // mots courts qui disent ce qu'on peut taper, et qui tiennent dans le champ (2026-12-04).
+          placeholder="Voyageur, villa, panne…"
           className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
