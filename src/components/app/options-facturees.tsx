@@ -1,5 +1,6 @@
 "use client";
 
+import { cleLigneExtra, extrasRecusParDevise, paiementsDeLaLigne, recuSurLigne, type PaiementExtra } from "@/lib/compta-reservation-format";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ArrowRight, Check, Plus, Undo2, X } from "lucide-react";
@@ -17,6 +18,9 @@ import type { EtatOptions } from "@/lib/compta-reservation";
 import { DEVISES_RESERVATION, codeDevise } from "@/lib/devises";
 import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, resteAEncaisserTexte } from "@/lib/compta-reservation-format";
 import { annoncerAEncaisser } from "@/components/app/a-encaisser-chip";
+import { encaisserExtra, retirerPaiementExtra } from "@/lib/actions/encaissements";
+import { libelleMoyen, MOYENS_ENCAISSEMENT } from "@/lib/encaissements";
+import type { LigneFacture } from "@/lib/compta-reservation-format";
 
 // Cases à cocher des options facturées, sur la carte du tableau de bord : un clic ajoute la ligne
 // avec son prix et sa quantité par défaut (voir OPTIONS_RAPIDES), un second la retire. Le détail
@@ -43,7 +47,7 @@ export function OptionsFacturees({
 }) {
   // État local mis à jour avec la réponse de chaque action : la carte reste dépliée, rien ne recharge.
   const [etat, setEtat] = useState<EtatOptions>(etatInitial);
-  const { lignes, devise, deviseExtras, plateforme, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel } = etat;
+  const { lignes, devise, deviseExtras, plateforme, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel, paiementsExtras } = etat;
   const [enCours, startTransition] = useTransition();
   const [actif, setActif] = useState<string | null>(null);
   const [libelleLibre, setLibelleLibre] = useState("");
@@ -59,7 +63,7 @@ export function OptionsFacturees({
         // La pastille « À encaisser » du résumé de la carte suit le nouveau total.
         annoncerAEncaisser({
           reservationId,
-          texte: resteAEncaisserTexte(ventiler({ devise: apres.devise, loyerTotal: apres.loyerTotal, montantPaye: apres.montantPaye, lignes: apres.lignes, couts: [], soldeManuel: apres.soldeManuel, plateforme: apres.plateforme })),
+          texte: resteAEncaisserTexte(ventiler({ devise: apres.devise, loyerTotal: apres.loyerTotal, montantPaye: apres.montantPaye, lignes: apres.lignes, couts: [], soldeManuel: apres.soldeManuel, plateforme: apres.plateforme, extrasRecus: extrasRecusParDevise(apres.lignes, apres.paiementsExtras, apres.devise, apres.plateforme) })),
         });
         onChange?.();
       } catch (err) {
@@ -71,17 +75,30 @@ export function OptionsFacturees({
   }
 
   // Totaux devise par devise : des euros et des dirhams ne s'additionnent jamais.
-  const ventilation = ventiler({ devise, loyerTotal, montantPaye, lignes, couts: [], soldeManuel, plateforme });
+  const ventilation = ventiler({ devise, loyerTotal, montantPaye, lignes, couts: [], soldeManuel, plateforme, extrasRecus: extrasRecusParDevise(lignes, paiementsExtras, devise, plateforme) });
   const totalTexte = lignes.length > 0 ? formaterTotaux(totauxParDevise(lignes, devise), devise) : formaterMontant(loyerTotal ?? 0, devise);
   const resteParDevise = ventilation.parDevise.filter((p) => p.reste > 0);
   const reste = resteParDevise.length;
   const resteTexte = formaterTotaux(resteParDevise.map((p) => ({ devise: p.devise, montant: p.reste })), deviseExtras);
   const extrasTexte = ventilation.extras.length > 0 ? formaterTotaux(ventilation.extras, deviseExtras) : null;
   const aDesExtras = ventilation.extras.length > 0 || !plateforme;
+  // Tout encaissé : marqué à la main, ou chaque extra réglé un par un.
+  const extrasSoldes = soldeManuel || (ventilation.extras.length > 0 && reste === 0);
   // Prix affichés des options : dans la devise des extras (les tarifs de l'état le sont déjà).
   const prixTexte = (montant: number) => formaterMontant(montant, deviseExtras);
 
   const symbole = (d: string) => formaterMontant(0, d).replace(/^0\s*/, "");
+  // Règlement d'un extra (voir <Reglement>) : mêmes props pour les options à cocher et les libres.
+  const reglement = (l: LigneFacture) => ({
+    ligne: l,
+    deviseLigne: deviseDeLigne(l, devise),
+    paiements: paiementsDeLaLigne(l, paiementsExtras),
+    recu: recuSurLigne(l, paiementsExtras, devise),
+    toutSolde: soldeManuel,
+    desactive: enCours,
+    onEncaisser: (saisie: { montant: number; devise: string; moyen: string }) => agir(`reglement-${cleLigneExtra(l)}`, () => encaisserExtra(reservationId, cleLigneExtra(l), saisie, deviseExtras)),
+    onRetirer: (id: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPaiementExtra(reservationId, id, deviseExtras)),
+  });
   const peutSolder = lignes.length > 0 || (loyerTotal ?? 0) > 0;
   const incluses = OPTIONS_RAPIDES.filter((o) => optionIncluse(o.categorie, tarifs) && !lignes.some((l) => l.categorie === o.categorie));
 
@@ -174,6 +191,7 @@ export function OptionsFacturees({
                       })}
                     </span>
                   ) : null}
+                  <Reglement {...reglement(ligne)} />
                 </div>
               ) : null}
             </li>
@@ -200,7 +218,7 @@ export function OptionsFacturees({
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="pb-2.5 pl-[2.375rem] pr-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2.5 pl-[2.375rem] pr-3">
                 <Calcul
                   cle={`libre-${i}`}
                   quantite={l.quantite}
@@ -213,6 +231,7 @@ export function OptionsFacturees({
                   onQuantite={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { quantite: v }))}
                   onPrix={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { prixUnitaire: v }))}
                 />
+                <Reglement {...reglement(l)} />
               </div>
             </li>
           );
@@ -284,10 +303,11 @@ export function OptionsFacturees({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-muted/60 py-1.5 pl-3 pr-1.5 text-sm">
         {plateforme ? (
           <>
-            <span className="min-w-0 flex-1 font-medium">{soldeManuel ? "Extras encaissés" : "À encaisser sur place"}</span>
-            <span className={`font-semibold tabular-nums ${!extrasTexte || soldeManuel ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
-              {aDesExtras && extrasTexte ? extrasTexte : "Aucun extra"}
+            <span className="min-w-0 flex-1 font-medium">{extrasSoldes ? "Extras encaissés" : "À encaisser sur place"}</span>
+            <span className={`font-semibold tabular-nums ${!extrasTexte || extrasSoldes ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
+              {aDesExtras && extrasTexte ? (extrasSoldes || reste === 0 ? extrasTexte : resteTexte) : "Aucun extra"}
             </span>
+            {aDesExtras && extrasTexte && !extrasSoldes && resteTexte !== extrasTexte ? <span className="text-xs text-muted-foreground">sur {extrasTexte}</span> : null}
           </>
         ) : (
           <>
@@ -295,7 +315,7 @@ export function OptionsFacturees({
             <span className={`tabular-nums ${reste > 0 ? "font-semibold text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>{reste > 0 ? `Reste ${resteTexte}` : "Soldé"}</span>
           </>
         )}
-        {(plateforme ? Boolean(extrasTexte) : peutSolder) ? (
+        {(plateforme ? Boolean(extrasTexte) && (soldeManuel || reste > 0) : peutSolder) ? (
           <button
             type="button"
             disabled={enCours}
@@ -303,7 +323,7 @@ export function OptionsFacturees({
             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
           >
             {soldeManuel ? <Undo2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
-            {soldeManuel ? "Annuler" : plateforme ? "Encaissé" : "Soldé"}
+            {soldeManuel ? "Annuler" : plateforme ? "Tout encaissé" : "Soldé"}
           </button>
         ) : (
           <span className="w-1.5" aria-hidden />
@@ -334,6 +354,139 @@ function Coche({ active }: { active: boolean }) {
       {active ? <Check className="h-3 w-3" /> : null}
     </span>
   );
+}
+
+// Règlement d'UN extra (Kamel, 2026-12-05 : « l'un reçu en dirhams, l'autre en euros, par virement…
+// en solder un et l'autre plus tard »). Sous la ligne de calcul :
+// - rien de reçu : un lien « Encaisser », qui déplie montant (pré-rempli avec le reste) + devise + moyen ;
+// - en partie : « Reçu 500 MAD · reste 700 MAD » et le même lien pour le complément ;
+// - soldé : « Encaissé · Espèces 1 200 MAD » en vert. Chaque paiement se retire d'une croix.
+const CHAMP_REGLEMENT = "h-8 rounded-md border border-border bg-background px-1.5 text-[13px] text-foreground disabled:opacity-60";
+
+function Reglement({
+  ligne,
+  deviseLigne,
+  paiements,
+  recu,
+  toutSolde,
+  desactive,
+  onEncaisser,
+  onRetirer,
+}: {
+  ligne: LigneFacture;
+  deviseLigne: string;
+  paiements: PaiementExtra[];
+  recu: number;
+  toutSolde: boolean;
+  desactive: boolean;
+  onEncaisser: (saisie: { montant: number; devise: string; moyen: string }) => void;
+  onRetirer: (id: string) => void;
+}) {
+  const du = montantLigne(ligne);
+  const reste = Math.max(0, Math.round((du - recu) * 100) / 100);
+  const solde = du > 0 && reste <= 0.009;
+  const [ouvert, setOuvert] = useState(false);
+  const [montant, setMontant] = useState("");
+  const [devise, setDevise] = useState(codeDevise(deviseLigne));
+  const [moyen, setMoyen] = useState("especes");
+  if (du <= 0) return null;
+  // « Tout encaissé » a été coché pour la réservation et rien n'est détaillé : rien à ajouter ici.
+  if (toutSolde && paiements.length === 0) return null;
+
+  const saisi = montant.trim() === "" ? reste : Number(montant.replace(",", "."));
+  const valide = Number.isFinite(saisi) && saisi > 0;
+  const memeDevise = codeDevise(devise) === codeDevise(deviseLigne);
+
+  return (
+    <div className="basis-full space-y-1.5 text-xs">
+      {paiements.length > 0 ? (
+        <ul className="space-y-0.5">
+          {paiements.map((p) => (
+            <li key={p.id} className="flex items-center gap-1.5 text-muted-foreground">
+              <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              <span className="min-w-0">
+                <span className="font-medium tabular-nums text-foreground">{formaterMontant(p.montant, p.devise)}</span> · {libelleMoyen(p.moyen)}
+                {codeDevise(p.devise) !== codeDevise(deviseLigne) ? ` · compté ${formaterMontant(recuUn(p, deviseLigne), deviseLigne)}` : ""}
+              </span>
+              <button
+                type="button"
+                disabled={desactive}
+                onClick={() => onRetirer(p.id)}
+                aria-label={`Retirer le paiement de ${formaterMontant(p.montant, p.devise)} : ${ligne.libelle}`}
+                title="Retirer ce paiement"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-40"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {solde ? (
+        <p className="font-medium text-emerald-700 dark:text-emerald-400">Encaissé</p>
+      ) : toutSolde ? null : (
+        <>
+          <button
+            type="button"
+            onClick={() => setOuvert((o) => !o)}
+            aria-expanded={ouvert}
+            className="font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-400"
+          >
+            {recu > 0 ? `Reste ${formaterMontant(reste, deviseLigne)} · encaisser` : "Encaisser cet extra"}
+          </button>
+          {ouvert ? (
+            <form
+              className="flex flex-wrap items-center gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!valide) return;
+                onEncaisser({ montant: saisi, devise, moyen });
+                setMontant("");
+                setOuvert(false);
+              }}
+            >
+              <input
+                value={montant}
+                onChange={(e) => setMontant(e.target.value)}
+                inputMode="decimal"
+                placeholder={memeDevise ? String(reste) : "Montant"}
+                aria-label={`Montant reçu : ${ligne.libelle}`}
+                disabled={desactive}
+                className={`${CHAMP_REGLEMENT} w-20 text-center tabular-nums`}
+              />
+              <select value={devise} onChange={(e) => { setDevise(e.target.value); setMontant(""); }} aria-label="Devise reçue" disabled={desactive} className={CHAMP_REGLEMENT}>
+                <option value="MAD">MAD</option>
+                <option value="EUR">€</option>
+                <option value="USD">$</option>
+                <option value="GBP">£</option>
+              </select>
+              <select value={moyen} onChange={(e) => setMoyen(e.target.value)} aria-label="Moyen de paiement" disabled={desactive} className={CHAMP_REGLEMENT}>
+                {MOYENS_ENCAISSEMENT.map((m) => (
+                  <option key={m.code} value={m.code}>
+                    {m.code === "proprietaire" ? "Propriétaire" : m.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                disabled={desactive || !valide || (!memeDevise && montant.trim() === "")}
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-background px-2 font-medium text-foreground hover:bg-muted disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" />
+                Reçu
+              </button>
+              {!memeDevise ? <span className="basis-full text-muted-foreground">Écris le montant reçu dans cette devise ; il est converti pour solder l&apos;extra (10 MAD = 1 €).</span> : null}
+            </form>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+// Un paiement ramené à la devise de la ligne (taux fixe de l'agence).
+function recuUn(p: PaiementExtra, deviseLigne: string): number {
+  return recuSurLigne({ categorie: "autre", libelle: "", quantite: 1, prixUnitaire: 0, devise: deviseLigne }, [{ ...p, cle: "autre|" }], deviseLigne);
 }
 
 // « 4 j × 300 MAD » modifiable sur place : enregistre quand on quitte le champ (ou Entrée).

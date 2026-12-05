@@ -1,3 +1,4 @@
+import { extrasRecusParDevise, type PaiementExtra } from "@/lib/compta-reservation-format";
 import { differenceInCalendarDays } from "date-fns";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -20,6 +21,7 @@ import {
   reparerSejourConverti,
 } from "@/lib/compta-reservation-format";
 import { convertirDetailNote, lireDetailNote } from "@/lib/compta-note";
+import { paiementsExtrasDeLaReservation } from "@/lib/encaissements-db";
 import { calculerRevenusPlateforme, estCanalPlateforme, prixBeds24DeRawData, transmisParPlateforme, type RevenusPlateforme, type TransmisPlateforme } from "@/lib/revenus-plateforme";
 
 // Lignes facturées au client pour une réservation (le "devis détaillé" de la comptable). Table
@@ -342,7 +344,7 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
     notesPaiement: r.notesPaiement,
     lignes,
     soldeManuel,
-    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts, madParEur, soldeManuel, plateforme }),
+    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts, madParEur, soldeManuel, plateforme, extrasRecus: extrasRecusParDevise(lignes, await paiementsExtrasDeLaReservation(reservationId), devise, plateforme, madParEur) }),
   };
 }
 
@@ -437,10 +439,17 @@ export type EtatOptions = {
   montantPaye: number | null;
   fraisMenage: number | null;
   soldeManuel: boolean;
+  // Paiements reçus extra par extra (lib/encaissements.ts).
+  paiementsExtras: PaiementExtra[];
 };
 
 export async function etatOptionsReservation(reservationId: string, deviseExtras?: string | null): Promise<EtatOptions> {
-  const [lignes, base, soldeManuel] = await Promise.all([lignesDeLaReservation(reservationId), chargerContexteOptions(reservationId), reservationEstSoldee(reservationId)]);
+  const [lignes, base, soldeManuel, paiementsExtras] = await Promise.all([
+    lignesDeLaReservation(reservationId),
+    chargerContexteOptions(reservationId),
+    reservationEstSoldee(reservationId),
+    paiementsExtrasDeLaReservation(reservationId),
+  ]);
   if (!base) throw new Error("Réservation introuvable.");
   const extras = deviseExtras ? codeDevise(deviseExtras) : deviseDesExtras(lignes, base.devise, base.plateforme);
   const contexte = codeDevise(extras) === codeDevise(base.devise) ? base : await chargerContexteOptions(reservationId, extras);
@@ -456,5 +465,6 @@ export async function etatOptionsReservation(reservationId: string, deviseExtras
     montantPaye: contexte.montantPaye,
     fraisMenage: contexte.fraisMenage,
     soldeManuel,
+    paiementsExtras,
   };
 }

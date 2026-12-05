@@ -1,9 +1,11 @@
+import { extrasRecusParDevise } from "@/lib/compta-reservation-format";
 import { differenceInCalendarDays } from "date-fns";
 import { and, gte, inArray, lt, ne, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, domaines, personnel, personnelAffectations, reservations, villas } from "@/db/schema";
 import { normaliseCanal } from "@/lib/canal";
 import { periodeBounds } from "@/lib/caisse-periode";
+import { paiementsExtrasDesReservations } from "@/lib/encaissements-db";
 import { calculerCouts, lignesDesReservations, reservationsSoldees, tarifsOptionsLogement } from "@/lib/compta-reservation";
 import {
   arrondir,
@@ -108,7 +110,7 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
     .sort((a, b) => a.checkOut.getTime() - b.checkOut.getTime());
 
   const ids = resas.map((r) => r.id);
-  const [lignesParResa, soldees] = await Promise.all([lignesDesReservations(ids), reservationsSoldees(ids)]);
+  const [lignesParResa, soldees, paiementsExtras] = await Promise.all([lignesDesReservations(ids), reservationsSoldees(ids), paiementsExtrasDesReservations(ids)]);
 
   const affectations = ids.length
     ? await db
@@ -170,6 +172,15 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
       soldeManuel: soldees.has(r.id),
       // Airbnb / Booking : le loyer est encaissé par la plateforme, seuls les extras restent dus.
       plateforme: estCanalPlateforme(r.canal),
+      // Extras encaissés un par un : calculés sur les lignes d'origine, puis ramenés en euros.
+      extrasRecus: [
+        {
+          devise,
+          montant: arrondir(
+            extrasRecusParDevise(lignesOrigine, paiementsExtras.get(r.id) ?? [], deviseOrigine, estCanalPlateforme(r.canal), madParEur).reduce((t, e) => t + convertir(e.montant, e.devise, devise, madParEur), 0)
+          ),
+        },
+      ],
     });
 
     const parCat = (cat: string) => arrondir(lignesEur.filter((l) => l.categorie === cat).reduce((s, l) => s + l.quantite * l.prixUnitaire, 0));

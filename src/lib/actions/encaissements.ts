@@ -2,6 +2,7 @@
 
 // Paiements d'un loyer en plusieurs fois / plusieurs devises : voir lib/encaissements.ts.
 // Fichier « use server » : uniquement des fonctions async exportées (jamais de type ré-exporté).
+import { cleLigneExtra, recuSurLigne } from "@/lib/compta-reservation-format";
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
@@ -11,41 +12,18 @@ import { codeDevise, convertirMontant } from "@/lib/devises";
 import { auteurConnecte, tracer } from "@/lib/journal";
 import { estCanalPlateforme } from "@/lib/revenus-plateforme";
 import { MOYENS_ENCAISSEMENT, resumeEncaissements, type Encaissement, type EtatEncaissements, type MoyenEncaissement } from "@/lib/encaissements";
+import { assurerTableEncaissements } from "@/lib/encaissements-db";
+import { etatOptionsReservation, lignesDeLaReservation, type EtatOptions } from "@/lib/compta-reservation";
+import { deviseDeLigne, montantLigne } from "@/lib/compta-reservation-format";
 
-let tablePrete: Promise<void> | null = null;
-
-// Table créée à la première utilisation, comme reservation_lignes (pas de migration à lancer).
-function assurerTable(): Promise<void> {
-  if (!tablePrete) {
-    tablePrete = (async () => {
-      const db = getDb();
-      await db.execute(sql`
-        CREATE TABLE IF NOT EXISTS reservation_encaissements (
-          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-          reservation_id uuid NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
-          montant numeric(10,2) NOT NULL,
-          devise text NOT NULL DEFAULT 'EUR',
-          moyen text NOT NULL DEFAULT 'especes',
-          montant_devise_resa numeric(10,2) NOT NULL,
-          par text,
-          created_at timestamptz NOT NULL DEFAULT now()
-        )
-      `);
-      await db.execute(sql`CREATE INDEX IF NOT EXISTS reservation_encaissements_resa_idx ON reservation_encaissements (reservation_id, created_at)`);
-    })().catch((err) => {
-      tablePrete = null;
-      throw err;
-    });
-  }
-  return tablePrete;
-}
+const assurerTable = assurerTableEncaissements;
 
 type Brute = { id: string; montant: string; devise: string; moyen: string; montant_devise_resa: string; par: string | null; created_at: string | Date };
 
 async function lire(reservationId: string): Promise<Encaissement[]> {
   const res = await getDb().execute(sql`
     SELECT id, montant, devise, moyen, montant_devise_resa, par, created_at
-    FROM reservation_encaissements WHERE reservation_id = ${reservationId} ORDER BY created_at
+    FROM reservation_encaissements WHERE reservation_id = ${reservationId} AND objet = 'loyer' ORDER BY created_at
   `);
   return (res.rows as Brute[]).map((r) => ({
     id: r.id,
@@ -172,4 +150,65 @@ export async function supprimerEncaissement(reservationId: string, encaissementI
   });
   rafraichir(reservationId);
   return etat(reservationId);
+}
+
+// ---- Extras encaissés un par un ----------------------------------------------------------------
+
+// Encaisse (tout ou partie d')un extra : `cle` désigne la ligne (voir cleLigneExtra). Le montant
+// peut être dans une autre devise que la ligne ; il est converti pour savoir ce qu'il solde.
+export async function encaisserExtra(reservationId: string, cle: string, entree: { montant: number; devise: string; moyen: string }, deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  await assurerTable();
+  const montant = Math.round(Number(entree.montant) * 100) / 100;
+  if (!Number.isFinite(montant) || montant <= 0) throw new Error("Indique un montant reçu supérieur à zéro.");
+  const moyen = MOYENS_ENCAISSEMENT.find((m) => m.code === entree.moyen)?.code;
+  if (!moyen) throw new Error("Moyen de paiement inconnu.");
+  const devise = codeDevise(entree.devise);
+
+  const [r, lignes] = await Promise.all([chargerResa(reservationId), lignesDeLaReservation(reservationId)]);
+  const ligne = lignes.find((l) => cleLigneExtra(l) === cle);
+  if (!ligne) throw new Error("Cet extra n'est plus sur la réservation. Recharge la page.");
+  const deviseLigne = deviseDeLigne(ligne, codeDevise(r.devise));
+  const compte = await convertirMontant(montant, devise, deviseLigne);
+  const auteur = await auteurConnecte().catch(() => null);
+
+  await getDb().execute(sql`
+    INSERT INTO reservation_encaissements (reservation_id, montant, devise, moyen, montant_devise_resa, devise_comptee, objet, cle_ligne, par)
+    VALUES (${reservationId}, ${montant}, ${devise}, ${moyen}, ${compte}, ${deviseLigne}, 'extra', ${cle}, ${auteur?.nom ?? null})
+  `);
+  await tracer({
+    categorie: "paiement",
+    action: "extra_encaisse",
+    libelle: "Extra encaissé",
+    resume: `${r.guestName ?? ""} · ${ligne.libelle} · ${resumeEncaissements([{ montant, devise, moyen }])}${devise !== deviseLigne ? ` (= ${compte} ${deviseLigne})` : ""}`,
+    reservationId,
+    villaId: r.villaId,
+    villaNom: r.villaNom,
+  });
+  rafraichir(reservationId);
+  return etatOptionsReservation(reservationId, deviseExtras);
+}
+
+export async function retirerPaiementExtra(reservationId: string, paiementId: string, deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  await assurerTable();
+  const r = await chargerResa(reservationId);
+  const res = await getDb().execute(sql`
+    DELETE FROM reservation_encaissements WHERE id = ${paiementId} AND reservation_id = ${reservationId} AND objet = 'extra'
+    RETURNING montant, devise, moyen, cle_ligne
+  `);
+  const supprime = res.rows[0] as { montant: string; devise: string; moyen: string; cle_ligne: string | null } | undefined;
+  if (supprime) {
+    await tracer({
+      categorie: "paiement",
+      action: "extra_paiement_retire",
+      libelle: "Paiement d'extra retiré",
+      resume: `${r.guestName ?? ""} · ${supprime.cle_ligne ?? ""} · ${resumeEncaissements([{ montant: Number(supprime.montant), devise: supprime.devise, moyen: supprime.moyen as MoyenEncaissement }])}`,
+      reservationId,
+      villaId: r.villaId,
+      villaNom: r.villaNom,
+    });
+  }
+  rafraichir(reservationId);
+  return etatOptionsReservation(reservationId, deviseExtras);
 }
