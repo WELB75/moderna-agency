@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Check, Copy, Languages, MessageCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { supprimerDemandeService, traduireEnDarija } from "@/lib/actions/demandes-message";
+import { supprimerDemandeService, traduireEnDarija, type EcritureDarija } from "@/lib/actions/demandes-message";
 import { toWhatsAppUrl } from "@/lib/phone";
 
 // Sous chaque demande : le message prêt pour la cuisinière (et pour Brahim si les courses passent
@@ -14,11 +14,11 @@ import { toWhatsAppUrl } from "@/lib/phone";
 const BRAHIM_PHONE = "+212666738828";
 
 function BoutonMessage({ libelle, texte, phone, onDarija }: { libelle: string; texte: string; phone: string | null; onDarija?: boolean }) {
-  const [darija, setDarija] = useState<string | null>(null);
-  const [copie, setCopie] = useState<"fr" | "ar" | null>(null);
+  const [darija, setDarija] = useState<Partial<Record<EcritureDarija, string>>>({});
+  const [copie, setCopie] = useState<"fr" | "arabe" | "latin" | null>(null);
   const [enCours, startTransition] = useTransition();
 
-  async function copier(t: string, quoi: "fr" | "ar") {
+  async function copier(t: string, quoi: "fr" | "arabe" | "latin") {
     try {
       await navigator.clipboard.writeText(t);
       setCopie(quoi);
@@ -28,12 +28,13 @@ function BoutonMessage({ libelle, texte, phone, onDarija }: { libelle: string; t
     }
   }
 
-  function traduire(puis: (t: string) => void) {
-    if (darija) return puis(darija);
+  function traduire(ecriture: EcritureDarija, puis: (t: string) => void) {
+    const deja = darija[ecriture];
+    if (deja) return puis(deja);
     startTransition(async () => {
       try {
-        const t = await traduireEnDarija(texte);
-        setDarija(t);
+        const t = await traduireEnDarija(texte, ecriture);
+        setDarija((d) => ({ ...d, [ecriture]: t }));
         puis(t);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Traduction impossible.");
@@ -55,30 +56,41 @@ function BoutonMessage({ libelle, texte, phone, onDarija }: { libelle: string; t
       </summary>
       <div className="space-y-2 border-t px-3 py-2.5">
         <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-foreground">{texte}</pre>
-        {darija ? (
+        {darija.latin ? <pre className="whitespace-pre-wrap rounded-md bg-background px-3 py-2 font-sans text-sm leading-relaxed">{darija.latin}</pre> : null}
+        {darija.arabe ? (
           <pre dir="rtl" className="whitespace-pre-wrap rounded-md bg-background px-3 py-2 font-sans text-sm leading-relaxed">
-            {darija}
+            {darija.arabe}
           </pre>
         ) : null}
-        <div className="flex flex-wrap gap-1.5">
-          <Button size="sm" variant="outline" className="h-8" onClick={() => copier(texte, "fr")}>
-            {copie === "fr" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            Copier FR
-          </Button>
-          {onDarija !== false ? (
-            <Button size="sm" variant="outline" className="h-8" disabled={enCours} onClick={() => traduire((t) => copier(t, "ar"))}>
-              {copie === "ar" ? <Check className="h-3.5 w-3.5" /> : <Languages className="h-3.5 w-3.5" />}
-              {enCours ? "Traduction…" : "Copier en darija"}
+        <div className="grid gap-1.5 sm:grid-cols-[auto_1fr]">
+          <span className="self-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Français</span>
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" variant="outline" className="h-8" onClick={() => copier(texte, "fr")}>
+              {copie === "fr" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              Copier
             </Button>
-          ) : null}
-          <Button size="sm" className="h-8" onClick={() => whatsapp(texte)}>
-            <MessageCircle className="h-3.5 w-3.5" />
-            WhatsApp FR
-          </Button>
-          <Button size="sm" className="h-8" disabled={enCours} onClick={() => traduire(whatsapp)}>
-            <MessageCircle className="h-3.5 w-3.5" />
-            WhatsApp darija
-          </Button>
+            <Button size="sm" className="h-8" onClick={() => whatsapp(texte)}>
+              <MessageCircle className="h-3.5 w-3.5" />
+              WhatsApp
+            </Button>
+          </div>
+          {onDarija !== false
+            ? (["latin", "arabe"] as EcritureDarija[]).map((e) => (
+                <div key={e} className="contents">
+                  <span className="self-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{e === "latin" ? "Darija (phonétique)" : "Darija (arabe)"}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="outline" className="h-8" disabled={enCours} onClick={() => traduire(e, (t) => copier(t, e))}>
+                      {copie === e ? <Check className="h-3.5 w-3.5" /> : <Languages className="h-3.5 w-3.5" />}
+                      {enCours ? "Traduction…" : "Copier"}
+                    </Button>
+                    <Button size="sm" className="h-8" disabled={enCours} onClick={() => traduire(e, whatsapp)}>
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      WhatsApp
+                    </Button>
+                  </div>
+                </div>
+              ))
+            : null}
         </div>
       </div>
     </details>
