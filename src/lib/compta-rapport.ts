@@ -41,6 +41,8 @@ export type LigneRapport = {
   facturation: { sejour: number; menage: number; options: number };
   detaille: boolean;
   notesPaiement: string | null;
+  // Comment le séjour a été réglé (« Virement 1 500 € + Espèces 7 500 MAD »), tel que saisi.
+  moyenPaiement: string | null;
   revenus: RevenusPlateforme | null; // Airbnb / Booking.com
   plateforme: boolean;
   // Les cinq montants demandés par la comptable, voir lib/compta-detail.ts.
@@ -87,6 +89,7 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
         montantPaye: reservations.montantPaye,
         devise: reservations.devisePaiement,
         notesPaiement: reservations.notesPaiement,
+        moyenPaiement: reservations.moyenPaiement,
         notes: reservations.notes,
         fraisMenage: reservations.fraisMenage,
         rawData: reservations.rawData,
@@ -231,6 +234,7 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
       facturation: { sejour, menage, options: arrondir(totalDu - sejour - menage) },
       detaille,
       notesPaiement: r.notesPaiement,
+      moyenPaiement: r.moyenPaiement,
     };
   });
 
@@ -303,26 +307,67 @@ export function rapportEnCsv(r: RapportCompta): string {
   return "﻿" + [entetes, ...rows].map((ligne) => ligne.map(csvCellule).join(";")).join("\r\n");
 }
 
+// « Réglé par » : qui a encaissé le séjour, en clair pour la comptable (rapprochement bancaire).
+export function regleParTexte(l: Pick<LigneRapport, "plateforme" | "canal" | "moyenPaiement" | "ventilation">): string {
+  if (l.plateforme) return /booking/i.test(l.canal) ? "Booking.com" : "Airbnb";
+  const moyen = (l.moyenPaiement ?? "").trim();
+  if (moyen) return moyen;
+  return l.ventilation.encaisse > 0.009 ? "Moyen non précisé" : "Non encaissé";
+}
+
+// Récapitulatif par canal (Kamel, 2026-12-05 : « quelque chose de plus clair pour la comptable ») :
+// la comptable rapproche les versements d'Airbnb et de Booking.com d'un côté, les encaissements
+// directs de l'agence de l'autre. Une ligne par canal, avec la commission et le net attendu.
+export type RecapCanal = { canal: "airbnb" | "booking" | "direct"; libelle: string; sejours: number; total: number; commission: number; net: number; encaisse: number; reste: number; commissionIncomplete: boolean };
+
+export function recapParCanal(lignes: LigneRapport[]): RecapCanal[] {
+  const groupes: { canal: RecapCanal["canal"]; libelle: string; garde: (l: LigneRapport) => boolean }[] = [
+    { canal: "airbnb", libelle: "Airbnb", garde: (l) => l.plateforme && !/booking/i.test(l.canal) },
+    { canal: "booking", libelle: "Booking.com", garde: (l) => l.plateforme && /booking/i.test(l.canal) },
+    { canal: "direct", libelle: "Direct (encaissé par l'agence)", garde: (l) => !l.plateforme },
+  ];
+  return groupes
+    .map((g) => {
+      const ls = lignes.filter(g.garde);
+      const somme = (f: (l: LigneRapport) => number) => arrondir(ls.reduce((s, l) => s + f(l), 0));
+      const total = somme((l) => totalDetail(l.detail));
+      const commission = somme((l) => l.revenus?.fraisServiceHote ?? 0);
+      return {
+        canal: g.canal,
+        libelle: g.libelle,
+        sejours: ls.length,
+        total,
+        commission,
+        net: arrondir(total - commission),
+        encaisse: somme((l) => l.ventilation.encaisse),
+        reste: somme((l) => l.ventilation.reste),
+        commissionIncomplete: g.canal !== "direct" && ls.some((l) => l.revenus?.fraisServiceHote == null),
+      };
+    })
+    .filter((g) => g.sejours > 0);
+}
+
 // Export Excel de la page « Comptabilité » : les cinq montants de la comptable par séjour.
 export function detailEnCsv(r: RapportCompta): string {
   const num = (n: number) => n.toFixed(2).replace(".", ",");
   const entetes = [
     "Départ", "Arrivée", "Nuits", "Client", "Logement", "Canal",
     "Prix location sans extra (EUR)", "Prix frais de ménage check-out (EUR)", "Prix extra cuisinière (EUR)", "Prix extra ménage (EUR)", "Prix extra pompe à chaleur (EUR)", "Autres extras (EUR)", "Taxe de séjour et frais plateforme (EUR)",
-    "Total (EUR)", "Encaissé (EUR)", "Reste (EUR)", "Détail",
+    "Total (EUR)", "Encaissé (EUR)", "Reste (EUR)", "Commission plateforme (EUR)", "Net après commission (EUR)", "Réglé par", "Détail",
   ];
   const jour = (d: Date) => d.toISOString().slice(0, 10);
   const rows = r.lignes.map((l) => [
     jour(l.depart), jour(l.arrivee), l.nuits, l.client, l.logement, l.canal,
     num(l.detail.location), num(l.detail.menageCheckout), num(l.detail.cuisine), num(l.detail.menageExtra), num(l.detail.pompeAChaleur), num(l.detail.autresExtras), num(l.detail.taxes),
     num(totalDetail(l.detail)), num(l.ventilation.encaisse), num(l.ventilation.reste),
+    l.revenus?.fraisServiceHote != null ? num(l.revenus.fraisServiceHote) : "", l.revenus?.fraisServiceHote != null ? num(arrondir(totalDetail(l.detail) - l.revenus.fraisServiceHote)) : "", regleParTexte(l),
     l.detail.source === "non_detaille" ? "non détaillé (loyer total)" : l.detail.source === "plateforme" ? "détail plateforme" : l.detail.source === "note" ? "déduit de la note (à vérifier)" : "détail saisi",
   ]);
   const t = sommeDetails(r.lignes.map((l) => l.detail));
   rows.push([
     "TOTAL", "", "", "", "", "",
     num(t.location), num(t.menageCheckout), num(t.cuisine), num(t.menageExtra), num(t.pompeAChaleur), num(t.autresExtras), num(t.taxes),
-    num(totalDetail(t)), num(r.totaux.encaisse), num(r.totaux.reste), "",
+    num(totalDetail(t)), num(r.totaux.encaisse), num(r.totaux.reste), num(r.plateformes.fraisService), "", "", "",
   ]);
   return "\ufeff" + [entetes, ...rows].map((ligne) => ligne.map(csvCellule).join(";")).join("\r\n");
 }
