@@ -2,7 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
-import { envoyerDemandesServices } from "@/lib/actions/services-voyageur";
+import { useRouter } from "next/navigation";
+import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
 import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, SERVICES, SERVICE_PAR_CLE, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
@@ -29,6 +30,13 @@ const T = {
     titre: "La carte",
     intro: "Choisissez, nous confirmons chaque demande sur WhatsApp.",
     mesDemandes: "Mes demandes",
+    modifier: "Modifier",
+    annuler: "Annuler",
+    annulerConfirm: "Annuler cette demande ?",
+    enregistrer: "Enregistrer",
+    fermer: "Fermer",
+    modifiee: "Demande modifiée, nous la reconfirmons.",
+    annulee: "Demande annulée.",
     statuts: { demandee: "En attente", confirmee: "Confirmée", refusee: "Indisponible", terminee: "Terminée" } as Record<Statut, string>,
     parJour: "par jour",
     parPers: "/ pers.",
@@ -63,6 +71,13 @@ const T = {
     titre: "The menu",
     intro: "Pick what you like, we confirm every request on WhatsApp.",
     mesDemandes: "My requests",
+    modifier: "Edit",
+    annuler: "Cancel",
+    annulerConfirm: "Cancel this request?",
+    enregistrer: "Save",
+    fermer: "Close",
+    modifiee: "Request updated, we will reconfirm it.",
+    annulee: "Request cancelled.",
     statuts: { demandee: "Pending", confirmee: "Confirmed", refusee: "Unavailable", terminee: "Done" } as Record<Statut, string>,
     parJour: "per day",
     parPers: "/ guest",
@@ -224,32 +239,7 @@ export function CarteVoyageur({
         </div>
       ) : null}
 
-      {demandes.length > 0 ? (
-        <details className="group mx-6 mb-5 border border-neutral-200">
-          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-medium uppercase tracking-[0.18em]">
-            <span>
-              {t.mesDemandes} ({demandes.length})
-            </span>
-            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
-          </summary>
-          <ul className="divide-y divide-neutral-200 border-t border-neutral-200 text-sm">
-            {demandes.map((d) => {
-              const sv = SERVICE_PAR_CLE.get(d.serviceKey);
-              return (
-                <li key={d.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-medium">{sv ? sv[langue] : d.serviceKey}</span>
-                    <span className="block text-xs text-neutral-500">
-                      {jourCourt(d.jour, langue)} · {d.heure === HEURE_FLEXIBLE ? t.flexible : d.heure} · {t.pers(d.nbPersonnes)}
-                    </span>
-                  </span>
-                  <span className={cn("shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em]", d.statut === "confirmee" ? "text-emerald-700" : d.statut === "refusee" ? "text-red-700" : "text-neutral-500")}>{t.statuts[d.statut]}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </details>
-      ) : null}
+      {demandes.length > 0 ? <MesDemandes reservationId={reservationId} demandes={demandes} jours={jours} langue={langue} t={t} /> : null}
 
       {/* La cuisinière */}
       <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} typeVilla={typeVilla} commande={cuisine} onChange={setCuisine} />
@@ -440,5 +430,128 @@ function ChoixPanneau({
         {t.ajouter}
       </button>
     </div>
+  );
+}
+
+// Mes demandes : chaque ligne se modifie (jour, heure, personnes) ou s'annule directement depuis
+// l'espace tant qu'elle n'est pas terminée ; une demande confirmée modifiée repasse en attente.
+function MesDemandes({ reservationId, demandes, jours, langue, t }: { reservationId: string; demandes: DemandeExistante[]; jours: string[]; langue: Langue; t: Textes }) {
+  const router = useRouter();
+  const [edition, setEdition] = useState<string | null>(null);
+  const [brouillon, setBrouillon] = useState<{ jour: string; heure: string; nb: number }>({ jour: "", heure: HEURE_FLEXIBLE, nb: 1 });
+  const [info, setInfo] = useState<string | null>(null);
+  const [enCours, startTransition] = useTransition();
+
+  function ouvrirEdition(d: DemandeExistante) {
+    setEdition(d.id);
+    setBrouillon({ jour: d.jour, heure: d.heure, nb: d.nbPersonnes });
+    setInfo(null);
+  }
+  function enregistrer(d: DemandeExistante) {
+    startTransition(async () => {
+      const r = await modifierDemandeVoyageur(reservationId, d.id, { jour: brouillon.jour, heure: brouillon.heure, nbPersonnes: brouillon.nb });
+      if (!r.ok) return setInfo(r.erreur);
+      setEdition(null);
+      setInfo(r.nb > 0 ? t.modifiee : null);
+      router.refresh();
+    });
+  }
+  function annuler(d: DemandeExistante) {
+    if (!window.confirm(t.annulerConfirm)) return;
+    startTransition(async () => {
+      const r = await annulerDemandeVoyageur(reservationId, d.id);
+      if (!r.ok) return setInfo(r.erreur);
+      setEdition(null);
+      setInfo(t.annulee);
+      router.refresh();
+    });
+  }
+
+  return (
+    <details open className="group mx-6 mb-5 border border-neutral-200">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-medium uppercase tracking-[0.18em]">
+        <span>
+          {t.mesDemandes} ({demandes.length})
+        </span>
+        <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+      </summary>
+      {info ? <p className="border-t border-neutral-200 bg-neutral-50 px-4 py-2 text-xs text-neutral-700">{info}</p> : null}
+      <ul className="divide-y divide-neutral-200 border-t border-neutral-200 text-sm">
+        {demandes.map((d) => {
+          const sv = SERVICE_PAR_CLE.get(d.serviceKey);
+          const modifiable = d.statut === "demandee" || d.statut === "confirmee";
+          const enEdition = edition === d.id;
+          return (
+            <li key={d.id} className="px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-medium">{sv ? sv[langue] : d.serviceKey}</span>
+                  <span className="block text-xs text-neutral-500">
+                    {jourCourt(d.jour, langue)} · {d.heure === HEURE_FLEXIBLE ? t.flexible : d.heure} · {t.pers(d.nbPersonnes)}
+                  </span>
+                </span>
+                <span className={cn("shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em]", d.statut === "confirmee" ? "text-emerald-700" : d.statut === "refusee" ? "text-red-700" : "text-neutral-500")}>{t.statuts[d.statut]}</span>
+              </div>
+              {modifiable ? (
+                <div className="mt-1.5 flex gap-3 text-[11px] font-medium uppercase tracking-[0.14em]">
+                  <button type="button" disabled={enCours} onClick={() => (enEdition ? setEdition(null) : ouvrirEdition(d))} className="underline underline-offset-4">
+                    {enEdition ? t.fermer : t.modifier}
+                  </button>
+                  <button type="button" disabled={enCours} onClick={() => annuler(d)} className="text-red-700 underline underline-offset-4">
+                    {t.annuler}
+                  </button>
+                </div>
+              ) : null}
+              {enEdition ? (
+                <div className="mt-3 space-y-3 border border-neutral-200 bg-neutral-50 p-3">
+                  <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {jours.map((j) => (
+                      <button key={j} type="button" onClick={() => setBrouillon((b) => ({ ...b, jour: j }))} className={cn("h-9 shrink-0 border px-3 text-xs capitalize", brouillon.jour === j ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+                        {jourCourt(j, langue)}
+                      </button>
+                    ))}
+                  </div>
+                  {!d.serviceKey.startsWith("cuisiniere-") ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {CRENEAUX_RAPIDES.map((c) => (
+                        <button key={c.h} type="button" onClick={() => setBrouillon((b) => ({ ...b, heure: c.h }))} className={cn("h-9 border px-3 text-xs", brouillon.heure === c.h ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+                          {c[langue]} · {c.h}
+                        </button>
+                      ))}
+                      <button type="button" onClick={() => setBrouillon((b) => ({ ...b, heure: HEURE_FLEXIBLE }))} className={cn("h-9 border px-3 text-xs", brouillon.heure === HEURE_FLEXIBLE ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+                        {t.flexible}
+                      </button>
+                      <select value={CRENEAUX.includes(brouillon.heure) && !CRENEAUX_RAPIDES.some((c) => c.h === brouillon.heure) ? brouillon.heure : ""} onChange={(e) => e.target.value && setBrouillon((b) => ({ ...b, heure: e.target.value }))} className="h-9 border border-neutral-300 bg-white px-2 text-xs">
+                        <option value="">…</option>
+                        {CRENEAUX.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.personnes}</span>
+                    <span className="inline-flex items-center border border-neutral-300 bg-white">
+                      <button type="button" onClick={() => setBrouillon((b) => ({ ...b, nb: Math.max(1, b.nb - 1) }))} className="flex h-9 w-9 items-center justify-center" aria-label="-">
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="w-8 text-center text-sm tabular-nums">{brouillon.nb}</span>
+                      <button type="button" onClick={() => setBrouillon((b) => ({ ...b, nb: Math.min(30, b.nb + 1) }))} className="flex h-9 w-9 items-center justify-center" aria-label="+">
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
+                  </div>
+                  <button type="button" disabled={enCours} onClick={() => enregistrer(d)} className="h-10 w-full bg-neutral-900 text-[11px] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-50">
+                    {t.enregistrer}
+                  </button>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }

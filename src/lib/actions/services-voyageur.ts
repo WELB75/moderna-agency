@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
@@ -91,6 +91,72 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
   revalidatePath(`/sejour/${reservationId}`);
   revalidatePath("/demandes");
   return { ok: true, nb: lignes.length };
+}
+
+// Côté voyageur (lien public) : annuler ou modifier une de ses demandes tant qu'elle n'est pas
+// terminée (Kamel, 2026-12-05 : « supprimer ou modifier une demande une fois validée, directement
+// depuis l'espace »). La demande doit appartenir à la réservation du lien. Une annulation ou une
+// modification d'une demande déjà confirmée prévient Mohamed et l'équipe.
+async function demandeDuVoyageur(reservationId: string, demandeId: string) {
+  if (!UUID_RE.test(reservationId) || !UUID_RE.test(demandeId)) return null;
+  const [d] = await getDb()
+    .select({ id: demandesServices.id, statut: demandesServices.statut, serviceLabel: demandesServices.serviceLabel, jour: demandesServices.jour, heure: demandesServices.heure, nbPersonnes: demandesServices.nbPersonnes, paiementStatut: demandesServices.paiementStatut })
+    .from(demandesServices)
+    .where(and(eq(demandesServices.id, demandeId), eq(demandesServices.reservationId, reservationId)))
+    .limit(1);
+  return d ?? null;
+}
+
+async function prevenirEquipe(reservationId: string, texte: string) {
+  try {
+    const [resa] = await getDb()
+      .select({ guestName: reservations.guestName, villaNom: villas.nom })
+      .from(reservations)
+      .leftJoin(villas, eq(reservations.villaId, villas.id))
+      .where(eq(reservations.id, reservationId))
+      .limit(1);
+    const message = `${texte} — ${resa?.guestName ?? ""}${resa?.villaNom ? `, ${resa.villaNom}` : ""}`;
+    await Promise.all([notifyPhoneWhatsApp(WHATSAPP_VILLA_MANAGER, message), notifyStaffWhatsApp(message)]);
+  } catch (err) {
+    console.error("Notification modification de demande :", err);
+  }
+}
+
+export async function annulerDemandeVoyageur(reservationId: string, demandeId: string): Promise<Resultat> {
+  const d = await demandeDuVoyageur(reservationId, demandeId);
+  if (!d) return { ok: false, erreur: "Demande introuvable." };
+  if (d.statut === "terminee") return { ok: false, erreur: "Cette prestation est déjà terminée." };
+  if (d.paiementStatut === "payee") return { ok: false, erreur: "Prestation déjà réglée : contactez-nous pour l'annuler." };
+  await getDb().delete(demandesServices).where(eq(demandesServices.id, demandeId));
+  if (d.statut === "confirmee") await prevenirEquipe(reservationId, `Annulation par le voyageur : ${d.serviceLabel} le ${d.jour.slice(8, 10)}/${d.jour.slice(5, 7)}`);
+  revalidatePath(`/sejour/${reservationId}`);
+  revalidatePath("/demandes");
+  return { ok: true, nb: 1 };
+}
+
+export async function modifierDemandeVoyageur(reservationId: string, demandeId: string, patch: { jour: string; heure: string; nbPersonnes: number }): Promise<Resultat> {
+  const d = await demandeDuVoyageur(reservationId, demandeId);
+  if (!d) return { ok: false, erreur: "Demande introuvable." };
+  if (d.statut === "terminee" || d.statut === "refusee") return { ok: false, erreur: "Cette demande ne peut plus être modifiée." };
+  const [resa] = await getDb().select({ checkIn: reservations.checkIn, checkOut: reservations.checkOut }).from(reservations).where(eq(reservations.id, reservationId)).limit(1);
+  if (!resa) return { ok: false, erreur: "Réservation introuvable." };
+  const debut = new Date(resa.checkIn).toISOString().slice(0, 10);
+  const fin = new Date(resa.checkOut).toISOString().slice(0, 10);
+  if (!JOUR_RE.test(patch.jour) || patch.jour < debut || patch.jour > fin) return { ok: false, erreur: "Choisissez un jour pendant votre séjour." };
+  if (patch.heure !== HEURE_FLEXIBLE && !CRENEAUX.includes(patch.heure)) return { ok: false, erreur: "Heure invalide." };
+  const nb = Math.trunc(Number(patch.nbPersonnes));
+  if (!Number.isFinite(nb) || nb < 1 || nb > 30) return { ok: false, erreur: "Nombre de personnes invalide." };
+  const change = patch.jour !== d.jour || patch.heure !== d.heure || nb !== d.nbPersonnes;
+  if (!change) return { ok: true, nb: 0 };
+  // Une demande confirmée qui change repasse en attente : l'équipe la revalide.
+  await getDb()
+    .update(demandesServices)
+    .set({ jour: patch.jour, heure: patch.heure, nbPersonnes: nb, statut: "demandee", updatedAt: new Date() })
+    .where(eq(demandesServices.id, demandeId));
+  await prevenirEquipe(reservationId, `Modification par le voyageur : ${d.serviceLabel} → le ${patch.jour.slice(8, 10)}/${patch.jour.slice(5, 7)}${patch.heure === HEURE_FLEXIBLE ? "" : ` à ${patch.heure}`} (${nb} pers.), à reconfirmer`);
+  revalidatePath(`/sejour/${reservationId}`);
+  revalidatePath("/demandes");
+  return { ok: true, nb: 1 };
 }
 
 // Côté équipe (connectée) : confirmer, refuser ou clôturer une demande. À la confirmation, un
