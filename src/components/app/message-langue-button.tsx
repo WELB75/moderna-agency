@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { marquerMessageEnvoye } from "@/lib/actions/reservations";
 import { detecterLangueVoyageur } from "@/lib/actions/langue-voyageur";
+import { traduireModeleMessage } from "@/lib/actions/traduction";
 import { toWhatsAppUrl } from "@/lib/phone";
 import type { MessageLang } from "@/lib/message-templates";
+import { aTraduire, LANGUES_ENVOI, langueModele, nomLangueEnvoi, type LangueEnvoi } from "@/lib/langues-envoi";
 import { cn } from "@/lib/utils";
 
 // Bouton d'envoi d'un modèle de message WhatsApp avec langue automatique (Fouad, 2026-10-31 :
@@ -45,21 +47,29 @@ export function MessageLangueButton({
   const [envoye, setEnvoye] = useState(Boolean(envoyeAt));
   const [isPending, startTransition] = useTransition();
 
-  function envoyer(lang: MessageLang | null) {
+  // 2026-12-05 : six langues (fr, en, es, de, it, pt). Les modèles existent en fr/en ; pour les
+  // autres, la version anglaise est traduite par l'IA (liens et numéros préservés), anglais si la
+  // traduction échoue.
+  function envoyer(lang: LangueEnvoi | null) {
     const win = phone ? window.open("", "_blank") : null;
     startTransition(async () => {
       try {
-        let langue: MessageLang = lang ?? "fr";
+        let langue: LangueEnvoi = lang ?? "fr";
         if (!lang) {
           const detection = await detecterLangueVoyageur(reservationId).catch(() => null);
           if (detection?.langue) {
-            langue = detection.messageLang;
-            toast.info(`Message en ${langue === "fr" ? "français" : "anglais"} — ${detection.explication}.`);
+            langue = detection.langueEnvoi;
+            toast.info(`Message en ${nomLangueEnvoi(langue)} — ${detection.explication}.`);
           } else {
             toast.info("Aucun message du voyageur trouvé : envoi en français (la flèche permet de choisir).");
           }
         }
-        const message = build(langue);
+        let message = build(langueModele(langue) as MessageLang);
+        if (aTraduire(langue)) {
+          const traduit = await traduireModeleMessage(message, langue).catch(() => null);
+          if (traduit) message = traduit;
+          else toast.warning(`Traduction en ${nomLangueEnvoi(langue)} indisponible : message envoyé en anglais.`);
+        }
         if (phone) {
           const url = toWhatsAppUrl(phone, message);
           if (win) win.location.href = url;
@@ -113,8 +123,11 @@ export function MessageLangueButton({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => envoyer(null)}>Automatique (d&apos;après ses messages)</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => envoyer("fr")}>Français</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => envoyer("en")}>English</DropdownMenuItem>
+          {LANGUES_ENVOI.map((l) => (
+            <DropdownMenuItem key={l.code} onClick={() => envoyer(l.code)}>
+              {l.libelle}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
