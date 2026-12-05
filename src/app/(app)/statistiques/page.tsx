@@ -19,6 +19,12 @@ import { StatistiquesCanauxLogements, type CanalStats, type LogementAnneeStats }
 import { normaliseCanal, type CanalKey } from "@/lib/canal";
 import { StatistiquesTypeTabs } from "@/components/app/statistiques-type-tabs";
 import { getUnreadChatCount } from "@/lib/actions/chat";
+import { StatistiquesIndicateurs } from "@/components/app/statistiques-indicateurs";
+import { calculerIndicateurs, type ReservationStats } from "@/lib/stats-avancees";
+import { calculerRevenusPlateforme, prixBeds24DeRawData } from "@/lib/revenus-plateforme";
+import { demandesServices } from "@/db/schema-services";
+import { assurerColonnesExtras } from "@/lib/extras-paiement";
+import { inArray } from "drizzle-orm";
 
 export default async function StatistiquesPage({
   searchParams,
@@ -60,13 +66,18 @@ export default async function StatistiquesPage({
   const reservationsAnnee = (
     await db
       .select({
+        id: reservations.id,
+        guestName: reservations.guestName,
         villaId: reservations.villaId,
         checkIn: reservations.checkIn,
         checkOut: reservations.checkOut,
+        createdAt: reservations.createdAt,
         loyerTotal: reservations.loyerTotal,
         montantPaye: reservations.montantPaye,
+        fraisMenage: reservations.fraisMenage,
         devisePaiement: reservations.devisePaiement,
         canal: reservations.canal,
+        rawData: reservations.rawData,
       })
       .from(reservations)
       .where(and(ne(reservations.status, "annulee"), lt(reservations.checkIn, finAnneeExclusive), isNotNull(reservations.villaId)))
@@ -198,11 +209,17 @@ export default async function StatistiquesPage({
   const reservationsPrec = (
     await db
       .select({
+        id: reservations.id,
+        guestName: reservations.guestName,
         villaId: reservations.villaId,
         checkIn: reservations.checkIn,
         checkOut: reservations.checkOut,
+        createdAt: reservations.createdAt,
         loyerTotal: reservations.loyerTotal,
+        fraisMenage: reservations.fraisMenage,
         devisePaiement: reservations.devisePaiement,
+        canal: reservations.canal,
+        rawData: reservations.rawData,
       })
       .from(reservations)
       .where(and(ne(reservations.status, "annulee"), lt(reservations.checkIn, finPrecExclusive), isNotNull(reservations.villaId)))
@@ -224,6 +241,55 @@ export default async function StatistiquesPage({
     return { ca, tauxOccupation: nuitsDisponibles > 0 ? (nuitees / nuitsDisponibles) * 100 : 0 };
   });
 
+  // Indicateurs avancés (CA brut / net, commissions, ADR, RevPAR, drill-down) — voir lib/stats-avancees.ts.
+  // Extras : demandes de services confirmées ou payées, en dirhams, rattachées à la réservation.
+  await assurerColonnesExtras();
+  const idsAnnee = reservationsAnnee.map((r) => r.id);
+  const extrasParResa = new Map<string, number>();
+  if (idsAnnee.length > 0) {
+    const extras = await db
+      .select({ reservationId: demandesServices.reservationId, montantMad: demandesServices.montantMad, statut: demandesServices.statut })
+      .from(demandesServices)
+      .where(inArray(demandesServices.reservationId, idsAnnee));
+    for (const e of extras) {
+      if (!e.montantMad || (e.statut !== "confirmee" && e.statut !== "terminee")) continue;
+      extrasParResa.set(e.reservationId, (extrasParResa.get(e.reservationId) ?? 0) + e.montantMad);
+    }
+  }
+  const nomVilla = new Map(allVillas.map((v) => [v.id, v.nom]));
+  const versStats = (r: (typeof reservationsAnnee)[number] | (typeof reservationsPrec)[number], extras: Map<string, number>): ReservationStats => {
+    const loyer = r.loyerTotal ? Number(r.loyerTotal) : null;
+    const fraisMenage = r.fraisMenage ? Number(r.fraisMenage) : null;
+    const revenus = loyer && loyer > 0 ? calculerRevenusPlateforme(prixBeds24DeRawData(r.rawData), loyer, fraisMenage, r.canal) : null;
+    return {
+      id: r.id,
+      guestName: r.guestName,
+      villaId: r.villaId as string,
+      villaNom: nomVilla.get(r.villaId as string) ?? "",
+      checkIn: new Date(r.checkIn),
+      checkOut: new Date(r.checkOut),
+      createdAt: r.createdAt ? new Date(r.createdAt) : null,
+      loyerTotal: loyer,
+      devisePaiement: r.devisePaiement,
+      canal: normaliseCanal(r.canal),
+      commission: revenus?.fraisServiceHote ?? null,
+      menageFacture: revenus ? revenus.fraisMenage : fraisMenage && loyer && fraisMenage < loyer ? fraisMenage : 0,
+      extrasMad: extras.get(r.id) ?? 0,
+    };
+  };
+  const indicateurs = calculerIndicateurs(
+    reservationsAnnee.filter((r) => normaliseCanal(r.canal) !== "bloque").map((r) => versStats(r, extrasParResa)),
+    year,
+    allVillas.length,
+    madParEur
+  );
+  const indicateursPrec = calculerIndicateurs(
+    reservationsPrec.filter((r) => normaliseCanal(r.canal) !== "bloque").map((r) => versStats(r, new Map())),
+    anneePrec,
+    allVillas.length,
+    madParEur
+  );
+
   return (
     <div className="space-y-6">
       <div>
@@ -236,6 +302,8 @@ export default async function StatistiquesPage({
       <PerformanceEtActions now={new Date()} unreadChatCount={unreadChatCount} perimetre={perimetre} />
 
       <StatistiquesCharts mois={portfolioMois} moisPrecedent={portfolioMoisPrec} annee={year} perimetre={perimetre} />
+
+      <StatistiquesIndicateurs year={year} actuel={indicateurs} precedent={indicateursPrec.resas > 0 ? indicateursPrec : null} />
 
       <StatistiquesCanauxLogements year={year} parCanal={parCanal} logements={[...anneeParVilla.values()]} />
 
