@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { whatsappOutboundMessages } from "@/db/schema";
+import { invaliderInstantane } from "@/lib/inbox-pastille";
 import { textToSpeech } from "@/lib/whatsapp-agent/elevenlabs";
 
 // Journalise chaque envoi sortant (voir whatsappOutboundMessages dans db/schema.ts) — un HTTP 200
@@ -82,6 +83,8 @@ export async function journaliserReception(entry: {
       })
       .onConflictDoNothing()
       .returning({ id: whatsappOutboundMessages.id });
+    // Nouveau message reçu : la pastille "Messages" doit le voir au prochain rafraîchissement.
+    if (inserted.length > 0) await invaliderInstantane();
     return inserted.length > 0;
   } catch (err) {
     // En cas de panne d'écriture, on laisse passer le message : mieux vaut risquer une réponse en

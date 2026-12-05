@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { runBeds24Sync } from "@/lib/beds24/sync";
 import { analyserNuitsIsolees } from "@/lib/beds24/nuits-isolees";
 import { invaliderCalendriersParc } from "@/lib/beds24/client";
+import { invaliderInstantane } from "@/lib/inbox-pastille";
 
 export const maxDuration = 60;
 
@@ -37,6 +38,9 @@ async function handle(req: NextRequest) {
   // Réservation créée/modifiée côté Beds24 : le planning doit relire les calendriers (voir le
   // cache de beds24GetCalendarsParc) plutôt que servir une occupation périmée.
   invaliderCalendriersParc();
+  // Beds24 n'a pas de webhook dédié aux messages : celui-ci part aussi quand un voyageur écrit à
+  // propos d'une réservation, donc on fait recalculer la pastille "Messages" au prochain appel.
+  await invaliderInstantane();
   const result = await runBeds24Sync();
   // Nouvelle réservation = peut-être une nuit isolée créée à côté : on la débloque tout de suite
   // (voir lib/beds24/nuits-isolees.ts), sans attendre le cron ni la synchro PriceLabs.
