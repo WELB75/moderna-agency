@@ -24,7 +24,9 @@ import {
 } from "date-fns";
 import { fr } from "date-fns/locale";
 import { getDb } from "@/db";
-import { personnel, personnelAffectations, reservations, villas, domaines } from "@/db/schema";
+import { personnel, personnelAffectations, reservations, villas, domaines, maintenanceRecords } from "@/db/schema";
+import { PaiementsMensuels } from "@/components/app/paiements-mensuels";
+import { releveMensuel, type EvenementPaiement } from "@/lib/paiements-mensuels";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -503,6 +505,7 @@ export default async function PersonnelPage({
         villaNom: villas.nom,
         villaNumero: villas.numero,
         domaineNom: domaines.nom,
+        personnelPayeParProprietaireNoms: villas.personnelPayeParProprietaireNoms,
       })
       .from(personnelAffectations)
       .innerJoin(reservations, eq(personnelAffectations.reservationId, reservations.id))
@@ -520,11 +523,15 @@ export default async function PersonnelPage({
     guestName: string;
     date: Date;
     payeAt: Date | null;
+    // Payée directement par le propriétaire sur cette villa : rien à sortir de la caisse (voir
+    // estPayeParProprietaire) — gardée dans l'historique, exclue du relevé mensuel.
+    payeParProprietaire: boolean;
   };
   const historyEvents: HistoryEvent[] = [];
   for (const a of historyAffectations) {
     const p = personnelById.get(a.personnelId);
     if (!p) continue;
+    const payeParProprietaire = estPayeParProprietaire(a.personnelPayeParProprietaireNoms, p.nom);
     if (p.role === "menage") {
       if (!a.faitAt) continue;
       historyEvents.push({
@@ -537,6 +544,7 @@ export default async function PersonnelPage({
         guestName: a.guestName,
         date: a.faitAt,
         payeAt: a.payeAt,
+        payeParProprietaire,
       });
     } else {
       const montant = montantCuisineDu(a.nbJours, new Date(a.checkIn), new Date(a.checkOut), a.checkoutValideAt, a.avecDejeuner);
@@ -552,6 +560,7 @@ export default async function PersonnelPage({
         guestName: a.guestName,
         date: a.checkoutValideAt ?? new Date(a.checkOut),
         payeAt: a.payeAt,
+        payeParProprietaire,
       });
     }
   }
@@ -576,6 +585,27 @@ export default async function PersonnelPage({
   }
   const paidHistoryMenage = computePaidHistory("menage");
   const paidHistoryCuisine = computePaidHistory("cuisine");
+
+  // Relevé mensuel des paiements prestataires (2026-12-05, lib/paiements-mensuels.ts) : ménages
+  // et cuisine depuis l'historique ci-dessus (hors personnes payées par le propriétaire), plus les
+  // interventions de maintenance avec un coût et un prestataire nommé. Mois = ?mois=AAAA-MM (le
+  // même paramètre que l'onglet Statistiques), mois courant sinon.
+  const moisReleve = mois && /^\d{4}-\d{2}$/.test(mois) ? { annee: Number(mois.slice(0, 4)), mois: Number(mois.slice(5, 7)) - 1 } : { annee: now.getUTCFullYear(), mois: now.getUTCMonth() };
+  const debutReleve = new Date(Date.UTC(moisReleve.annee, moisReleve.mois, 1));
+  const finReleve = new Date(Date.UTC(moisReleve.annee, moisReleve.mois + 1, 1));
+  const maintenanceDuMois = await db
+    .select({ prestataire: maintenanceRecords.prestataire, cout: maintenanceRecords.cout, date: maintenanceRecords.dateIntervention, equipement: maintenanceRecords.equipement, villaNom: villas.nom })
+    .from(maintenanceRecords)
+    .leftJoin(villas, eq(maintenanceRecords.villaId, villas.id))
+    .where(and(gte(maintenanceRecords.dateIntervention, debutReleve), lte(maintenanceRecords.dateIntervention, finReleve)));
+  const evenementsReleve: EvenementPaiement[] = [
+    ...historyEvents.filter((e) => !e.payeParProprietaire).map((e) => ({ nom: e.nom, role: e.role, montant: e.montant, jours: e.jours, date: e.date, payeAt: e.payeAt, villaNom: e.villaNom, libelle: e.guestName })),
+    ...maintenanceDuMois
+      .filter((m) => m.prestataire?.trim() && m.cout && Number(m.cout) > 0)
+      .map((m) => ({ nom: m.prestataire!.trim(), role: "maintenance" as const, montant: Math.round(Number(m.cout)), jours: null, date: new Date(m.date), payeAt: null, villaNom: m.villaNom, libelle: m.equipement })),
+  ];
+  const releve = releveMensuel(evenementsReleve, moisReleve.annee, moisReleve.mois);
+  const estMoisCourantReleve = moisReleve.annee === now.getUTCFullYear() && moisReleve.mois === now.getUTCMonth();
 
   const NB_SEMAINES_HISTORIQUE = 8;
   const semaines = Array.from({ length: NB_SEMAINES_HISTORIQUE }, (_, i) => {
@@ -939,6 +969,7 @@ export default async function PersonnelPage({
         </TabsContent>
 
         <TabsContent value="paiements" className="space-y-6">
+          <PaiementsMensuels releve={releve} estMoisCourant={estMoisCourantReleve} />
           <p className="text-sm text-muted-foreground">
             Ménage : 200 MAD par personne une fois le ménage confirmé fait. Cuisine : 100 MAD par jour (petit-déjeuner
             seul) ou 200 MAD par jour (petit-déjeuner + déjeuner), dû au check-out du client. Total à prévoir en

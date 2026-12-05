@@ -15,6 +15,8 @@ import { marquerMessageEnvoye } from "@/lib/actions/reservations";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { buildArrivalMessage, type MessageLang } from "@/lib/message-templates";
 import { detecterLangueVoyageur } from "@/lib/actions/langue-voyageur";
+import { traduireModeleMessage } from "@/lib/actions/traduction";
+import { aTraduire, LANGUES_ENVOI, langueModele, nomLangueEnvoi, type LangueEnvoi } from "@/lib/langues-envoi";
 import { cn } from "@/lib/utils";
 import { originApp } from "@/lib/app-origin";
 
@@ -58,7 +60,7 @@ export function ArrivalMessageButton({
   const [isPending, startTransition] = useTransition();
 
   // `lang` null = détection automatique d'après les messages du voyageur.
-  function handleClick(lang: MessageLang | null) {
+  function handleClick(lang: LangueEnvoi | null) {
     // La fenêtre doit s'ouvrir de façon synchrone, dans le prolongement direct du clic —
     // sinon les navigateurs (Safari en particulier) ne la reconnaissent plus comme une
     // action utilisateur légitime et bloquent le passage vers l'app WhatsApp, laissant une
@@ -69,12 +71,12 @@ export function ArrivalMessageButton({
     const win = phone ? window.open("", "_blank") : null;
     startTransition(async () => {
       try {
-        let langue: MessageLang = lang ?? "fr";
+        let langue: LangueEnvoi = lang ?? "fr";
         if (!lang) {
           const detection = await detecterLangueVoyageur(reservationId).catch(() => null);
           if (detection?.langue) {
-            langue = detection.messageLang;
-            toast.info(`Message en ${langue === "fr" ? "français" : "anglais"} — ${detection.explication}.`);
+            langue = detection.langueEnvoi;
+            toast.info(`Message en ${nomLangueEnvoi(langue)} — ${detection.explication}.`);
           } else {
             toast.info("Aucun message du voyageur trouvé : envoi en français (la flèche permet de choisir).");
           }
@@ -89,7 +91,13 @@ export function ArrivalMessageButton({
           }
           ficheLink = `${originApp()}/g/${formId}`;
         }
-        const message = buildArrivalMessage(guestName, checkIn, now, ficheLink, langue, repasInclus, appartement);
+        // Six langues (2026-12-05) : modèle fr/en, traduit par l'IA pour es/de/it/pt (liens préservés).
+        let message = buildArrivalMessage(guestName, checkIn, now, ficheLink, langueModele(langue) as MessageLang, repasInclus, appartement);
+        if (aTraduire(langue)) {
+          const traduit = await traduireModeleMessage(message, langue).catch(() => null);
+          if (traduit) message = traduit;
+          else toast.warning(`Traduction en ${nomLangueEnvoi(langue)} indisponible : message envoyé en anglais.`);
+        }
         if (phone) {
           const url = toWhatsAppUrl(phone, message);
           if (win) win.location.href = url;
@@ -143,8 +151,11 @@ export function ArrivalMessageButton({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => handleClick(null)}>Automatique (d&apos;après ses messages)</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => handleClick("fr")}>Français</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => handleClick("en")}>English</DropdownMenuItem>
+          {LANGUES_ENVOI.map((l) => (
+            <DropdownMenuItem key={l.code} onClick={() => handleClick(l.code)}>
+              {l.libelle}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

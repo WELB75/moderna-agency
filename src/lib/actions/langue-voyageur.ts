@@ -8,6 +8,7 @@ import { beds24GetMessages } from "@/lib/beds24/client";
 import { phonesMatch } from "@/lib/phone";
 import { toRenderableParts } from "@/lib/whatsapp-message-content";
 import { detecterLangue, langueMessage, NOMS_LANGUES, type LangueDetectee } from "@/lib/langue-voyageur";
+import { langueEnvoiDepuisDetection, type LangueEnvoi } from "@/lib/langues-envoi";
 
 // Langue d'un voyageur d'après ses messages (Fouad, 2026-10-31) : lue au moment du clic sur
 // « Message d'arrivée » (et les autres modèles), pour envoyer en anglais à qui écrit en anglais
@@ -22,13 +23,15 @@ export type LangueVoyageur = {
   langue: LangueDetectee | null;
   // Langue de modèle de message à utiliser (fr/en).
   messageLang: "fr" | "en";
+  // Langue d'envoi parmi les six gérées (fr, en, es, de, it, pt) — voir lib/langues-envoi.ts.
+  langueEnvoi: LangueEnvoi;
   source: "airbnb" | "whatsapp" | null;
   nbMessages: number;
   // Phrase courte pour le toast : « anglais, d'après 4 messages Airbnb ».
   explication: string | null;
 };
 
-const AUCUNE: LangueVoyageur = { langue: null, messageLang: "fr", source: null, nbMessages: 0, explication: null };
+const AUCUNE: LangueVoyageur = { langue: null, messageLang: "fr", langueEnvoi: "fr", source: null, nbMessages: 0, explication: null };
 
 async function textesBeds24(bookingId: string | null): Promise<string[]> {
   const id = bookingId ? Number(bookingId) : NaN;
@@ -104,6 +107,7 @@ export async function detecterLangueVoyageur(reservationId: string): Promise<Lan
     return {
       langue: resultat.langue,
       messageLang: langueMessage(resultat.langue),
+      langueEnvoi: langueEnvoiDepuisDetection(resultat.langue),
       source,
       nbMessages: resultat.nbMessages,
       explication: `${NOMS_LANGUES[resultat.langue]}, d'après ${resultat.nbMessages} message${resultat.nbMessages > 1 ? "s" : ""} ${ou}`,
