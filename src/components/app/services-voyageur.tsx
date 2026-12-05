@@ -159,6 +159,7 @@ function joursDuSejour(arrivee: string, depart: string): string[] {
 }
 
 export function ServicesVoyageur({
+  langueImposee,
   reservationId,
   prenom,
   villaNom,
@@ -174,8 +175,13 @@ export function ServicesVoyageur({
   depart: string;
   personnesParDefaut: number;
   demandes: DemandeExistante[];
+  // Intégré dans l'espace voyageur à onglets (espace-voyageur.tsx) : la langue vient du parent et
+  // les sélecteurs FR/EN ici sont masqués ; l'en-tête de catégorie se cale sous la barre d'onglets.
+  langueImposee?: Langue;
 }) {
-  const [langue, setLangue] = useState<Langue>("en");
+  const [langueLocale, setLangue] = useState<Langue>("en");
+  const integre = langueImposee !== undefined;
+  const langue: Langue = langueImposee ?? langueLocale;
   const [categorie, setCategorie] = useState<CategorieService | null>(null);
   const [choix, setChoix] = useState<Record<string, Choix>>({});
   const [manquants, setManquants] = useState<Set<string>>(new Set());
@@ -188,6 +194,7 @@ export function ServicesVoyageur({
 
   // Langue par défaut : celle du navigateur du voyageur (français sinon anglais), mémorisée.
   useEffect(() => {
+    if (langueImposee) return;
     try {
       const memo = localStorage.getItem("sejour-langue");
       if (memo === "fr" || memo === "en") {
@@ -196,7 +203,7 @@ export function ServicesVoyageur({
       }
     } catch {}
     setLangue(navigator.language?.toLowerCase().startsWith("fr") ? "fr" : "en");
-  }, []);
+  }, [langueImposee]);
 
   function changerLangue(l: Langue) {
     setLangue(l);
@@ -290,10 +297,10 @@ export function ServicesVoyageur({
   const filet = "border-neutral-900";
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-xl bg-white pb-44 font-sans text-neutral-900">
+    <div className={cn("mx-auto w-full max-w-xl bg-white pb-44 font-sans text-neutral-900", !integre && "min-h-screen")}>
       {!categorie ? (
-        <header className="px-6 pb-8 pt-6 text-center">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.2em]">
+        <header className={cn("px-6 pb-8 text-center", integre ? "pt-2" : "pt-6")}>
+          <div className={cn("flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.2em]", integre && "hidden")}>
             <span className="text-neutral-500">Moderna Agency</span>
             <span className="flex items-center gap-2">
               {(["fr", "en"] as const).map((l, n) => (
@@ -316,13 +323,13 @@ export function ServicesVoyageur({
           </p>
         </header>
       ) : (
-        <header className="sticky top-0 z-20 border-b border-neutral-900 bg-white">
+        <header className={cn("sticky z-20 border-b border-neutral-900 bg-white", integre ? "top-[78px]" : "top-0")}>
           <div className="flex items-center justify-between px-5 py-3.5">
             <button type="button" onClick={() => window.history.back()} className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em]">
               <ArrowLeft className="h-4 w-4" />
               {t.retour}
             </button>
-            <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em]">
+            <span className={cn("flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em]", integre && "hidden")}>
               {(["fr", "en"] as const).map((l, n) => (
                 <span key={l} className="flex items-center gap-2">
                   {n > 0 ? <span className="text-neutral-300">/</span> : null}

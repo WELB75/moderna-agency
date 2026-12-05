@@ -1,0 +1,617 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import {
+  BedDouble,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  Circle,
+  Clock,
+  Copy,
+  DoorOpen,
+  FileSignature,
+  KeyRound,
+  Lock,
+  MapPin,
+  MessageCircle,
+  Navigation,
+  Phone,
+  ShieldCheck,
+  Sparkles,
+  Wifi,
+} from "lucide-react";
+import { ServicesVoyageur } from "@/components/app/services-voyageur";
+import { demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
+import { eurDepuisMad } from "@/lib/services-catalogue";
+import { toWhatsAppUrl } from "@/lib/phone";
+import { cn } from "@/lib/utils";
+
+// Espace voyageur unifié (2026-12-05) — une seule adresse /sejour/[id] pour tout le séjour, sur le
+// modèle de la Guest Page SuperHote : réservation, arrivée (adresse, codes d'accès et WiFi affichés
+// à partir de la veille), extras à commander et payer, documents (fiche police, conditions de
+// séjour, caution), contact. Pas de compte : l'UUID aléatoire de la réservation fait office de clé,
+// comme avant. Les codes ne sont jamais envoyés au navigateur avant l'heure d'affichage (filtrés
+// côté serveur, voir app/sejour/[id]/page.tsx).
+
+export type Langue = "fr" | "en";
+export type Onglet = "sejour" | "arrivee" | "extras" | "documents" | "contact";
+type StatutDoc = "fait" | "a_faire" | "en_cours";
+
+export type DonneesEspaceVoyageur = {
+  reservationId: string;
+  prenom: string;
+  villaNom: string;
+  villaType: "villa" | "appartement";
+  villaPhotoUrl: string | null;
+  arrivee: string; // AAAA-MM-JJ
+  depart: string;
+  nbNuits: number;
+  nbVoyageurs: number;
+  personnesParDefaut: number;
+  domaine: { nom: string | null; adresse: string | null; mapsUrl: string | null; wazeUrl: string | null } | null;
+  guideUrl: string | null;
+  // Codes présents côté serveur ? (pour dire au voyageur qu'ils apparaîtront), et valeurs si l'heure
+  // d'affichage est passée (sinon null).
+  acces: { visibleDes: string; visible: boolean; aDesCodes: boolean; wifi: string | null; boitier: string | null; porte: string | null };
+  documents: {
+    fiche: { lien: string; statut: StatutDoc; recus: number; attendus: number | null } | null;
+    contrat: { lien: string; statut: StatutDoc } | null;
+    caution: { lien: string; statut: StatutDoc; montant: string | null } | null;
+  };
+  extras: {
+    demandes: { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: "demandee" | "confirmee" | "refusee" | "terminee" }[];
+    aPayer: { id: string; serviceLabel: string; jour: string; montantMad: number }[];
+    payees: { id: string; serviceLabel: string; jour: string; montantMad: number }[];
+    retourPaiement: "ok" | "annule" | null;
+  };
+  contact: { whatsapp: string; telephone: string };
+  ongletInitial: Onglet;
+};
+
+const T = {
+  fr: {
+    onglets: { sejour: "Séjour", arrivee: "Arrivée", extras: "Extras", documents: "Documents", contact: "Contact" } as Record<Onglet, string>,
+    bonjour: (p: string) => (p ? `Bonjour ${p}` : "Bonjour"),
+    votreSejour: "Votre séjour",
+    arrivee: "Arrivée",
+    depart: "Départ",
+    des: "à partir de 15h00",
+    avant: "avant 11h00",
+    nuits: (n: number) => `${n} nuit${n > 1 ? "s" : ""}`,
+    voyageurs: (n: number) => `${n} voyageur${n > 1 ? "s" : ""}`,
+    aFaireAvant: "À faire avant votre arrivée",
+    toutEstPret: "Tout est prêt pour votre arrivée.",
+    ficheTitre: "Fiche police",
+    ficheTexte: "Obligatoire au Maroc pour chaque adulte : passeport et signature, 2 minutes par personne.",
+    contratTitre: "Conditions de séjour",
+    contratTexte: "À lire et signer en ligne.",
+    cautionTitre: "Caution",
+    cautionTexte: "Simple empreinte bancaire, rien n'est débité.",
+    fait: "Fait",
+    aFaire: "À faire",
+    enCours: "En cours",
+    ouvrir: "Ouvrir",
+    adresse: "Adresse",
+    itineraire: "Itinéraire",
+    codes: "Codes d'accès et WiFi",
+    codesDes: (d: string) => `Affichés ici à partir du ${d}.`,
+    codesApres: "Vos codes d'accès vous seront communiqués par message avant votre arrivée.",
+    wifi: "WiFi",
+    boitier: "Boîte à clés",
+    porte: "Porte d'entrée",
+    copier: "Copier",
+    copie: "Copié",
+    guide: "Guide de bienvenue",
+    guideTexte: "Équipements, consignes et instructions d'arrivée en images.",
+    horaires: "Horaires",
+    horairesTexte: "Check-in à partir de 15h00, check-out avant 11h00. Une arrivée tardive ? Prévenez-nous.",
+    aRegler: "À régler",
+    aReglerTexte: "Prestations confirmées par notre équipe. Paiement sécurisé par Stripe.",
+    payer: "Payer en ligne",
+    paiementEnCours: "Redirection…",
+    paye: "Réglé",
+    merciPaiement: "Merci, votre paiement a bien été reçu.",
+    paiementAnnule: "Paiement annulé. Vous pouvez réessayer quand vous voulez.",
+    dejaPayees: "Déjà réglées",
+    documentsTitre: "Vos documents",
+    documentsTexte: "Tout ce qui est signé reste accessible ici pendant votre séjour.",
+    contactTitre: "Nous joindre",
+    contactTexte: "Notre équipe répond sur WhatsApp, 7 jours sur 7.",
+    ecrireWhatsapp: "Écrire sur WhatsApp",
+    appeler: "Appeler",
+    messageWhatsapp: (v: string) => `Bonjour, je suis en séjour à ${v}.`,
+    urgence: "En cas d'urgence sur place, appelez-nous directement.",
+    equivalent: "≈",
+  },
+  en: {
+    onglets: { sejour: "Stay", arrivee: "Arrival", extras: "Extras", documents: "Documents", contact: "Contact" } as Record<Onglet, string>,
+    bonjour: (p: string) => (p ? `Hello ${p}` : "Hello"),
+    votreSejour: "Your stay",
+    arrivee: "Check-in",
+    depart: "Check-out",
+    des: "from 3:00 pm",
+    avant: "before 11:00 am",
+    nuits: (n: number) => `${n} night${n > 1 ? "s" : ""}`,
+    voyageurs: (n: number) => `${n} guest${n > 1 ? "s" : ""}`,
+    aFaireAvant: "Before you arrive",
+    toutEstPret: "Everything is ready for your arrival.",
+    ficheTitre: "Police form",
+    ficheTexte: "Required in Morocco for each adult: passport and signature, 2 minutes per person.",
+    contratTitre: "Stay conditions",
+    contratTexte: "To read and sign online.",
+    cautionTitre: "Security deposit",
+    cautionTexte: "A simple card hold, nothing is charged.",
+    fait: "Done",
+    aFaire: "To do",
+    enCours: "In progress",
+    ouvrir: "Open",
+    adresse: "Address",
+    itineraire: "Directions",
+    codes: "Access codes & WiFi",
+    codesDes: (d: string) => `Shown here from ${d}.`,
+    codesApres: "Your access codes will be sent to you by message before your arrival.",
+    wifi: "WiFi",
+    boitier: "Key box",
+    porte: "Front door",
+    copier: "Copy",
+    copie: "Copied",
+    guide: "Welcome guide",
+    guideTexte: "Amenities, house rules and arrival instructions in pictures.",
+    horaires: "Hours",
+    horairesTexte: "Check-in from 3:00 pm, check-out before 11:00 am. Arriving late? Let us know.",
+    aRegler: "To pay",
+    aReglerTexte: "Services confirmed by our team. Secure payment by Stripe.",
+    payer: "Pay online",
+    paiementEnCours: "Redirecting…",
+    paye: "Paid",
+    merciPaiement: "Thank you, your payment has been received.",
+    paiementAnnule: "Payment cancelled. You can try again whenever you like.",
+    dejaPayees: "Already paid",
+    documentsTitre: "Your documents",
+    documentsTexte: "Everything you sign stays available here during your stay.",
+    contactTitre: "Get in touch",
+    contactTexte: "Our team answers on WhatsApp, 7 days a week.",
+    ecrireWhatsapp: "Write on WhatsApp",
+    appeler: "Call",
+    messageWhatsapp: (v: string) => `Hello, I am staying at ${v}.`,
+    urgence: "In case of an emergency on site, call us directly.",
+    equivalent: "≈",
+  },
+};
+
+const ONGLETS: Onglet[] = ["sejour", "arrivee", "extras", "documents", "contact"];
+const ICONES: Record<Onglet, typeof BedDouble> = { sejour: BedDouble, arrivee: MapPin, extras: Sparkles, documents: FileSignature, contact: MessageCircle };
+
+function fmtJour(iso: string, langue: Langue, long = false): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return d.toLocaleDateString(langue === "fr" ? "fr-FR" : "en-GB", { weekday: long ? "long" : "short", day: "numeric", month: long ? "long" : "short", timeZone: "UTC" });
+}
+
+function fmtDateHeure(iso: string, langue: Langue): string {
+  const d = new Date(iso);
+  return d.toLocaleString(langue === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+}
+
+function fmtNb(n: number): string {
+  return n.toLocaleString("fr-FR").replace(/ /g, " ");
+}
+
+export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) {
+  const [langue, setLangue] = useState<Langue>("en");
+  const [onglet, setOnglet] = useState<Onglet>(donnees.ongletInitial);
+  const t = T[langue];
+
+  // Même clé que ServicesVoyageur, pour que la langue soit la même partout.
+  useEffect(() => {
+    try {
+      const memo = localStorage.getItem("sejour-langue");
+      if (memo === "fr" || memo === "en") {
+        setLangue(memo);
+        return;
+      }
+    } catch {}
+    setLangue(navigator.language?.toLowerCase().startsWith("fr") ? "fr" : "en");
+  }, []);
+
+  function changerLangue(l: Langue) {
+    setLangue(l);
+    try {
+      localStorage.setItem("sejour-langue", l);
+    } catch {}
+  }
+
+  function changerOnglet(o: Onglet) {
+    setOnglet(o);
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set("onglet", o);
+      u.searchParams.delete("paiement");
+      u.searchParams.delete("cs");
+      window.history.replaceState(null, "", u.toString());
+    } catch {}
+    window.scrollTo({ top: 0 });
+  }
+
+  const nbAFaire = [donnees.documents.fiche, donnees.documents.contrat, donnees.documents.caution].filter((d) => d && d.statut !== "fait").length;
+  const nbAPayer = donnees.extras.aPayer.length;
+
+  return (
+    <div className="mx-auto min-h-screen w-full max-w-xl bg-white pb-24 font-sans text-neutral-900">
+      <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
+        <div className="flex items-center justify-between px-5 pt-4 pb-2 text-[11px] font-medium uppercase tracking-[0.2em]">
+          <span className="text-neutral-500">Superhosts</span>
+          <span className="flex items-center gap-2">
+            {(["fr", "en"] as const).map((l, n) => (
+              <span key={l} className="flex items-center gap-2">
+                {n > 0 ? <span className="text-neutral-300">/</span> : null}
+                <button type="button" onClick={() => changerLangue(l)} className={cn("pb-0.5 uppercase", langue === l ? "border-b border-neutral-900 text-neutral-900" : "text-neutral-400")}>
+                  {l}
+                </button>
+              </span>
+            ))}
+          </span>
+        </div>
+        <nav className="flex overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Sections">
+          {ONGLETS.map((o) => {
+            const Icone = ICONES[o];
+            const badge = o === "documents" ? nbAFaire : o === "extras" ? nbAPayer : 0;
+            return (
+              <button
+                key={o}
+                type="button"
+                onClick={() => changerOnglet(o)}
+                className={cn(
+                  "relative flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors",
+                  onglet === o ? "border-neutral-900 text-neutral-900" : "border-transparent text-neutral-400"
+                )}
+              >
+                <Icone className="h-3.5 w-3.5" />
+                {t.onglets[o]}
+                {badge > 0 ? <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#660033] px-1 text-[10px] font-bold text-white">{badge}</span> : null}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      {onglet === "sejour" ? <OngletSejour d={donnees} t={t} langue={langue} aller={changerOnglet} /> : null}
+      {onglet === "arrivee" ? <OngletArrivee d={donnees} t={t} langue={langue} /> : null}
+      {onglet === "extras" ? <OngletExtras d={donnees} t={t} langue={langue} /> : null}
+      {onglet === "documents" ? <OngletDocuments d={donnees} t={t} /> : null}
+      {onglet === "contact" ? <OngletContact d={donnees} t={t} /> : null}
+    </div>
+  );
+}
+
+type Textes = (typeof T)["fr"];
+
+function Titre({ sur, titre, texte }: { sur?: string; titre: string; texte?: string }) {
+  return (
+    <div className="px-6 pb-6 pt-8 text-center">
+      {sur ? <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-500">{sur}</p> : null}
+      <h1 className="mt-2 font-serif text-4xl font-normal italic leading-none tracking-tight">{titre}</h1>
+      {texte ? <p className="mx-auto mt-3 max-w-[20rem] font-serif text-[15px] italic leading-relaxed text-neutral-600">{texte}</p> : null}
+    </div>
+  );
+}
+
+function Pastille({ statut, t }: { statut: StatutDoc; t: Textes }) {
+  if (statut === "fait")
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+        <CheckCircle2 className="h-3.5 w-3.5" /> {t.fait}
+      </span>
+    );
+  if (statut === "en_cours")
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700">
+        <Clock className="h-3.5 w-3.5" /> {t.enCours}
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#660033]">
+      <Circle className="h-3.5 w-3.5" /> {t.aFaire}
+    </span>
+  );
+}
+
+function LigneDocument({ lien, statut, titre, texte, detail, t }: { lien: string; statut: StatutDoc; titre: string; texte: string; detail?: string; t: Textes }) {
+  return (
+    <a href={lien} className="flex items-center gap-4 border-b border-neutral-200 px-6 py-4 last:border-b-0 active:bg-neutral-50">
+      <div className="min-w-0 flex-1">
+        <p className="font-serif text-lg leading-tight">{titre}</p>
+        <p className="mt-1 text-[13px] leading-snug text-neutral-500">{texte}</p>
+        <p className="mt-1.5">
+          <Pastille statut={statut} t={t} />
+          {detail ? <span className="ml-2 text-[11px] text-neutral-400">{detail}</span> : null}
+        </p>
+      </div>
+      <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
+    </a>
+  );
+}
+
+function ListeDocuments({ d, t, seulementAFaire }: { d: DonneesEspaceVoyageur; t: Textes; seulementAFaire?: boolean }) {
+  const { fiche, contrat, caution } = d.documents;
+  const items = [
+    fiche ? { cle: "fiche", lien: fiche.lien, statut: fiche.statut, titre: t.ficheTitre, texte: t.ficheTexte, detail: fiche.attendus ? `${fiche.recus}/${fiche.attendus}` : undefined } : null,
+    contrat ? { cle: "contrat", lien: contrat.lien, statut: contrat.statut, titre: t.contratTitre, texte: t.contratTexte } : null,
+    caution ? { cle: "caution", lien: caution.lien, statut: caution.statut, titre: t.cautionTitre, texte: t.cautionTexte, detail: caution.montant ?? undefined } : null,
+  ].filter((x): x is NonNullable<typeof x> => Boolean(x) && (!seulementAFaire || x!.statut !== "fait"));
+  if (items.length === 0) return null;
+  return (
+    <div className="mx-6 border border-neutral-900">
+      {items.map((i) => (
+        <LigneDocument key={i.cle} lien={i.lien} statut={i.statut} titre={i.titre} texte={i.texte} detail={i.detail} t={t} />
+      ))}
+    </div>
+  );
+}
+
+function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Textes; langue: Langue; aller: (o: Onglet) => void }) {
+  const aFaire = [d.documents.fiche, d.documents.contrat, d.documents.caution].some((x) => x && x.statut !== "fait");
+  return (
+    <div>
+      <Titre sur={t.bonjour(d.prenom)} titre={d.villaNom} />
+      {d.villaPhotoUrl ? (
+        <div className="mx-6 aspect-[4/3] overflow-hidden bg-neutral-100">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={d.villaPhotoUrl} alt="" className="h-full w-full object-cover" />
+        </div>
+      ) : null}
+      <div className="mx-6 mt-6 grid grid-cols-2 border border-neutral-900">
+        <div className="border-r border-neutral-900 p-4">
+          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.arrivee}</p>
+          <p className="mt-1 font-serif text-xl leading-tight">{fmtJour(d.arrivee, langue)}</p>
+          <p className="text-xs text-neutral-500">{t.des}</p>
+        </div>
+        <div className="p-4">
+          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.depart}</p>
+          <p className="mt-1 font-serif text-xl leading-tight">{fmtJour(d.depart, langue)}</p>
+          <p className="text-xs text-neutral-500">{t.avant}</p>
+        </div>
+        <div className="col-span-2 flex items-center justify-center gap-4 border-t border-neutral-900 px-4 py-2.5 text-xs text-neutral-600">
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarDays className="h-3.5 w-3.5" /> {t.nuits(d.nbNuits)}
+          </span>
+          <span className="text-neutral-300">·</span>
+          <span>{t.voyageurs(d.nbVoyageurs)}</span>
+        </div>
+      </div>
+
+      <div className="px-6 pt-10 pb-3">
+        <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-500">{t.aFaireAvant}</p>
+      </div>
+      {aFaire ? (
+        <ListeDocuments d={d} t={t} seulementAFaire />
+      ) : (
+        <p className="mx-6 border border-neutral-200 px-5 py-4 text-center font-serif text-lg italic text-emerald-800">{t.toutEstPret}</p>
+      )}
+
+      <div className="mx-6 mt-8 divide-y divide-neutral-200 border-t border-b border-neutral-200">
+        {(["arrivee", "extras", "contact"] as Onglet[]).map((o) => {
+          const Icone = ICONES[o];
+          return (
+            <button key={o} type="button" onClick={() => aller(o)} className="flex w-full items-center gap-3 py-4 text-left">
+              <Icone className="h-4 w-4 text-neutral-500" />
+              <span className="flex-1 font-serif text-lg">{t.onglets[o]}</span>
+              <ChevronRight className="h-4 w-4 text-neutral-400" />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Code({ label, valeur, icone: Icone, t }: { label: string; valeur: string; icone: typeof Wifi; t: Textes }) {
+  const [copie, setCopie] = useState(false);
+  async function copier() {
+    try {
+      await navigator.clipboard.writeText(valeur);
+      setCopie(true);
+      setTimeout(() => setCopie(false), 1800);
+    } catch {}
+  }
+  return (
+    <div className="flex items-center gap-3 px-5 py-3.5">
+      <Icone className="h-4 w-4 shrink-0 text-neutral-500" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{label}</p>
+        <p className="truncate font-mono text-base tracking-wider">{valeur}</p>
+      </div>
+      <button type="button" onClick={copier} className="inline-flex h-8 items-center gap-1 border border-neutral-300 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em]">
+        <Copy className="h-3 w-3" />
+        {copie ? t.copie : t.copier}
+      </button>
+    </div>
+  );
+}
+
+function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; langue: Langue }) {
+  const codes = [
+    d.acces.wifi ? { label: t.wifi, valeur: d.acces.wifi, icone: Wifi } : null,
+    d.acces.boitier ? { label: t.boitier, valeur: d.acces.boitier, icone: KeyRound } : null,
+    d.acces.porte ? { label: t.porte, valeur: d.acces.porte, icone: DoorOpen } : null,
+  ].filter((c): c is NonNullable<typeof c> => Boolean(c));
+  return (
+    <div>
+      <Titre sur={t.onglets.arrivee} titre={d.villaNom} texte={t.horairesTexte} />
+
+      {d.domaine && (d.domaine.adresse || d.domaine.nom) ? (
+        <section className="mx-6 border border-neutral-900">
+          <div className="px-5 py-4">
+            <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.adresse}</p>
+            {d.domaine.nom ? <p className="mt-1 font-serif text-xl leading-tight">{d.domaine.nom}</p> : null}
+            {d.domaine.adresse ? <p className="mt-1 text-sm text-neutral-600">{d.domaine.adresse}</p> : null}
+          </div>
+          {d.domaine.mapsUrl || d.domaine.wazeUrl ? (
+            <div className="grid grid-cols-2 divide-x divide-neutral-900 border-t border-neutral-900">
+              {d.domaine.mapsUrl ? (
+                <a href={d.domaine.mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                  <MapPin className="h-3.5 w-3.5" /> Google Maps
+                </a>
+              ) : null}
+              {d.domaine.wazeUrl ? (
+                <a href={d.domaine.wazeUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                  <Navigation className="h-3.5 w-3.5" /> Waze
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="mx-6 mt-6 border border-neutral-900">
+        <div className="flex items-center gap-2 border-b border-neutral-900 px-5 py-3">
+          <Lock className="h-3.5 w-3.5 text-neutral-500" />
+          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.codes}</p>
+        </div>
+        {d.acces.visible && codes.length > 0 ? (
+          <div className="divide-y divide-neutral-200">
+            {codes.map((c) => (
+              <Code key={c.label} label={c.label} valeur={c.valeur} icone={c.icone} t={t} />
+            ))}
+          </div>
+        ) : (
+          <p className="px-5 py-4 font-serif text-[15px] italic leading-relaxed text-neutral-600">
+            {d.acces.aDesCodes && !d.acces.visible ? t.codesDes(fmtDateHeure(d.acces.visibleDes, langue)) : t.codesApres}
+          </p>
+        )}
+      </section>
+
+      {d.guideUrl ? (
+        <a href={d.guideUrl} target="_blank" rel="noreferrer" className="mx-6 mt-6 flex items-center gap-4 border border-neutral-900 px-5 py-4">
+          <BookOpen className="h-5 w-5 shrink-0 text-neutral-500" />
+          <div className="min-w-0 flex-1">
+            <p className="font-serif text-lg leading-tight">{t.guide}</p>
+            <p className="mt-1 text-[13px] text-neutral-500">{t.guideTexte}</p>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; langue: Langue }) {
+  const [enCours, startTransition] = useTransition();
+  const [erreur, setErreur] = useState<string | null>(null);
+  const total = d.extras.aPayer.reduce((s, l) => s + l.montantMad, 0);
+
+  function payer() {
+    setErreur(null);
+    startTransition(async () => {
+      const r = await demarrerPaiementExtras(d.reservationId);
+      if (r.ok) window.location.assign(r.url);
+      else setErreur(r.erreur);
+    });
+  }
+
+  return (
+    <div>
+      {d.extras.retourPaiement === "ok" ? <p className="mx-6 mt-6 border border-emerald-700 px-5 py-3 text-center font-serif text-[15px] italic text-emerald-800">{t.merciPaiement}</p> : null}
+      {d.extras.retourPaiement === "annule" ? <p className="mx-6 mt-6 border border-neutral-300 px-5 py-3 text-center text-sm text-neutral-600">{t.paiementAnnule}</p> : null}
+
+      {d.extras.aPayer.length > 0 ? (
+        <section className="mx-6 mt-6 border border-neutral-900">
+          <div className="px-5 py-4">
+            <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.aRegler}</p>
+            <p className="mt-1 text-[13px] text-neutral-500">{t.aReglerTexte}</p>
+          </div>
+          <ul className="divide-y divide-neutral-200 border-t border-neutral-200 text-sm">
+            {d.extras.aPayer.map((l) => (
+              <li key={l.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                <span className="min-w-0">
+                  <span className="block truncate font-serif text-base">{l.serviceLabel}</span>
+                  <span className="block text-xs text-neutral-500">{fmtJour(l.jour, langue)}</span>
+                </span>
+                <span className="shrink-0 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center gap-4 border-t border-neutral-900 bg-neutral-900 px-5 py-3.5 text-white">
+            <div className="min-w-0 flex-1">
+              <p className="font-serif text-lg tabular-nums">
+                {fmtNb(total)} MAD <span className="font-sans text-xs text-neutral-400">{t.equivalent} {fmtNb(eurDepuisMad(total))} €</span>
+              </p>
+            </div>
+            <button type="button" onClick={payer} disabled={enCours} className="h-11 shrink-0 bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-900 disabled:opacity-60">
+              {enCours ? t.paiementEnCours : t.payer}
+            </button>
+          </div>
+          {erreur ? <p className="bg-red-700 px-4 py-2 text-center text-sm text-white">{erreur}</p> : null}
+        </section>
+      ) : null}
+
+      {d.extras.payees.length > 0 ? (
+        <details className="group mx-6 mt-4 border border-neutral-200">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-medium uppercase tracking-[0.18em]">
+            <span>
+              {t.dejaPayees} ({d.extras.payees.length})
+            </span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+          </summary>
+          <ul className="divide-y divide-neutral-200 border-t border-neutral-200 text-sm">
+            {d.extras.payees.map((l) => (
+              <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="min-w-0 truncate">
+                  {l.serviceLabel} · <span className="text-neutral-500">{fmtJour(l.jour, langue)}</span>
+                </span>
+                <span className="shrink-0 text-emerald-700 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+
+      <ServicesVoyageur
+        reservationId={d.reservationId}
+        prenom={d.prenom}
+        villaNom={d.villaNom}
+        arrivee={d.arrivee}
+        depart={d.depart}
+        personnesParDefaut={d.personnesParDefaut}
+        demandes={d.extras.demandes}
+        langueImposee={langue}
+      />
+    </div>
+  );
+}
+
+function OngletDocuments({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
+  const aucun = !d.documents.fiche && !d.documents.contrat && !d.documents.caution;
+  return (
+    <div>
+      <Titre sur={t.onglets.documents} titre={t.documentsTitre} texte={t.documentsTexte} />
+      {aucun ? <p className="mx-6 border border-neutral-200 px-5 py-4 text-center font-serif text-lg italic text-neutral-600">{t.toutEstPret}</p> : <ListeDocuments d={d} t={t} />}
+      <p className="mx-6 mt-6 flex items-start gap-2 text-xs leading-relaxed text-neutral-500">
+        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <span>Superhosts · Marrakech</span>
+      </p>
+    </div>
+  );
+}
+
+function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
+  return (
+    <div>
+      <Titre sur={t.onglets.contact} titre={t.contactTitre} texte={t.contactTexte} />
+      <div className="mx-6 divide-y divide-neutral-900 border border-neutral-900">
+        <a href={toWhatsAppUrl(d.contact.whatsapp, t.messageWhatsapp(d.villaNom))} target="_blank" rel="noreferrer" className="flex items-center gap-4 px-5 py-4">
+          <MessageCircle className="h-5 w-5 text-neutral-500" />
+          <span className="flex-1 font-serif text-lg">{t.ecrireWhatsapp}</span>
+          <ChevronRight className="h-4 w-4 text-neutral-400" />
+        </a>
+        <a href={`tel:${d.contact.telephone}`} className="flex items-center gap-4 px-5 py-4">
+          <Phone className="h-5 w-5 text-neutral-500" />
+          <span className="flex-1 font-serif text-lg">{t.appeler}</span>
+          <span className="text-sm text-neutral-500">{d.contact.telephone}</span>
+        </a>
+      </div>
+      <p className="mx-6 mt-6 text-center text-xs text-neutral-500">{t.urgence}</p>
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe, secretWebhookStripe, StripeConfigError } from "@/lib/caution/stripe";
 import { enregistrerSessionTerminee, traiterEmpreinteAnnulee, traiterEmpreinteCapturee } from "@/lib/caution/service";
+import { enregistrerPaiementExtras, estSessionExtras } from "@/lib/extras-paiement";
 
 export const maxDuration = 30;
 
@@ -25,9 +26,14 @@ export async function POST(req: NextRequest) {
 
   try {
     switch (event.type) {
-      case "checkout.session.completed":
-        await enregistrerSessionTerminee((event.data.object as Stripe.Checkout.Session).id);
+      case "checkout.session.completed": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        // Deux usages du même compte Stripe : empreinte de caution (défaut) et extras payés depuis
+        // l'espace voyageur (metadata.type = "extras", voir lib/extras-paiement.ts).
+        if (estSessionExtras(session)) await enregistrerPaiementExtras(session.id);
+        else await enregistrerSessionTerminee(session.id);
         break;
+      }
       case "payment_intent.canceled":
         await traiterEmpreinteAnnulee(event.data.object as Stripe.PaymentIntent);
         break;

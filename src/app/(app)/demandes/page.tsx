@@ -7,6 +7,7 @@ import { demandesServices } from "@/db/schema-services";
 import { DemandeServiceActions } from "@/components/app/demande-service-actions";
 import { CopierLienServices } from "@/components/app/copier-lien-services";
 import { HEURE_FLEXIBLE } from "@/lib/services-catalogue";
+import { assurerColonnesExtras } from "@/lib/extras-paiement";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ const CLASSE = {
 // Demandes de services et d'activités faites par les voyageurs depuis leur lien /sejour/[id] :
 // à confirmer (disponibilité, prix) par WhatsApp, puis à marquer ici.
 export default async function DemandesPage() {
+  await assurerColonnesExtras();
   const rows = await getDb()
     .select({
       id: demandesServices.id,
@@ -31,6 +33,9 @@ export default async function DemandesPage() {
       nb: demandesServices.nbPersonnes,
       note: demandesServices.note,
       statut: demandesServices.statut,
+      serviceKey: demandesServices.serviceKey,
+      montantMad: demandesServices.montantMad,
+      paiement: demandesServices.paiementStatut,
       guestName: reservations.guestName,
       villaNom: villas.nom,
     })
@@ -65,6 +70,15 @@ export default async function DemandesPage() {
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                 {r.label}
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${CLASSE[r.statut]}`}>{LIBELLE[r.statut]}</span>
+                {r.montantMad ? (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                      r.paiement === "payee" ? "bg-emerald-100 text-emerald-800" : r.paiement === "a_payer" ? "bg-sky-100 text-sky-800" : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {r.montantMad.toLocaleString("fr-FR")} MAD · {r.paiement === "payee" ? "payé en ligne" : r.paiement === "a_payer" ? "à payer en ligne" : "sur place"}
+                  </span>
+                ) : null}
               </p>
               <p className="text-xs text-muted-foreground">
                 {format(new Date(`${r.jour}T00:00:00Z`), "EEEE d MMMM", { locale: fr })} ·{" "}
@@ -72,7 +86,7 @@ export default async function DemandesPage() {
               </p>
               {r.note ? <p className="text-xs text-amber-700 dark:text-amber-400">{r.note}</p> : null}
             </div>
-            <DemandeServiceActions id={r.id} statut={r.statut} />
+            <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} />
           </li>
         ))}
       </ul>

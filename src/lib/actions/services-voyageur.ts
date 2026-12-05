@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
 import { CRENEAUX, HEURE_FLEXIBLE, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
+import { assurerColonnesExtras, creerSessionPaiementExtras, enregistrerPaiementExtras } from "@/lib/extras-paiement";
 import { notifyStaffWhatsApp } from "@/lib/whatsapp";
 
 // Demandes de services du voyageur depuis son lien public /sejour/[id] — volontairement sans
@@ -88,16 +89,72 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
   return { ok: true, nb: lignes.length };
 }
 
-// Côté équipe (connectée) : confirmer, refuser ou clôturer une demande.
-export async function changerStatutDemandeService(demandeId: string, statut: "demandee" | "confirmee" | "refusee" | "terminee") {
+// Côté équipe (connectée) : confirmer, refuser ou clôturer une demande. À la confirmation, un
+// montant en dirhams peut être posé (extras payants, 2026-12-05) : la demande passe alors « à payer »
+// et le voyageur voit un bouton de règlement en ligne dans son espace. Sans montant : règlement
+// sur place ou prestation offerte, rien ne change pour le voyageur.
+export async function changerStatutDemandeService(
+  demandeId: string,
+  statut: "demandee" | "confirmee" | "refusee" | "terminee",
+  montantMad?: number | null
+) {
   await auth.protect();
   if (!["demandee", "confirmee", "refusee", "terminee"].includes(statut)) throw new Error("Statut invalide.");
+  await assurerColonnesExtras();
   const db = getDb();
+
+  const [actuelle] = await db
+    .select({ paiementStatut: demandesServices.paiementStatut, montantMad: demandesServices.montantMad })
+    .from(demandesServices)
+    .where(eq(demandesServices.id, demandeId))
+    .limit(1);
+  if (!actuelle) throw new Error("Demande introuvable.");
+
+  const maj: Partial<typeof demandesServices.$inferInsert> = { statut, updatedAt: new Date() };
+  // Une demande déjà réglée garde son paiement quoi qu'il arrive au statut.
+  if (actuelle.paiementStatut !== "payee") {
+    if (statut === "confirmee" && montantMad !== undefined) {
+      const m = montantMad === null ? null : Math.trunc(Number(montantMad));
+      if (m !== null && (!Number.isFinite(m) || m < 0 || m > 500_000)) throw new Error("Montant invalide.");
+      maj.montantMad = m && m > 0 ? m : null;
+      maj.paiementStatut = m && m > 0 ? "a_payer" : "non_demande";
+    } else if (statut === "refusee" || statut === "demandee") {
+      maj.paiementStatut = "non_demande";
+    }
+  }
+
   const [row] = await db
     .update(demandesServices)
-    .set({ statut, updatedAt: new Date() })
-    .where(and(eq(demandesServices.id, demandeId), ne(demandesServices.statut, statut)))
+    .set(maj)
+    .where(eq(demandesServices.id, demandeId))
     .returning({ reservationId: demandesServices.reservationId });
   if (row) revalidatePath(`/sejour/${row.reservationId}`);
   revalidatePath("/demandes");
+}
+
+// Côté voyageur (lien public) : démarre le paiement Stripe de tout ce qui est « à payer » sur son
+// séjour. Renvoie l'adresse de la page Stripe ; la page /sejour redirige dessus.
+export async function demarrerPaiementExtras(reservationId: string): Promise<{ ok: true; url: string } | { ok: false; erreur: string }> {
+  if (!UUID_RE.test(reservationId)) return { ok: false, erreur: "Lien invalide." };
+  try {
+    const url = await creerSessionPaiementExtras(reservationId);
+    return { ok: true, url };
+  } catch (err) {
+    console.error("Paiement extras :", err);
+    return { ok: false, erreur: err instanceof Error ? err.message : "Paiement indisponible pour le moment." };
+  }
+}
+
+// Retour du voyageur depuis Stripe (?paiement=ok&cs=...) : même traitement que le webhook, idempotent.
+export async function confirmerRetourPaiementExtras(checkoutSessionId: string): Promise<void> {
+  if (!/^cs_[A-Za-z0-9_]+$/.test(checkoutSessionId)) return;
+  try {
+    const r = await enregistrerPaiementExtras(checkoutSessionId);
+    if (r.payee && r.reservationId) {
+      revalidatePath(`/sejour/${r.reservationId}`);
+      revalidatePath("/demandes");
+    }
+  } catch (err) {
+    console.error("Retour paiement extras :", err);
+  }
 }
