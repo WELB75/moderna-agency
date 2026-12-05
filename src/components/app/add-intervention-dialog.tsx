@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Plus, Paperclip, Loader2, X, CheckCircle2, Sparkles } from "lucide-react";
-import { upload } from "@vercel/blob/client";
+import { upload } from "@/lib/storage/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

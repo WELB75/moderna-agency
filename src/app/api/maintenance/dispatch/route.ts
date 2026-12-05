@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { initiateMaintenanceRequest } from "@/lib/maintenance-ai";
 
 // Route interne appelée par interventions.ts (Server Action) au lieu d'importer maintenance-ai.ts
-// directement — celui-ci tire le SDK Anthropic + @vercel/blob, et un import de ce module dans un
+// directement — celui-ci tire le SDK Anthropic + le client S3 (R2), et un import de ce module dans un
 // fichier "use server" (statique OU dynamique, testé les deux) casse le bundling Turbopack des
 // Server Actions ("Received an instance of URL"), alors que le même module fonctionne très bien
 // importé depuis une route API classique (voir whatsapp-webhook/route.ts, jamais cassé). Passer

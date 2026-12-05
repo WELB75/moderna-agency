@@ -72,7 +72,7 @@ async function auteurTechnicien(token: string): Promise<Auteur> {
 //
 // Appel HTTP interne volontaire vers /api/maintenance/dispatch plutôt qu'un import (statique OU
 // dynamique — les deux testés, voir historique de commits) de maintenance-ai.ts : ce module tire
-// le SDK Anthropic + @vercel/blob, et interventions.ts est un fichier "use server" — dans les
+// le SDK Anthropic + le client S3 (R2), et interventions.ts est un fichier "use server" — dans les
 // DEUX cas, ça casse le bundling Turbopack des Server Actions ("Received an instance of URL", vu
 // en prod le 2026-08-19). Le même module importé depuis une route API classique (comme
 // whatsapp-webhook/route.ts) n'a jamais eu ce problème, d'où l'appel HTTP plutôt qu'un import.

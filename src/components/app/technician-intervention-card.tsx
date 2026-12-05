@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { upload } from "@vercel/blob/client";
+import { upload } from "@/lib/storage/client";
 import { toast } from "sonner";
 import { Bell, Phone, CalendarClock, Wrench, CheckCircle2, Camera, Loader2, MapPin } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";

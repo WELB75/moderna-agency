@@ -36,16 +36,13 @@ async function journaliserEnvoi(entry: {
   }
 }
 
-// Archive une note vocale sur Vercel Blob pour qu'elle reste réécoutable depuis l'app — ni Meta
+// Archive une note vocale sur R2 (src/lib/storage/r2.ts) pour qu'elle reste réécoutable depuis l'app — ni Meta
 // ni WhatsApp ne conservent les médias durablement. Best-effort : un échec d'archivage ne doit
 // jamais empêcher l'envoi du message lui-même.
 export async function archiverAudio(buffer: Buffer, prefixe: string): Promise<string | null> {
   try {
-    const { put } = await import("@vercel/blob");
-    const blob = await put(`whatsapp-vocaux/${prefixe}-${Date.now()}.mp3`, buffer, {
-      access: "public",
-      contentType: "audio/mpeg",
-    });
+    const { uploadBuffer } = await import("@/lib/storage/r2");
+    const blob = await uploadBuffer(`whatsapp-vocaux/${prefixe}-${Date.now()}.mp3`, buffer, { contentType: "audio/mpeg" });
     return blob.url;
   } catch (err) {
     console.error("Échec archivage audio:", err);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef } from "react";
-import { upload } from "@vercel/blob/client";
+import { upload } from "@/lib/storage/client";
 import Image from "next/image";
 import { toast } from "sonner";
 import { Camera, Check, X, Loader2, Trash2 } from "lucide-react";
