@@ -8,7 +8,12 @@ import { reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
 import { CRENEAUX, HEURE_FLEXIBLE, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
 import { assurerColonnesExtras, creerSessionPaiementExtras, enregistrerPaiementExtras } from "@/lib/extras-paiement";
-import { notifyStaffWhatsApp } from "@/lib/whatsapp";
+import { notifyPhoneWhatsApp, notifyStaffWhatsApp } from "@/lib/whatsapp";
+
+// Mohamed, villa manager : reçoit chaque demande de l'espace voyageur sur WhatsApp, en plus des
+// numéros de l'équipe (Kamel, 2026-12-05 : « quand ils ont fini tout ça, il faudrait que ça envoie
+// directement sur WhatsApp un message à Mohamed »).
+const WHATSAPP_VILLA_MANAGER = "+33768907966";
 
 // Demandes de services du voyageur depuis son lien public /sejour/[id] — volontairement sans
 // connexion : la réservation désignée par l'adresse (UUID aléatoire) borne la portée, et tout est
@@ -75,11 +80,10 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
 
   try {
     const resume = lignes
-      .map((l) => `${l.serviceLabel} le ${l.jour.slice(8, 10)}/${l.jour.slice(5, 7)} à ${l.heure === HEURE_FLEXIBLE ? "heure flexible" : l.heure} (${l.nbPersonnes} pers.)`)
-      .join(" ; ");
-    await notifyStaffWhatsApp(
-      `Demande de services — ${resa.guestName}${resa.villaNom ? `, ${resa.villaNom}${resa.villaNumero ? ` (n°${resa.villaNumero})` : ""}` : ""} : ${resume}.`
-    );
+      .map((l) => `${l.serviceLabel} le ${l.jour.slice(8, 10)}/${l.jour.slice(5, 7)}${l.heure === HEURE_FLEXIBLE ? "" : ` à ${l.heure}`} (${l.nbPersonnes} pers.)${l.note ? ` — ${l.note}` : ""}`)
+      .join("\n• ");
+    const message = `Demande de services — ${resa.guestName}${resa.villaNom ? `, ${resa.villaNom}${resa.villaNumero ? ` (n°${resa.villaNumero})` : ""}` : ""} :\n• ${resume}`;
+    await Promise.all([notifyPhoneWhatsApp(WHATSAPP_VILLA_MANAGER, message), notifyStaffWhatsApp(message)]);
   } catch (err) {
     console.error("Notification demande de services:", err);
   }

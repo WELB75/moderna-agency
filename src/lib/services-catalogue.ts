@@ -146,11 +146,23 @@ export const CARTE_REPAS = {
     { key: "fanta", fr: "Fanta", en: "Fanta" },
     { key: "hawai", fr: "Hawaï", en: "Hawaï" },
   ] as ArticleCarte[],
+  // Une seule phrase, celle du logement du voyageur (Kamel, 2026-12-05 : « garder plain-pied quand
+  // c'est un plain-pied, R+1 quand c'est un R+1 » — R+1 = villas 13 et 14 seulement).
   capacite: {
-    fr: ["Villas plain-pied : 8 personnes maximum — au-delà, 50 MAD par personne et par séjour.", "Villas R+1 : 10 personnes maximum — au-delà, 50 MAD par personne et par jour."],
-    en: ["Single-storey villas: up to 8 guests — beyond that, 50 MAD per extra guest per stay.", "Two-storey villas: up to 10 guests — beyond that, 50 MAD per extra guest per day."],
+    "plain-pied": { fr: "Villa plain-pied : 8 personnes maximum — au-delà, 50 MAD par personne et par séjour.", en: "Single-storey villa: up to 8 guests — beyond that, 50 MAD per extra guest per stay." },
+    "r+1": { fr: "Villa R+1 : 10 personnes maximum — au-delà, 50 MAD par personne et par jour.", en: "Two-storey villa: up to 10 guests — beyond that, 50 MAD per extra guest per day." },
   },
 };
+
+export type TypeVillaCuisine = "plain-pied" | "r+1" | null;
+
+// R+1 = villas n°13 (Sofya) et n°14 (Lilas) ; toutes les autres villas sont de plain-pied ;
+// appartements : pas de supplément de capacité affiché.
+export function typeVillaCuisine(type: "villa" | "appartement" | null | undefined, numero: string | null | undefined): TypeVillaCuisine {
+  if (type !== "villa") return null;
+  const n = String(numero ?? "").trim();
+  return n === "13" || n === "14" ? "r+1" : "plain-pied";
+}
 
 export const HEURE_FLEXIBLE = "flexible";
 

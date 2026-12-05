@@ -12,6 +12,7 @@ import { etatPageCaution } from "@/lib/caution/service";
 import { stripeConfigure } from "@/lib/caution/stripe";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
 import { nowInMorocco } from "@/lib/now";
+import { typeVillaCuisine } from "@/lib/services-catalogue";
 
 export const metadata: Metadata = {
   title: "Votre séjour — Superhosts",
@@ -63,6 +64,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       villaId: villas.id,
       villaNom: villas.nom,
       villaType: villas.type,
+      villaNumero: villas.numero,
       villaPhotoUrl: villas.photoUrl,
       galleryUrls: villas.galleryUrls,
       codeWifi: villas.codeWifi,
@@ -160,6 +162,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     nbVoyageurs: voyageurs,
     personnesParDefaut: voyageurs > 0 ? voyageurs : 2,
     cuisiniereIncluse: Boolean(resa.repasInclus),
+    typeVillaCuisine: typeVillaCuisine(resa.villaType, resa.villaNumero),
     domaine: resa.domaineNom || resa.domaineAdresse ? { nom: resa.domaineNom, adresse: resa.domaineAdresse, mapsUrl: resa.domaineMapsUrl, wazeUrl: resa.domaineWazeUrl } : null,
     guideUrl: resa.guideUrl,
     acces: {
