@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
+    // Plan Hobby : 5 000 transformations d'images par mois pour toute l'équipe (4,4 K utilisées au
+    // 5 déc. 2026). Par défaut Next retransforme chaque image toutes les 4 h ; les photos viennent
+    // de Vercel Blob, dont l'adresse change à chaque nouvel envoi, donc un cache de 31 jours ne
+    // sert jamais une image périmée.
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       {
         protocol: "https",
