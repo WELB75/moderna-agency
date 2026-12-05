@@ -21,6 +21,7 @@ export function DemandeServiceActions({
   serviceKey,
   nbPersonnes = 1,
   montantMad,
+  inclus = false,
 }: {
   id: string;
   statut: Statut;
@@ -28,10 +29,12 @@ export function DemandeServiceActions({
   serviceKey?: string;
   nbPersonnes?: number;
   montantMad?: number | null;
+  // Cuisinière incluse dans le loyer de cette villa : pas de prix pré-rempli (règlement sur place = rien).
+  inclus?: boolean;
 }) {
   const [enCours, startTransition] = useTransition();
   const [saisie, setSaisie] = useState(false);
-  const estimation = serviceKey ? montantEstime(serviceKey, nbPersonnes) : null;
+  const estimation = serviceKey && !inclus ? montantEstime(serviceKey, nbPersonnes) : null;
   const [montant, setMontant] = useState<string>(montantMad != null ? String(montantMad) : estimation != null ? String(estimation) : "");
 
   function changer(s: Statut, m?: number | null) {

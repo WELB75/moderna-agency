@@ -67,7 +67,7 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
       jour: d.jour,
       heure: d.heure,
       nbPersonnes: nb,
-      note: d.note?.trim().slice(0, 300) || null,
+      note: d.note?.trim().slice(0, 1200) || null, // la commande cuisinière composée tient dans la note
     });
   }
 

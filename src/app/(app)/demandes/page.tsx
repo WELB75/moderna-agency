@@ -38,6 +38,7 @@ export default async function DemandesPage() {
       paiement: demandesServices.paiementStatut,
       guestName: reservations.guestName,
       villaNom: villas.nom,
+      cuisiniereIncluse: villas.repasInclusDansLoyer,
     })
     .from(demandesServices)
     .innerJoin(reservations, eq(demandesServices.reservationId, reservations.id))
@@ -86,7 +87,7 @@ export default async function DemandesPage() {
               </p>
               {r.note ? <p className="text-xs text-amber-700 dark:text-amber-400">{r.note}</p> : null}
             </div>
-            <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} />
+            <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={Boolean(r.cuisiniereIncluse) && r.serviceKey.startsWith("cuisiniere-")} />
           </li>
         ))}
       </ul>
