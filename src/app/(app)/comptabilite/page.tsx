@@ -7,7 +7,7 @@ import { PrintButton } from "@/components/app/print-button";
 import { Logo } from "@/components/app/logo";
 import { moisHref, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
 import { normaliseCanal, type CanalKey } from "@/lib/canal";
-import { chargerRapportCompta, type LigneRapport } from "@/lib/compta-rapport";
+import { chargerRapportCompta, recapParCanal, regleParTexte, type LigneRapport } from "@/lib/compta-rapport";
 import { sommeDetails, totalDetail, type DetailComptable } from "@/lib/compta-detail";
 import { formaterMontant } from "@/lib/compta-reservation-format";
 
@@ -51,6 +51,10 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
   const total = sommeDetails(lignes.map((l) => l.detail));
   const avecAutres = total.autresExtras > 0;
   const avecTaxes = total.taxes > 0;
+  // Une colonne dont le total est nul n'apprend rien : elle n'est pas affichée (elle reste dans
+  // l'export Excel, où la comptable attend toujours les mêmes colonnes).
+  const colonnes = COLONNES.filter((c) => c.cle === "location" || total[c.cle] !== 0);
+  const canaux = recapParCanal(lignes);
 
   const nonDetailles = lignes.filter((l) => l.detail.source === "non_detaille" && l.detail.location > 0);
   const deduitsDesNotes = lignes.filter((l) => l.detail.source === "note");
@@ -103,13 +107,56 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
           <Cartouche label="Reste à encaisser" valeur={eur(rapport.totaux.reste)} fort alerte={rapport.totaux.reste > 0} />
         </dl>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-border bg-card px-3.5 py-3 sm:grid-cols-3 lg:flex lg:flex-wrap lg:gap-x-8 print:grid-cols-6 print:rounded-none">
-          {COLONNES.map((c) => (
+          {colonnes.map((c) => (
             <Cartouche key={c.cle} label={<Intitule court={c.court} complet={c.titre} />} valeur={eur(total[c.cle])} />
           ))}
           {avecAutres ? <Cartouche label="Autres extras" valeur={eur(total.autresExtras)} /> : null}
           {avecTaxes ? <Cartouche label="Taxe de séjour" valeur={eur(total.taxes)} /> : null}
         </dl>
       </section>
+
+      {/* Par canal : ce que la comptable rapproche de la banque (versements des plateformes d'un
+          côté, encaissements directs de l'autre). Imprimé avec le rapport. */}
+      {canaux.length > 0 ? (
+        <section className="space-y-1.5" aria-label="Récapitulatif par canal">
+          <h2 className="text-sm font-semibold">Par canal</h2>
+          <div className="overflow-x-auto rounded-xl border print:overflow-visible print:rounded-none">
+            <table className="w-full text-sm print:text-[10px]">
+              <thead>
+                <tr className="border-b bg-muted/50 text-left text-xs print:bg-transparent">
+                  <th className="p-2 font-medium print:p-1">Canal</th>
+                  <th className="p-2 text-right font-medium print:p-1">Séjours</th>
+                  <th className="p-2 text-right font-medium print:p-1">Total facturé</th>
+                  <th className="p-2 text-right font-medium print:p-1">Commission</th>
+                  <th className="whitespace-nowrap p-2 text-right font-medium print:p-1">Net après commission</th>
+                  <th className="p-2 text-right font-medium print:p-1">Encaissé</th>
+                  <th className="p-2 text-right font-medium print:p-1">Reste</th>
+                </tr>
+              </thead>
+              <tbody>
+                {canaux.map((c) => (
+                  <tr key={c.canal} className="border-b last:border-0">
+                    <td className="whitespace-nowrap p-2 font-medium print:p-1">{c.libelle}</td>
+                    <td className="p-2 text-right tabular-nums print:p-1">{c.sejours}</td>
+                    <Montant v={c.total} />
+                    <td className="whitespace-nowrap p-2 text-right tabular-nums print:p-1">
+                      {c.canal === "direct" ? "–" : `− ${eur(c.commission)}`}
+                      {c.commissionIncomplete ? <span title="Commission non transmise pour au moins un séjour"> *</span> : null}
+                    </td>
+                    <Montant v={c.net} fort />
+                    <Montant v={c.encaisse} />
+                    <Montant v={c.reste} alerte />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground print:text-[9px]">
+            Airbnb et Booking.com encaissent le voyageur ; « Net après commission » est le total moins leur commission, à rapprocher de leurs versements.
+            {canaux.some((c) => c.commissionIncomplete) ? " * Commission non transmise par la plateforme pour au moins un séjour : le net est surévalué d'autant." : ""}
+          </p>
+        </section>
+      ) : null}
 
       {/* Ce qui reste à compléter : visible à l'écran seulement, pas dans le PDF. */}
       {aCompleter > 0 ? (
@@ -149,13 +196,15 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
                     <th className="p-2 font-medium print:p-1">Départ</th>
                     <th className="p-2 font-medium print:p-1">Client · logement</th>
                     <th className="p-2 font-medium print:p-1">Canal</th>
-                    {COLONNES.map((c) => (
+                    {colonnes.map((c) => (
                       <th key={c.cle} className="whitespace-nowrap p-2 text-right font-medium print:whitespace-normal print:p-1"><Intitule court={c.court} complet={c.titre} /></th>
                     ))}
                     {avecAutres ? <th className="whitespace-nowrap p-2 text-right font-medium print:p-1">Autres extras</th> : null}
                     {avecTaxes ? <th className="whitespace-nowrap p-2 text-right font-medium print:p-1">Taxe de séjour</th> : null}
                     <th className="p-2 text-right font-medium print:p-1">Total</th>
                     <th className="p-2 text-right font-medium print:p-1">Encaissé</th>
+                    <th className="p-2 text-right font-medium print:p-1">Reste</th>
+                    <th className="p-2 font-medium print:p-1">Réglé par</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -163,30 +212,34 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
                     <tr key={l.id} className="break-inside-avoid border-b align-top last:border-0">
                       <td className="whitespace-nowrap p-2 print:p-1">{format(l.depart, "d MMM", { locale: fr })}</td>
                       <td className="p-2 print:p-1">
-                        <Link href={`/reservations/${l.id}`} className="font-medium hover:underline print:no-underline">{l.client}</Link>
-                        <span className="block text-muted-foreground">{l.logement} · {l.nuits} n</span>
+                        <Link href={`/reservations/${l.id}`} className="whitespace-nowrap font-medium hover:underline print:no-underline">{l.client}</Link>
+                        <span className="block whitespace-nowrap text-muted-foreground">{l.logement} · {l.nuits} nuit{l.nuits > 1 ? "s" : ""}</span>
                         {l.detail.source === "non_detaille" ? <span className="block text-amber-700 dark:text-amber-400 print:text-black">non détaillé : loyer total</span> : null}
                         {l.detail.source === "note" ? <span className="block text-muted-foreground">détail lu dans la note</span> : null}
                       </td>
                       <td className="whitespace-nowrap p-2 text-muted-foreground print:p-1">{LIBELLE_CANAL[normaliseCanal(l.canal)]}</td>
-                      {COLONNES.map((c) => (
+                      {colonnes.map((c) => (
                         <Montant key={c.cle} v={l.detail[c.cle]} />
                       ))}
                       {avecAutres ? <Montant v={l.detail.autresExtras} /> : null}
                       {avecTaxes ? <Montant v={l.detail.taxes} /> : null}
                       <Montant v={totalDetail(l.detail)} fort />
                       <Montant v={l.ventilation.encaisse} />
+                      <Montant v={l.ventilation.reste > 0.009 ? l.ventilation.reste : 0} alerte />
+                      <td className="max-w-[11rem] p-2 text-muted-foreground print:max-w-none print:p-1">{regleParTexte(l)}</td>
                     </tr>
                   ))}
                   <tr className="border-t-2 bg-muted/40 font-semibold print:bg-transparent">
                     <td className="p-2 print:p-1" colSpan={3}>Total</td>
-                    {COLONNES.map((c) => (
+                    {colonnes.map((c) => (
                       <Montant key={c.cle} v={total[c.cle]} fort />
                     ))}
                     {avecAutres ? <Montant v={total.autresExtras} fort /> : null}
                     {avecTaxes ? <Montant v={total.taxes} fort /> : null}
                     <Montant v={totalDetail(total)} fort />
                     <Montant v={rapport.totaux.encaisse} fort />
+                    <Montant v={rapport.totaux.reste} fort alerte />
+                    <td className="p-2 print:p-1" />
                   </tr>
                 </tbody>
               </table>
@@ -243,8 +296,8 @@ function Cartouche({ label, valeur, fort, alerte }: { label: React.ReactNode; va
   );
 }
 
-function Montant({ v, fort }: { v: number; fort?: boolean }) {
-  return <td className={`whitespace-nowrap p-2 text-right tabular-nums print:p-1 ${fort ? "font-semibold" : ""}`}>{v === 0 ? "–" : eur(v)}</td>;
+function Montant({ v, fort, alerte }: { v: number; fort?: boolean; alerte?: boolean }) {
+  return <td className={`whitespace-nowrap p-2 text-right tabular-nums print:p-1 ${fort ? "font-semibold" : ""} ${alerte && v > 0 ? "text-amber-700 dark:text-amber-400 print:text-black" : ""}`}>{v === 0 ? "–" : eur(v)}</td>;
 }
 
 function CarteSejour({ l }: { l: LigneRapport }) {
@@ -268,6 +321,11 @@ function CarteSejour({ l }: { l: LigneRapport }) {
         {l.detail.taxes ? ligne("Taxe de séjour", l.detail.taxes) : null}
         {ligne("Total", totalDetail(l.detail), true)}
         {ligne("Encaissé", l.ventilation.encaisse)}
+        {l.ventilation.reste > 0.009 ? ligne("Reste", l.ventilation.reste) : null}
+        <div className="flex items-center justify-between gap-3">
+          <dt className="text-muted-foreground">Réglé par</dt>
+          <dd className="min-w-0 text-right">{regleParTexte(l)}</dd>
+        </div>
       </dl>
       {l.detail.source === "note" ? <p className="mt-2 text-xs text-muted-foreground">Détail lu dans la note de la réservation.</p> : null}
       {l.detail.source === "non_detaille" ? <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">Non détaillé : loyer total compté en location.</p> : null}
