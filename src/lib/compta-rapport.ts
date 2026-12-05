@@ -72,7 +72,15 @@ export type RapportCompta = {
 const sommeCouts = (couts: CoutSejour[], categorie: CoutSejour["categorie"]) =>
   arrondir(couts.filter((c) => c.categorie === categorie).reduce((s, c) => s + c.montant, 0));
 
-export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> {
+// `type` : ne garder que les villas ou que les appartements (Kamel, 2026-12-05 : « scinder la
+// section villa et appartement »). Sans lui, tous les logements.
+export type TypeLogementCompta = "villa" | "appartement";
+
+export function typeLogementCompta(v: string | null | undefined): TypeLogementCompta | null {
+  return v === "villa" || v === "appartement" ? v : null;
+}
+
+export async function chargerRapportCompta(ancre: Date, type?: TypeLogementCompta | null): Promise<RapportCompta> {
   const db = getDb();
   const { debut, finExclusive } = periodeBounds(ancre);
   const madParEur = await getMadParEur();
@@ -107,6 +115,7 @@ export async function chargerRapportCompta(ancre: Date): Promise<RapportCompta> 
       .where(and(ne(reservations.status, "annulee"), gte(reservations.checkOut, debut), lt(reservations.checkOut, finExclusive)))
   )
     .filter((r) => normaliseCanal(r.canal) !== "bloque" && villaEstGeree(r.villaNom))
+    .filter((r) => !type || (r.villaType ?? "villa") === type)
     // Blocage saisi comme une réservation « Direct » (« Travaux Azur », sans loyer) : ce n'est pas
     // un séjour, il ne compte ni dans le nombre de séjours ni dans les lignes à compléter.
     .filter((r) => !(r.loyerTotal == null || Number(r.loyerTotal) === 0 ? /^\s*(travaux|blocage|propri[eé]taire|m[eé]nage|famille)(\s|$)/i.test(r.guestName ?? "") : false))

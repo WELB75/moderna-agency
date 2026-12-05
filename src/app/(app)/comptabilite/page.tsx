@@ -7,7 +7,7 @@ import { PrintButton } from "@/components/app/print-button";
 import { Logo } from "@/components/app/logo";
 import { moisHref, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
 import { normaliseCanal, type CanalKey } from "@/lib/canal";
-import { chargerRapportCompta, recapParCanal, regleParTexte, type LigneRapport } from "@/lib/compta-rapport";
+import { chargerRapportCompta, recapParCanal, regleParTexte, typeLogementCompta, type LigneRapport } from "@/lib/compta-rapport";
 import { sommeDetails, totalDetail, type DetailComptable } from "@/lib/compta-detail";
 import { formaterMontant } from "@/lib/compta-reservation-format";
 
@@ -53,11 +53,20 @@ function Intitule({ court, complet }: { court: string; complet: string }) {
   );
 }
 
-export default async function ComptabilitePage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
-  const { mois } = await searchParams;
+const FILTRES_TYPE = [
+  { type: null, label: "Tout" },
+  { type: "villa", label: "Villas" },
+  { type: "appartement", label: "Appartements" },
+] as const;
+
+export default async function ComptabilitePage({ searchParams }: { searchParams: Promise<{ mois?: string; type?: string }> }) {
+  const { mois, type: typeBrut } = await searchParams;
+  const type = typeLogementCompta(typeBrut);
+  const suffixeType = type ? `&type=${type}` : "";
+  const libelleType = type === "villa" ? "Villas" : type === "appartement" ? "Appartements" : null;
   const ancre = periodeAncre(mois);
   const { debut, finAffichee } = periodeBounds(ancre);
-  const rapport = await chargerRapportCompta(ancre);
+  const rapport = await chargerRapportCompta(ancre, type);
   const lignes = rapport.lignes;
   const cle = format(ancre, "yyyy-MM");
   const total = sommeDetails(lignes.map((l) => l.detail));
@@ -91,22 +100,40 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="outline" size="icon" aria-label="Période précédente">
-            <Link href={moisHref(BASE, subMonths(ancre, 1))}><ChevronLeft className="h-4 w-4" /></Link>
+            <Link href={`${moisHref(BASE, subMonths(ancre, 1))}${suffixeType}`}><ChevronLeft className="h-4 w-4" /></Link>
           </Button>
           <Button asChild variant="outline" size="icon" aria-label="Période suivante">
-            <Link href={moisHref(BASE, addMonths(ancre, 1))}><ChevronRight className="h-4 w-4" /></Link>
+            <Link href={`${moisHref(BASE, addMonths(ancre, 1))}${suffixeType}`}><ChevronRight className="h-4 w-4" /></Link>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <a href={`/api/compta/detail-csv?mois=${cle}`}><Download className="h-4 w-4" />Excel (CSV)</a>
+            <a href={`/api/compta/detail-csv?mois=${cle}${suffixeType}`}><Download className="h-4 w-4" />Excel (CSV)</a>
           </Button>
           <PrintButton />
         </div>
       </div>
 
+      {/* Villas / appartements : deux comptabilités à part, ou tout ensemble. Même style que les
+          onglets du reste de l'app (soulignement), en liens pour garder la période dans l'adresse. */}
+      <nav className="flex gap-5 border-b border-border print:hidden" aria-label="Type de logement">
+        {FILTRES_TYPE.map((f) => {
+          const actif = f.type === type;
+          return (
+            <Link
+              key={f.label}
+              href={`${moisHref(BASE, ancre)}${f.type ? `&type=${f.type}` : ""}`}
+              aria-current={actif ? "page" : undefined}
+              className={`-mb-px flex h-10 items-center border-b-2 text-sm font-medium transition-colors ${actif ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              {f.label}
+            </Link>
+          );
+        })}
+      </nav>
+
       <div className="hidden items-center justify-between print:flex">
         <Logo size={56} />
         <div className="text-right">
-          <p className="text-lg font-semibold">Comptabilité · détail par séjour</p>
+          <p className="text-lg font-semibold">Comptabilité{libelleType ? ` · ${libelleType}` : ""} · détail par séjour</p>
           <p className="text-sm text-muted-foreground">
             Séjours terminés du {format(debut, "d MMMM", { locale: fr })} au {format(finAffichee, "d MMMM yyyy", { locale: fr })}
           </p>
@@ -194,7 +221,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
       ) : null}
 
       {lignes.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Aucun séjour terminé sur cette période.</p>
+        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Aucun séjour terminé sur cette période{type === "villa" ? " dans les villas" : type === "appartement" ? " dans les appartements" : ""}.</p>
       ) : (
         <>
           {/* Mobile : une carte par séjour */}
