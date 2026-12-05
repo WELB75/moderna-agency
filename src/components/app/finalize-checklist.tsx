@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { upload } from "@vercel/blob/client";
+import { upload } from "@/lib/storage/client";
 import { toast } from "sonner";
 import { PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";

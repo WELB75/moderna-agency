@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { put } from "@vercel/blob";
+import { uploadBuffer } from "@/lib/storage/r2";
 import { eq, and, or, lt, desc, sql } from "drizzle-orm";
 import type { MessageParam, Tool, ToolResultBlockParam } from "@anthropic-ai/sdk/resources/messages";
 import { getDb } from "@/db";
@@ -150,17 +150,14 @@ export async function isKnownTechnicianPhone(phone: string): Promise<boolean> {
   return Boolean(row);
 }
 
-// Upload direct sur Vercel Blob (pas le flux client /api/blob/upload, réservé aux navigateurs) +
+// Upload direct sur R2 (pas le flux client /api/blob/upload, réservé aux navigateurs) +
 // rattachement à l'intervention en écriture directe — addInterventionAttachments existe déjà mais
 // exige une session Clerk (auth.protect()), inadapté ici : cette fonction tourne depuis le webhook
 // WhatsApp, sans utilisateur connecté (même raison que createBooking qui écrit directement dans
 // reservations plutôt que d'appeler une action protégée).
 async function persistAudioAttachment(interventionId: string, buffer: Buffer, label: "agent" | "technicien"): Promise<void> {
   try {
-    const blob = await put(`interventions/${interventionId}/${label}-${Date.now()}.mp3`, buffer, {
-      access: "public",
-      contentType: "audio/mpeg",
-    });
+    const blob = await uploadBuffer(`interventions/${interventionId}/${label}-${Date.now()}.mp3`, buffer, { contentType: "audio/mpeg" });
     const db = getDb();
     const [existing] = await db.select({ attachmentUrls: interventions.attachmentUrls }).from(interventions).where(eq(interventions.id, interventionId)).limit(1);
     await db

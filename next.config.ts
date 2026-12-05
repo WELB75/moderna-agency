@@ -4,14 +4,17 @@ const nextConfig: NextConfig = {
   images: {
     // Plan Hobby : 5 000 transformations d'images par mois pour toute l'équipe (4,4 K utilisées au
     // 5 déc. 2026). Par défaut Next retransforme chaque image toutes les 4 h ; les photos viennent
-    // de Vercel Blob, dont l'adresse change à chaque nouvel envoi, donc un cache de 31 jours ne
-    // sert jamais une image périmée.
+    // de R2 (ex-Vercel Blob), dont l'adresse change à chaque nouvel envoi, donc un cache de 31
+    // jours ne sert jamais une image périmée.
     minimumCacheTTL: 2678400,
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "*.public.blob.vercel-storage.com",
-      },
+      // Cloudflare R2 (src/lib/storage/r2.ts) : sous-domaine r2.dev du bucket ou domaine custom
+      // défini par R2_PUBLIC_URL.
+      { protocol: "https", hostname: "*.r2.dev" },
+      ...(process.env.R2_PUBLIC_URL ? [{ protocol: "https" as const, hostname: new URL(process.env.R2_PUBLIC_URL).hostname }] : []),
+      // Anciennes URL Vercel Blob encore en base tant que scripts/migrer-blob-vers-r2.ts n'a pas
+      // tourné — à retirer ensuite.
+      { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
     ],
   },
   experimental: {
