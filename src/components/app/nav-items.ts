@@ -24,6 +24,7 @@ import {
   NotebookPen,
   type LucideIcon,
 } from "lucide-react";
+import { menuVisible, type RoleAcces } from "@/lib/acces-roles";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -76,6 +77,17 @@ export const navGroups: NavGroup[] = [
 // Liste à plat (grille de raccourcis mobile, recherche du titre de page…).
 export const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
 
+// Menu réduit au rôle du compte (2026-12-05, lib/acces-roles.ts) : un prestataire ne voit que le
+// terrain, un propriétaire que son espace. Les sections vides disparaissent.
+export function navGroupsPourRole(role: RoleAcces): NavGroup[] {
+  if (role === "proprietaire") return [{ label: "Mon espace", items: [{ href: "/mon-espace", label: "Mes logements", icon: Building2 }] }];
+  return navGroups.map((g) => ({ ...g, items: g.items.filter((i) => menuVisible(role, i.href)) })).filter((g) => g.items.length > 0);
+}
+
+export function navItemsPourRole(role: RoleAcces): NavItem[] {
+  return navGroupsPourRole(role).flatMap((g) => g.items);
+}
+
 // Les 4 entrées visibles en permanence dans la barre du bas sur téléphone ; le reste passe
 // dans "Plus". Kamel, 2026-12-04 : « à la place d'Hébergements tu mets Devis, comme ça on peut
 // faire un devis rapide » (Hébergements reste dans « Plus »). Messages reste au centre : le
@@ -108,5 +120,6 @@ export function pageTitleFor(pathname: string): string | null {
   if (pathname.startsWith("/interventions")) return "Interventions";
   if (pathname.startsWith("/appartements")) return "Appartements";
   if (pathname.startsWith("/a-faire")) return "À faire";
+  if (pathname.startsWith("/mon-espace")) return "Mes logements";
   return null;
 }

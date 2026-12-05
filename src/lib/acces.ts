@@ -2,6 +2,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accesEquipe } from "@/db/schema-acces";
+import { normaliserRole, type RoleAcces } from "@/lib/acces-roles";
 
 // Qui peut ouvrir le back-office (2026-10-21, « commençons par la sécurité »). Avant ce contrôle,
 // être connecté à Clerk suffisait : l'instance Clerk accepte les inscriptions publiques, donc
@@ -33,7 +34,7 @@ const REPRISE_COMPTES_CREES_AVANT = Date.parse("2026-10-21T20:20:00Z");
 const CLE_REPRISE = "reprise_comptes_clerk_2026_10_21";
 const LIBELLE_REPRISE = "Compte déjà sur l'app le 21/10";
 
-export type RoleAcces = "admin" | "membre";
+export type { RoleAcces };
 export type StatutCompte = "autorise" | "en_attente" | "refuse";
 
 export type AccesEquipe = {
@@ -41,6 +42,8 @@ export type AccesEquipe = {
   email: string | null;
   nom: string | null;
   role: RoleAcces | null;
+  // Rôle propriétaire : logements rattachés au compte (vide sinon).
+  villaIds: string[];
   // "non_verifie" : adresse e-mail du compte Clerk pas encore confirmée (jamais autorisée).
   statut: StatutCompte | "non_verifie";
 };
@@ -76,6 +79,8 @@ export function assurerTableAcces(): Promise<void> {
         )
       `);
       await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS acces_equipe_email_idx ON acces_equipe (email)`);
+      // 2026-12-05 : rôles fins (prestataire, propriétaire) — logements du propriétaire.
+      await db.execute(sql`ALTER TABLE acces_equipe ADD COLUMN IF NOT EXISTS villa_ids jsonb NOT NULL DEFAULT '[]'::jsonb`);
       for (const a of ADMINS_PERMANENTS) {
         await db.execute(sql`
           INSERT INTO acces_equipe (email, nom, role, statut, decide_par, decide_le)
@@ -183,7 +188,7 @@ async function identiteClerk(userId: string): Promise<Identite> {
 
 // --- Statut en base, mis en cache 30 s (un retrait d'accès s'applique donc en moins d'une minute).
 
-type StatutEnBase = { statut: StatutCompte; role: RoleAcces };
+type StatutEnBase = { statut: StatutCompte; role: RoleAcces; villaIds: string[] };
 const DUREE_STATUT_MS = 30 * 1000;
 const statuts = new Map<string, { valeur: StatutEnBase; expire: number }>();
 const DELAI_TENTATIVE_MS = 10 * 60 * 1000;
@@ -201,7 +206,7 @@ async function statutEnBase(email: string, nom: string | null, userId: string): 
   await assurerTableAcces();
   const db = getDb();
   const [ligne] = await db
-    .select({ statut: accesEquipe.statut, role: accesEquipe.role, clerkUserId: accesEquipe.clerkUserId })
+    .select({ statut: accesEquipe.statut, role: accesEquipe.role, clerkUserId: accesEquipe.clerkUserId, villaIds: accesEquipe.villaIds })
     .from(accesEquipe)
     .where(eq(accesEquipe.email, email))
     .limit(1);
@@ -214,9 +219,9 @@ async function statutEnBase(email: string, nom: string | null, userId: string): 
       .values({ email, nom, role: "membre", statut: "en_attente", clerkUserId: userId, derniereTentative: new Date() })
       .onConflictDoNothing();
     tentativesNotees.set(email, Date.now());
-    valeur = { statut: "en_attente", role: "membre" };
+    valeur = { statut: "en_attente", role: "membre", villaIds: [] };
   } else {
-    valeur = { statut: ligne.statut, role: ligne.role === "admin" ? "admin" : "membre" };
+    valeur = { statut: ligne.statut, role: normaliserRole(ligne.role), villaIds: Array.isArray(ligne.villaIds) ? ligne.villaIds : [] };
     const derniere = tentativesNotees.get(email) ?? 0;
     if (valeur.statut !== "autorise" && Date.now() - derniere > DELAI_TENTATIVE_MS) {
       tentativesNotees.set(email, Date.now());
@@ -240,13 +245,26 @@ async function statutEnBase(email: string, nom: string | null, userId: string): 
 export async function statutAcces(userId: string): Promise<AccesEquipe> {
   const id = await identiteClerk(userId);
   if (!id.email || !id.verifie) {
-    return { autorise: false, email: id.email, nom: id.nom, role: null, statut: "non_verifie" };
+    return { autorise: false, email: id.email, nom: id.nom, role: null, villaIds: [], statut: "non_verifie" };
   }
   if (estAdminPermanent(id.email)) {
-    return { autorise: true, email: id.email, nom: id.nom, role: "admin", statut: "autorise" };
+    return { autorise: true, email: id.email, nom: id.nom, role: "admin", villaIds: [], statut: "autorise" };
   }
-  const { statut, role } = await statutEnBase(id.email, id.nom, userId);
-  return { autorise: statut === "autorise", email: id.email, nom: id.nom, role, statut };
+  const { statut, role, villaIds } = await statutEnBase(id.email, id.nom, userId);
+  return { autorise: statut === "autorise", email: id.email, nom: id.nom, role, villaIds, statut };
+}
+
+// Pour le contrôle de chaque requête (src/proxy.ts) : autorisé ? et avec quel rôle. Ne lève
+// jamais : refusé en cas de doute.
+export async function accesRequete(userId: string | null | undefined): Promise<{ autorise: boolean; role: RoleAcces | null }> {
+  if (!userId) return { autorise: false, role: null };
+  try {
+    const a = await statutAcces(userId);
+    return { autorise: a.autorise, role: a.role };
+  } catch (err) {
+    console.error("Contrôle d'accès impossible :", err);
+    return { autorise: false, role: null };
+  }
 }
 
 // Version qui ne lève jamais : false en cas de doute.

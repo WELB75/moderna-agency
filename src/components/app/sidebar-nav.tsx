@@ -7,7 +7,8 @@ import { UserButton, useUser } from "@clerk/nextjs";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMessagesARepondre } from "@/lib/use-messages-a-repondre";
-import { navGroups, isNavItemActive } from "@/components/app/nav-items";
+import { navGroupsPourRole, isNavItemActive } from "@/components/app/nav-items";
+import { useRoleAcces } from "@/components/app/role-provider";
 import { Logo, Wordmark } from "@/components/app/logo";
 
 const COLLAPSED_KEY = "moderna:sidebar-collapsed";
@@ -23,6 +24,7 @@ export function SidebarNav() {
   const searchParams = useSearchParams();
   const { user } = useUser();
   const [collapsed, setCollapsed] = useState(false);
+  const navGroups = navGroupsPourRole(useRoleAcces());
 
   useEffect(() => {
     try {

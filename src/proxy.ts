@@ -1,6 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { estMembreEquipe } from "@/lib/acces";
+import { accesRequete } from "@/lib/acces";
+import { accueilDuRole, cheminAutorise } from "@/lib/acces-roles";
 
 const isPublicRoute = createRouteMatcher([
   "/",
@@ -63,7 +64,15 @@ export default clerkMiddleware(async (auth, req) => {
   // acces_equipe, voir src/lib/acces.ts). Vérifié ici pour TOUT ce qui n'est pas public : pages,
   // actions serveur (POST sur la page) et routes API du back-office.
   const { userId } = await auth();
-  if (await estMembreEquipe(userId)) return;
+  const acces = await accesRequete(userId);
+  if (acces.autorise && acces.role) {
+    // 2026-12-05 : rôles fins — un prestataire ou un propriétaire ne voit que ses pages
+    // (lib/acces-roles.ts) ; une adresse hors de son périmètre le ramène à sa page d'accueil.
+    if (cheminAutorise(acces.role, req.nextUrl.pathname)) return;
+    const estAppelRole = req.nextUrl.pathname.startsWith("/api/") || req.headers.has("next-action");
+    if (estAppelRole) return NextResponse.json({ error: "Page réservée à un autre rôle." }, { status: 403 });
+    return NextResponse.redirect(new URL(accueilDuRole(acces.role), req.url));
+  }
 
   const estAppel = req.nextUrl.pathname.startsWith("/api/") || req.headers.has("next-action");
   if (estAppel) {
