@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { GaleriePhotoPrincipale } from "@/components/app/galerie-photo-principale";
 import { notFound } from "next/navigation";
 import { eq, ne, and, or, asc, desc, gte, inArray } from "drizzle-orm";
 import { format } from "date-fns";
@@ -395,13 +395,7 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
             <CardTitle className="text-base">Galerie photos</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {villa.galleryUrls.map((url) => (
-                <div key={url} className="relative aspect-square overflow-hidden rounded-md border">
-                  <Image src={url} alt="" fill sizes="200px" className="object-cover" />
-                </div>
-              ))}
-            </div>
+            <GaleriePhotoPrincipale villaId={villa.id} urls={villa.galleryUrls} principale={villa.photoUrl ?? null} />
           </CardContent>
         </Card>
       ) : null}

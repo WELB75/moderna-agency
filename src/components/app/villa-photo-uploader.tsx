@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 import { upload } from "@/lib/storage/client";
 import Image from "next/image";
 import { toast } from "sonner";
-import { Camera, Loader2 } from "lucide-react";
+import { Camera, Link2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { updateVillaPhoto } from "@/lib/actions/villas";
+import { importerPhotoVillaDepuisUrl, updateVillaPhoto } from "@/lib/actions/villas";
 
 export function VillaPhotoUploader({
   villaId,
@@ -38,6 +38,23 @@ export function VillaPhotoUploader({
     }
   }
 
+  // Import depuis une adresse (ex. photo de l'annonce Airbnb) : le serveur la télécharge et la
+  // stocke chez nous.
+  async function importerDepuisUrl() {
+    const lien = window.prompt("Adresse de l'image (https://…) — par exemple une photo de l'annonce Airbnb :", "");
+    if (!lien?.trim()) return;
+    setUploading(true);
+    try {
+      const nouvelle = await importerPhotoVillaDepuisUrl(villaId, lien.trim());
+      setUrl(nouvelle);
+      toast.success("Photo principale mise à jour.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Import impossible.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <div className="relative overflow-hidden rounded-md border bg-muted">
       {url ? (
@@ -49,17 +66,16 @@ export function VillaPhotoUploader({
           Aucune photo
         </div>
       )}
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="absolute bottom-2 right-2 h-10 md:h-7"
-        disabled={uploading}
-        onClick={() => fileInputRef.current?.click()}
-      >
-        {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-        {url ? "Changer la photo" : "Ajouter une photo"}
-      </Button>
+      <div className="absolute bottom-2 right-2 flex gap-1.5">
+        <Button type="button" variant="secondary" size="sm" className="h-10 md:h-7" disabled={uploading} onClick={importerDepuisUrl} title="Importer depuis une adresse (ex. photo Airbnb)">
+          <Link2 className="h-4 w-4" />
+          Depuis un lien
+        </Button>
+        <Button type="button" variant="secondary" size="sm" className="h-10 md:h-7" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
+          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+          {url ? "Changer la photo" : "Ajouter une photo"}
+        </Button>
+      </div>
       <input
         ref={fileInputRef}
         type="file"

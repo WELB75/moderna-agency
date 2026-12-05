@@ -21,9 +21,9 @@ export const metadata: Metadata = {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ONGLETS = new Set<Onglet>(["sejour", "arrivee", "extras", "documents", "contact"]);
 
-// Numéros donnés au voyageur : la ligne WhatsApp Business de l'agence (+212 6 68 73 09 09, celle de
-// la boîte Messages et de l'agent IA) — même numéro pour l'appel.
-const CONTACT_WHATSAPP = "+212668730909";
+// Contact du voyageur : le villa manager, Mohamed, « appel et message, c'est lui de A à Z »
+// (Kamel, 2026-12-05).
+const CONTACT = { whatsapp: "+33768907966", telephone: "+33 7 68 90 79 66", nom: "Mohamed", role: "Villa manager" };
 
 // Codes d'accès et WiFi : visibles dans l'espace à partir de la veille de l'arrivée, 8h00 (heure
 // marocaine), jusqu'au départ — jamais envoyés au navigateur avant (filtrés ici, côté serveur).
@@ -191,7 +191,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       payees: demandes.filter((d) => d.paiementStatut === "payee" && d.montantMad).map((d) => ({ id: d.id, serviceLabel: d.serviceLabel, jour: d.jour, montantMad: d.montantMad as number })),
       retourPaiement,
     },
-    contact: { whatsapp: CONTACT_WHATSAPP, telephone: "+212 6 68 73 09 09" },
+    contact: CONTACT,
     ongletInitial: ongletDemande,
   };
 

@@ -65,6 +65,25 @@ export async function deleteVilla(villaId: string) {
   revalidatePath("/dashboard");
 }
 
+// Photo principale importée depuis une adresse (ex. la photo de l'annonce Airbnb, Kamel 2026-12-05) :
+// téléchargée côté serveur puis stockée chez nous (R2), jamais un lien externe qui peut mourir.
+export async function importerPhotoVillaDepuisUrl(villaId: string, url: string): Promise<string> {
+  await auth.protect();
+  const propre = String(url ?? "").trim();
+  if (!/^https:\/\/[^\s]+$/i.test(propre)) throw new Error("Adresse invalide (https attendu).");
+  const res = await fetch(propre, { signal: AbortSignal.timeout(20_000), headers: { accept: "image/*" } });
+  if (!res.ok) throw new Error(`Image inaccessible (${res.status}).`);
+  const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (!/^image\/(jpeg|png|webp|avif)$/.test(type)) throw new Error("Le lien ne pointe pas vers une image (jpeg, png, webp).");
+  const corps = Buffer.from(await res.arrayBuffer());
+  if (corps.length > 15_000_000) throw new Error("Image trop lourde (15 Mo maximum).");
+  const ext = type === "image/jpeg" ? "jpg" : type.slice(6);
+  const { uploadBuffer } = await import("@/lib/storage/r2");
+  const stocke = await uploadBuffer(`villas/${villaId}/${Date.now()}-import.${ext}`, corps, { contentType: type });
+  await updateVillaPhoto(villaId, stocke.url);
+  return stocke.url;
+}
+
 export async function updateVillaPhoto(villaId: string, photoUrl: string) {
   await auth.protect();
   const db = getDb();

@@ -1,8 +1,9 @@
 // Catalogue des services proposés au voyageur sur son lien /sejour/[id] (2026-11-18) : repris de la
 // brochure Moderna (activités, expériences, conciergerie, événements), plus les services à la
 // villa. Le voyageur coche, choisit le jour, l'heure et le nombre de personnes ; l'équipe confirme.
-// Tarifs (2026-11-18) : valeurs INVENTÉES pour la simulation, en MAD, avec équivalent en euros
-// (taux fixe 10 MAD = 1 EUR, comme dans le reste de l'app). À remplacer par les vrais prix.
+// Tarifs : formules cuisinière = vrais prix (carte des repas, 2026-12-05) ; activités, expériences,
+// conciergerie et événements = valeurs INVENTÉES pour la simulation (2026-11-18), en MAD, avec
+// équivalent en euros (taux fixe 10 MAD = 1 EUR). À remplacer par les vrais prix.
 export type ServiceIcone =
   | "bike" | "footprints" | "mountain" | "sunrise" | "wind" | "tent" | "waves" | "compass"
   | "horse" | "chef" | "palette" | "spa" | "hand" | "flame" | "map" | "landmark"
@@ -20,7 +21,7 @@ export type ServiceCatalogue = {
 };
 
 export const CATEGORIES_SERVICES: { key: CategorieService; fr: string; en: string; description: { fr: string; en: string } }[] = [
-  { key: "villa", fr: "À la villa", en: "At the villa", description: { fr: "Repas, ménage et courses, directement chez vous.", en: "Meals, housekeeping and groceries, right at your villa." } },
+  { key: "villa", fr: "La cuisinière", en: "The cook", description: { fr: "Petit-déjeuner et déjeuner préparés à la villa, du marché à la table.", en: "Breakfast and lunch prepared at the villa, from market to table." } },
   { key: "activites", fr: "Activités et excursions", en: "Activities & excursions", description: { fr: "Aventure, nature et paysages autour de Marrakech.", en: "Adventure, nature and landscapes around Marrakech." } },
   { key: "experiences", fr: "Expériences authentiques", en: "Authentic experiences", description: { fr: "Savoir-faire, bien-être et culture marocaine.", en: "Craft, well-being and Moroccan culture." } },
   { key: "conciergerie", fr: "Conciergerie", en: "Concierge services", description: { fr: "Nous nous occupons de chaque détail.", en: "We take care of every detail." } },
@@ -28,21 +29,9 @@ export const CATEGORIES_SERVICES: { key: CategorieService; fr: string; en: strin
 ];
 
 export const SERVICES: ServiceCatalogue[] = [
-  // À la villa
-  { key: "petit-dejeuner", categorie: "villa", icone: "coffee", fr: "Petit-déjeuner marocain", en: "Moroccan breakfast" },
-  { key: "dejeuner", categorie: "villa", icone: "utensils", fr: "Déjeuner (menu du jour)", en: "Lunch (menu of the day)" },
-  { key: "couscous", categorie: "villa", icone: "chef", fr: "Couscous royal", en: "Royal couscous" },
-  { key: "tajine", categorie: "villa", icone: "utensils", fr: "Tajine (poulet-citron, agneau-pruneaux ou légumes)", en: "Tagine (chicken-lemon, lamb-prunes or vegetable)" },
-  { key: "pastilla", categorie: "villa", icone: "utensils", fr: "Pastilla au poulet", en: "Chicken pastilla" },
-  { key: "mechoui", categorie: "villa", icone: "flame", fr: "Méchoui d'agneau (à partir de 4 personnes)", en: "Roast lamb mechoui (4 guests minimum)" },
-  { key: "mezze", categorie: "villa", icone: "utensils", fr: "Salades marocaines et mezzés", en: "Moroccan salads & mezze" },
-  { key: "patisseries", categorie: "villa", icone: "cake", fr: "Pâtisseries marocaines", en: "Moroccan pastries" },
-  { key: "cuisiniere", categorie: "villa", icone: "chef", fr: "Cuisinière à la villa", en: "Private cook at the villa" },
-  { key: "menage", categorie: "villa", icone: "sparkles", fr: "Ménage supplémentaire", en: "Extra housekeeping" },
-  { key: "the-menthe", categorie: "villa", icone: "coffee", fr: "Thé à la menthe (théière)", en: "Mint tea (teapot)" },
-  { key: "boissons", categorie: "villa", icone: "wine", fr: "Jus d'orange frais pressé", en: "Fresh orange juice" },
-  { key: "pack-boissons", categorie: "villa", icone: "wine", fr: "Pack eau et sodas (12 bouteilles)", en: "Water & soft drinks pack (12 bottles)" },
-  { key: "cocktails", categorie: "villa", icone: "wine", fr: "Cocktails sans alcool", en: "Mocktails" },
+  // À la villa — la cuisinière (carte des repas Moderna Agency, 2026-12-05) : deux formules par jour.
+  { key: "formule-petit-dejeuner", categorie: "villa", icone: "coffee", fr: "Formule petit-déjeuner", en: "Breakfast formula" },
+  { key: "formule-petit-dejeuner-dejeuner", categorie: "villa", icone: "utensils", fr: "Petit-déjeuner & déjeuner", en: "Breakfast & lunch" },
   // Activités et excursions
   { key: "quad-buggy", categorie: "activites", icone: "bike", fr: "Quad et buggy", en: "Quad & buggy" },
   { key: "dromadaire", categorie: "activites", icone: "footprints", fr: "Balade à dos de dromadaire", en: "Camel rides" },
@@ -83,7 +72,57 @@ export const SERVICES: ServiceCatalogue[] = [
   { key: "gateaux", categorie: "evenements", icone: "cake", fr: "Gâteaux et douceurs sur mesure", en: "Cake & sweets design" },
 ];
 
-export const SERVICE_PAR_CLE = new Map(SERVICES.map((s) => [s.key, s]));
+// Anciens services « À la villa » (plats à l'unité, ménage…) retirés de la carte le 2026-12-05 au
+// profit des deux formules de la cuisinière : gardés ici pour afficher le libellé des demandes
+// passées, jamais proposés.
+export const SERVICES_RETIRES: ServiceCatalogue[] = [
+  { key: "petit-dejeuner", categorie: "villa", icone: "coffee", fr: "Petit-déjeuner marocain", en: "Moroccan breakfast" },
+  { key: "dejeuner", categorie: "villa", icone: "utensils", fr: "Déjeuner (menu du jour)", en: "Lunch (menu of the day)" },
+  { key: "couscous", categorie: "villa", icone: "chef", fr: "Couscous royal", en: "Royal couscous" },
+  { key: "tajine", categorie: "villa", icone: "utensils", fr: "Tajine", en: "Tagine" },
+  { key: "pastilla", categorie: "villa", icone: "utensils", fr: "Pastilla au poulet", en: "Chicken pastilla" },
+  { key: "mechoui", categorie: "villa", icone: "flame", fr: "Méchoui d'agneau", en: "Roast lamb mechoui" },
+  { key: "mezze", categorie: "villa", icone: "utensils", fr: "Salades marocaines et mezzés", en: "Moroccan salads & mezze" },
+  { key: "patisseries", categorie: "villa", icone: "cake", fr: "Pâtisseries marocaines", en: "Moroccan pastries" },
+  { key: "cuisiniere", categorie: "villa", icone: "chef", fr: "Cuisinière à la villa", en: "Private cook at the villa" },
+  { key: "menage", categorie: "villa", icone: "sparkles", fr: "Ménage supplémentaire", en: "Extra housekeeping" },
+  { key: "the-menthe", categorie: "villa", icone: "coffee", fr: "Thé à la menthe", en: "Mint tea" },
+  { key: "boissons", categorie: "villa", icone: "wine", fr: "Jus d'orange frais pressé", en: "Fresh orange juice" },
+  { key: "pack-boissons", categorie: "villa", icone: "wine", fr: "Pack eau et sodas", en: "Water & soft drinks pack" },
+  { key: "cocktails", categorie: "villa", icone: "wine", fr: "Cocktails sans alcool", en: "Mocktails" },
+];
+
+export const SERVICE_PAR_CLE = new Map([...SERVICES, ...SERVICES_RETIRES].map((s) => [s.key, s]));
+
+// Carte des repas de la cuisinière (image « carte-repas-moderna-agency », 2026-12-05) : formules
+// par jour, menus, suppléments au-delà de la capacité, frais non inclus.
+export const CARTE_REPAS = {
+  formules: [
+    { key: "formule-petit-dejeuner", mad: 200, fr: "Formule petit-déjeuner", en: "Breakfast formula", detail: { fr: "Le petit-déjeuner chaque jour choisi", en: "Breakfast on each chosen day" } },
+    { key: "formule-petit-dejeuner-dejeuner", mad: 300, fr: "Petit-déjeuner & déjeuner", en: "Breakfast & lunch", detail: { fr: "Un seul plat principal par jour, avec entrée", en: "One main dish per day, with a starter" } },
+  ],
+  petitDejeuner: {
+    fr: ["Msemen", "Baghrir", "Harcha", "Crêpes ou pancakes", "Omelette", "Confiture", "Beurre", "Miel", "Fromage", "Huile d'olive", "Nutella", "Thé à la menthe", "Jus d'orange pressé"],
+    en: ["Msemen", "Baghrir", "Harcha", "Crêpes or pancakes", "Omelette", "Jam", "Butter", "Honey", "Cheese", "Olive oil", "Nutella", "Mint tea", "Fresh orange juice"],
+  },
+  dejeunerNote: { fr: "Un seul plat principal par jour, avec entrée salades ou zaalouk / taktouka.", en: "One main dish per day, with a salad or zaalouk / taktouka starter." },
+  dejeuner: {
+    fr: ["Poulet rôti (Jaj Mhamar)", "Agneau aux pruneaux (Lham Bel Barkouk)", "Tajine légumes, poulet ou bœuf", "Couscous", "Pastilla poisson & poulet", "Kefta", "Poulet grillé", "Gratin", "Pâtes bolognaise"],
+    en: ["Roast chicken (Jaj Mhamar)", "Lamb with prunes (Lham Bel Barkouk)", "Vegetable, chicken or beef tagine", "Couscous", "Fish & chicken pastilla", "Kefta", "Grilled chicken", "Gratin", "Pasta bolognese"],
+  },
+  accompagnements: {
+    fr: ["Salade marocaine", "Zaalouk", "Taktouka", "Eau", "Coca-Cola", "Fanta", "Hawaï"],
+    en: ["Moroccan salad", "Zaalouk", "Taktouka", "Water", "Coca-Cola", "Fanta", "Hawaï"],
+  },
+  notes: {
+    fr: ["Les frais d'épicerie ne sont pas inclus : ils varient selon le nombre de personnes et les plats choisis.", "Les frais de coursier varient selon le nombre de fois où il effectue les courses."],
+    en: ["Groceries are not included: they vary with the number of guests and the dishes chosen.", "Courier fees vary with the number of grocery runs."],
+  },
+  capacite: {
+    fr: ["Villas plain-pied : 8 personnes maximum — au-delà, 50 MAD par personne et par séjour.", "Villas R+1 : 10 personnes maximum — au-delà, 50 MAD par personne et par jour."],
+    en: ["Single-storey villas: up to 8 guests — beyond that, 50 MAD per extra guest per stay.", "Two-storey villas: up to 10 guests — beyond that, 50 MAD per extra guest per day."],
+  },
+};
 
 export const HEURE_FLEXIBLE = "flexible";
 
@@ -105,21 +144,9 @@ export type Tarif = { mad: number; unite: UnitePrix; aPartirDe?: boolean; duree?
 export const TAUX_MAD_PAR_EUR = 10;
 
 export const TARIFS: Record<string, Tarif> = {
-  // À la villa
-  "petit-dejeuner": { mad: 120, unite: "pers" },
-  dejeuner: { mad: 200, unite: "pers" },
-  couscous: { mad: 220, unite: "pers" },
-  tajine: { mad: 180, unite: "pers" },
-  pastilla: { mad: 160, unite: "pers" },
-  mechoui: { mad: 450, unite: "pers" },
-  mezze: { mad: 90, unite: "pers" },
-  patisseries: { mad: 80, unite: "pers" },
-  cuisiniere: { mad: 400, unite: "jour", duree: { fr: "hors courses", en: "groceries not included" } },
-  menage: { mad: 250, unite: "forfait" },
-  "the-menthe": { mad: 60, unite: "forfait" },
-  boissons: { mad: 45, unite: "pers" },
-  "pack-boissons": { mad: 150, unite: "forfait" },
-  cocktails: { mad: 70, unite: "pers" },
+  // À la villa (carte des repas, vrais prix)
+  "formule-petit-dejeuner": { mad: 200, unite: "jour" },
+  "formule-petit-dejeuner-dejeuner": { mad: 300, unite: "jour" },
   // Activités et excursions
   "quad-buggy": { mad: 600, unite: "pers", duree: { fr: "2 h", en: "2 h" } },
   dromadaire: { mad: 350, unite: "pers", duree: { fr: "1 h, coucher de soleil", en: "1 h, sunset" } },
@@ -174,6 +201,8 @@ export function montantEstime(key: string, nbPersonnes: number): number | null {
 
 // Descriptions courtes, ton « carte de restaurant ». Textes de simulation, à valider par l'équipe.
 export const DESCRIPTIONS: Record<string, { fr: string; en: string }> = {
+  "formule-petit-dejeuner": { fr: "Msemen, baghrir, harcha, crêpes, omelette, confitures, miel, fromage, thé à la menthe et jus d'orange pressé.", en: "Msemen, baghrir, harcha, crêpes, omelette, jams, honey, cheese, mint tea and fresh orange juice." },
+  "formule-petit-dejeuner-dejeuner": { fr: "Le petit-déjeuner, puis un plat principal par jour avec entrée : tajine, couscous, pastilla, poulet rôti…", en: "Breakfast, then one main dish per day with a starter: tagine, couscous, pastilla, roast chicken…" },
   "petit-dejeuner": { fr: "Msemen, baghrir, pain chaud, miel, confitures, œufs, olives, jus d'orange et thé à la menthe.", en: "Msemen, baghrir, warm bread, honey, jams, eggs, olives, orange juice and mint tea." },
   dejeuner: { fr: "Menu du jour du chef : entrée, plat marocain de saison et dessert.", en: "The chef's menu of the day: starter, seasonal Moroccan main and dessert." },
   couscous: { fr: "Semoule fine roulée à la main, légumes du marché, pois chiches, viande tendre mijotée.", en: "Hand-rolled fine semolina, market vegetables, chickpeas and slow-cooked tender meat." },
