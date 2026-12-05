@@ -7,7 +7,7 @@ import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageu
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
 import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, SERVICES, SERVICE_PAR_CLE, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
-import { CarteCuisiniere, cleServiceCuisine, texteCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
+import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
 
 // La carte de l'espace voyageur, version 2 (Kamel, 2026-12-05 : « refais ça propre, revois le
@@ -182,12 +182,12 @@ export function CarteVoyageur({
 
   // Demandes prêtes (au moins un jour et une heure) + la commande cuisinière (une ligne par jour).
   const pretes = Object.entries(choix).filter(([, c]) => c.jours.length > 0 && c.heure);
-  const nbDemandes = pretes.length + (cuisine ? cuisine.jours.length : 0);
+  const nbDemandes = pretes.length + (cuisine ? lignesCommande(cuisine).length : 0);
   const nbSelection = Object.keys(choix).length + (cuisine ? 1 : 0);
   // Activités, expériences, conciergerie, événements : sans prix affiché (Kamel, 2026-12-05 : « mets
   // juste les titres avec la description [...] ça nous contactera directement ») — seul le total de
   // la cuisinière est chiffré.
-  const total = cuisine && !cuisiniereIncluse ? cuisine.jours.length * TARIF_CUISINIERE_JOUR_MAD : 0;
+  const total = cuisine && !cuisiniereIncluse ? joursFactures(cuisine) * TARIF_CUISINIERE_JOUR_MAD : 0;
 
   function envoyer() {
     const incomplets = Object.entries(choix).filter(([, c]) => c.jours.length === 0 || !c.heure);
@@ -201,7 +201,7 @@ export function CarteVoyageur({
     startTransition(async () => {
       try {
         const lignes = [
-          ...(cuisine ? cuisine.jours.map((jour) => ({ serviceKey: cleServiceCuisine(cuisine.repas), jour, heure: HEURE_FLEXIBLE, nbPersonnes: cuisine.nb, note: texteCommande(cuisine) })) : []),
+          ...(cuisine ? lignesCommande(cuisine) : []),
           ...pretes.map(([serviceKey, c]) => ({ serviceKey, jour: c.jours[0], heure: c.heure, nbPersonnes: c.nb, note: c.note })),
         ];
         const res = await envoyerDemandesServices(reservationId, lignes);
