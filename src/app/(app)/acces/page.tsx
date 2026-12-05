@@ -4,7 +4,7 @@ import { KeyRound, MessageCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { AccesEquipeGestion } from "@/components/app/acces-equipe";
 import { statutAcces } from "@/lib/acces";
-import { listerAcces } from "@/lib/actions/acces";
+import { listerAcces, listerLogementsPourAcces } from "@/lib/actions/acces";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ export default async function AccesPage() {
     );
   }
 
-  const lignes = await listerAcces();
+  const [lignes, logements] = await Promise.all([listerAcces(), listerLogementsPourAcces()]);
   return (
     <div className="space-y-6">
       <div>
@@ -38,7 +38,11 @@ export default async function AccesPage() {
           Comptes qui peuvent ouvrir le back-office. Un nouveau compte reste bloqué tant qu&apos;il n&apos;est pas autorisé ici.
         </p>
       </div>
-      <AccesEquipeGestion lignes={lignes} moiEmail={moi.email} />
+      <AccesEquipeGestion lignes={lignes} moiEmail={moi.email} logements={logements} />
+      <p className="text-xs text-muted-foreground">
+        Rôles : administrateur (tout + cette page), manager (tout le back-office), prestataire (le terrain : tableau de bord, calendrier, ménages, états des lieux, maintenance, sécurité,
+        tutos), propriétaire (son espace et ses logements uniquement).
+      </p>
       <Link
         href="/acces/whatsapp"
         className="flex items-center gap-3 rounded-lg border border-border p-4 text-sm transition-colors hover:bg-muted"

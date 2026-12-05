@@ -6,7 +6,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMessagesARepondre } from "@/lib/use-messages-a-repondre";
-import { navItems, isNavItemActive, mobileLabels, mobilePrimaryHrefs } from "@/components/app/nav-items";
+import { navItemsPourRole, isNavItemActive, mobileLabels, mobilePrimaryHrefs } from "@/components/app/nav-items";
+import { useRoleAcces } from "@/components/app/role-provider";
 import {
   Sheet,
   SheetContent,
@@ -21,6 +22,8 @@ export function BottomNav() {
   const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
 
+  const role = useRoleAcces();
+  const navItems = navItemsPourRole(role);
   const primaryItems = mobilePrimaryHrefs
     .map((href) => navItems.find((item) => item.href === href))
     .filter((item): item is (typeof navItems)[number] => Boolean(item));
@@ -31,7 +34,7 @@ export function BottomNav() {
   // Bouton flottant « + » : nouvelle réservation en un geste, centré au-dessus de l'icône Messages
   // (Kamel, 2026-12-04). Masqué là où il gênerait : sur la page de création elle-même, et dans
   // les Messages, où il recouvrirait le champ de réponse posé juste au-dessus de la barre.
-  const montrerNouvelleResa = !pathname.startsWith("/reservations/nouvelle") && !pathname.startsWith("/chat");
+  const montrerNouvelleResa = role !== "proprietaire" && role !== "prestataire" && (!pathname.startsWith("/reservations/nouvelle") && !pathname.startsWith("/chat"));
 
   return (
     <>

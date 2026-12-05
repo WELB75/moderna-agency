@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { navItems } from "@/components/app/nav-items";
+import { navItemsPourRole } from "@/components/app/nav-items";
+import type { RoleAcces } from "@/lib/acces-roles";
 
 // Grille de raccourcis en haut de l'accueil (inspirée du menu Uber : tuiles nettes, sobres,
 // une par section) — pour atteindre une section en un tap au lieu de passer par le menu latéral,
 // surtout utile au pouce sur téléphone. "Accueil" est exclu, on y est déjà.
-export function MenuGrid({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
-  const items = navItems.filter((item) => item.href !== "/dashboard");
+export function MenuGrid({ unreadChatCount = 0, role = "membre" }: { unreadChatCount?: number; role?: RoleAcces }) {
+  const items = navItemsPourRole(role).filter((item) => item.href !== "/dashboard");
 
   return (
     <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">

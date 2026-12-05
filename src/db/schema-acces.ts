@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, uniqueIndex, jsonb } from "drizzle-orm/pg-core";
+import type { RoleAcces } from "@/lib/acces-roles";
 
 // Comptes autorisés à ouvrir le back-office (2026-10-21, « commençons par la sécurité ») :
 // jusqu'ici, n'importe quel compte Clerk avait accès à tout, et l'inscription était ouverte à
@@ -13,7 +14,11 @@ export const accesEquipe = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     email: text("email").notNull(), // toujours en minuscules
     nom: text("nom"),
-    role: text("role").$type<"admin" | "membre">().notNull().default("membre"),
+    // admin | manager | membre (= manager, ancien défaut) | prestataire | proprietaire — voir lib/acces-roles.ts.
+    role: text("role").$type<RoleAcces>().notNull().default("membre"),
+    // Rôle propriétaire : les logements dont ce compte est propriétaire (son espace /mon-espace
+    // mène aux liens /p/[token] et /cal/[token] de ces logements). Colonne ajoutée à la volée.
+    villaIds: jsonb("villa_ids").$type<string[]>().default([]).notNull(),
     statut: text("statut").$type<"autorise" | "en_attente" | "refuse">().notNull().default("en_attente"),
     clerkUserId: text("clerk_user_id"),
     decidePar: text("decide_par"),

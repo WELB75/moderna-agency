@@ -4,7 +4,8 @@ import { AppHeader } from "@/components/app/app-header";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { enregistrerConnexion } from "@/lib/journal";
-import { estMembreEquipe } from "@/lib/acces";
+import { statutAcces } from "@/lib/acces";
+import { RoleProvider } from "@/components/app/role-provider";
 
 // Toutes les pages dépendent de données live (DB + session) : jamais de rendu statique.
 export const dynamic = "force-dynamic";
@@ -13,10 +14,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Double contrôle (le premier est dans src/proxy.ts) : seuls les comptes de l'équipe voient le
   // back-office, voir src/lib/acces.ts.
   const { userId } = await auth();
-  if (!(await estMembreEquipe(userId))) redirect("/acces-refuse");
+  const acces = userId ? await statutAcces(userId).catch(() => null) : null;
+  if (!acces?.autorise || !acces.role) redirect("/acces-refuse");
   // Journal : une ligne "connexion" par session (qui, quand, depuis quel appareil).
   await enregistrerConnexion();
   return (
+    <RoleProvider role={acces.role}>
     <div className="relative flex min-h-screen flex-1 bg-muted/40">
       <SidebarNav />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
@@ -30,5 +33,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <BottomNav />
     </div>
+    </RoleProvider>
   );
 }
