@@ -2,15 +2,17 @@
 
 import { useSyncExternalStore } from "react";
 
-// Nombre de conversations non lues (WhatsApp, Airbnb, Booking.com), rafraîchi toutes les 5 minutes
+// Nombre de conversations non lues (WhatsApp, Airbnb, Booking.com), rafraîchi toutes les 15 minutes
 // tant que l'onglet est visible, et tout de suite quand une conversation est ouverte (évènement
 // "messages-lus") — alimente la pastille "Messages" du menu.
 //
 // Un seul compteur partagé par toute la page : le menu latéral (ordinateur) et la barre du bas
 // (téléphone) sont tous deux montés en permanence (l'un des deux masqué en CSS) et lançaient
 // chacun leur propre appel — deux requêtes au lieu d'une, toutes les 2 minutes, pour chaque
-// membre de l'équipe. Ici : un appel pour tous les abonnés, toutes les 5 minutes.
-const INTERVALLE_MS = 5 * 60 * 1000;
+// membre de l'équipe. Ici : un appel pour tous les abonnés, toutes les 15 minutes (plan Hobby :
+// 4 h de CPU actif par mois pour toute l'équipe, et la base Neon Free se rendort après 5 minutes
+// sans requête — un appel toutes les 5 minutes la gardait éveillée tant qu'un onglet était ouvert).
+const INTERVALLE_MS = 15 * 60 * 1000;
 
 let count = 0;
 let abonnes = new Set<() => void>();
