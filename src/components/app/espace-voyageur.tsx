@@ -50,6 +50,7 @@ export type DonneesEspaceVoyageur = {
   nbNuits: number;
   nbVoyageurs: number;
   personnesParDefaut: number;
+  cuisiniereIncluse: boolean;
   domaine: { nom: string | null; adresse: string | null; mapsUrl: string | null; wazeUrl: string | null } | null;
   guideUrl: string | null;
   // Codes présents côté serveur ? (pour dire au voyageur qu'ils apparaîtront), et valeurs si l'heure
@@ -567,7 +568,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
         </details>
       ) : null}
 
-      <CarteVoyageur reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} />
+      <CarteVoyageur reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} />
     </div>
   );
 }

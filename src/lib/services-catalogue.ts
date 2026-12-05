@@ -29,9 +29,13 @@ export const CATEGORIES_SERVICES: { key: CategorieService; fr: string; en: strin
 ];
 
 export const SERVICES: ServiceCatalogue[] = [
-  // À la villa — la cuisinière (carte des repas Moderna Agency, 2026-12-05) : deux formules par jour.
-  { key: "formule-petit-dejeuner", categorie: "villa", icone: "coffee", fr: "Formule petit-déjeuner", en: "Breakfast formula" },
-  { key: "formule-petit-dejeuner-dejeuner", categorie: "villa", icone: "utensils", fr: "Petit-déjeuner & déjeuner", en: "Breakfast & lunch" },
+  // À la villa — la cuisinière (carte des repas Moderna Agency ; Kamel, 2026-12-05 : « 300 MAD / jour
+  // pour tout le groupe », « à eux de choisir que petit-déj, que déjeuner ou les deux »). Une ligne
+  // par jour, la composition du repas dans la note. Incluse dans le loyer sur certaines villas
+  // (villas.repasInclusDansLoyer) : aucun prix affiché au voyageur.
+  { key: "cuisiniere-petit-dejeuner", categorie: "villa", icone: "coffee", fr: "Cuisinière — petit-déjeuner", en: "Cook — breakfast" },
+  { key: "cuisiniere-dejeuner", categorie: "villa", icone: "utensils", fr: "Cuisinière — déjeuner", en: "Cook — lunch" },
+  { key: "cuisiniere-complet", categorie: "villa", icone: "chef", fr: "Cuisinière — petit-déjeuner & déjeuner", en: "Cook — breakfast & lunch" },
   // Activités et excursions
   { key: "quad-buggy", categorie: "activites", icone: "bike", fr: "Quad et buggy", en: "Quad & buggy" },
   { key: "dromadaire", categorie: "activites", icone: "footprints", fr: "Balade à dos de dromadaire", en: "Camel rides" },
@@ -76,6 +80,8 @@ export const SERVICES: ServiceCatalogue[] = [
 // profit des deux formules de la cuisinière : gardés ici pour afficher le libellé des demandes
 // passées, jamais proposés.
 export const SERVICES_RETIRES: ServiceCatalogue[] = [
+  { key: "formule-petit-dejeuner", categorie: "villa", icone: "coffee", fr: "Formule petit-déjeuner", en: "Breakfast formula" },
+  { key: "formule-petit-dejeuner-dejeuner", categorie: "villa", icone: "utensils", fr: "Petit-déjeuner & déjeuner", en: "Breakfast & lunch" },
   { key: "petit-dejeuner", categorie: "villa", icone: "coffee", fr: "Petit-déjeuner marocain", en: "Moroccan breakfast" },
   { key: "dejeuner", categorie: "villa", icone: "utensils", fr: "Déjeuner (menu du jour)", en: "Lunch (menu of the day)" },
   { key: "couscous", categorie: "villa", icone: "chef", fr: "Couscous royal", en: "Royal couscous" },
@@ -96,28 +102,50 @@ export const SERVICE_PAR_CLE = new Map([...SERVICES, ...SERVICES_RETIRES].map((s
 
 // Carte des repas de la cuisinière (image « carte-repas-moderna-agency », 2026-12-05) : formules
 // par jour, menus, suppléments au-delà de la capacité, frais non inclus.
+export const TARIF_CUISINIERE_JOUR_MAD = 300; // pour tout le groupe, par jour (Kamel, 2026-12-05)
+
+export type ArticleCarte = { key: string; fr: string; en: string };
+
 export const CARTE_REPAS = {
-  formules: [
-    { key: "formule-petit-dejeuner", mad: 200, fr: "Formule petit-déjeuner", en: "Breakfast formula", detail: { fr: "Le petit-déjeuner chaque jour choisi", en: "Breakfast on each chosen day" } },
-    { key: "formule-petit-dejeuner-dejeuner", mad: 300, fr: "Petit-déjeuner & déjeuner", en: "Breakfast & lunch", detail: { fr: "Un seul plat principal par jour, avec entrée", en: "One main dish per day, with a starter" } },
-  ],
-  petitDejeuner: {
-    fr: ["Msemen", "Baghrir", "Harcha", "Crêpes ou pancakes", "Omelette", "Confiture", "Beurre", "Miel", "Fromage", "Huile d'olive", "Nutella", "Thé à la menthe", "Jus d'orange pressé"],
-    en: ["Msemen", "Baghrir", "Harcha", "Crêpes or pancakes", "Omelette", "Jam", "Butter", "Honey", "Cheese", "Olive oil", "Nutella", "Mint tea", "Fresh orange juice"],
-  },
-  dejeunerNote: { fr: "Un seul plat principal par jour, avec entrée salades ou zaalouk / taktouka.", en: "One main dish per day, with a salad or zaalouk / taktouka starter." },
-  dejeuner: {
-    fr: ["Poulet rôti (Jaj Mhamar)", "Agneau aux pruneaux (Lham Bel Barkouk)", "Tajine légumes, poulet ou bœuf", "Couscous", "Pastilla poisson & poulet", "Kefta", "Poulet grillé", "Gratin", "Pâtes bolognaise"],
-    en: ["Roast chicken (Jaj Mhamar)", "Lamb with prunes (Lham Bel Barkouk)", "Vegetable, chicken or beef tagine", "Couscous", "Fish & chicken pastilla", "Kefta", "Grilled chicken", "Gratin", "Pasta bolognese"],
-  },
-  accompagnements: {
-    fr: ["Salade marocaine", "Zaalouk", "Taktouka", "Eau", "Coca-Cola", "Fanta", "Hawaï"],
-    en: ["Moroccan salad", "Zaalouk", "Taktouka", "Water", "Coca-Cola", "Fanta", "Hawaï"],
-  },
-  notes: {
-    fr: ["Les frais d'épicerie ne sont pas inclus : ils varient selon le nombre de personnes et les plats choisis.", "Les frais de coursier varient selon le nombre de fois où il effectue les courses."],
-    en: ["Groceries are not included: they vary with the number of guests and the dishes chosen.", "Courier fees vary with the number of grocery runs."],
-  },
+  petitDejeuner: [
+    { key: "msemen", fr: "Msemen", en: "Msemen" },
+    { key: "baghrir", fr: "Baghrir", en: "Baghrir" },
+    { key: "harcha", fr: "Harcha", en: "Harcha" },
+    { key: "crepes", fr: "Crêpes ou pancakes", en: "Crêpes or pancakes" },
+    { key: "omelette", fr: "Omelette", en: "Omelette" },
+    { key: "confiture", fr: "Confiture", en: "Jam" },
+    { key: "beurre", fr: "Beurre", en: "Butter" },
+    { key: "miel", fr: "Miel", en: "Honey" },
+    { key: "fromage", fr: "Fromage", en: "Cheese" },
+    { key: "huile-olive", fr: "Huile d'olive", en: "Olive oil" },
+    { key: "nutella", fr: "Nutella", en: "Nutella" },
+    { key: "the-menthe", fr: "Thé à la menthe", en: "Mint tea" },
+    { key: "jus-orange", fr: "Jus d'orange pressé", en: "Fresh orange juice" },
+  ] as ArticleCarte[],
+  // Un seul plat principal par jour.
+  platsPrincipaux: [
+    { key: "poulet-roti", fr: "Poulet rôti (Jaj Mhamar)", en: "Roast chicken (Jaj Mhamar)" },
+    { key: "agneau-pruneaux", fr: "Agneau aux pruneaux (Lham Bel Barkouk)", en: "Lamb with prunes (Lham Bel Barkouk)" },
+    { key: "tajine", fr: "Tajine légumes, poulet ou bœuf", en: "Vegetable, chicken or beef tagine" },
+    { key: "couscous", fr: "Couscous", en: "Couscous" },
+    { key: "pastilla", fr: "Pastilla poisson & poulet", en: "Fish & chicken pastilla" },
+    { key: "kefta", fr: "Kefta", en: "Kefta" },
+    { key: "poulet-grille", fr: "Poulet grillé", en: "Grilled chicken" },
+    { key: "gratin", fr: "Gratin", en: "Gratin" },
+    { key: "pates-bolognaise", fr: "Pâtes bolognaise", en: "Pasta bolognese" },
+  ] as ArticleCarte[],
+  // Un accompagnement par personne.
+  accompagnements: [
+    { key: "salade-marocaine", fr: "Salade marocaine", en: "Moroccan salad" },
+    { key: "zaalouk", fr: "Zaalouk", en: "Zaalouk" },
+    { key: "taktouka", fr: "Taktouka", en: "Taktouka" },
+  ] as ArticleCarte[],
+  boissons: [
+    { key: "eau", fr: "Eau", en: "Water" },
+    { key: "coca", fr: "Coca-Cola", en: "Coca-Cola" },
+    { key: "fanta", fr: "Fanta", en: "Fanta" },
+    { key: "hawai", fr: "Hawaï", en: "Hawaï" },
+  ] as ArticleCarte[],
   capacite: {
     fr: ["Villas plain-pied : 8 personnes maximum — au-delà, 50 MAD par personne et par séjour.", "Villas R+1 : 10 personnes maximum — au-delà, 50 MAD par personne et par jour."],
     en: ["Single-storey villas: up to 8 guests — beyond that, 50 MAD per extra guest per stay.", "Two-storey villas: up to 10 guests — beyond that, 50 MAD per extra guest per day."],
@@ -144,9 +172,10 @@ export type Tarif = { mad: number; unite: UnitePrix; aPartirDe?: boolean; duree?
 export const TAUX_MAD_PAR_EUR = 10;
 
 export const TARIFS: Record<string, Tarif> = {
-  // À la villa (carte des repas, vrais prix)
-  "formule-petit-dejeuner": { mad: 200, unite: "jour" },
-  "formule-petit-dejeuner-dejeuner": { mad: 300, unite: "jour" },
+  // À la villa (cuisinière : 300 MAD / jour pour tout le groupe, vrai prix)
+  "cuisiniere-petit-dejeuner": { mad: 300, unite: "jour" },
+  "cuisiniere-dejeuner": { mad: 300, unite: "jour" },
+  "cuisiniere-complet": { mad: 300, unite: "jour" },
   // Activités et excursions
   "quad-buggy": { mad: 600, unite: "pers", duree: { fr: "2 h", en: "2 h" } },
   dromadaire: { mad: 350, unite: "pers", duree: { fr: "1 h, coucher de soleil", en: "1 h, sunset" } },
@@ -201,8 +230,6 @@ export function montantEstime(key: string, nbPersonnes: number): number | null {
 
 // Descriptions courtes, ton « carte de restaurant ». Textes de simulation, à valider par l'équipe.
 export const DESCRIPTIONS: Record<string, { fr: string; en: string }> = {
-  "formule-petit-dejeuner": { fr: "Msemen, baghrir, harcha, crêpes, omelette, confitures, miel, fromage, thé à la menthe et jus d'orange pressé.", en: "Msemen, baghrir, harcha, crêpes, omelette, jams, honey, cheese, mint tea and fresh orange juice." },
-  "formule-petit-dejeuner-dejeuner": { fr: "Le petit-déjeuner, puis un plat principal par jour avec entrée : tajine, couscous, pastilla, poulet rôti…", en: "Breakfast, then one main dish per day with a starter: tagine, couscous, pastilla, roast chicken…" },
   "petit-dejeuner": { fr: "Msemen, baghrir, pain chaud, miel, confitures, œufs, olives, jus d'orange et thé à la menthe.", en: "Msemen, baghrir, warm bread, honey, jams, eggs, olives, orange juice and mint tea." },
   dejeuner: { fr: "Menu du jour du chef : entrée, plat marocain de saison et dessert.", en: "The chef's menu of the day: starter, seasonal Moroccan main and dessert." },
   couscous: { fr: "Semoule fine roulée à la main, légumes du marché, pois chiches, viande tendre mijotée.", en: "Hand-rolled fine semolina, market vegetables, chickpeas and slow-cooked tender meat." },

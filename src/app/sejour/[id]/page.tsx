@@ -69,6 +69,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       codeBoitier: villas.codeBoitier,
       codePorteEntree: villas.codePorteEntree,
       guideUrl: villas.guideBienvenueUrl,
+      repasInclus: villas.repasInclusDansLoyer,
       domaineNom: domaines.nom,
       domaineAdresse: domaines.adresse,
       domaineMapsUrl: domaines.mapsUrl,
@@ -158,6 +159,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     nbNuits,
     nbVoyageurs: voyageurs,
     personnesParDefaut: voyageurs > 0 ? voyageurs : 2,
+    cuisiniereIncluse: Boolean(resa.repasInclus),
     domaine: resa.domaineNom || resa.domaineAdresse ? { nom: resa.domaineNom, adresse: resa.domaineAdresse, mapsUrl: resa.domaineMapsUrl, wazeUrl: resa.domaineWazeUrl } : null,
     guideUrl: resa.guideUrl,
     acces: {

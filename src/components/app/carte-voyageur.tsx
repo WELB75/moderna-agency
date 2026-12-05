@@ -4,7 +4,8 @@ import { useMemo, useState, useTransition } from "react";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
 import { envoyerDemandesServices } from "@/lib/actions/services-voyageur";
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
-import { CARTE_REPAS, CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, SERVICES, SERVICE_PAR_CLE, TARIFS, eurDepuisMad, montantEstime } from "@/lib/services-catalogue";
+import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, SERVICES, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad, montantEstime } from "@/lib/services-catalogue";
+import { CarteCuisiniere, cleServiceCuisine, texteCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
 
 // La carte de l'espace voyageur, version 2 (Kamel, 2026-12-05 : « refais ça propre, revois le
@@ -18,8 +19,8 @@ import { cn } from "@/lib/utils";
 type Langue = "fr" | "en";
 type Statut = "demandee" | "confirmee" | "refusee" | "terminee";
 type DemandeExistante = { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: Statut };
-// Une formule cuisinière se demande pour plusieurs jours (une demande par jour) ; les autres
-// prestations pour un seul jour avec une heure.
+// La cuisinière a son propre composant (carte-cuisiniere.tsx) : une commande (repas, jours,
+// composition) transformée ici en une demande par jour. Les autres prestations : un jour, une heure.
 type Choix = { jours: string[]; heure: string; nb: number; note: string };
 
 const T = {
@@ -33,13 +34,6 @@ const T = {
     des: "dès",
     offert: "Offert",
     devis: "Sur devis",
-    menus: "Voir les menus",
-    fermerMenus: "Masquer les menus",
-    petitDej: "Petit-déjeuner",
-    dejeuner: "Déjeuner",
-    accompagnements: "Accompagnements & boissons",
-    aNoter: "À noter",
-    capacite: "Capacité des villas",
     quelsJours: "Quels jours ?",
     tousLesJours: "Tout le séjour",
     jour: "Jour",
@@ -73,13 +67,6 @@ const T = {
     des: "from",
     offert: "Free",
     devis: "On request",
-    menus: "See the menus",
-    fermerMenus: "Hide the menus",
-    petitDej: "Breakfast",
-    dejeuner: "Lunch",
-    accompagnements: "Sides & drinks",
-    aNoter: "Good to know",
-    capacite: "Villa capacity",
     quelsJours: "Which days?",
     tousLesJours: "Whole stay",
     jour: "Day",
@@ -143,6 +130,7 @@ export function CarteVoyageur({
   personnesParDefaut,
   demandes,
   langue,
+  cuisiniereIncluse,
 }: {
   reservationId: string;
   arrivee: string;
@@ -150,22 +138,21 @@ export function CarteVoyageur({
   personnesParDefaut: number;
   demandes: DemandeExistante[];
   langue: Langue;
+  cuisiniereIncluse: boolean;
 }) {
   const t = T[langue];
   const jours = useMemo(() => joursDuSejour(arrivee, depart), [arrivee, depart]);
   const [choix, setChoix] = useState<Record<string, Choix>>({});
+  const [cuisine, setCuisine] = useState<CommandeCuisine | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null); // prestation dépliée
-  const [sections, setSections] = useState<Record<string, boolean>>({ villa: true });
-  const [menusOuverts, setMenusOuverts] = useState(false);
+  const [sections, setSections] = useState<Record<string, boolean>>({});
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
   const [enCours, startTransition] = useTransition();
 
-  const estFormule = (key: string) => SERVICE_PAR_CLE.get(key)?.categorie === "villa";
-
   function ouvrir(key: string) {
     setOuvert((o) => (o === key ? null : key));
-    setChoix((c) => (c[key] ? c : { ...c, [key]: { jours: jours.length === 1 ? [jours[0]] : [], heure: estFormule(key) ? HEURE_FLEXIBLE : "", nb: personnesParDefaut, note: "" } }));
+    setChoix((c) => (c[key] ? c : { ...c, [key]: { jours: jours.length === 1 ? [jours[0]] : [], heure: "", nb: personnesParDefaut, note: "" } }));
   }
   function retirer(key: string) {
     setChoix((c) => {
@@ -178,19 +165,20 @@ export function CarteVoyageur({
   function maj(key: string, patch: Partial<Choix>) {
     setChoix((c) => ({ ...c, [key]: { ...c[key], ...patch } }));
   }
-  function basculerJour(key: string, jour: string, multi: boolean) {
-    const actuel = choix[key]?.jours ?? [];
-    if (!multi) return maj(key, { jours: [jour] });
-    maj(key, { jours: actuel.includes(jour) ? actuel.filter((j) => j !== jour) : [...actuel, jour].sort() });
+  function basculerJour(key: string, jour: string) {
+    maj(key, { jours: [jour] });
   }
 
-  // Demandes prêtes (au moins un jour, et une heure pour les prestations à l'heure).
-  const pretes = Object.entries(choix).filter(([k, c]) => c.jours.length > 0 && (estFormule(k) || c.heure));
-  const nbDemandes = pretes.reduce((s, [, c]) => s + c.jours.length, 0);
-  const total = pretes.reduce((s, [k, c]) => s + (montantEstime(k, c.nb) ?? 0) * (TARIFS[k]?.unite === "jour" ? c.jours.length : 1), 0);
+  // Demandes prêtes (au moins un jour et une heure) + la commande cuisinière (une ligne par jour).
+  const pretes = Object.entries(choix).filter(([, c]) => c.jours.length > 0 && c.heure);
+  const nbDemandes = pretes.length + (cuisine ? cuisine.jours.length : 0);
+  const nbSelection = Object.keys(choix).length + (cuisine ? 1 : 0);
+  const total =
+    pretes.reduce((s, [k, c]) => s + (montantEstime(k, c.nb) ?? 0) * (TARIFS[k]?.unite === "jour" ? c.jours.length : 1), 0) +
+    (cuisine && !cuisiniereIncluse ? cuisine.jours.length * TARIF_CUISINIERE_JOUR_MAD : 0);
 
   function envoyer() {
-    const incomplets = Object.entries(choix).filter(([k, c]) => c.jours.length === 0 || (!estFormule(k) && !c.heure));
+    const incomplets = Object.entries(choix).filter(([, c]) => c.jours.length === 0 || !c.heure);
     if (incomplets.length > 0) {
       setErreur(t.manque);
       setOuvert(incomplets[0][0]);
@@ -200,7 +188,10 @@ export function CarteVoyageur({
     setErreur(null);
     startTransition(async () => {
       try {
-        const lignes = pretes.flatMap(([serviceKey, c]) => c.jours.map((jour) => ({ serviceKey, jour, heure: c.heure || HEURE_FLEXIBLE, nbPersonnes: c.nb, note: c.note })));
+        const lignes = [
+          ...(cuisine ? cuisine.jours.map((jour) => ({ serviceKey: cleServiceCuisine(cuisine.repas), jour, heure: HEURE_FLEXIBLE, nbPersonnes: cuisine.nb, note: texteCommande(cuisine) })) : []),
+          ...pretes.map(([serviceKey, c]) => ({ serviceKey, jour: c.jours[0], heure: c.heure, nbPersonnes: c.nb, note: c.note })),
+        ];
         const res = await envoyerDemandesServices(reservationId, lignes);
         if (!res.ok) {
           setErreur(res.erreur);
@@ -208,6 +199,7 @@ export function CarteVoyageur({
         }
         setEnvoye(true);
         setChoix({});
+        setCuisine(null);
         setOuvert(null);
         window.scrollTo({ top: 0, behavior: "smooth" });
       } catch {
@@ -219,7 +211,7 @@ export function CarteVoyageur({
   const categoriesAutres = CATEGORIES_SERVICES.filter((c) => c.key !== "villa");
 
   return (
-    <div className={cn("pb-6", nbDemandes > 0 && "pb-36")}>
+    <div className={cn("pb-6", nbSelection > 0 && "pb-36")}>
       <div className="px-6 pb-5 pt-8 text-center">
         <h1 className="font-serif text-4xl font-normal italic leading-none tracking-tight">{t.titre}</h1>
         <p className="mx-auto mt-3 max-w-[20rem] font-serif text-[15px] italic leading-relaxed text-neutral-600">{t.intro}</p>
@@ -263,73 +255,7 @@ export function CarteVoyageur({
       ) : null}
 
       {/* La cuisinière */}
-      <section className="mx-6 border border-neutral-900">
-        <header className="px-5 pb-3 pt-5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-neutral-500">{CATEGORIES_SERVICES[0][langue]}</p>
-          <p className="mt-1 font-serif text-[15px] italic leading-snug text-neutral-600">{CATEGORIES_SERVICES[0].description[langue]}</p>
-        </header>
-        <div className="grid grid-cols-2 gap-px border-t border-neutral-900 bg-neutral-900">
-          {CARTE_REPAS.formules.map((f) => {
-            const sel = Boolean(choix[f.key]);
-            return (
-              <button
-                key={f.key}
-                type="button"
-                id={`presta-${f.key}`}
-                onClick={() => ouvrir(f.key)}
-                className={cn("flex flex-col items-center bg-white px-3 py-4 text-center transition-colors", sel && "bg-neutral-900 text-white")}
-              >
-                <span className="text-[10px] font-semibold uppercase tracking-[0.16em]">{f[langue]}</span>
-                <span className="mt-1.5 font-serif text-3xl leading-none tabular-nums">
-                  {f.mad} <span className="text-base">MAD</span>
-                </span>
-                <span className={cn("mt-1 text-[11px]", sel ? "text-neutral-300" : "text-neutral-500")}>{t.parJour}</span>
-                <span className={cn("mt-2 inline-flex h-6 w-6 items-center justify-center rounded-full border", sel ? "border-white bg-white text-neutral-900" : "border-neutral-900")}>{sel ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}</span>
-              </button>
-            );
-          })}
-        </div>
-        {CARTE_REPAS.formules.map((f) =>
-          choix[f.key] && ouvert === f.key ? (
-            <ChoixPanneau key={f.key} serviceKey={f.key} choix={choix[f.key]} jours={jours} langue={langue} t={t} multiJours sansHeure onJour={(j) => basculerJour(f.key, j, true)} onTous={() => maj(f.key, { jours: [...jours] })} onHeure={(h) => maj(f.key, { heure: h })} onNb={(n) => maj(f.key, { nb: n })} onNote={(n) => maj(f.key, { note: n })} onRetirer={() => retirer(f.key)} onValider={() => setOuvert(null)} />
-          ) : null
-        )}
-        <button type="button" onClick={() => setMenusOuverts((m) => !m)} className="flex w-full items-center justify-between border-t border-neutral-900 px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.16em]">
-          {menusOuverts ? t.fermerMenus : t.menus}
-          <ChevronDown className={cn("h-4 w-4 transition-transform", menusOuverts && "rotate-180")} />
-        </button>
-        {menusOuverts ? (
-          <div className="border-t border-neutral-200 px-5 py-4 text-[13px] leading-relaxed">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <p className="font-serif text-xl italic">{t.petitDej}</p>
-                <p className="mt-1.5 text-neutral-600">{CARTE_REPAS.petitDejeuner[langue].join(" · ")}</p>
-              </div>
-              <div>
-                <p className="font-serif text-xl italic">{t.dejeuner}</p>
-                <p className="mt-1.5 text-xs text-neutral-500">{CARTE_REPAS.dejeunerNote[langue]}</p>
-                <p className="mt-1.5 text-neutral-600">{CARTE_REPAS.dejeuner[langue].join(" · ")}</p>
-                <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.accompagnements}</p>
-                <p className="mt-1 text-neutral-600">{CARTE_REPAS.accompagnements[langue].join(" · ")}</p>
-              </div>
-            </div>
-            <div className="mt-5 border-t border-neutral-200 pt-4">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.aNoter}</p>
-              <ul className="mt-1.5 space-y-1 text-neutral-600">
-                {CARTE_REPAS.notes[langue].map((n) => (
-                  <li key={n}>· {n}</li>
-                ))}
-              </ul>
-              <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.capacite}</p>
-              <ul className="mt-1.5 space-y-1 text-neutral-600">
-                {CARTE_REPAS.capacite[langue].map((n) => (
-                  <li key={n}>· {n}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        ) : null}
-      </section>
+      <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} commande={cuisine} onChange={setCuisine} />
 
       {/* Autres catégories */}
       {categoriesAutres.map((cat) => {
@@ -364,7 +290,7 @@ export function CarteVoyageur({
                         <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
                       </button>
                       {sel && estOuvert ? (
-                        <ChoixPanneau serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j, false)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
+                        <ChoixPanneau serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
                       ) : null}
                     </li>
                   );
@@ -390,13 +316,13 @@ export function CarteVoyageur({
         </ul>
       </details>
 
-      {nbDemandes > 0 || Object.keys(choix).length > 0 ? (
+      {nbSelection > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)]">
           <div className="mx-auto max-w-xl">
             {erreur ? <p className="bg-red-700 px-4 py-2 text-center text-sm text-white">{erreur}</p> : null}
             <div className="flex items-center gap-4 bg-neutral-900 px-5 py-3.5 text-white">
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-400">{t.selection(Math.max(nbDemandes, Object.keys(choix).length))}</p>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-400">{t.selection(Math.max(nbDemandes, nbSelection))}</p>
                 {total > 0 ? (
                   <p className="truncate font-serif text-lg tabular-nums">
                     {fmt(total)} MAD <span className="font-sans text-xs text-neutral-400">≈ {fmt(eurDepuisMad(total))} €</span>
@@ -422,10 +348,7 @@ function ChoixPanneau({
   jours,
   langue,
   t,
-  multiJours,
-  sansHeure,
   onJour,
-  onTous,
   onHeure,
   onNb,
   onNote,
@@ -437,10 +360,7 @@ function ChoixPanneau({
   jours: string[];
   langue: Langue;
   t: Textes;
-  multiJours?: boolean;
-  sansHeure?: boolean;
   onJour: (j: string) => void;
-  onTous?: () => void;
   onHeure: (h: string) => void;
   onNb: (n: number) => void;
   onNote: (n: string) => void;
@@ -449,7 +369,7 @@ function ChoixPanneau({
 }) {
   const sv = SERVICE_PAR_CLE.get(serviceKey);
   const [autreHeure, setAutreHeure] = useState(false);
-  const pret = choix.jours.length > 0 && (sansHeure || Boolean(choix.heure));
+  const pret = choix.jours.length > 0 && Boolean(choix.heure);
   return (
     <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-4">
       <div className="flex items-center justify-between">
@@ -461,12 +381,7 @@ function ChoixPanneau({
 
       <div>
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{multiJours ? t.quelsJours : t.jour}</p>
-          {multiJours && onTous ? (
-            <button type="button" onClick={onTous} className="text-[11px] font-medium underline underline-offset-4">
-              {t.tousLesJours}
-            </button>
-          ) : null}
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.jour}</p>
         </div>
         <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {jours.map((j) => {
@@ -480,7 +395,7 @@ function ChoixPanneau({
         </div>
       </div>
 
-      {!sansHeure ? (
+      {(
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heure}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -508,7 +423,7 @@ function ChoixPanneau({
             )}
           </div>
         </div>
-      ) : null}
+      )}
 
       <div className="flex items-center justify-between">
         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.personnes}</p>
@@ -527,7 +442,6 @@ function ChoixPanneau({
 
       <button type="button" onClick={onValider} disabled={!pret} className="h-11 w-full bg-neutral-900 text-[11px] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40">
         {t.ajouter}
-        {multiJours && choix.jours.length > 0 ? ` · ${t.nbJours(choix.jours.length)}` : ""}
       </button>
     </div>
   );
