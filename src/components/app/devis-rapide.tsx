@@ -13,6 +13,9 @@ import { DisponibiliteCalendar } from "@/components/app/disponibilite-calendar";
 import { useEstMobile } from "@/lib/use-est-mobile";
 import type { TarificationVilla } from "@/lib/pricelabs/sync";
 import { joursVilla } from "@/lib/pricelabs/jours";
+import { Input } from "@/components/ui/input";
+import { verifierCodePromo, type VerificationCode } from "@/lib/actions/fidelisation";
+import { appliquerRemise } from "@/lib/fidelisation-regles";
 
 // Devis rapide — sorti du Calendrier (vue planning) pour devenir une page à part, juste sous
 // "Nouvelle réservation" dans le menu (Kamel, 2026-10-17 : "retire devis rapide d'ici et créer
@@ -86,6 +89,21 @@ export function DevisRapide({ villas }: { villas: TarificationVilla[] }) {
   const [debut, setDebut] = useState("");
   const [fin, setFin] = useState("");
   const [calendrierOuvert, setCalendrierOuvert] = useState(false);
+  // Code promo de fidélisation (2026-12-05) : vérifié côté serveur, remise affichée sous le total.
+  const [codePromo, setCodePromo] = useState("");
+  const [verification, setVerification] = useState<VerificationCode | null>(null);
+  const [verifEnCours, setVerifEnCours] = useState(false);
+  async function verifier() {
+    if (!codePromo.trim()) return;
+    setVerifEnCours(true);
+    try {
+      setVerification(await verifierCodePromo(codePromo));
+    } catch {
+      setVerification({ ok: false, erreur: "Vérification impossible." });
+    } finally {
+      setVerifEnCours(false);
+    }
+  }
   const estMobile = useEstMobile();
 
   const villa = villas.find((v) => v.id === villaId) ?? null;
@@ -208,6 +226,33 @@ export function DevisRapide({ villas }: { villas: TarificationVilla[] }) {
           <p className="text-xs text-muted-foreground">Tarif direct : prix net sans commission, différent de celui affiché sur Airbnb et Booking.</p>
         ) : null}
 
+        <div className="space-y-1">
+          <Label htmlFor="code-promo">Code promo (fidélité)</Label>
+          <div className="flex gap-2">
+            <Input
+              id="code-promo"
+              placeholder="SH10-XXXX"
+              value={codePromo}
+              onChange={(e) => {
+                setCodePromo(e.target.value.toUpperCase());
+                setVerification(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  verifier();
+                }
+              }}
+              className="font-mono uppercase"
+            />
+            <Button type="button" variant="outline" disabled={verifEnCours || !codePromo.trim()} onClick={verifier}>
+              {verifEnCours ? "…" : "Vérifier"}
+            </Button>
+          </div>
+          {verification && !verification.ok ? <p className="text-xs text-destructive">{verification.erreur}</p> : null}
+          {verification?.ok ? <p className="text-xs text-emerald-700">Valable jusqu&apos;au {new Date(verification.expireAt).toLocaleDateString("fr-FR", { timeZone: "UTC" })}. Marque-le utilisé dans Clients une fois la réservation faite.</p> : null}
+        </div>
+
         {devis ? (
           devis.statut === "invalide" ? (
             <p className="text-sm text-destructive">{devis.message}</p>
@@ -218,8 +263,16 @@ export function DevisRapide({ villas }: { villas: TarificationVilla[] }) {
               <DisponibiliteDot statut="disponible" label="Disponible sur toute la période" />
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{devis.nuits} nuit(s)</span>
-                <span className="text-base font-semibold">{formatPrix(devis.total, villa!.currency)}</span>
+                <span className={verification?.ok ? "text-sm text-muted-foreground line-through" : "text-base font-semibold"}>{formatPrix(devis.total, villa!.currency)}</span>
               </div>
+              {verification?.ok ? (
+                <div className="flex justify-between text-sm">
+                  <span className="text-emerald-700">
+                    Code {verification.code} · -{verification.pourcentage} % ({verification.guestName})
+                  </span>
+                  <span className="text-base font-semibold text-emerald-700">{formatPrix(appliquerRemise(devis.total, verification.pourcentage).totalRemise, villa!.currency)}</span>
+                </div>
+              ) : null}
             </div>
           )
         ) : null}

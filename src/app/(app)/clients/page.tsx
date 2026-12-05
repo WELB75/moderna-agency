@@ -11,6 +11,10 @@ import { PhoneLink } from "@/components/app/phone-link";
 import { deleteClient } from "@/lib/actions/clients";
 import { domaineEstActif } from "@/lib/domaines-actifs";
 import { phonesMatch } from "@/lib/phone";
+import { FidelisationSection, type SejourTermine } from "@/components/app/fidelisation-section";
+import { listerCodesPromo } from "@/lib/fidelisation";
+import { nowInMorocco } from "@/lib/now";
+import { sejourSansVoyageur } from "@/lib/conditions-sejour";
 
 export default async function ClientsPage() {
   const db = getDb();
@@ -25,6 +29,7 @@ export default async function ClientsPage() {
         id: reservations.id,
         guestName: reservations.guestName,
         guestPhone: reservations.guestPhone,
+        canal: reservations.canal,
         checkIn: reservations.checkIn,
         checkOut: reservations.checkOut,
         villaNom: villas.nom,
@@ -37,6 +42,22 @@ export default async function ClientsPage() {
       .where(ne(reservations.status, "annulee"))
       .orderBy(asc(reservations.checkIn))
   ).filter((r) => domaineEstActif(r.domaineNom));
+
+  // Fidélisation (2026-12-05) : séjours terminés depuis moins de 6 mois (voyageurs réels, pas les
+  // blocages ni les séjours propriétaire), du plus récent au plus ancien, et codes déjà offerts.
+  const now = nowInMorocco();
+  const limite = new Date(now.getTime() - 183 * 86_400_000);
+  const sejoursTermines: SejourTermine[] = pastStays
+    .filter((r) => new Date(r.checkOut) <= now && new Date(r.checkOut) >= limite && !sejourSansVoyageur({ canal: r.canal, guestName: r.guestName }))
+    .sort((a, b) => new Date(b.checkOut).getTime() - new Date(a.checkOut).getTime())
+    .map((r) => ({ id: r.id, guestName: r.guestName, guestPhone: r.guestPhone, villaNom: r.villaNom, checkOut: new Date(r.checkOut).toISOString() }));
+  const codesPromo = (await listerCodesPromo().catch(() => [])).map((c) => ({
+    ...c,
+    expireAt: c.expireAt.toISOString(),
+    envoyeAt: c.envoyeAt?.toISOString() ?? null,
+    utiliseAt: c.utiliseAt?.toISOString() ?? null,
+    createdAt: c.createdAt.toISOString(),
+  }));
 
   const clientsWithStays = allClients.map((c) => {
     const stays = c.telephone ? pastStays.filter((r) => phonesMatch(c.telephone, r.guestPhone)) : [];
@@ -54,6 +75,8 @@ export default async function ClientsPage() {
         </div>
         <AddClientDialog />
       </div>
+
+      <FidelisationSection sejours={sejoursTermines} codes={codesPromo} />
 
       <Card>
         <CardHeader>
