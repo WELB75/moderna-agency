@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { reservations, villas } from "@/db/schema";
+import { contratsLocation, domaines, gendarmerieForms, gendarmerieOccupants, reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
-import { ServicesVoyageur } from "@/components/app/services-voyageur";
+import { EspaceVoyageur, type DonneesEspaceVoyageur, type Onglet } from "@/components/app/espace-voyageur";
+import { confirmerRetourPaiementExtras } from "@/lib/actions/services-voyageur";
+import { nombreAdultesAttendus } from "@/lib/arrivees-documents";
+import { formatEuros } from "@/lib/caution/regles";
+import { etatPageCaution } from "@/lib/caution/service";
+import { stripeConfigure } from "@/lib/caution/stripe";
+import { assurerColonnesExtras } from "@/lib/extras-paiement";
+import { nowInMorocco } from "@/lib/now";
 
 export const metadata: Metadata = {
   title: "Votre séjour — Superhosts",
@@ -12,13 +19,33 @@ export const metadata: Metadata = {
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ONGLETS = new Set<Onglet>(["sejour", "arrivee", "extras", "documents", "contact"]);
 
-// Espace perso du voyageur (2026-11-18) : il choisit des services et activités, le jour, l'heure
-// et le nombre de personnes ; l'équipe confirme ensuite. Aucun tarif, aucune donnée de paiement,
-// aucun téléphone : seulement le séjour et ses propres demandes.
-export default async function SejourPage({ params }: { params: Promise<{ id: string }> }) {
+// Numéros donnés au voyageur : la ligne WhatsApp Business de l'agence (+212 6 68 73 09 09, celle de
+// la boîte Messages et de l'agent IA) — même numéro pour l'appel.
+const CONTACT_WHATSAPP = "+212668730909";
+
+// Codes d'accès et WiFi : visibles dans l'espace à partir de la veille de l'arrivée, 8h00 (heure
+// marocaine), jusqu'au départ — jamais envoyés au navigateur avant (filtrés ici, côté serveur).
+const HEURE_AFFICHAGE_CODES = 8;
+
+function dateIso(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+// Espace voyageur unifié (2026-12-05, sur le modèle de la Guest Page SuperHote) : réservation,
+// arrivée (adresse, codes différés, guide), extras à commander et payer en ligne, documents (fiche
+// police, conditions de séjour, caution), contact — une seule adresse à envoyer au voyageur.
+// Sans compte : l'UUID aléatoire de la réservation borne la portée, comme avant (2026-11-18).
+export default async function SejourPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
+  const sp = await searchParams;
+  const ongletDemande = typeof sp.onglet === "string" && ONGLETS.has(sp.onglet as Onglet) ? (sp.onglet as Onglet) : "sejour";
+  const retourPaiement = sp.paiement === "ok" ? "ok" : sp.paiement === "annule" ? "annule" : null;
+  if (retourPaiement === "ok" && typeof sp.cs === "string") await confirmerRetourPaiementExtras(sp.cs);
+
+  await assurerColonnesExtras();
   const db = getDb();
 
   const [resa] = await db
@@ -28,40 +55,145 @@ export default async function SejourPage({ params }: { params: Promise<{ id: str
       checkIn: reservations.checkIn,
       checkOut: reservations.checkOut,
       status: reservations.status,
+      canal: reservations.canal,
+      beds24BookingId: reservations.beds24BookingId,
       nbAdultes: reservations.nbAdultes,
       nbEnfants: reservations.nbEnfants,
+      guestsCount: reservations.guestsCount,
+      villaId: villas.id,
       villaNom: villas.nom,
+      villaType: villas.type,
+      villaPhotoUrl: villas.photoUrl,
+      galleryUrls: villas.galleryUrls,
+      codeWifi: villas.codeWifi,
+      codeBoitier: villas.codeBoitier,
+      codePorteEntree: villas.codePorteEntree,
+      guideUrl: villas.guideBienvenueUrl,
+      domaineNom: domaines.nom,
+      domaineAdresse: domaines.adresse,
+      domaineMapsUrl: domaines.mapsUrl,
+      domaineWazeUrl: domaines.wazeUrl,
     })
     .from(reservations)
     .leftJoin(villas, eq(reservations.villaId, villas.id))
+    .leftJoin(domaines, eq(villas.domaineId, domaines.id))
     .where(eq(reservations.id, id))
     .limit(1);
   if (!resa || resa.status === "annulee") notFound();
 
-  const demandes = await db
-    .select({
-      id: demandesServices.id,
-      serviceKey: demandesServices.serviceKey,
-      jour: demandesServices.jour,
-      heure: demandesServices.heure,
-      nbPersonnes: demandesServices.nbPersonnes,
-      statut: demandesServices.statut,
-    })
-    .from(demandesServices)
-    .where(eq(demandesServices.reservationId, id))
-    .orderBy(asc(demandesServices.jour), asc(demandesServices.heure));
+  const arrivee = dateIso(new Date(resa.checkIn));
+  const depart = dateIso(new Date(resa.checkOut));
+  const nbNuits = Math.max(1, Math.round((Date.parse(`${depart}T00:00:00Z`) - Date.parse(`${arrivee}T00:00:00Z`)) / 86_400_000));
 
-  const personnes = (resa.nbAdultes ?? 0) + (resa.nbEnfants ?? 0);
+  const [demandes, fiches, contratsVilla, caution] = await Promise.all([
+    db
+      .select({
+        id: demandesServices.id,
+        serviceKey: demandesServices.serviceKey,
+        serviceLabel: demandesServices.serviceLabel,
+        jour: demandesServices.jour,
+        heure: demandesServices.heure,
+        nbPersonnes: demandesServices.nbPersonnes,
+        statut: demandesServices.statut,
+        montantMad: demandesServices.montantMad,
+        paiementStatut: demandesServices.paiementStatut,
+      })
+      .from(demandesServices)
+      .where(eq(demandesServices.reservationId, id))
+      .orderBy(asc(demandesServices.jour), asc(demandesServices.heure)),
+    db
+      .select({
+        id: gendarmerieForms.id,
+        statut: gendarmerieForms.statut,
+        contratId: gendarmerieForms.contratId,
+        nbAdultesPrevu: gendarmerieForms.nbAdultesPrevu,
+        occupants: sql<number>`count(${gendarmerieOccupants.id})`.mapWith(Number),
+      })
+      .from(gendarmerieForms)
+      .leftJoin(gendarmerieOccupants, eq(gendarmerieOccupants.formId, gendarmerieForms.id))
+      .where(eq(gendarmerieForms.reservationId, id))
+      .groupBy(gendarmerieForms.id)
+      .orderBy(asc(gendarmerieForms.createdAt)),
+    // Le contrat n'est pas lié à la réservation en base : rapproché par villa + date d'arrivée,
+    // comme dans lib/arrivees-documents.ts.
+    resa.villaId
+      ? db
+          .select({ id: contratsLocation.id, statut: contratsLocation.statut })
+          .from(contratsLocation)
+          .where(and(eq(contratsLocation.villaId, resa.villaId), eq(contratsLocation.dateArrivee, arrivee)))
+      : Promise.resolve([] as { id: string; statut: string }[]),
+    resa.beds24BookingId && stripeConfigure() ? etatPageCaution(resa.beds24BookingId).catch(() => null) : Promise.resolve(null),
+  ]);
 
-  return (
-    <ServicesVoyageur
-      reservationId={resa.id}
-      prenom={resa.guestName.trim().split(/\s+/)[0] ?? ""}
-      villaNom={resa.villaNom ?? ""}
-      arrivee={new Date(resa.checkIn).toISOString().slice(0, 10)}
-      depart={new Date(resa.checkOut).toISOString().slice(0, 10)}
-      personnesParDefaut={personnes > 0 ? personnes : 2}
-      demandes={demandes}
-    />
-  );
+  // Fiche police : une fiche complète l'emporte, sinon celle qui a reçu le plus de passeports.
+  const fiche = fiches.reduce<(typeof fiches)[number] | null>((meilleure, f) => {
+    if (!meilleure) return f;
+    if (f.statut === "complete" && meilleure.statut !== "complete") return f;
+    if (f.statut === meilleure.statut && f.occupants > meilleure.occupants) return f;
+    return meilleure;
+  }, null);
+  const attendus = fiche ? nombreAdultesAttendus({ nbAdultesPrevu: fiche.nbAdultesPrevu, nbAdultes: resa.nbAdultes }) : null;
+
+  const contratLie = fiche?.contratId ? { id: fiche.contratId } : null;
+  const contrat = contratsVilla.find((c) => c.statut === "signe") ?? contratsVilla.find((c) => contratLie && c.id === contratLie.id) ?? contratsVilla[0] ?? null;
+
+  const now = nowInMorocco();
+  const checkIn = new Date(resa.checkIn);
+  const visibleDes = new Date(Date.UTC(checkIn.getUTCFullYear(), checkIn.getUTCMonth(), checkIn.getUTCDate() - 1, HEURE_AFFICHAGE_CODES, 0, 0));
+  const finSejour = new Date(resa.checkOut);
+  finSejour.setUTCHours(23, 59, 59, 0);
+  const codesVisibles = now.getTime() >= visibleDes.getTime() && now.getTime() <= finSejour.getTime();
+  const aDesCodes = Boolean(resa.codeWifi || resa.codeBoitier || resa.codePorteEntree);
+
+  const voyageurs = (resa.nbAdultes ?? 0) + (resa.nbEnfants ?? 0) || resa.guestsCount || 0;
+
+  const donnees: DonneesEspaceVoyageur = {
+    reservationId: resa.id,
+    prenom: resa.guestName.trim().split(/\s+/)[0] ?? "",
+    villaNom: resa.villaNom ?? "Superhosts",
+    villaType: resa.villaType ?? "villa",
+    villaPhotoUrl: resa.villaPhotoUrl ?? resa.galleryUrls?.[0] ?? null,
+    arrivee,
+    depart,
+    nbNuits,
+    nbVoyageurs: voyageurs,
+    personnesParDefaut: voyageurs > 0 ? voyageurs : 2,
+    domaine: resa.domaineNom || resa.domaineAdresse ? { nom: resa.domaineNom, adresse: resa.domaineAdresse, mapsUrl: resa.domaineMapsUrl, wazeUrl: resa.domaineWazeUrl } : null,
+    guideUrl: resa.guideUrl,
+    acces: {
+      visibleDes: visibleDes.toISOString(),
+      visible: codesVisibles,
+      aDesCodes,
+      wifi: codesVisibles ? resa.codeWifi : null,
+      boitier: codesVisibles ? resa.codeBoitier : null,
+      porte: codesVisibles ? resa.codePorteEntree : null,
+    },
+    documents: {
+      fiche: fiche
+        ? {
+            lien: fiche.contratId && fiche.statut !== "complete" ? `/dossier/${fiche.contratId}` : `/g/${fiche.id}`,
+            statut: fiche.statut === "complete" ? "fait" : fiche.occupants > 0 ? "en_cours" : "a_faire",
+            recus: fiche.occupants,
+            attendus,
+          }
+        : null,
+      contrat: contrat ? { lien: fiche?.contratId === contrat.id && fiche.statut !== "complete" ? `/dossier/${contrat.id}` : `/c/${contrat.id}`, statut: contrat.statut === "signe" ? "fait" : "a_faire" } : null,
+      caution:
+        caution && resa.beds24BookingId && (caution.type === "a_faire" || caution.type === "deja_enregistree")
+          ? { lien: `/caution/${resa.beds24BookingId}`, statut: caution.type === "deja_enregistree" ? "fait" : "a_faire", montant: formatEuros(caution.ctx.montantCentimes) }
+          : null,
+    },
+    extras: {
+      demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut })),
+      aPayer: demandes
+        .filter((d) => d.statut === "confirmee" && d.paiementStatut === "a_payer" && d.montantMad && d.montantMad > 0)
+        .map((d) => ({ id: d.id, serviceLabel: d.serviceLabel, jour: d.jour, montantMad: d.montantMad as number })),
+      payees: demandes.filter((d) => d.paiementStatut === "payee" && d.montantMad).map((d) => ({ id: d.id, serviceLabel: d.serviceLabel, jour: d.jour, montantMad: d.montantMad as number })),
+      retourPaiement,
+    },
+    contact: { whatsapp: CONTACT_WHATSAPP, telephone: "+212 6 68 73 09 09" },
+    ongletInitial: ongletDemande,
+  };
+
+  return <EspaceVoyageur donnees={donnees} />;
 }
