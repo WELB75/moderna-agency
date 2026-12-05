@@ -15,11 +15,15 @@ import { demandesServices } from "@/db/schema-services";
 const client = new Anthropic();
 const cache = new Map<string, string>();
 
-export async function traduireEnDarija(texte: string): Promise<string> {
+export type EcritureDarija = "arabe" | "latin";
+
+// « latin » = darija phonétique en lettres latines, comme on l'écrit sur WhatsApp au Maroc
+// (« Salam, ghadi n3awdo… », chiffres 3/7/9 pour ع/ح/ق) — Kamel, 2026-12-05.
+export async function traduireEnDarija(texte: string, ecriture: EcritureDarija = "arabe"): Promise<string> {
   await auth.protect();
   const t = String(texte).trim().slice(0, 3000);
   if (!t) throw new Error("Message vide.");
-  const cle = createHash("sha1").update(t).digest("hex");
+  const cle = createHash("sha1").update(`${ecriture}\n${t}`).digest("hex");
   const enCache = cache.get(cle);
   if (enCache) return enCache;
   const message = await client.messages.create({
@@ -28,7 +32,10 @@ export async function traduireEnDarija(texte: string): Promise<string> {
     thinking: { type: "disabled" },
     system:
       "Tu traduis un message de la conciergerie Moderna Agency (Marrakech) destiné à une cuisinière ou à un coursier, du français vers la darija marocaine " +
-      "authentique, écrite en caractères arabes — jamais l'arabe littéraire, jamais de français mélangé. Garde tous les chiffres, les quantités, " +
+      (ecriture === "arabe"
+        ? "authentique, écrite en caractères arabes — jamais l'arabe littéraire, jamais de français mélangé. "
+        : "authentique, écrite en lettres latines (phonétique), exactement comme les Marocains l'écrivent sur WhatsApp : « Salam, ghadi… », avec les chiffres 3 pour ع, 7 pour ح, 9 pour ق, kh pour خ — jamais l'arabe littéraire, jamais de caractères arabes. ") +
+      "Garde tous les chiffres, les quantités, " +
       "les jours, les heures, le nom de la villa et les noms des plats (msemen, baghrir, tajine…) tels qu'un Marocain les dit. Même mise en page " +
       "(une ligne par point). Réponds uniquement avec la traduction, sans commentaire.",
     messages: [{ role: "user", content: t }],
