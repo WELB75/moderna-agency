@@ -4,7 +4,8 @@ import { useMemo, useState, useTransition } from "react";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
 import { envoyerDemandesServices } from "@/lib/actions/services-voyageur";
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
-import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, SERVICES, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad, montantEstime } from "@/lib/services-catalogue";
+import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, SERVICES, SERVICE_PAR_CLE, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
+import type { TypeVillaCuisine } from "@/lib/services-catalogue";
 import { CarteCuisiniere, cleServiceCuisine, texteCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +53,8 @@ const T = {
     recuTexte: "Merci ! Nous revenons vers vous sur WhatsApp pour confirmer.",
     autre: "Faire une autre demande",
     erreur: "Une erreur est survenue, réessayez.",
-    prixNote: "Prix en dirhams, équivalent en euros indicatif. Le prix final est confirmé avant toute prestation.",
+    prixNote: "Activités et prestations sur demande : nous vous envoyons le tarif et les disponibilités sur WhatsApp.",
+    surDemande: "Tarif sur demande",
     credits: "Crédits photos",
     pers: (n: number) => `${n} pers.`,
     nbJours: (n: number) => `${n} jour${n > 1 ? "s" : ""}`,
@@ -85,7 +87,8 @@ const T = {
     recuTexte: "Thank you! We will get back to you on WhatsApp to confirm.",
     autre: "Make another request",
     erreur: "Something went wrong, please try again.",
-    prixNote: "Prices in dirhams, euro equivalent is indicative. The final price is confirmed before any service.",
+    prixNote: "Activities and services on request: we send you the price and availability on WhatsApp.",
+    surDemande: "Price on request",
     credits: "Photo credits",
     pers: (n: number) => `${n} guest${n > 1 ? "s" : ""}`,
     nbJours: (n: number) => `${n} day${n > 1 ? "s" : ""}`,
@@ -113,15 +116,6 @@ function jourCourt(iso: string, langue: Langue): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString(langue === "fr" ? "fr-FR" : "en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
 }
 
-function prixTexte(key: string, t: Textes, langue: Langue): string {
-  const tarif = TARIFS[key];
-  if (!tarif) return "";
-  if (tarif.unite === "offert") return t.offert;
-  if (tarif.unite === "devis") return t.devis;
-  const unite = tarif.unite === "pers" ? ` ${t.parPers}` : tarif.unite === "jour" ? ` ${t.parJour}` : "";
-  const duree = tarif.duree ? ` · ${tarif.duree[langue]}` : "";
-  return `${tarif.aPartirDe ? `${t.des} ` : ""}${fmt(tarif.mad)} MAD${unite}${duree}`;
-}
 
 export function CarteVoyageur({
   reservationId,
@@ -131,6 +125,7 @@ export function CarteVoyageur({
   demandes,
   langue,
   cuisiniereIncluse,
+  typeVilla,
 }: {
   reservationId: string;
   arrivee: string;
@@ -139,6 +134,7 @@ export function CarteVoyageur({
   demandes: DemandeExistante[];
   langue: Langue;
   cuisiniereIncluse: boolean;
+  typeVilla: TypeVillaCuisine;
 }) {
   const t = T[langue];
   const jours = useMemo(() => joursDuSejour(arrivee, depart), [arrivee, depart]);
@@ -173,9 +169,10 @@ export function CarteVoyageur({
   const pretes = Object.entries(choix).filter(([, c]) => c.jours.length > 0 && c.heure);
   const nbDemandes = pretes.length + (cuisine ? cuisine.jours.length : 0);
   const nbSelection = Object.keys(choix).length + (cuisine ? 1 : 0);
-  const total =
-    pretes.reduce((s, [k, c]) => s + (montantEstime(k, c.nb) ?? 0) * (TARIFS[k]?.unite === "jour" ? c.jours.length : 1), 0) +
-    (cuisine && !cuisiniereIncluse ? cuisine.jours.length * TARIF_CUISINIERE_JOUR_MAD : 0);
+  // Activités, expériences, conciergerie, événements : sans prix affiché (Kamel, 2026-12-05 : « mets
+  // juste les titres avec la description [...] ça nous contactera directement ») — seul le total de
+  // la cuisinière est chiffré.
+  const total = cuisine && !cuisiniereIncluse ? cuisine.jours.length * TARIF_CUISINIERE_JOUR_MAD : 0;
 
   function envoyer() {
     const incomplets = Object.entries(choix).filter(([, c]) => c.jours.length === 0 || !c.heure);
@@ -255,7 +252,7 @@ export function CarteVoyageur({
       ) : null}
 
       {/* La cuisinière */}
-      <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} commande={cuisine} onChange={setCuisine} />
+      <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} typeVilla={typeVilla} commande={cuisine} onChange={setCuisine} />
 
       {/* Autres catégories */}
       {categoriesAutres.map((cat) => {
@@ -285,7 +282,6 @@ export function CarteVoyageur({
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-medium leading-snug">{s[langue]}</span>
                           <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-neutral-500">{DESCRIPTIONS[s.key]?.[langue]}</span>
-                          <span className="mt-1 block text-xs font-medium tabular-nums">{prixTexte(s.key, t, langue)}</span>
                         </span>
                         <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
                       </button>
@@ -328,7 +324,7 @@ export function CarteVoyageur({
                     {fmt(total)} MAD <span className="font-sans text-xs text-neutral-400">≈ {fmt(eurDepuisMad(total))} €</span>
                   </p>
                 ) : (
-                  <p className="text-base font-medium">{t.devis}</p>
+                  <p className="text-base font-medium">{t.surDemande}</p>
                 )}
               </div>
               <button type="button" onClick={envoyer} disabled={enCours} className="h-11 shrink-0 bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-900 disabled:opacity-60">

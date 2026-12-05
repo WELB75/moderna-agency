@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, Minus, Plus, ShoppingBasket, X } from "lucide-react";
-import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, type ArticleCarte } from "@/lib/services-catalogue";
+import { Check, Minus, Plus, ShoppingBasket, X } from "lucide-react";
+import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, type ArticleCarte, type TypeVillaCuisine } from "@/lib/services-catalogue";
 import { cn } from "@/lib/utils";
 
 // La cuisinière, dans l'espace voyageur (Kamel, 2026-12-05) :
@@ -102,7 +102,6 @@ const T = {
     retirer: "Retirer",
     manquePlat: "Choisissez votre plat principal.",
     manqueJours: "Choisissez au moins un jour.",
-    capacite: "Capacité des villas",
     resume: (c: CommandeCuisine) => `${T.fr.repas[c.repas]} · ${c.jours.length} jour${c.jours.length > 1 ? "s" : ""} · ${c.nb} pers.`,
   },
   en: {
@@ -138,7 +137,6 @@ const T = {
     retirer: "Remove",
     manquePlat: "Choose your main dish.",
     manqueJours: "Choose at least one day.",
-    capacite: "Villa capacity",
     resume: (c: CommandeCuisine) => `${T.en.repas[c.repas]} · ${c.jours.length} day${c.jours.length > 1 ? "s" : ""} · ${c.nb} guests`,
   },
 };
@@ -192,6 +190,7 @@ export function CarteCuisiniere({
   langue,
   nbDefaut,
   inclus,
+  typeVilla,
   commande,
   onChange,
 }: {
@@ -199,6 +198,7 @@ export function CarteCuisiniere({
   langue: "fr" | "en";
   nbDefaut: number;
   inclus: boolean;
+  typeVilla: TypeVillaCuisine;
   commande: CommandeCuisine | null; // commande ajoutée à la demande
   onChange: (c: CommandeCuisine | null) => void;
 }) {
@@ -206,7 +206,6 @@ export function CarteCuisiniere({
   const [ouvert, setOuvert] = useState(false);
   const [brouillon, setBrouillon] = useState<CommandeCuisine>(() => commande ?? commandeVide(nbDefaut, jours));
   const [erreur, setErreur] = useState<string | null>(null);
-  const [capaciteOuverte, setCapaciteOuverte] = useState(false);
   const maj = (patch: Partial<CommandeCuisine>) => setBrouillon((b) => ({ ...b, ...patch }));
   const aPetitDej = brouillon.repas !== "dejeuner";
   const aDejeuner = brouillon.repas !== "petit-dejeuner";
@@ -235,6 +234,7 @@ export function CarteCuisiniere({
             <p className="mt-1 text-[13px] text-neutral-600">{t.prixTexte}</p>
           </>
         )}
+        {typeVilla ? <p className="mt-2 text-xs text-neutral-500">{CARTE_REPAS.capacite[typeVilla][langue]}</p> : null}
       </header>
 
       {/* Courses : bien en évidence */}
@@ -377,17 +377,6 @@ export function CarteCuisiniere({
         </div>
       ) : null}
 
-      <button type="button" onClick={() => setCapaciteOuverte((o) => !o)} className="flex w-full items-center justify-between border-t border-neutral-200 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
-        {t.capacite}
-        <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", capaciteOuverte && "rotate-180")} />
-      </button>
-      {capaciteOuverte ? (
-        <ul className="space-y-1 px-5 pb-4 text-xs text-neutral-600">
-          {CARTE_REPAS.capacite[langue].map((n) => (
-            <li key={n}>· {n}</li>
-          ))}
-        </ul>
-      ) : null}
     </section>
   );
 }
