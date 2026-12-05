@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useMessagesARepondre } from "@/lib/use-messages-a-repondre";
+import { useDemandesEnAttente, useMessagesARepondre } from "@/lib/use-messages-a-repondre";
 import { navGroupsPourRole, isNavItemActive } from "@/components/app/nav-items";
 import { useRoleAcces } from "@/components/app/role-provider";
 import { Logo, Wordmark } from "@/components/app/logo";
@@ -20,6 +20,7 @@ const COLLAPSED_KEY = "moderna:sidebar-collapsed";
 export function SidebarNav() {
   // Pastille "Messages" : conversations en attente de réponse (WhatsApp, Airbnb, Booking.com).
   const unreadChatCount = useMessagesARepondre();
+  const demandesEnAttente = useDemandesEnAttente();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useUser();
@@ -93,7 +94,7 @@ export function SidebarNav() {
             {group.items.map((item) => {
               const active = isNavItemActive(pathname, searchParams, item.href);
               const Icon = item.icon;
-              const badgeCount = item.href === "/chat" ? unreadChatCount : 0;
+              const badgeCount = item.href === "/chat" ? unreadChatCount : item.href === "/demandes" ? demandesEnAttente : 0;
               return (
                 <Link
                   key={item.href}

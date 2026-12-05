@@ -5,7 +5,7 @@ import Link from "@/components/app/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useMessagesARepondre } from "@/lib/use-messages-a-repondre";
+import { useDemandesEnAttente, useMessagesARepondre } from "@/lib/use-messages-a-repondre";
 import { navItemsPourRole, isNavItemActive, mobileLabels, mobilePrimaryHrefs } from "@/components/app/nav-items";
 import { useRoleAcces } from "@/components/app/role-provider";
 import {
@@ -18,6 +18,7 @@ import {
 export function BottomNav() {
   // Pastille "Messages" : conversations en attente de réponse (WhatsApp, Airbnb, Booking.com).
   const unreadChatCount = useMessagesARepondre();
+  const demandesEnAttente = useDemandesEnAttente();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -29,7 +30,8 @@ export function BottomNav() {
     .filter((item): item is (typeof navItems)[number] => Boolean(item));
   const overflowItems = navItems.filter((item) => !mobilePrimaryHrefs.includes(item.href));
   const isOverflowActive = overflowItems.some((item) => isNavItemActive(pathname, searchParams, item.href));
-  const overflowHasUnread = unreadChatCount > 0 && overflowItems.some((item) => item.href === "/chat");
+  const overflowBadge = (unreadChatCount > 0 && overflowItems.some((item) => item.href === "/chat") ? unreadChatCount : 0) + (overflowItems.some((item) => item.href === "/demandes") ? demandesEnAttente : 0);
+  const overflowHasUnread = overflowBadge > 0;
 
   // Bouton flottant « + » : nouvelle réservation en un geste, centré au-dessus de l'icône Messages
   // (Kamel, 2026-12-04). Masqué là où il gênerait : sur la page de création elle-même, et dans
@@ -55,7 +57,7 @@ export function BottomNav() {
           {primaryItems.map((item) => {
             const active = isNavItemActive(pathname, searchParams, item.href);
             const Icon = item.icon;
-            const badgeCount = item.href === "/chat" ? unreadChatCount : 0;
+            const badgeCount = item.href === "/chat" ? unreadChatCount : item.href === "/demandes" ? demandesEnAttente : 0;
             return (
               <li key={item.href} className="min-w-0 flex-1">
                 <Link
@@ -93,7 +95,7 @@ export function BottomNav() {
                   <MoreHorizontal className="h-5 w-5 shrink-0" />
                   {overflowHasUnread ? (
                     <span className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-semibold text-primary-foreground">
-                      {unreadChatCount}
+                      {overflowBadge}
                     </span>
                   ) : null}
                 </span>
@@ -115,7 +117,7 @@ export function BottomNav() {
             {overflowItems.map((item) => {
               const active = isNavItemActive(pathname, searchParams, item.href);
               const Icon = item.icon;
-              const badgeCount = item.href === "/chat" ? unreadChatCount : 0;
+              const badgeCount = item.href === "/chat" ? unreadChatCount : item.href === "/demandes" ? demandesEnAttente : 0;
               return (
                 <li key={item.href} className="min-w-0">
                   <Link

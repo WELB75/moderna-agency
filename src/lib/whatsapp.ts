@@ -15,7 +15,18 @@ async function sendWhatsAppTemplate(to: string, bodyText: string): Promise<void>
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const templateName = process.env.WHATSAPP_TEMPLATE_NAME;
 
-  if (!accessToken || !phoneNumberId || !templateName) return;
+  if (!accessToken || !phoneNumberId) {
+    console.warn("Notification WhatsApp ignorée : WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID manquants.");
+    return;
+  }
+  // Sans modèle approuvé (WHATSAPP_TEMPLATE_NAME absent, constaté le 2026-12-05) : message texte
+  // simple, qui n'arrive que si le destinataire a écrit à la ligne dans les 24 h. Mieux que rien,
+  // et l'erreur Meta éventuelle est écrite dans les logs au lieu d'être avalée.
+  if (!templateName) {
+    console.warn("WHATSAPP_TEMPLATE_NAME manquant : envoi en texte simple (fenêtre de 24 h) à", to);
+    await sendWhatsAppText(to, bodyText, accessToken, phoneNumberId);
+    return;
+  }
 
   const url = `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`;
 
@@ -47,6 +58,19 @@ async function sendWhatsAppTemplate(to: string, bodyText: string): Promise<void>
     }
   } catch (err) {
     console.error("Erreur envoi WhatsApp Meta:", err);
+  }
+}
+
+async function sendWhatsAppText(to: string, bodyText: string, accessToken: string, phoneNumberId: string): Promise<void> {
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: to.replace(/\D/g, ""), type: "text", text: { body: bodyText.slice(0, 4000) } }),
+    });
+    if (!res.ok) console.error("Échec envoi WhatsApp texte Meta:", res.status, await res.text());
+  } catch (err) {
+    console.error("Erreur envoi WhatsApp texte Meta:", err);
   }
 }
 

@@ -15,6 +15,7 @@ import { useSyncExternalStore } from "react";
 const INTERVALLE_MS = 15 * 60 * 1000;
 
 let count = 0;
+let demandes = 0; // demandes voyageurs en attente (pastille « Demandes voyageurs »)
 let abonnes = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
 let chargementEnCours: Promise<void> | null = null;
@@ -30,11 +31,17 @@ async function charger() {
     try {
       const res = await fetch("/api/messages/a-repondre", { cache: "no-store" });
       if (!res.ok) return;
-      const body = (await res.json()) as { count?: number };
+      const body = (await res.json()) as { count?: number; demandes?: number };
+      let change = false;
       if (typeof body.count === "number" && body.count !== count) {
         count = body.count;
-        notifier();
+        change = true;
       }
+      if (typeof body.demandes === "number" && body.demandes !== demandes) {
+        demandes = body.demandes;
+        change = true;
+      }
+      if (change) notifier();
     } catch {
       // réseau coupé : on garde la dernière valeur
     } finally {
@@ -78,4 +85,8 @@ function subscribe(cb: () => void) {
 
 export function useMessagesARepondre(): number {
   return useSyncExternalStore(subscribe, () => count, () => 0);
+}
+
+export function useDemandesEnAttente(): number {
+  return useSyncExternalStore(subscribe, () => demandes, () => 0);
 }
