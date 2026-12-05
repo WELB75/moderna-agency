@@ -213,13 +213,13 @@ export function CarteVoyageur({
   return (
     <div className={cn("pb-6", nbSelection > 0 && "pb-36")}>
       <div className="px-6 pb-5 pt-8 text-center">
-        <h1 className="font-serif text-4xl font-normal italic leading-none tracking-tight">{t.titre}</h1>
-        <p className="mx-auto mt-3 max-w-[20rem] font-serif text-[15px] italic leading-relaxed text-neutral-600">{t.intro}</p>
+        <h1 className="text-3xl font-semibold tracking-tight leading-none tracking-tight">{t.titre}</h1>
+        <p className="mx-auto mt-3 max-w-[20rem] text-[14px] leading-relaxed text-neutral-600">{t.intro}</p>
       </div>
 
       {envoye ? (
         <div className="mx-6 mb-5 border border-neutral-900 p-5 text-center">
-          <p className="font-serif text-2xl italic">{t.recu}</p>
+          <p className="text-xl font-semibold tracking-tight">{t.recu}</p>
           <p className="mt-2 text-sm text-neutral-600">{t.recuTexte}</p>
           <button type="button" onClick={() => setEnvoye(false)} className="mt-4 text-xs font-medium uppercase tracking-[0.18em] underline underline-offset-4">
             {t.autre}
@@ -241,7 +241,7 @@ export function CarteVoyageur({
               return (
                 <li key={d.id} className="flex items-center gap-3 px-4 py-2.5">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-serif text-base">{sv ? sv[langue] : d.serviceKey}</span>
+                    <span className="block truncate text-[15px] font-medium">{sv ? sv[langue] : d.serviceKey}</span>
                     <span className="block text-xs text-neutral-500">
                       {jourCourt(d.jour, langue)} · {d.heure === HEURE_FLEXIBLE ? t.flexible : d.heure} · {t.pers(d.nbPersonnes)}
                     </span>
@@ -266,7 +266,7 @@ export function CarteVoyageur({
           <section key={cat.key} className="mx-6 mt-4 border border-neutral-900">
             <button type="button" onClick={() => setSections((s) => ({ ...s, [cat.key]: !ouverte }))} className="flex w-full items-center gap-4 px-5 py-4 text-left">
               <span className="min-w-0 flex-1">
-                <span className="block font-serif text-2xl italic leading-tight">{cat[langue]}</span>
+                <span className="block text-xl font-semibold tracking-tight leading-tight">{cat[langue]}</span>
                 <span className="mt-1 block text-[13px] text-neutral-500">{cat.description[langue]}</span>
               </span>
               {nbSel > 0 ? <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-[11px] font-bold text-white">{nbSel}</span> : null}
@@ -283,7 +283,7 @@ export function CarteVoyageur({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={`/sejour/${s.key}.jpg`} alt="" loading="lazy" className="h-14 w-14 shrink-0 object-cover" />
                         <span className="min-w-0 flex-1">
-                          <span className="block font-serif text-[17px] leading-snug">{s[langue]}</span>
+                          <span className="block text-[15px] font-medium leading-snug">{s[langue]}</span>
                           <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-neutral-500">{DESCRIPTIONS[s.key]?.[langue]}</span>
                           <span className="mt-1 block text-xs font-medium tabular-nums">{prixTexte(s.key, t, langue)}</span>
                         </span>
@@ -324,11 +324,11 @@ export function CarteVoyageur({
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-400">{t.selection(Math.max(nbDemandes, nbSelection))}</p>
                 {total > 0 ? (
-                  <p className="truncate font-serif text-lg tabular-nums">
+                  <p className="truncate text-base font-medium tabular-nums">
                     {fmt(total)} MAD <span className="font-sans text-xs text-neutral-400">≈ {fmt(eurDepuisMad(total))} €</span>
                   </p>
                 ) : (
-                  <p className="font-serif text-lg italic">{t.devis}</p>
+                  <p className="text-base font-medium">{t.devis}</p>
                 )}
               </div>
               <button type="button" onClick={envoyer} disabled={enCours} className="h-11 shrink-0 bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-900 disabled:opacity-60">
@@ -373,7 +373,7 @@ function ChoixPanneau({
   return (
     <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-4">
       <div className="flex items-center justify-between">
-        <p className="font-serif text-lg italic">{sv?.[langue]}</p>
+        <p className="text-base font-medium">{sv?.[langue]}</p>
         <button type="button" onClick={onRetirer} className="inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-neutral-500">
           <X className="h-3.5 w-3.5" /> {t.retirer}
         </button>

@@ -292,8 +292,8 @@ function Titre({ sur, titre, texte }: { sur?: string; titre: string; texte?: str
   return (
     <div className="px-6 pb-6 pt-8 text-center">
       {sur ? <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-500">{sur}</p> : null}
-      <h1 className="mt-2 font-serif text-4xl font-normal italic leading-none tracking-tight">{titre}</h1>
-      {texte ? <p className="mx-auto mt-3 max-w-[20rem] font-serif text-[15px] italic leading-relaxed text-neutral-600">{texte}</p> : null}
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight leading-none tracking-tight">{titre}</h1>
+      {texte ? <p className="mx-auto mt-3 max-w-[20rem] text-[14px] leading-relaxed text-neutral-600">{texte}</p> : null}
     </div>
   );
 }
@@ -322,7 +322,7 @@ function LigneDocument({ lien, statut, titre, texte, detail, t }: { lien: string
   return (
     <a href={lien} className="flex items-center gap-4 border-b border-neutral-200 px-6 py-4 last:border-b-0 active:bg-neutral-50">
       <div className="min-w-0 flex-1">
-        <p className="font-serif text-lg leading-tight">{titre}</p>
+        <p className="text-base font-medium leading-tight">{titre}</p>
         <p className="mt-1 text-[13px] leading-snug text-neutral-500">{texte}</p>
         <p className="mt-1.5">
           <Pastille statut={statut} t={t} />
@@ -365,12 +365,12 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
       <div className="mx-6 mt-6 grid grid-cols-2 border border-neutral-900">
         <div className="border-r border-neutral-900 p-4">
           <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.arrivee}</p>
-          <p className="mt-1 font-serif text-xl leading-tight">{fmtJour(d.arrivee, langue)}</p>
+          <p className="mt-1 text-lg font-semibold leading-tight">{fmtJour(d.arrivee, langue)}</p>
           <p className="text-xs text-neutral-500">{t.des}</p>
         </div>
         <div className="p-4">
           <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.depart}</p>
-          <p className="mt-1 font-serif text-xl leading-tight">{fmtJour(d.depart, langue)}</p>
+          <p className="mt-1 text-lg font-semibold leading-tight">{fmtJour(d.depart, langue)}</p>
           <p className="text-xs text-neutral-500">{t.avant}</p>
         </div>
         <div className="col-span-2 flex items-center justify-center gap-4 border-t border-neutral-900 px-4 py-2.5 text-xs text-neutral-600">
@@ -388,7 +388,7 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
       {aFaire ? (
         <ListeDocuments d={d} t={t} seulementAFaire />
       ) : (
-        <p className="mx-6 border border-neutral-200 px-5 py-4 text-center font-serif text-lg italic text-emerald-800">{t.toutEstPret}</p>
+        <p className="mx-6 border border-neutral-200 px-5 py-4 text-center text-base font-medium text-emerald-800">{t.toutEstPret}</p>
       )}
 
       <div className="mx-6 mt-8 divide-y divide-neutral-200 border-t border-b border-neutral-200">
@@ -397,7 +397,7 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
           return (
             <button key={o} type="button" onClick={() => aller(o)} className="flex w-full items-center gap-3 py-4 text-left">
               <Icone className="h-4 w-4 text-neutral-500" />
-              <span className="flex-1 font-serif text-lg">{t.onglets[o]}</span>
+              <span className="flex-1 text-base font-medium">{t.onglets[o]}</span>
               <ChevronRight className="h-4 w-4 text-neutral-400" />
             </button>
           );
@@ -445,7 +445,7 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
         <section className="mx-6 border border-neutral-900">
           <div className="px-5 py-4">
             <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.adresse}</p>
-            {d.domaine.nom ? <p className="mt-1 font-serif text-xl leading-tight">{d.domaine.nom}</p> : null}
+            {d.domaine.nom ? <p className="mt-1 text-lg font-semibold leading-tight">{d.domaine.nom}</p> : null}
             {d.domaine.adresse ? <p className="mt-1 text-sm text-neutral-600">{d.domaine.adresse}</p> : null}
           </div>
           {d.domaine.mapsUrl || d.domaine.wazeUrl ? (
@@ -477,7 +477,7 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
             ))}
           </div>
         ) : (
-          <p className="px-5 py-4 font-serif text-[15px] italic leading-relaxed text-neutral-600">
+          <p className="px-5 py-4 text-[14px] leading-relaxed text-neutral-600">
             {d.acces.aDesCodes && !d.acces.visible ? t.codesDes(fmtDateHeure(d.acces.visibleDes, langue)) : t.codesApres}
           </p>
         )}
@@ -487,7 +487,7 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
         <a href={d.guideUrl} target="_blank" rel="noreferrer" className="mx-6 mt-6 flex items-center gap-4 border border-neutral-900 px-5 py-4">
           <BookOpen className="h-5 w-5 shrink-0 text-neutral-500" />
           <div className="min-w-0 flex-1">
-            <p className="font-serif text-lg leading-tight">{t.guide}</p>
+            <p className="text-base font-medium leading-tight">{t.guide}</p>
             <p className="mt-1 text-[13px] text-neutral-500">{t.guideTexte}</p>
           </div>
           <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
@@ -513,7 +513,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
 
   return (
     <div>
-      {d.extras.retourPaiement === "ok" ? <p className="mx-6 mt-6 border border-emerald-700 px-5 py-3 text-center font-serif text-[15px] italic text-emerald-800">{t.merciPaiement}</p> : null}
+      {d.extras.retourPaiement === "ok" ? <p className="mx-6 mt-6 border border-emerald-700 px-5 py-3 text-center text-[14px] text-emerald-800">{t.merciPaiement}</p> : null}
       {d.extras.retourPaiement === "annule" ? <p className="mx-6 mt-6 border border-neutral-300 px-5 py-3 text-center text-sm text-neutral-600">{t.paiementAnnule}</p> : null}
 
       {d.extras.aPayer.length > 0 ? (
@@ -526,7 +526,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
             {d.extras.aPayer.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 px-5 py-3">
                 <span className="min-w-0">
-                  <span className="block truncate font-serif text-base">{l.serviceLabel}</span>
+                  <span className="block truncate text-[15px] font-medium">{l.serviceLabel}</span>
                   <span className="block text-xs text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
                 <span className="shrink-0 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
@@ -535,7 +535,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
           </ul>
           <div className="flex items-center gap-4 border-t border-neutral-900 bg-neutral-900 px-5 py-3.5 text-white">
             <div className="min-w-0 flex-1">
-              <p className="font-serif text-lg tabular-nums">
+              <p className="text-base font-medium tabular-nums">
                 {fmtNb(total)} MAD <span className="font-sans text-xs text-neutral-400">{t.equivalent} {fmtNb(eurDepuisMad(total))} €</span>
               </p>
             </div>
@@ -578,7 +578,7 @@ function OngletDocuments({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
   return (
     <div>
       <Titre sur={t.onglets.documents} titre={t.documentsTitre} texte={t.documentsTexte} />
-      {aucun ? <p className="mx-6 border border-neutral-200 px-5 py-4 text-center font-serif text-lg italic text-neutral-600">{t.toutEstPret}</p> : <ListeDocuments d={d} t={t} />}
+      {aucun ? <p className="mx-6 border border-neutral-200 px-5 py-4 text-center text-base font-medium text-neutral-600">{t.toutEstPret}</p> : <ListeDocuments d={d} t={t} />}
       <p className="mx-6 mt-6 flex items-start gap-2 text-xs leading-relaxed text-neutral-500">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span>Superhosts · Marrakech</span>
@@ -592,18 +592,18 @@ function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
     <div>
       <Titre sur={t.onglets.contact} titre={t.contactTitre} texte={t.contactTexte} />
       <div className="mx-6 mb-4 border border-neutral-900 px-5 py-4 text-center">
-        <p className="font-serif text-2xl leading-tight">{d.contact.nom}</p>
+        <p className="text-xl font-semibold tracking-tight leading-tight">{d.contact.nom}</p>
         <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{d.contact.role}</p>
       </div>
       <div className="mx-6 divide-y divide-neutral-900 border border-neutral-900">
         <a href={toWhatsAppUrl(d.contact.whatsapp, t.messageWhatsapp(d.villaNom))} target="_blank" rel="noreferrer" className="flex items-center gap-4 px-5 py-4">
           <MessageCircle className="h-5 w-5 text-neutral-500" />
-          <span className="flex-1 font-serif text-lg">{t.ecrireWhatsapp}</span>
+          <span className="flex-1 text-base font-medium">{t.ecrireWhatsapp}</span>
           <ChevronRight className="h-4 w-4 text-neutral-400" />
         </a>
         <a href={`tel:${d.contact.telephone}`} className="flex items-center gap-4 px-5 py-4">
           <Phone className="h-5 w-5 text-neutral-500" />
-          <span className="flex-1 font-serif text-lg">{t.appeler}</span>
+          <span className="flex-1 text-base font-medium">{t.appeler}</span>
           <span className="text-sm text-neutral-500">{d.contact.telephone}</span>
         </a>
       </div>

@@ -226,12 +226,12 @@ export function CarteCuisiniere({
         <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-neutral-500">{t.titre}</p>
         {inclus ? (
           <>
-            <p className="mt-1 font-serif text-2xl italic leading-tight text-emerald-800">{t.inclus}</p>
+            <p className="mt-1 text-xl font-semibold tracking-tight leading-tight text-emerald-800">{t.inclus}</p>
             <p className="mt-1 text-[13px] text-neutral-600">{t.inclusTexte}</p>
           </>
         ) : (
           <>
-            <p className="mt-1 font-serif text-2xl leading-tight">{t.prix}</p>
+            <p className="mt-1 text-xl font-semibold tracking-tight leading-tight">{t.prix}</p>
             <p className="mt-1 text-[13px] text-neutral-600">{t.prixTexte}</p>
           </>
         )}
