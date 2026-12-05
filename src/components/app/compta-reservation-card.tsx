@@ -28,7 +28,7 @@ import {
   type LigneFacture,
   type Ventilation,
 } from "@/lib/compta-reservation-format";
-import type { RevenusPlateforme } from "@/lib/revenus-plateforme";
+import type { RevenusPlateforme, TransmisPlateforme } from "@/lib/revenus-plateforme";
 
 type Props = {
   reservationId: string;
@@ -44,6 +44,7 @@ type Props = {
   canal: string | null;
   revenus: RevenusPlateforme | null;
   revenusEnAttente: boolean;
+  transmis?: TransmisPlateforme | null;
 };
 
 type LigneEdition = { cle: string; categorie: CategorieLigne; libelle: string; quantite: string; prixUnitaire: string; devise: string };
@@ -193,6 +194,7 @@ export function ComptaReservationCard(props: Props) {
             </p>
           )}
           <p className="text-xs text-muted-foreground">Prix net des nuitées = frais de chambre − frais de service hôte{props.revenus?.netSansMenage ? "" : " − frais de ménage"}. Voyageur : {props.revenus ? formaterMontant(props.revenus.totalVoyageur, devise) : "—"} au total.</p>
+          {props.transmis ? <Transmis t={props.transmis} canal={props.canal} devise={devise} /> : null}
         </div>
       ) : null}
 
@@ -243,6 +245,65 @@ export function ComptaReservationCard(props: Props) {
 
       <EditeurDetail key={String(ouvert)} ouvert={ouvert} onOpenChange={setOuvert} {...props} />
     </section>
+  );
+}
+
+// Le détail brut du canal, replié : la pièce derrière les chiffres ci-dessus.
+function Transmis({ t, canal, devise }: { t: TransmisPlateforme; canal: string | null; devise: string }) {
+  const jour = (iso: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : "");
+  return (
+    <details className="rounded-xl border border-border text-sm">
+      <summary className="cursor-pointer px-3 py-2 font-medium">Tout ce que {canal ?? "la plateforme"} a transmis</summary>
+      <div className="space-y-3 border-t border-border px-3 py-2.5">
+        {t.nuits.length > 0 ? (
+          <div>
+            <p className="text-xs text-muted-foreground">Tarif nuit par nuit</p>
+            <ul className="mt-1 divide-y divide-border/60">
+              {t.nuits.map((n, i) => (
+                <li key={`${n.date}-${i}`} className="flex flex-wrap justify-between gap-x-3 py-1">
+                  <span className="shrink-0">{jour(n.date)}</span>
+                  <span className="min-w-0 break-words text-right text-muted-foreground">{n.texte}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {t.lignes.length > 0 ? (
+          <div>
+            <p className="text-xs text-muted-foreground">Lignes de facture</p>
+            <ul className="mt-1 divide-y divide-border/60">
+              {t.lignes.map((l, i) => (
+                <li key={i} className="flex justify-between gap-3 py-1">
+                  <span className="min-w-0 break-words">
+                    {l.description}
+                    {l.quantite !== 1 ? <span className="text-muted-foreground"> × {l.quantite}</span> : null}
+                    {l.paiement ? <span className="text-muted-foreground"> (paiement)</span> : null}
+                  </span>
+                  <span className="shrink-0 tabular-nums">{formaterMontant(l.montant, devise)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {t.taxe !== null || t.commission !== null ? (
+          <p className="text-muted-foreground">
+            {t.taxe !== null ? `Taxe déclarée : ${formaterMontant(t.taxe, devise)}` : ""}
+            {t.taxe !== null && t.commission !== null ? " · " : ""}
+            {t.commission !== null ? `Commission déclarée : ${formaterMontant(t.commission, devise)}` : ""}
+          </p>
+        ) : null}
+        {t.infos.length > 0 ? (
+          <dl className="space-y-1.5">
+            {t.infos.map((i) => (
+              <div key={i.label}>
+                <dt className="text-xs text-muted-foreground">{i.label}</dt>
+                <dd className="whitespace-pre-line break-words">{i.valeur}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </div>
+    </details>
   );
 }
 

@@ -20,7 +20,7 @@ import {
   reparerSejourConverti,
 } from "@/lib/compta-reservation-format";
 import { convertirDetailNote, lireDetailNote } from "@/lib/compta-note";
-import { calculerRevenusPlateforme, estCanalPlateforme, prixBeds24DeRawData, type RevenusPlateforme } from "@/lib/revenus-plateforme";
+import { calculerRevenusPlateforme, estCanalPlateforme, prixBeds24DeRawData, transmisParPlateforme, type RevenusPlateforme, type TransmisPlateforme } from "@/lib/revenus-plateforme";
 
 // Lignes facturées au client pour une réservation (le "devis détaillé" de la comptable). Table
 // créée à la volée, comme acces_equipe et equipiers_tournees : pas de migration à lancer sur Neon.
@@ -226,6 +226,8 @@ export type ComptaReservation = {
   // Airbnb / Booking.com seulement : nuitées, ménage, frais de service hôte, net (null si autre canal)
   revenus: RevenusPlateforme | null;
   revenusEnAttente: boolean; // canal Airbnb/Booking mais détail pas encore reçu de Beds24
+  // Ce que la plateforme a écrit, tel quel (tarif par nuit, lignes, remarques du voyageur).
+  transmis: TransmisPlateforme | null;
   soldeManuel: boolean;
 };
 
@@ -329,6 +331,7 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
     lignesDeNote,
     revenus,
     revenusEnAttente: plateforme && !revenus,
+    transmis: plateforme ? transmisParPlateforme(r.rawData) : null,
     reservationId,
     devise,
     nuits,

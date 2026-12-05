@@ -176,6 +176,56 @@ export function prixBeds24DeRawData(rawData: unknown): PrixBeds24 | null {
   return p && typeof p === "object" ? p : null;
 }
 
+// Ce que la plateforme a écrit, tel quel (Kamel, 2026-12-05 : « il faut détailler et récupérer
+// tout ce que Booking écrit comme infos ») : le tarif nuit par nuit, chaque ligne de facture, et
+// les remarques du voyageur. Rien n'est recalculé ici, c'est la pièce justificative du détail.
+export type InfosBeds24 = { commentaire?: string | null; message?: string | null; notes?: string | null; heureArrivee?: string | null; pays?: string | null; langue?: string | null; reference?: string | null };
+
+export type TransmisPlateforme = {
+  nuits: { date: string; texte: string }[];
+  lignes: { description: string; quantite: number; montant: number; paiement: boolean }[];
+  taxe: number | null;
+  commission: number | null;
+  infos: { label: string; valeur: string }[];
+};
+
+export function transmisParPlateforme(rawData: unknown): TransmisPlateforme | null {
+  const brut = rawData as { beds24Prix?: PrixBeds24; beds24Infos?: InfosBeds24; beds24ApiReference?: string | null } | null;
+  const prix = brut?.beds24Prix;
+  if (!prix || typeof prix !== "object") return null;
+  const nuits = (prix.rateDescription ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const m = l.match(/^(\d{4}-\d{2}-\d{2})\s*(.*)$/);
+      return m ? { date: m[1], texte: m[2] } : { date: "", texte: l };
+    });
+  const lignes = (prix.invoiceItems ?? [])
+    .filter((i) => (i.description ?? "").trim() || totalLigne(i) !== 0)
+    .map((i) => ({
+      description: (i.description ?? "").trim() || "Ligne sans intitulé",
+      quantite: typeof i.qty === "number" && i.qty > 0 ? i.qty : 1,
+      montant: arrondir(totalLigne(i)),
+      paiement: (i.type ?? "").toLowerCase() === "payment",
+    }));
+  const b = brut?.beds24Infos ?? {};
+  const propre = (v: string | null | undefined) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const infos = [
+    { label: "Référence", valeur: propre(b.reference) ?? propre(brut?.beds24ApiReference) },
+    { label: "Heure d'arrivée annoncée", valeur: propre(b.heureArrivee) },
+    { label: "Pays", valeur: propre(b.pays) },
+    { label: "Langue", valeur: propre(b.langue) },
+    { label: "Remarques du voyageur", valeur: propre(b.commentaire) },
+    { label: "Message", valeur: propre(b.message) },
+    { label: "Notes du canal", valeur: propre(b.notes) },
+  ].filter((i): i is { label: string; valeur: string } => i.valeur !== null);
+  const taxe = typeof prix.tax === "number" && prix.tax > 0 ? arrondir(prix.tax) : null;
+  const commission = typeof prix.commission === "number" && Math.abs(prix.commission) > 0 ? arrondir(Math.abs(prix.commission)) : null;
+  if (nuits.length === 0 && lignes.length === 0 && infos.length === 0 && taxe === null && commission === null) return null;
+  return { nuits, lignes, taxe, commission, infos };
+}
+
 export function estCanalPlateforme(canal: string | null | undefined): boolean {
   return /airbnb|booking/i.test(canal ?? "");
 }

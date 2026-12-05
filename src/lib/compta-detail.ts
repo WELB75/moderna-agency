@@ -18,6 +18,10 @@ export type DetailComptable = {
   menageExtra: number;
   pompeAChaleur: number;
   autresExtras: number;
+  // Taxe de séjour et autres frais que Booking.com / Airbnb font payer au voyageur en plus des
+  // nuitées et du ménage (Kamel, 2026-12-05 : l'encaissé dépassait le total de 10 € par séjour
+  // Booking, la taxe n'avait pas de colonne). Ce n'est pas un revenu de l'agence.
+  taxes: number;
   // « non_detaille » : seul le loyer total est connu, compté en location.
   // « note » : déduit de la note libre de la réservation (lib/compta-note.ts), à vérifier.
   source: "lignes" | "plateforme" | "note" | "non_detaille";
@@ -28,7 +32,7 @@ const arrondir = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export function detailComptable(entree: {
   lignes: LigneFacture[]; // en euros
   loyerTotal: number; // loyer ou total facturé, en euros
-  revenus: { fraisChambre: number; fraisMenage: number } | null; // Airbnb / Booking.com
+  revenus: { fraisChambre: number; fraisMenage: number; autresFrais?: number } | null; // Airbnb / Booking.com
   // Détail lu dans la note de la réservation, en euros, quand rien d'autre n'est renseigné.
   note?: { location: number; menage: number; cuisine: number; menageExtra: number; pompeAChaleur: number } | null;
 }): DetailComptable {
@@ -42,21 +46,22 @@ export function detailComptable(entree: {
       menageExtra: cat("menage_journalier"),
       pompeAChaleur: cat("piscine"),
       autresExtras: cat("autre"),
+      taxes: 0,
       source: "lignes",
     };
   }
   if (revenus) {
-    return { location: revenus.fraisChambre, menageCheckout: revenus.fraisMenage, cuisine: 0, menageExtra: 0, pompeAChaleur: 0, autresExtras: 0, source: "plateforme" };
+    return { location: revenus.fraisChambre, menageCheckout: revenus.fraisMenage, cuisine: 0, menageExtra: 0, pompeAChaleur: 0, autresExtras: 0, taxes: arrondir(revenus.autresFrais ?? 0), source: "plateforme" };
   }
   if (entree.note) {
     const n = entree.note;
-    return { location: n.location, menageCheckout: n.menage, cuisine: n.cuisine, menageExtra: n.menageExtra, pompeAChaleur: n.pompeAChaleur, autresExtras: 0, source: "note" };
+    return { location: n.location, menageCheckout: n.menage, cuisine: n.cuisine, menageExtra: n.menageExtra, pompeAChaleur: n.pompeAChaleur, autresExtras: 0, taxes: 0, source: "note" };
   }
-  return { location: arrondir(entree.loyerTotal), menageCheckout: 0, cuisine: 0, menageExtra: 0, pompeAChaleur: 0, autresExtras: 0, source: "non_detaille" };
+  return { location: arrondir(entree.loyerTotal), menageCheckout: 0, cuisine: 0, menageExtra: 0, pompeAChaleur: 0, autresExtras: 0, taxes: 0, source: "non_detaille" };
 }
 
 export function totalDetail(d: DetailComptable): number {
-  return arrondir(d.location + d.menageCheckout + d.cuisine + d.menageExtra + d.pompeAChaleur + d.autresExtras);
+  return arrondir(d.location + d.menageCheckout + d.cuisine + d.menageExtra + d.pompeAChaleur + d.autresExtras + d.taxes);
 }
 
 export function sommeDetails(liste: DetailComptable[]): DetailComptable {
@@ -68,6 +73,7 @@ export function sommeDetails(liste: DetailComptable[]): DetailComptable {
     menageExtra: s((d) => d.menageExtra),
     pompeAChaleur: s((d) => d.pompeAChaleur),
     autresExtras: s((d) => d.autresExtras),
+    taxes: s((d) => d.taxes),
     source: "lignes",
   };
 }

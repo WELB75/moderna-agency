@@ -297,20 +297,20 @@ export function detailEnCsv(r: RapportCompta): string {
   const num = (n: number) => n.toFixed(2).replace(".", ",");
   const entetes = [
     "Départ", "Arrivée", "Nuits", "Client", "Logement", "Canal",
-    "Prix location sans extra (EUR)", "Prix frais de ménage check-out (EUR)", "Prix extra cuisinière (EUR)", "Prix extra ménage (EUR)", "Prix extra pompe à chaleur (EUR)", "Autres extras (EUR)",
+    "Prix location sans extra (EUR)", "Prix frais de ménage check-out (EUR)", "Prix extra cuisinière (EUR)", "Prix extra ménage (EUR)", "Prix extra pompe à chaleur (EUR)", "Autres extras (EUR)", "Taxe de séjour et frais plateforme (EUR)",
     "Total (EUR)", "Encaissé (EUR)", "Reste (EUR)", "Détail",
   ];
   const jour = (d: Date) => d.toISOString().slice(0, 10);
   const rows = r.lignes.map((l) => [
     jour(l.depart), jour(l.arrivee), l.nuits, l.client, l.logement, l.canal,
-    num(l.detail.location), num(l.detail.menageCheckout), num(l.detail.cuisine), num(l.detail.menageExtra), num(l.detail.pompeAChaleur), num(l.detail.autresExtras),
+    num(l.detail.location), num(l.detail.menageCheckout), num(l.detail.cuisine), num(l.detail.menageExtra), num(l.detail.pompeAChaleur), num(l.detail.autresExtras), num(l.detail.taxes),
     num(totalDetail(l.detail)), num(l.ventilation.encaisse), num(l.ventilation.reste),
     l.detail.source === "non_detaille" ? "non détaillé (loyer total)" : l.detail.source === "plateforme" ? "détail plateforme" : l.detail.source === "note" ? "déduit de la note (à vérifier)" : "détail saisi",
   ]);
   const t = sommeDetails(r.lignes.map((l) => l.detail));
   rows.push([
     "TOTAL", "", "", "", "", "",
-    num(t.location), num(t.menageCheckout), num(t.cuisine), num(t.menageExtra), num(t.pompeAChaleur), num(t.autresExtras),
+    num(t.location), num(t.menageCheckout), num(t.cuisine), num(t.menageExtra), num(t.pompeAChaleur), num(t.autresExtras), num(t.taxes),
     num(totalDetail(t)), num(r.totaux.encaisse), num(r.totaux.reste), "",
   ]);
   return "\ufeff" + [entetes, ...rows].map((ligne) => ligne.map(csvCellule).join(";")).join("\r\n");

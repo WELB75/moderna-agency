@@ -30,3 +30,10 @@ test("rien de détaillé : le loyer total est la location", () => {
   assert.equal(d.source, "non_detaille");
   assert.equal(d.location, 900);
 });
+
+test("Booking : la taxe de séjour a sa colonne et le total retombe sur ce que le voyageur a payé", () => {
+  // Doha Abbadi, Nina cosy : 84,70 nuitées + 20 ménage + 10 de taxe = 114,70.
+  const d = detailComptable({ lignes: [], loyerTotal: 114.7, revenus: { fraisChambre: 84.7, fraisMenage: 20, autresFrais: 10 } });
+  assert.equal(d.taxes, 10);
+  assert.equal(totalDetail(d), 114.7);
+});

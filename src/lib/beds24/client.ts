@@ -99,6 +99,14 @@ export type Beds24Booking = {
   bookingTime?: string; // ISO, date de création de la réservation / demande
   modifiedTime?: string; // ISO
   infoItems?: Beds24InfoItem[]; // renvoyés seulement avec includeInfoItems: true
+  // Texte libre transmis par le canal (remarques du voyageur, heure d'arrivée, pays...). Champs
+  // de l'API Beds24 v2, tous optionnels : gardés tels quels pour le détail de la réservation.
+  comments?: string;
+  notes?: string;
+  message?: string;
+  arrivalTime?: string;
+  country?: string;
+  lang?: string;
 };
 
 // Ligne de facture d'une réservation (nuitées, ménage, frais de service...) : le détail du prix que
