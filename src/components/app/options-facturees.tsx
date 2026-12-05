@@ -303,7 +303,7 @@ export function OptionsFacturees({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-muted/60 py-1.5 pl-3 pr-1.5 text-sm">
         {plateforme ? (
           <>
-            <span className="min-w-0 flex-1 font-medium">{extrasSoldes ? "Extras encaissés" : "À encaisser sur place"}</span>
+            <span className="min-w-0 flex-1 whitespace-nowrap font-medium">{extrasSoldes ? "Encaissé" : "À encaisser"}</span>
             <span className={`font-semibold tabular-nums ${!extrasTexte || extrasSoldes ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
               {aDesExtras && extrasTexte ? (extrasSoldes || reste === 0 ? extrasTexte : resteTexte) : "Aucun extra"}
             </span>
