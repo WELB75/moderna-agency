@@ -51,6 +51,7 @@ export type DonneesEspaceVoyageur = {
   nbVoyageurs: number;
   personnesParDefaut: number;
   cuisiniereIncluse: boolean;
+  typeVillaCuisine: "plain-pied" | "r+1" | null;
   domaine: { nom: string | null; adresse: string | null; mapsUrl: string | null; wazeUrl: string | null } | null;
   guideUrl: string | null;
   // Codes présents côté serveur ? (pour dire au voyageur qu'ils apparaîtront), et valeurs si l'heure
@@ -83,6 +84,9 @@ const T = {
     nuits: (n: number) => `${n} nuit${n > 1 ? "s" : ""}`,
     voyageurs: (n: number) => `${n} voyageur${n > 1 ? "s" : ""}`,
     aFaireAvant: "À faire avant votre arrivée",
+    vosCodes: "Vos codes d'accès",
+    vosCodesTexte: "Tout ce qu'il faut pour entrer et vous connecter.",
+    codesBientot: (d: string) => `Vos codes d'accès et WiFi apparaîtront ici le ${d}.`,
     toutEstPret: "Tout est prêt pour votre arrivée.",
     ficheTitre: "Fiche police",
     ficheTexte: "Obligatoire au Maroc pour chaque adulte : passeport et signature, 2 minutes par personne.",
@@ -137,6 +141,9 @@ const T = {
     nuits: (n: number) => `${n} night${n > 1 ? "s" : ""}`,
     voyageurs: (n: number) => `${n} guest${n > 1 ? "s" : ""}`,
     aFaireAvant: "Before you arrive",
+    vosCodes: "Your access codes",
+    vosCodesTexte: "Everything you need to get in and get online.",
+    codesBientot: (d: string) => `Your access and WiFi codes will appear here on ${d}.`,
     toutEstPret: "Everything is ready for your arrival.",
     ficheTitre: "Police form",
     ficheTexte: "Required in Morocco for each adult: passport and signature, 2 minutes per person.",
@@ -353,9 +360,37 @@ function ListeDocuments({ d, t, seulementAFaire }: { d: DonneesEspaceVoyageur; t
 
 function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Textes; langue: Langue; aller: (o: Onglet) => void }) {
   const aFaire = [d.documents.fiche, d.documents.contrat, d.documents.caution].some((x) => x && x.statut !== "fait");
+  const codes = [
+    d.acces.wifi ? { label: t.wifi, valeur: d.acces.wifi, icone: Wifi } : null,
+    d.acces.boitier ? { label: t.boitier, valeur: d.acces.boitier, icone: KeyRound } : null,
+    d.acces.porte ? { label: t.porte, valeur: d.acces.porte, icone: DoorOpen } : null,
+  ].filter((c): c is NonNullable<typeof c> => Boolean(c));
   return (
     <div>
       <Titre sur={t.bonjour(d.prenom)} titre={d.villaNom} />
+      {/* Codes d'accès en évidence dès la veille de l'arrivée (Kamel, 2026-12-05 : « le jour de leur
+          arrivée, ça doit être mis en évidence, sur la page d'accueil »). */}
+      {d.acces.visible && codes.length > 0 ? (
+        <section className="mx-6 mb-6 border-2 border-[#660033]">
+          <div className="flex items-center gap-2 bg-[#660033] px-5 py-3 text-white">
+            <KeyRound className="h-4 w-4" />
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em]">{t.vosCodes}</p>
+              <p className="text-xs text-white/80">{t.vosCodesTexte}</p>
+            </div>
+          </div>
+          <div className="divide-y divide-neutral-200">
+            {codes.map((c) => (
+              <Code key={c.label} label={c.label} valeur={c.valeur} icone={c.icone} t={t} grand />
+            ))}
+          </div>
+        </section>
+      ) : d.acces.aDesCodes && !d.acces.visible ? (
+        <p className="mx-6 mb-6 flex items-start gap-2 border border-neutral-200 px-4 py-3 text-xs text-neutral-600">
+          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          {t.codesBientot(fmtDateHeure(d.acces.visibleDes, langue))}
+        </p>
+      ) : null}
       {d.villaPhotoUrl ? (
         <div className="mx-6 aspect-[4/3] overflow-hidden bg-neutral-100">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -407,7 +442,7 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
   );
 }
 
-function Code({ label, valeur, icone: Icone, t }: { label: string; valeur: string; icone: typeof Wifi; t: Textes }) {
+function Code({ label, valeur, icone: Icone, t, grand }: { label: string; valeur: string; icone: typeof Wifi; t: Textes; grand?: boolean }) {
   const [copie, setCopie] = useState(false);
   async function copier() {
     try {
@@ -421,7 +456,7 @@ function Code({ label, valeur, icone: Icone, t }: { label: string; valeur: strin
       <Icone className="h-4 w-4 shrink-0 text-neutral-500" />
       <div className="min-w-0 flex-1">
         <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{label}</p>
-        <p className="truncate font-mono text-base tracking-wider">{valeur}</p>
+        <p className={cn("truncate font-mono tracking-wider", grand ? "text-xl font-semibold" : "text-base")}>{valeur}</p>
       </div>
       <button type="button" onClick={copier} className="inline-flex h-8 items-center gap-1 border border-neutral-300 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em]">
         <Copy className="h-3 w-3" />
@@ -568,7 +603,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
         </details>
       ) : null}
 
-      <CarteVoyageur reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} />
+      <CarteVoyageur reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} />
     </div>
   );
 }
