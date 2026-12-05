@@ -31,6 +31,18 @@ const COLONNES: { cle: keyof Omit<DetailComptable, "source" | "taxes" | "autresE
   { cle: "pompeAChaleur", titre: "Extra pompe à chaleur", court: "Pompe à chaleur" },
 ];
 
+const estExtraCol = (cle: string) => cle === "cuisine" || cle === "menageExtra" || cle === "pompeAChaleur";
+const extrasDe = (d: DetailComptable) => Math.round((d.cuisine + d.menageExtra + d.pompeAChaleur + d.autresExtras) * 100) / 100;
+function detailExtras(d: DetailComptable): string | undefined {
+  const parts = [
+    d.cuisine ? `Cuisinière ${eur(d.cuisine)}` : null,
+    d.menageExtra ? `Ménage extra ${eur(d.menageExtra)}` : null,
+    d.pompeAChaleur ? `Pompe à chaleur ${eur(d.pompeAChaleur)}` : null,
+    d.autresExtras ? `Autres ${eur(d.autresExtras)}` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
 // Intitulé court à l'écran, complet à l'impression.
 function Intitule({ court, complet }: { court: string; complet: string }) {
   return (
@@ -55,6 +67,10 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
   // l'export Excel, où la comptable attend toujours les mêmes colonnes).
   const colonnes = COLONNES.filter((c) => c.cle === "location" || total[c.cle] !== 0);
   const canaux = recapParCanal(lignes);
+  // À l'écran, les extras (cuisinière, ménage extra, pompe à chaleur, autres) tiennent dans UNE
+  // colonne pour que Total, Encaissé, Reste et « Réglé par » se lisent sans défiler ; le détail
+  // de chaque extra est au survol, sur la ligne des postes en haut, à l'impression et dans Excel.
+  const avecExtras = extrasDe(total) > 0;
 
   const nonDetailles = lignes.filter((l) => l.detail.source === "non_detaille" && l.detail.location > 0);
   const deduitsDesNotes = lignes.filter((l) => l.detail.source === "note");
@@ -128,7 +144,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
                   <th className="p-2 text-right font-medium print:p-1">Séjours</th>
                   <th className="p-2 text-right font-medium print:p-1">Total facturé</th>
                   <th className="p-2 text-right font-medium print:p-1">Commission</th>
-                  <th className="whitespace-nowrap p-2 text-right font-medium print:p-1">Net après commission</th>
+                  <th className="p-2 text-right font-medium print:p-1">Net</th>
                   <th className="p-2 text-right font-medium print:p-1">Encaissé</th>
                   <th className="p-2 text-right font-medium print:p-1">Reste</th>
                 </tr>
@@ -152,7 +168,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
             </table>
           </div>
           <p className="text-xs text-muted-foreground print:text-[9px]">
-            Airbnb et Booking.com encaissent le voyageur ; « Net après commission » est le total moins leur commission, à rapprocher de leurs versements.
+            Airbnb et Booking.com encaissent le voyageur ; « Net » est le total moins leur commission, à rapprocher de leurs versements. « Direct » est encaissé par l&apos;agence.
             {canaux.some((c) => c.commissionIncomplete) ? " * Commission non transmise par la plateforme pour au moins un séjour : le net est surévalué d'autant." : ""}
           </p>
         </section>
@@ -195,12 +211,13 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
                   <tr className="border-b bg-muted/50 text-left print:bg-transparent">
                     <th className="p-2 font-medium print:p-1">Départ</th>
                     <th className="p-2 font-medium print:p-1">Client · logement</th>
-                    <th className="p-2 font-medium print:p-1">Canal</th>
+                    <th className="hidden p-2 font-medium print:table-cell print:p-1">Canal</th>
                     {colonnes.map((c) => (
-                      <th key={c.cle} className="whitespace-nowrap p-2 text-right font-medium print:whitespace-normal print:p-1"><Intitule court={c.court} complet={c.titre} /></th>
+                      <th key={c.cle} className={`whitespace-nowrap p-2 text-right font-medium print:whitespace-normal print:p-1 ${estExtraCol(c.cle) ? "hidden print:table-cell" : ""}`}><Intitule court={c.court} complet={c.titre} /></th>
                     ))}
-                    {avecAutres ? <th className="whitespace-nowrap p-2 text-right font-medium print:p-1">Autres extras</th> : null}
-                    {avecTaxes ? <th className="whitespace-nowrap p-2 text-right font-medium print:p-1">Taxe de séjour</th> : null}
+                    {avecAutres ? <th className="hidden whitespace-nowrap p-2 text-right font-medium print:table-cell print:p-1">Autres extras</th> : null}
+                    {avecExtras ? <th className="p-2 text-right font-medium print:hidden">Extras</th> : null}
+                    {avecTaxes ? <th className="p-2 text-right font-medium print:whitespace-nowrap print:p-1">Taxe de séjour</th> : null}
                     <th className="p-2 text-right font-medium print:p-1">Total</th>
                     <th className="p-2 text-right font-medium print:p-1">Encaissé</th>
                     <th className="p-2 text-right font-medium print:p-1">Reste</th>
@@ -217,11 +234,12 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
                         {l.detail.source === "non_detaille" ? <span className="block text-amber-700 dark:text-amber-400 print:text-black">non détaillé : loyer total</span> : null}
                         {l.detail.source === "note" ? <span className="block text-muted-foreground">détail lu dans la note</span> : null}
                       </td>
-                      <td className="whitespace-nowrap p-2 text-muted-foreground print:p-1">{LIBELLE_CANAL[normaliseCanal(l.canal)]}</td>
+                      <td className="hidden whitespace-nowrap p-2 text-muted-foreground print:table-cell print:p-1">{LIBELLE_CANAL[normaliseCanal(l.canal)]}</td>
                       {colonnes.map((c) => (
-                        <Montant key={c.cle} v={l.detail[c.cle]} />
+                        <Montant key={c.cle} v={l.detail[c.cle]} impression={estExtraCol(c.cle)} />
                       ))}
-                      {avecAutres ? <Montant v={l.detail.autresExtras} /> : null}
+                      {avecAutres ? <Montant v={l.detail.autresExtras} impression /> : null}
+                      {avecExtras ? <Montant v={extrasDe(l.detail)} ecran titre={detailExtras(l.detail)} /> : null}
                       {avecTaxes ? <Montant v={l.detail.taxes} /> : null}
                       <Montant v={totalDetail(l.detail)} fort />
                       <Montant v={l.ventilation.encaisse} />
@@ -230,11 +248,13 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
                     </tr>
                   ))}
                   <tr className="border-t-2 bg-muted/40 font-semibold print:bg-transparent">
-                    <td className="p-2 print:p-1" colSpan={3}>Total</td>
+                    <td className="p-2 print:hidden" colSpan={2}>Total</td>
+                    <td className="hidden p-1 print:table-cell" colSpan={3}>Total</td>
                     {colonnes.map((c) => (
-                      <Montant key={c.cle} v={total[c.cle]} fort />
+                      <Montant key={c.cle} v={total[c.cle]} fort impression={estExtraCol(c.cle)} />
                     ))}
-                    {avecAutres ? <Montant v={total.autresExtras} fort /> : null}
+                    {avecAutres ? <Montant v={total.autresExtras} fort impression /> : null}
+                    {avecExtras ? <Montant v={extrasDe(total)} fort ecran titre={detailExtras(total)} /> : null}
                     {avecTaxes ? <Montant v={total.taxes} fort /> : null}
                     <Montant v={totalDetail(total)} fort />
                     <Montant v={rapport.totaux.encaisse} fort />
@@ -296,8 +316,14 @@ function Cartouche({ label, valeur, fort, alerte }: { label: React.ReactNode; va
   );
 }
 
-function Montant({ v, fort, alerte }: { v: number; fort?: boolean; alerte?: boolean }) {
-  return <td className={`whitespace-nowrap p-2 text-right tabular-nums print:p-1 ${fort ? "font-semibold" : ""} ${alerte && v > 0 ? "text-amber-700 dark:text-amber-400 print:text-black" : ""}`}>{v === 0 ? "–" : eur(v)}</td>;
+function Montant({ v, fort, alerte, impression, ecran, titre }: { v: number; fort?: boolean; alerte?: boolean; impression?: boolean; ecran?: boolean; titre?: string }) {
+  // impression : colonne du PDF seulement ; ecran : colonne de l'écran seulement.
+  const visible = impression ? "hidden print:table-cell" : ecran ? "print:hidden" : "";
+  return (
+    <td title={titre} className={`whitespace-nowrap p-2 text-right tabular-nums print:p-1 ${visible} ${fort ? "font-semibold" : ""} ${alerte && v > 0 ? "text-amber-700 dark:text-amber-400 print:text-black" : ""}`}>
+      {v === 0 ? "–" : eur(v)}
+    </td>
+  );
 }
 
 function CarteSejour({ l }: { l: LigneRapport }) {

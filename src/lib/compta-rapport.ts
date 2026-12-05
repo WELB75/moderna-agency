@@ -324,7 +324,7 @@ export function recapParCanal(lignes: LigneRapport[]): RecapCanal[] {
   const groupes: { canal: RecapCanal["canal"]; libelle: string; garde: (l: LigneRapport) => boolean }[] = [
     { canal: "airbnb", libelle: "Airbnb", garde: (l) => l.plateforme && !/booking/i.test(l.canal) },
     { canal: "booking", libelle: "Booking.com", garde: (l) => l.plateforme && /booking/i.test(l.canal) },
-    { canal: "direct", libelle: "Direct (encaissé par l'agence)", garde: (l) => !l.plateforme },
+    { canal: "direct", libelle: "Direct", garde: (l) => !l.plateforme },
   ];
   return groupes
     .map((g) => {
