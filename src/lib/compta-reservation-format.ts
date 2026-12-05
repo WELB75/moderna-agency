@@ -207,6 +207,9 @@ export function ventiler(entree: {
   // Airbnb / Booking.com : loyer (séjour + ménage de fin de séjour) encaissé par la plateforme ;
   // « reste à encaisser » = les extras seulement, « soldé » = extras encaissés sur place.
   plateforme?: boolean;
+  // Extras déjà encaissés un par un, par devise (lib/encaissements.ts, extrasRecusParDevise) :
+  // retirés du reste à encaisser et comptés dans l'encaissé.
+  extrasRecus?: TotalDevise[];
 }): Ventilation {
   const principale = codeDeviseLigne(entree.devise);
   const soldeManuel = Boolean(entree.soldeManuel);
@@ -222,6 +225,11 @@ export function ventiler(entree: {
   const total = entree.lignes.length > 0 ? facture : arrondir(entree.loyerTotal ?? 0);
   const totalCouts = arrondir(entree.couts.reduce((s, c) => s + c.montant, 0));
 
+  const recuExtras = (d: string) => entree.extrasRecus?.find((e) => codeDeviseLigne(e.devise) === d)?.montant ?? 0;
+  // Extras reçus ramenés à la devise de la réservation (0 pour une autre devise sans taux connu).
+  const recuExtrasPrincipale = arrondir(
+    (entree.extrasRecus ?? []).reduce((s, e) => s + (codeDeviseLigne(e.devise) === principale ? e.montant : entree.madParEur ? convertir(e.montant, e.devise, principale, entree.madParEur) : 0), 0)
+  );
   // Par devise : l'encaissé enregistré (montantPaye) est dans la devise de la réservation ; les
   // autres devises n'ont pas d'encaissement saisi, leur reste est donc leur facturé, sauf solde manuel.
   const parDevise: VentilationDevise[] = (entree.lignes.length > 0 ? totaux : [{ devise: principale, montant: total }]).map((t) => {
@@ -230,10 +238,11 @@ export function ventiler(entree: {
       // (le virement Airbnb arrive après le séjour, ça ne change rien à ce que l'équipe doit encaisser).
       const extra = extras.find((e) => e.devise === t.devise)?.montant ?? 0;
       const parPlateforme = arrondir(t.montant - extra);
-      const reste = soldeManuel ? 0 : extra;
-      return { devise: t.devise, facture: t.montant, encaisse: arrondir(parPlateforme + (soldeManuel ? extra : 0)), reste };
+      const recuExtra = Math.min(recuExtras(t.devise), extra);
+      const reste = soldeManuel ? 0 : arrondir(extra - recuExtra);
+      return { devise: t.devise, facture: t.montant, encaisse: arrondir(parPlateforme + (soldeManuel ? extra : recuExtra)), reste };
     }
-    const enc = t.devise === principale ? encaisse : 0;
+    const enc = arrondir((t.devise === principale ? encaisse : 0) + recuExtras(t.devise));
     const reste = soldeManuel ? 0 : arrondir(Math.max(0, t.montant - enc));
     return { devise: t.devise, facture: t.montant, encaisse: soldeManuel ? Math.max(enc, t.montant) : enc, reste };
   });
@@ -245,10 +254,10 @@ export function ventiler(entree: {
     ? 0
     : plateforme || (mixte && entree.madParEur)
       ? arrondir(parDevise.reduce((s, p) => s + versPrincipale(p, "reste"), 0))
-      : arrondir(Math.max(0, total - encaisse));
+      : arrondir(Math.max(0, total - encaisse - recuExtrasPrincipale));
   // Plateforme : l'encaissé est ce que la plateforme a facturé (+ les extras une fois soldés), pas
   // le montantPaye saisi à la main.
-  const encaisseTotal = plateforme ? arrondir(parDevise.reduce((s, p) => s + versPrincipale(p, "encaisse"), 0)) : encaisse;
+  const encaisseTotal = plateforme ? arrondir(parDevise.reduce((s, p) => s + versPrincipale(p, "encaisse"), 0)) : soldeManuel ? encaisse : arrondir(encaisse + recuExtrasPrincipale);
   return {
     devise: entree.devise,
     facture,
@@ -443,6 +452,57 @@ export function changerQuantite(lignes: LigneFacture[], categorie: CategorieLign
 export function resteAEncaisserTexte(v: Pick<Ventilation, "parDevise" | "devise">): string | null {
   const restes = v.parDevise.filter((p) => p.reste > 0.009);
   return restes.length > 0 ? formaterTotaux(restes.map((p) => ({ devise: p.devise, montant: p.reste })), v.devise) : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Extras encaissés un par un (Kamel, 2026-12-05 : « pour les extras c'est pareil : l'un reçu en
+// dirhams, l'autre en euros, par virement… en solder un et l'autre plus tard »).
+// Un paiement est rattaché à UNE ligne d'extra. Les lignes sont réécrites à chaque modification
+// (leur identifiant change) : le rattachement se fait donc par une clé stable — la catégorie pour
+// les options à cocher (une seule ligne chacune), catégorie + intitulé pour les options libres.
+
+export type PaiementExtra = {
+  id: string;
+  cle: string;
+  montant: number; // tel que reçu
+  devise: string; // devise reçue
+  moyen: string; // code de MOYENS_ENCAISSEMENT (lib/encaissements.ts)
+  compte: number; // le même montant dans la devise qu'avait la ligne au moment du paiement
+  deviseCompte: string;
+  par: string | null;
+  le: string;
+};
+
+export function cleLigneExtra(l: Pick<LigneFacture, "categorie" | "libelle">): string {
+  return l.categorie === "autre" ? `autre|${l.libelle.trim().toLowerCase()}` : l.categorie;
+}
+
+// Ce qui a été reçu pour cette ligne, dans SA devise actuelle (si la devise des extras a changé
+// depuis le paiement, le montant compté est reconverti au taux fixe).
+export function recuSurLigne(l: LigneFacture, paiements: PaiementExtra[], deviseReservation: string, madParEur = 10): number {
+  const d = deviseDeLigne(l, deviseReservation);
+  const cle = cleLigneExtra(l);
+  return arrondir(paiements.filter((p) => p.cle === cle).reduce((s, p) => s + convertir(p.compte, p.deviseCompte, d, madParEur), 0));
+}
+
+export function paiementsDeLaLigne(l: Pick<LigneFacture, "categorie" | "libelle">, paiements: PaiementExtra[]): PaiementExtra[] {
+  const cle = cleLigneExtra(l);
+  return paiements.filter((p) => p.cle === cle);
+}
+
+// Total reçu sur les extras, par devise, plafonné au montant de chaque ligne (un trop-perçu sur
+// une ligne ne solde pas la voisine). C'est l'entrée « extrasRecus » de ventiler().
+export function extrasRecusParDevise(lignes: LigneFacture[], paiements: PaiementExtra[], deviseReservation: string, plateforme: boolean, madParEur = 10): TotalDevise[] {
+  if (paiements.length === 0) return [];
+  const par = new Map<string, number>();
+  for (const l of lignes) {
+    if (!estExtra(l, plateforme)) continue;
+    const recu = Math.min(recuSurLigne(l, paiements, deviseReservation, madParEur), montantLigne(l));
+    if (recu <= 0) continue;
+    const d = deviseDeLigne(l, deviseReservation);
+    par.set(d, arrondir((par.get(d) ?? 0) + recu));
+  }
+  return [...par.entries()].map(([devise, montant]) => ({ devise, montant }));
 }
 
 // Séjour multiplié par 10 ou 100 (Kamel, 2026-12-04 : « 348 988 € de location en un mois ? »).

@@ -1,3 +1,4 @@
+import { extrasRecusParDevise } from "@/lib/compta-reservation-format";
 import { synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "@/components/app/link";
 import { and, gte, lte, or, eq, ne, asc, desc, isNotNull, isNull, inArray } from "drizzle-orm";
@@ -47,6 +48,7 @@ import { normaliseCanal } from "@/lib/canal";
 import { lienPlateforme } from "@/lib/lien-plateforme";
 import { lignesDesReservations, reservationsSoldees } from "@/lib/compta-reservation";
 import { resteAEncaisserTexte, ventiler } from "@/lib/compta-reservation-format";
+import { paiementsExtrasDesReservations } from "@/lib/encaissements-db";
 import { estCanalPlateforme } from "@/lib/revenus-plateforme";
 import { villaEstGeree } from "@/lib/domaines-actifs";
 import {
@@ -382,9 +384,9 @@ export default async function DashboardPage({
   // « soldé » lus en deux requêtes pour toute la page. Une erreur de lecture n'empêche jamais
   // l'accueil de s'afficher (pas de pastille, c'est tout).
   const idsResas = upcoming.map((r) => r.id);
-  const [lignesParResa, resasSoldees] = await Promise.all([lignesDesReservations(idsResas), reservationsSoldees(idsResas)]).catch((err) => {
+  const [lignesParResa, resasSoldees, paiementsExtras] = await Promise.all([lignesDesReservations(idsResas), reservationsSoldees(idsResas), paiementsExtrasDesReservations(idsResas)]).catch((err) => {
     console.error("Accueil : reste à encaisser illisible", err);
-    return [null, null] as const;
+    return [null, null, null] as const;
   });
   const aEncaisserDe = (r: (typeof upcoming)[number]): string | null => {
     if (!lignesParResa || !resasSoldees) return null;
@@ -397,6 +399,7 @@ export default async function DashboardPage({
         couts: [],
         soldeManuel: resasSoldees.has(r.id),
         plateforme: estCanalPlateforme(r.canal),
+        extrasRecus: extrasRecusParDevise(lignesParResa.get(r.id) ?? [], paiementsExtras?.get(r.id) ?? [], r.devisePaiement || "EUR", estCanalPlateforme(r.canal)),
       })
     );
   };

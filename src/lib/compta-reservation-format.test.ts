@@ -380,3 +380,26 @@ test("séjour qui diffère du loyer sans rapport ×10 ou ×100 : jamais touché"
   assert.deepEqual(reparerSejourConverti(lignes, null, "EUR"), lignes);
   assert.deepEqual(reparerSejourConverti(lignes, 1600, "EUR"), lignes);
 });
+
+test("extras encaissés un par un : l'un soldé en dirhams, l'autre payé en euros plus tard", async () => {
+  const { extrasRecusParDevise, recuSurLigne, cleLigneExtra } = await import("./compta-reservation-format.ts");
+  // Jeremy Oreilly, Airbnb : cuisinière 1 200 MAD + chauffeur 6 750 MAD.
+  const lignes = [
+    { categorie: "sejour" as const, libelle: "Séjour", quantite: 4, prixUnitaire: 384.25 },
+    { categorie: "cuisine" as const, libelle: "Service cuisinière", quantite: 4, prixUnitaire: 300, devise: "MAD" },
+    { categorie: "autre" as const, libelle: "Chauffeur Privé", quantite: 1, prixUnitaire: 6750, devise: "MAD" },
+  ];
+  const paiement = (cle: string, montant: number, devise: string, compte: number) => ({ id: cle + montant, cle, montant, devise, moyen: "especes", compte, deviseCompte: "MAD", par: null, le: "" });
+  // 1. La cuisinière est réglée en espèces, en dirhams.
+  const p1 = [paiement("cuisine", 1200, "MAD", 1200)];
+  let v = ventiler({ devise: "EUR", loyerTotal: 1537, montantPaye: 1537, lignes, couts: [], plateforme: true, extrasRecus: extrasRecusParDevise(lignes, p1, "EUR", true) });
+  assert.deepEqual(v.parDevise.find((p) => p.devise === "MAD")?.reste, 6750);
+  // 2. Plus tard, le chauffeur est payé 675 € par virement : compté 6 750 MAD, tout est soldé.
+  const p2 = [...p1, paiement(cleLigneExtra(lignes[2]), 675, "EUR", 6750)];
+  assert.equal(recuSurLigne(lignes[2], p2, "EUR"), 6750);
+  v = ventiler({ devise: "EUR", loyerTotal: 1537, montantPaye: 1537, lignes, couts: [], plateforme: true, extrasRecus: extrasRecusParDevise(lignes, p2, "EUR", true) });
+  assert.equal(v.parDevise.every((p) => p.reste === 0), true);
+  // Un trop-perçu sur une ligne ne solde pas l'autre.
+  const trop = [paiement("cuisine", 5000, "MAD", 5000)];
+  assert.deepEqual(extrasRecusParDevise(lignes, trop, "EUR", true), [{ devise: "MAD", montant: 1200 }]);
+});
