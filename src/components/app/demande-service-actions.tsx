@@ -42,6 +42,7 @@ export function DemandeServiceActions({
       try {
         await changerStatutDemandeService(id, s, m);
         setSaisie(false);
+        window.dispatchEvent(new Event("messages-lus")); // rafraîchit la pastille « Demandes voyageurs »
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Erreur.");
       }
