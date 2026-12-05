@@ -337,6 +337,17 @@ export async function runBeds24Sync(): Promise<
             beds24ApiReference: booking.apiReference ?? null,
             beds24ApiSource: booking.apiSource ?? null,
             ...(loyer.conversion ? { conversion: loyer.conversion } : {}),
+            // Tout ce que le canal a écrit en clair (remarques, heure d'arrivée, pays) : affiché dans
+            // « Transmis par Booking.com / Airbnb » sur la fiche (lib/revenus-plateforme.ts).
+            beds24Infos: {
+              commentaire: booking.comments || null,
+              message: booking.message || null,
+              notes: booking.notes || null,
+              heureArrivee: booking.arrivalTime || null,
+              pays: booking.country || null,
+              langue: booking.lang || null,
+              reference: booking.apiReference || null,
+            },
             // Détail du prix (nuitées, ménage, frais de service hôte) pour la comptabilité :
             // lu par lib/revenus-plateforme.ts. Fusionné dans raw_data à chaque synchro.
             beds24Prix: {

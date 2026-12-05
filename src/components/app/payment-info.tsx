@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Wallet } from "lucide-react";
+import { Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,9 @@ import { updatePaymentInfo, markSoldeRecu, markCautionRecue } from "@/lib/action
 import { canalLabel } from "@/lib/canal";
 import { formaterMontant } from "@/lib/compta-reservation-format";
 import { estCanalPlateforme } from "@/lib/revenus-plateforme";
+import { ajouterEncaissement, listerEncaissements, supprimerEncaissement } from "@/lib/actions/encaissements";
+import { libelleMoyen, MOYENS_ENCAISSEMENT, type EtatEncaissements } from "@/lib/encaissements";
+import { MAD_PAR_EUR_FIXE } from "@/lib/devises";
 
 // Loyer encaissé directement par le propriétaire de la villa (virement ou argent), pas par l'agence.
 function estRecuParProprietaire(moyen: string | null | undefined): boolean {
@@ -131,6 +134,7 @@ export function PaymentSummary({
           </Button>
         </div>
       ) : null}
+      {!plateforme && reservationId && total > 0 ? <PaiementsPartiels reservationId={reservationId} devise={d} reste={Math.max(0, solde)} dejaRecu={paye > 0.009} /> : null}
       {caution !== null && (
         <div className="flex flex-wrap items-center gap-2">
           <span>Caution : {formaterMontant(Number(caution), d)}</span>
@@ -148,6 +152,126 @@ export function PaymentSummary({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Loyer payé en plusieurs fois, par plusieurs moyens ou dans plusieurs devises (Kamel, 2026-12-05 :
+// « une partie en virement, une partie en liquide en dirhams »). Replié par défaut : les trois
+// boutons au-dessus restent le geste rapide quand tout est reçu d'un coup. Chaque paiement ajouté
+// s'additionne au montant reçu ; la liste se charge à l'ouverture.
+const CHAMP = "h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:opacity-60";
+
+function PaiementsPartiels({ reservationId, devise, reste, dejaRecu }: { reservationId: string; devise: string; reste: number; dejaRecu: boolean }) {
+  const deviseResa = /^(mad|dh|dhs)$/i.test(devise.trim()) ? "MAD" : devise.trim().toUpperCase() || "EUR";
+  const [ouvert, setOuvert] = useState(false);
+  const [etat, setEtat] = useState<EtatEncaissements | null>(null);
+  const [montant, setMontant] = useState("");
+  const [deviseSaisie, setDeviseSaisie] = useState(deviseResa);
+  const [moyen, setMoyen] = useState("especes");
+  const [enCours, startTransition] = useTransition();
+
+  function agir(fn: () => Promise<EtatEncaissements>, succes?: string) {
+    startTransition(async () => {
+      try {
+        setEtat(await fn());
+        if (succes) toast.success(succes);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Le paiement n'a pas pu être enregistré. Réessaie.");
+      }
+    });
+  }
+
+  function basculer() {
+    const suivant = !ouvert;
+    setOuvert(suivant);
+    if (suivant && !etat) agir(() => listerEncaissements(reservationId));
+  }
+
+  const n = Number(montant.replace(",", "."));
+  const valide = Number.isFinite(n) && n > 0;
+  // Équivalence affichée seulement entre euros et dirhams (taux fixe de l'agence).
+  const equivalent =
+    valide && deviseSaisie !== deviseResa && [deviseSaisie, deviseResa].every((c) => c === "EUR" || c === "MAD")
+      ? deviseSaisie === "MAD"
+        ? n / MAD_PAR_EUR_FIXE
+        : n * MAD_PAR_EUR_FIXE
+      : null;
+  const resteAffiche = etat && etat.loyerTotal != null ? Math.max(0, etat.loyerTotal - etat.montantPaye) : reste;
+
+  return (
+    <div>
+      <button type="button" onClick={basculer} aria-expanded={ouvert} className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+        {reste > 0.009 ? (dejaRecu ? "Ajouter un autre paiement" : "Payé en plusieurs fois ou en dirhams ?") : "Détail des paiements"}
+      </button>
+      {ouvert ? (
+        <div className="mt-2 space-y-2">
+          {etat && etat.encaissements.length > 0 ? (
+            <ul className="divide-y divide-border/60">
+              {etat.encaissements.map((e) => (
+                <li key={e.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span className="min-w-0">
+                    <span className="font-medium tabular-nums">{formaterMontant(e.montant, e.devise)}</span>
+                    <span className="text-muted-foreground"> · {libelleMoyen(e.moyen)}</span>
+                    {e.devise !== deviseResa ? <span className="text-muted-foreground"> · compté {formaterMontant(e.montantDeviseResa, deviseResa)}</span> : null}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={enCours}
+                    onClick={() => agir(() => supprimerEncaissement(reservationId, e.id), "Paiement retiré.")}
+                    aria-label={`Retirer le paiement de ${formaterMontant(e.montant, e.devise)}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {resteAffiche > 0.009 ? (
+            <form
+              className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                if (!valide) return;
+                agir(async () => {
+                  const r = await ajouterEncaissement(reservationId, { montant: n, devise: deviseSaisie, moyen });
+                  setMontant("");
+                  return r;
+                }, "Paiement enregistré.");
+              }}
+            >
+              <input
+                inputMode="decimal"
+                value={montant}
+                onChange={(e) => setMontant(e.target.value)}
+                placeholder={`Montant reçu (reste ${formaterMontant(resteAffiche, deviseResa)})`}
+                aria-label="Montant reçu"
+                disabled={enCours}
+                className={`${CHAMP} col-span-2 min-w-0 sm:w-56`}
+              />
+              <select value={deviseSaisie} onChange={(e) => setDeviseSaisie(e.target.value)} aria-label="Devise du paiement" disabled={enCours} className={CHAMP}>
+                <option value="EUR">Euros</option>
+                <option value="MAD">Dirhams</option>
+                <option value="USD">Dollars</option>
+                <option value="GBP">Livres</option>
+              </select>
+              <select value={moyen} onChange={(e) => setMoyen(e.target.value)} aria-label="Moyen de paiement" disabled={enCours} className={CHAMP}>
+                {MOYENS_ENCAISSEMENT.map((m) => (
+                  <option key={m.code} value={m.code}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <Button type="submit" variant="outline" size="sm" disabled={enCours || !valide} className="col-span-2 h-9 sm:col-span-1">
+                {enCours ? "Enregistrement…" : "Ajouter ce paiement"}
+              </Button>
+              {equivalent !== null ? <p className="col-span-2 text-xs text-muted-foreground sm:basis-full">Compté {formaterMontant(Math.round(equivalent * 100) / 100, deviseResa)} sur le loyer (10 MAD = 1 €).</p> : null}
+            </form>
+          ) : null}
+          {etat && etat.encaissements.length === 0 && resteAffiche <= 0.009 ? <p className="text-xs text-muted-foreground">Loyer marqué reçu en une fois, sans détail par paiement.</p> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

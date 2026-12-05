@@ -23,7 +23,7 @@ const LIBELLE_CANAL: Record<CanalKey, string> = { airbnb: "Airbnb", booking: "Bo
 // `titre` : l'intitulé complet, celui du rapport imprimé / PDF envoyé à la comptable.
 // `court` : à l'écran (2026-12-04) — les intitulés complets cassaient les en-têtes du tableau en un
 // mot par ligne (« Frais / de / ménage / check- / out ») et débordaient des tuiles.
-const COLONNES: { cle: keyof Omit<DetailComptable, "source">; titre: string; court: string }[] = [
+const COLONNES: { cle: keyof Omit<DetailComptable, "source" | "taxes" | "autresExtras">; titre: string; court: string }[] = [
   { cle: "location", titre: "Prix location sans extra", court: "Location" },
   { cle: "menageCheckout", titre: "Frais de ménage check-out", court: "Ménage départ" },
   { cle: "cuisine", titre: "Extra cuisinière", court: "Cuisinière" },
@@ -50,6 +50,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
   const cle = format(ancre, "yyyy-MM");
   const total = sommeDetails(lignes.map((l) => l.detail));
   const avecAutres = total.autresExtras > 0;
+  const avecTaxes = total.taxes > 0;
 
   const nonDetailles = lignes.filter((l) => l.detail.source === "non_detaille" && l.detail.location > 0);
   const deduitsDesNotes = lignes.filter((l) => l.detail.source === "note");
@@ -106,6 +107,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
             <Cartouche key={c.cle} label={<Intitule court={c.court} complet={c.titre} />} valeur={eur(total[c.cle])} />
           ))}
           {avecAutres ? <Cartouche label="Autres extras" valeur={eur(total.autresExtras)} /> : null}
+          {avecTaxes ? <Cartouche label="Taxe de séjour" valeur={eur(total.taxes)} /> : null}
         </dl>
       </section>
 
@@ -151,6 +153,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
                       <th key={c.cle} className="whitespace-nowrap p-2 text-right font-medium print:whitespace-normal print:p-1"><Intitule court={c.court} complet={c.titre} /></th>
                     ))}
                     {avecAutres ? <th className="whitespace-nowrap p-2 text-right font-medium print:p-1">Autres extras</th> : null}
+                    {avecTaxes ? <th className="whitespace-nowrap p-2 text-right font-medium print:p-1">Taxe de séjour</th> : null}
                     <th className="p-2 text-right font-medium print:p-1">Total</th>
                     <th className="p-2 text-right font-medium print:p-1">Encaissé</th>
                   </tr>
@@ -170,6 +173,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
                         <Montant key={c.cle} v={l.detail[c.cle]} />
                       ))}
                       {avecAutres ? <Montant v={l.detail.autresExtras} /> : null}
+                      {avecTaxes ? <Montant v={l.detail.taxes} /> : null}
                       <Montant v={totalDetail(l.detail)} fort />
                       <Montant v={l.ventilation.encaisse} />
                     </tr>
@@ -180,6 +184,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
                       <Montant key={c.cle} v={total[c.cle]} fort />
                     ))}
                     {avecAutres ? <Montant v={total.autresExtras} fort /> : null}
+                    {avecTaxes ? <Montant v={total.taxes} fort /> : null}
                     <Montant v={totalDetail(total)} fort />
                     <Montant v={rapport.totaux.encaisse} fort />
                   </tr>
@@ -191,7 +196,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
       )}
 
       <p className="text-xs text-muted-foreground print:text-[9px]">
-        Montants en euros (dirhams convertis à {rapport.madParEur.toFixed(2)} MAD pour 1 €). Extra pompe à chaleur = piscine chauffée. Pour Airbnb et Booking.com, la location et le ménage sont ceux de la plateforme, avant commission. Détail des frais de l&apos;agence (ménage, cuisine, dépenses) et prix net après commission : rapport par réservation.
+        Montants en euros (dirhams convertis à {rapport.madParEur.toFixed(2)} MAD pour 1 €). Extra pompe à chaleur = piscine chauffée. Pour Airbnb et Booking.com, la location et le ménage sont ceux de la plateforme, avant commission ; « Taxe de séjour » = taxes et frais que la plateforme fait payer au voyageur en plus (ce n&apos;est pas un revenu de l&apos;agence). Détail des frais de l&apos;agence (ménage, cuisine, dépenses) et prix net après commission : rapport par réservation.
       </p>
       <p className="print:hidden">
         <Button asChild variant="outline" size="sm">
@@ -260,6 +265,7 @@ function CarteSejour({ l }: { l: LigneRapport }) {
       <dl className="mt-2 space-y-1 text-sm">
         {COLONNES.map((c) => (l.detail[c.cle] !== 0 || c.cle === "location" ? <div key={c.cle}>{ligne(c.titre, l.detail[c.cle])}</div> : null))}
         {l.detail.autresExtras ? ligne("Autres extras", l.detail.autresExtras) : null}
+        {l.detail.taxes ? ligne("Taxe de séjour", l.detail.taxes) : null}
         {ligne("Total", totalDetail(l.detail), true)}
         {ligne("Encaissé", l.ventilation.encaisse)}
       </dl>

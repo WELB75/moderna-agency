@@ -161,3 +161,25 @@ test("Airbnb : le tarif par nuit Beds24 est ignoré", () => {
   assert.equal(r.fraisChambre, 102);
   assert.equal(r.autresFrais, 0);
 });
+
+test("transmis par la plateforme : nuits, lignes et remarques tels quels", async () => {
+  const { transmisParPlateforme } = await import("./revenus-plateforme.ts");
+  const t = transmisParPlateforme({
+    beds24ApiReference: "4567891230",
+    beds24Prix: {
+      price: 114.7,
+      commission: 19.89,
+      tax: 10,
+      rateDescription: "2026-11-11 (50754861 Standard Rate) EUR 42.35\n2026-11-12 (50754861 Standard Rate) EUR 42.35",
+      invoiceItems: [{ type: "charge", description: "Cleaning fee", qty: 1, amount: 20 }, { type: "charge", description: "City tax", qty: 4, amount: 2.5 }],
+    },
+    beds24Infos: { commentaire: "Arrivée vers 22h", pays: "ma" },
+  });
+  assert.ok(t);
+  assert.equal(t.nuits.length, 2);
+  assert.equal(t.nuits[0].date, "2026-11-11");
+  assert.deepEqual(t.lignes.map((l) => l.montant), [20, 10]);
+  assert.equal(t.taxe, 10);
+  assert.deepEqual(t.infos.map((i) => i.label), ["Référence", "Pays", "Remarques du voyageur"]);
+  assert.equal(transmisParPlateforme({}), null);
+});

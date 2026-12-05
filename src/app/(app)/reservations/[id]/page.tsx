@@ -290,6 +290,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
           canal={compta.canal}
           revenus={compta.revenus}
           revenusEnAttente={compta.revenusEnAttente}
+          transmis={compta.transmis}
         />
       ) : null}
 
