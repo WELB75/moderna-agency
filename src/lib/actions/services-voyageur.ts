@@ -19,12 +19,12 @@ type Resultat = { ok: true; nb: number } | { ok: false; erreur: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JOUR_RE = /^\d{4}-\d{2}-\d{2}$/;
-const MAX_DEMANDES_PAR_RESERVATION = 40;
+const MAX_DEMANDES_PAR_RESERVATION = 120; // une formule cuisinière = une ligne par jour
 
 export async function envoyerDemandesServices(reservationId: string, demandes: DemandeEntree[]): Promise<Resultat> {
   if (!UUID_RE.test(reservationId)) return { ok: false, erreur: "Lien invalide." };
   if (!Array.isArray(demandes) || demandes.length === 0) return { ok: false, erreur: "Aucun service sélectionné." };
-  if (demandes.length > 15) return { ok: false, erreur: "Trop de services à la fois." };
+  if (demandes.length > 40) return { ok: false, erreur: "Trop de services à la fois." };
 
   const db = getDb();
   const [resa] = await db

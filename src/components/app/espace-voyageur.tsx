@@ -22,7 +22,7 @@ import {
   Sparkles,
   Wifi,
 } from "lucide-react";
-import { ServicesVoyageur } from "@/components/app/services-voyageur";
+import { CarteVoyageur } from "@/components/app/carte-voyageur";
 import { demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
 import { eurDepuisMad } from "@/lib/services-catalogue";
 import { toWhatsAppUrl } from "@/lib/phone";
@@ -66,7 +66,7 @@ export type DonneesEspaceVoyageur = {
     payees: { id: string; serviceLabel: string; jour: string; montantMad: number }[];
     retourPaiement: "ok" | "annule" | null;
   };
-  contact: { whatsapp: string; telephone: string };
+  contact: { whatsapp: string; telephone: string; nom: string; role: string };
   ongletInitial: Onglet;
 };
 
@@ -118,7 +118,7 @@ const T = {
     documentsTitre: "Vos documents",
     documentsTexte: "Tout ce qui est signé reste accessible ici pendant votre séjour.",
     contactTitre: "Nous joindre",
-    contactTexte: "Notre équipe répond sur WhatsApp, 7 jours sur 7.",
+    contactTexte: "Votre villa manager répond sur WhatsApp, 7 jours sur 7.",
     ecrireWhatsapp: "Écrire sur WhatsApp",
     appeler: "Appeler",
     messageWhatsapp: (v: string) => `Bonjour, je suis en séjour à ${v}.`,
@@ -172,7 +172,7 @@ const T = {
     documentsTitre: "Your documents",
     documentsTexte: "Everything you sign stays available here during your stay.",
     contactTitre: "Get in touch",
-    contactTexte: "Our team answers on WhatsApp, 7 days a week.",
+    contactTexte: "Your villa manager answers on WhatsApp, 7 days a week.",
     ecrireWhatsapp: "Write on WhatsApp",
     appeler: "Call",
     messageWhatsapp: (v: string) => `Hello, I am staying at ${v}.`,
@@ -567,16 +567,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
         </details>
       ) : null}
 
-      <ServicesVoyageur
-        reservationId={d.reservationId}
-        prenom={d.prenom}
-        villaNom={d.villaNom}
-        arrivee={d.arrivee}
-        depart={d.depart}
-        personnesParDefaut={d.personnesParDefaut}
-        demandes={d.extras.demandes}
-        langueImposee={langue}
-      />
+      <CarteVoyageur reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} />
     </div>
   );
 }
@@ -599,6 +590,10 @@ function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
   return (
     <div>
       <Titre sur={t.onglets.contact} titre={t.contactTitre} texte={t.contactTexte} />
+      <div className="mx-6 mb-4 border border-neutral-900 px-5 py-4 text-center">
+        <p className="font-serif text-2xl leading-tight">{d.contact.nom}</p>
+        <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{d.contact.role}</p>
+      </div>
       <div className="mx-6 divide-y divide-neutral-900 border border-neutral-900">
         <a href={toWhatsAppUrl(d.contact.whatsapp, t.messageWhatsapp(d.villaNom))} target="_blank" rel="noreferrer" className="flex items-center gap-4 px-5 py-4">
           <MessageCircle className="h-5 w-5 text-neutral-500" />
