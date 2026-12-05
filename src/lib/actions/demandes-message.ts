@@ -1,0 +1,49 @@
+"use server";
+
+import Anthropic from "@anthropic-ai/sdk";
+import { createHash } from "node:crypto";
+import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { demandesServices } from "@/db/schema-services";
+
+// Traduction en darija marocaine (écriture arabe) d'un message pour la cuisinière ou le coursier,
+// à copier-coller dans WhatsApp (Kamel, 2026-12-05). Même consigne que les messages techniciens
+// (maintenance-ai.ts) : darija authentique, jamais d'arabe littéraire, quantités et noms de plats
+// conservés. Petit cache mémoire par texte.
+const client = new Anthropic();
+const cache = new Map<string, string>();
+
+export async function traduireEnDarija(texte: string): Promise<string> {
+  await auth.protect();
+  const t = String(texte).trim().slice(0, 3000);
+  if (!t) throw new Error("Message vide.");
+  const cle = createHash("sha1").update(t).digest("hex");
+  const enCache = cache.get(cle);
+  if (enCache) return enCache;
+  const message = await client.messages.create({
+    model: "claude-haiku-5-5",
+    max_tokens: 1200,
+    thinking: { type: "disabled" },
+    system:
+      "Tu traduis un message de la conciergerie Moderna Agency (Marrakech) destiné à une cuisinière ou à un coursier, du français vers la darija marocaine " +
+      "authentique, écrite en caractères arabes — jamais l'arabe littéraire, jamais de français mélangé. Garde tous les chiffres, les quantités, " +
+      "les jours, les heures, le nom de la villa et les noms des plats (msemen, baghrir, tajine…) tels qu'un Marocain les dit. Même mise en page " +
+      "(une ligne par point). Réponds uniquement avec la traduction, sans commentaire.",
+    messages: [{ role: "user", content: t }],
+  });
+  const block = message.content.find((b) => b.type === "text");
+  const out = block && block.type === "text" ? block.text.trim() : "";
+  if (!out) throw new Error("Traduction indisponible.");
+  if (cache.size >= 200) cache.delete(cache.keys().next().value as string);
+  cache.set(cle, out);
+  return out;
+}
+
+// Supprimer une demande (test, doublon, erreur) — définitif.
+export async function supprimerDemandeService(id: string): Promise<void> {
+  await auth.protect();
+  await getDb().delete(demandesServices).where(eq(demandesServices.id, id));
+  revalidatePath("/demandes");
+}

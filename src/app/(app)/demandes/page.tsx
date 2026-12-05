@@ -1,13 +1,14 @@
-import { asc, desc, eq, ne } from "drizzle-orm";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db";
-import { reservations, villas } from "@/db/schema";
+import { personnel, personnelAffectations, reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
 import { DemandeServiceActions } from "@/components/app/demande-service-actions";
+import { DemandeMessageEquipe, SupprimerDemande } from "@/components/app/demande-message-equipe";
 import { CopierLienServices } from "@/components/app/copier-lien-services";
 import { HEURE_FLEXIBLE } from "@/lib/services-catalogue";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
+import { coursesParCoursier, estCuisiniere, jourLong, messageCoursier, messageCuisiniere, partiesNote } from "@/lib/demandes-message";
+import { nowInMorocco } from "@/lib/now";
 
 export const dynamic = "force-dynamic";
 
@@ -19,35 +20,57 @@ const CLASSE = {
   terminee: "bg-muted text-muted-foreground",
 } as const;
 
-// Demandes de services et d'activités faites par les voyageurs depuis leur lien /sejour/[id] :
-// à confirmer (disponibilité, prix) par WhatsApp, puis à marquer ici.
+// Demandes de services et d'activités faites par les voyageurs depuis leur espace : à confirmer
+// (disponibilité, prix) puis à transmettre. 2026-12-05 (Kamel) : page refaite plus propre — par
+// voyageur, les demandes du jour classées par date, la composition des repas lisible, et sous
+// chaque demande le message prêt pour la cuisinière / Brahim (FR ou darija, copier ou WhatsApp).
+// Les demandes dont la date est passée vont dans « Passées », repliées, pour ne pas encombrer.
 export default async function DemandesPage() {
   await assurerColonnesExtras();
-  const rows = await getDb()
+  const db = getDb();
+  const rows = await db
     .select({
       id: demandesServices.id,
       reservationId: demandesServices.reservationId,
+      serviceKey: demandesServices.serviceKey,
       label: demandesServices.serviceLabel,
       jour: demandesServices.jour,
       heure: demandesServices.heure,
       nb: demandesServices.nbPersonnes,
       note: demandesServices.note,
       statut: demandesServices.statut,
-      serviceKey: demandesServices.serviceKey,
       montantMad: demandesServices.montantMad,
       paiement: demandesServices.paiementStatut,
       guestName: reservations.guestName,
+      checkIn: reservations.checkIn,
+      checkOut: reservations.checkOut,
       villaNom: villas.nom,
+      villaNumero: villas.numero,
       cuisiniereIncluse: villas.repasInclusDansLoyer,
     })
     .from(demandesServices)
     .innerJoin(reservations, eq(demandesServices.reservationId, reservations.id))
     .leftJoin(villas, eq(reservations.villaId, villas.id))
     .where(ne(reservations.status, "annulee"))
-    .orderBy(desc(demandesServices.createdAt), asc(demandesServices.jour));
+    .orderBy(asc(demandesServices.jour), asc(demandesServices.heure), desc(demandesServices.createdAt));
 
-  const enAttente = rows.filter((r) => r.statut === "demandee");
-  const autres = rows.filter((r) => r.statut !== "demandee");
+  // Cuisinière affectée à chaque réservation (nom + téléphone), pour le bouton WhatsApp direct.
+  const resaIds = [...new Set(rows.map((r) => r.reservationId))];
+  const cuisinieres =
+    resaIds.length > 0
+      ? await db
+          .select({ reservationId: personnelAffectations.reservationId, nom: personnel.nom, telephone: personnel.telephone })
+          .from(personnelAffectations)
+          .innerJoin(personnel, eq(personnelAffectations.personnelId, personnel.id))
+          .where(and(inArray(personnelAffectations.reservationId, resaIds), eq(personnel.role, "cuisine")))
+      : [];
+  const cuisiniereParResa = new Map(cuisinieres.map((c) => [c.reservationId, c]));
+
+  const aujourdhui = nowInMorocco().toISOString().slice(0, 10);
+  const aVenir = rows.filter((r) => r.jour >= aujourdhui);
+  const passees = rows.filter((r) => r.jour < aujourdhui);
+  const enAttente = aVenir.filter((r) => r.statut === "demandee");
+  const traitees = aVenir.filter((r) => r.statut !== "demandee");
 
   const parResa = (liste: typeof rows) => {
     const m = new Map<string, typeof rows>();
@@ -55,42 +78,73 @@ export default async function DemandesPage() {
     return [...m.values()];
   };
 
-  const bloc = (groupe: typeof rows) => (
+  const ligne = (r: (typeof rows)[number], compact = false) => {
+    const p = partiesNote(r.note);
+    const cuisine = estCuisiniere(r.serviceKey);
+    const resa = { guestName: r.guestName, villaNom: r.villaNom, villaNumero: r.villaNumero, checkIn: String(r.checkIn), checkOut: String(r.checkOut) };
+    const cuisiniere = cuisiniereParResa.get(r.reservationId);
+    return (
+      <li key={r.id} className="px-4 py-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+              {r.label}
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${CLASSE[r.statut]}`}>{LIBELLE[r.statut]}</span>
+              {r.montantMad ? (
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.paiement === "payee" ? "bg-emerald-100 text-emerald-800" : r.paiement === "a_payer" ? "bg-sky-100 text-sky-800" : "bg-muted text-muted-foreground"}`}>
+                  {r.montantMad.toLocaleString("fr-FR")} MAD · {r.paiement === "payee" ? "payé en ligne" : r.paiement === "a_payer" ? "à payer en ligne" : "sur place"}
+                </span>
+              ) : null}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground capitalize">{jourLong(r.jour)}</span> · {r.heure === HEURE_FLEXIBLE ? "heure à convenir" : r.heure.replace(":", "h")} · {r.nb} personne{r.nb > 1 ? "s" : ""}
+            </p>
+            {cuisine && Object.keys(p).length > 0 ? (
+              <dl className="grid gap-x-4 gap-y-0.5 text-sm sm:grid-cols-[auto_1fr]">
+                {(["petit-déjeuner", "déjeuner", "boissons", "courses", "précision"] as const)
+                  .filter((k) => p[k])
+                  .map((k) => (
+                    <div key={k} className="contents">
+                      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground sm:pt-0.5">{k}</dt>
+                      <dd className="text-foreground">{p[k]}</dd>
+                    </div>
+                  ))}
+              </dl>
+            ) : r.note ? (
+              <p className="text-sm text-amber-700 dark:text-amber-400">{r.note}</p>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-start gap-1">
+            {!compact ? <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={Boolean(r.cuisiniereIncluse) && cuisine} /> : null}
+            <SupprimerDemande id={r.id} libelle={`${r.label} — ${r.guestName}`} />
+          </div>
+        </div>
+        {!compact && cuisine ? (
+          <DemandeMessageEquipe
+            messageCuisiniere={messageCuisiniere({ serviceKey: r.serviceKey, serviceLabel: r.label, jour: r.jour, heure: r.heure, nbPersonnes: r.nb, note: r.note }, resa)}
+            cuisinierePhone={cuisiniere?.telephone ?? null}
+            cuisiniereNom={cuisiniere?.nom ?? null}
+            messageCoursier={coursesParCoursier(r.note) ? messageCoursier({ serviceKey: r.serviceKey, serviceLabel: r.label, jour: r.jour, heure: r.heure, nbPersonnes: r.nb, note: r.note }, resa) : null}
+          />
+        ) : null}
+      </li>
+    );
+  };
+
+  const bloc = (groupe: typeof rows, compact = false) => (
     <div key={groupe[0].reservationId} className="rounded-2xl border bg-card">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-3">
         <span className="font-semibold">{groupe[0].guestName}</span>
-        <span className="text-sm text-muted-foreground">{groupe[0].villaNom ?? "Logement non renseigné"}</span>
+        <span className="text-sm text-muted-foreground">
+          {groupe[0].villaNom ?? "Logement non renseigné"}
+          {groupe[0].villaNumero ? ` · n°${groupe[0].villaNumero}` : ""}
+        </span>
+        {cuisiniereParResa.get(groupe[0].reservationId)?.nom ? <span className="text-xs text-muted-foreground">· cuisinière : {cuisiniereParResa.get(groupe[0].reservationId)?.nom}</span> : null}
         <span className="ml-auto">
           <CopierLienServices reservationId={groupe[0].reservationId} />
         </span>
       </div>
-      <ul className="divide-y">
-        {groupe.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="min-w-0 space-y-0.5">
-              <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                {r.label}
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${CLASSE[r.statut]}`}>{LIBELLE[r.statut]}</span>
-                {r.montantMad ? (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      r.paiement === "payee" ? "bg-emerald-100 text-emerald-800" : r.paiement === "a_payer" ? "bg-sky-100 text-sky-800" : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {r.montantMad.toLocaleString("fr-FR")} MAD · {r.paiement === "payee" ? "payé en ligne" : r.paiement === "a_payer" ? "à payer en ligne" : "sur place"}
-                  </span>
-                ) : null}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {format(new Date(`${r.jour}T00:00:00Z`), "EEEE d MMMM", { locale: fr })} ·{" "}
-                {r.heure === HEURE_FLEXIBLE ? "heure flexible" : r.heure} · {r.nb} personne{r.nb > 1 ? "s" : ""}
-              </p>
-              {r.note ? <p className="text-xs text-amber-700 dark:text-amber-400">{r.note}</p> : null}
-            </div>
-            <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={Boolean(r.cuisiniereIncluse) && r.serviceKey.startsWith("cuisiniere-")} />
-          </li>
-        ))}
-      </ul>
+      <ul className="divide-y">{groupe.map((r) => ligne(r, compact))}</ul>
     </div>
   );
 
@@ -99,18 +153,26 @@ export default async function DemandesPage() {
       <div>
         <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Demandes voyageurs</h1>
         <p className="text-sm text-muted-foreground">
-          Services et activités choisis par les voyageurs depuis leur lien. Le lien à envoyer se copie depuis ici ou depuis la carte de la réservation.
+          Ce que les voyageurs ont demandé depuis leur espace. Confirme, puis envoie le message prêt à la cuisinière ou à Brahim (français ou darija).
         </p>
       </div>
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">À traiter · {enAttente.length}</h2>
-        {enAttente.length === 0 ? <p className="text-sm text-muted-foreground">Aucune demande en attente.</p> : parResa(enAttente).map(bloc)}
+        {enAttente.length === 0 ? <p className="text-sm text-muted-foreground">Aucune demande en attente.</p> : parResa(enAttente).map((g) => bloc(g))}
       </section>
-      {autres.length > 0 ? (
+      {traitees.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold">Déjà traitées · {autres.length}</h2>
-          {parResa(autres).map(bloc)}
+          <h2 className="text-sm font-semibold">Confirmées et à venir · {traitees.length}</h2>
+          {parResa(traitees).map((g) => bloc(g))}
         </section>
+      ) : null}
+      {passees.length > 0 ? (
+        <details className="group rounded-2xl border bg-muted/30">
+          <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold">
+            Passées · {passees.length} <span className="font-normal text-muted-foreground">— dates dépassées, à supprimer si c&apos;étaient des tests</span>
+          </summary>
+          <div className="space-y-3 border-t p-3">{parResa(passees).map((g) => bloc(g, true))}</div>
+        </details>
       ) : null}
     </div>
   );
