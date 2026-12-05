@@ -95,6 +95,7 @@ const T = {
     boissons: "Boissons",
     boissonsTexte: "À votre convenance.",
     note: "Une précision ? Allergies, enfants, horaires… (facultatif)",
+    composerBtn: "Composer mes repas",
     ajouter: "Ajouter à ma demande",
     ajoute: "Ajouté à votre demande",
     modifier: "Modifier",
@@ -130,6 +131,7 @@ const T = {
     boissons: "Drinks",
     boissonsTexte: "As you like.",
     note: "Anything to add? Allergies, children, timing… (optional)",
+    composerBtn: "Plan my meals",
     ajouter: "Add to my request",
     ajoute: "Added to your request",
     modifier: "Edit",
@@ -277,7 +279,7 @@ export function CarteCuisiniere({
       {!commande && !ouvert ? (
         <button type="button" onClick={() => setOuvert(true)} className="flex w-full items-center justify-center gap-2 border-t border-neutral-900 px-5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em]">
           <Plus className="h-4 w-4" />
-          {t.repas["les-deux"]} · {t.quoi}
+          {t.composerBtn}
         </button>
       ) : null}
 
