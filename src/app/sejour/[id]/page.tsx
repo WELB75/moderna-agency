@@ -6,6 +6,7 @@ import { contratsLocation, domaines, gendarmerieForms, gendarmerieOccupants, res
 import { demandesServices } from "@/db/schema-services";
 import { EspaceVoyageur, type DonneesEspaceVoyageur, type Onglet } from "@/components/app/espace-voyageur";
 import { confirmerRetourPaiementExtras } from "@/lib/actions/services-voyageur";
+import { tracerOuvertureLien } from "@/lib/consultations-lien";
 import { nombreAdultesAttendus } from "@/lib/arrivees-documents";
 import { formatEuros } from "@/lib/caution/regles";
 import { etatPageCaution } from "@/lib/caution/service";
@@ -83,6 +84,10 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     .where(eq(reservations.id, id))
     .limit(1);
   if (!resa || resa.status === "annulee") notFound();
+
+  // Preuve que le voyageur a bien ouvert le lien : IP, pays, ville et heure, enregistrés après la
+  // réponse (voir lib/consultations-lien.ts). Visible côté équipe sur la fiche réservation.
+  await tracerOuvertureLien(resa.id, "sejour");
 
   const arrivee = dateIso(new Date(resa.checkIn));
   const depart = dateIso(new Date(resa.checkOut));

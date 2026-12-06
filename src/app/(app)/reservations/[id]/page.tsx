@@ -14,6 +14,8 @@ import { phonesMatch } from "@/lib/phone";
 import { format } from "date-fns";
 import { ReservationHistorique } from "@/components/app/reservation-historique";
 import { journalDeLaReservation } from "@/lib/journal";
+import { preuveOuverture } from "@/lib/consultations-lien";
+import { PreuveOuvertureCard } from "@/components/app/preuve-ouverture-card";
 import { normaliseCanal } from "@/lib/canal";
 import { nowInMorocco } from "@/lib/now";
 import { lienPlateforme } from "@/lib/lien-plateforme";
@@ -190,6 +192,8 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     .where(eq(reservations.id, r.id))
     .limit(1);
   const journal = await journalDeLaReservation(r.id);
+  // Preuve que le voyageur a bien ouvert le lien de son espace (IP, ville, heure).
+  const preuveLien = await preuveOuverture(r.id, "sejour");
   // Refermer sur Beds24 : seulement ce qui a été créé dans l'app (à la main ou par l'agent IA :
   // c'est l'app qui ferme les dates à la création), pas Airbnb, et seulement pour un séjour pas encore terminé.
   const peutRefermer =
@@ -303,6 +307,8 @@ export default async function ReservationDetailPage({ params }: { params: Promis
           detail={cautionCarte.detail}
         />
       ) : null}
+
+      <PreuveOuvertureCard preuve={preuveLien} />
 
       <ReservationHistorique
         reservationId={r.id}
