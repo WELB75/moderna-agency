@@ -2,11 +2,16 @@ import { notFound } from "next/navigation";
 import { Logo } from "@/components/app/logo";
 import { ContratForm } from "@/components/app/contrat-form";
 import { chargerContrat } from "@/lib/contrat-donnees";
+import { reservationDuContrat, tracerOuvertureLienDiffere } from "@/lib/consultations-lien";
 
 export default async function PublicContratPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const contrat = await chargerContrat(id);
   if (!contrat) notFound();
+
+  // Preuve que le client a bien ouvert le lien des conditions de séjour : le contrat ne porte pas
+  // l'id de réservation, il est retrouvé après la réponse (voir lib/consultations-lien.ts).
+  await tracerOuvertureLienDiffere(() => reservationDuContrat(id), "contrat");
 
   return (
     <div className="mx-auto min-h-screen max-w-2xl space-y-4 p-4 sm:p-8">

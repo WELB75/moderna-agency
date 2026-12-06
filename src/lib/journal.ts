@@ -82,7 +82,7 @@ export function assurerTableJournal(): Promise<void> {
 
 // D'où vient la requête : IP (en-tête Vercel) et appareil lisible ("iPhone · Safari"). Hors
 // contexte de requête (synchro, cron), renvoie du vide.
-function appareilLisible(ua: string): string {
+export function appareilLisible(ua: string): string {
   const os = /iPhone/i.test(ua)
     ? "iPhone"
     : /iPad/i.test(ua)

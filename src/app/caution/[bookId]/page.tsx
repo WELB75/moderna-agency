@@ -7,6 +7,7 @@ import { Logo, Wordmark } from "@/components/app/logo";
 import { enregistrerSessionTerminee, etatPageCaution, type ContexteCaution } from "@/lib/caution/service";
 import { formatEuros, JOURS_AVANT_LEVEE_AUTO } from "@/lib/caution/regles";
 import { stripeConfigure } from "@/lib/caution/stripe";
+import { reservationDuBooking, tracerOuvertureLienDiffere } from "@/lib/consultations-lien";
 import { demarrerCaution } from "./actions";
 import { CautionBouton } from "./caution-bouton";
 
@@ -134,6 +135,10 @@ export default async function PageCaution({
       verification = "attente";
     }
   }
+
+  // Preuve que le client a bien ouvert le lien de la caution : le lien porte le n° Beds24, la
+  // réservation est retrouvée après la réponse (voir lib/consultations-lien.ts).
+  await tracerOuvertureLienDiffere(() => reservationDuBooking(bookId), "caution");
 
   const etat = await etatPageCaution(bookId);
   const chemin = `/caution/${encodeURIComponent(bookId)}`;
