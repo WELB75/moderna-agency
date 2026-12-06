@@ -228,3 +228,56 @@ export async function confirmerRetourPaiementExtras(checkoutSessionId: string): 
     console.error("Retour paiement extras :", err);
   }
 }
+
+// Heures d'arrivée et de départ choisies par le voyageur depuis son espace (Kamel, 2026-12-06),
+// dans les règles de la maison : check-in à partir de 15h, check-out jusqu'à 11h. Écrites sur la
+// réservation comme « Corriger l'heure » côté équipe (heure du Maroc en composants UTC), tracées
+// au journal, et Mohamed + l'équipe prévenus sur WhatsApp.
+const HEURE_RE = /^([01]\d|2[0-3]):(00|30)$/;
+const CHECKIN_MIN = "15:00";
+const CHECKOUT_MAX = "11:00";
+
+export async function definirHeuresVoyageur(reservationId: string, checkInTime: string, checkOutTime: string): Promise<Resultat> {
+  if (!UUID_RE.test(reservationId)) return { ok: false, erreur: "Lien invalide." };
+  if (!HEURE_RE.test(checkInTime) || !HEURE_RE.test(checkOutTime)) return { ok: false, erreur: "Heure invalide (par demi-heure)." };
+  if (checkInTime < CHECKIN_MIN) return { ok: false, erreur: "L'arrivée est possible à partir de 15h00." };
+  if (checkOutTime > CHECKOUT_MAX) return { ok: false, erreur: "Le départ doit se faire avant 11h00." };
+
+  const db = getDb();
+  const [resa] = await db
+    .select({ checkIn: reservations.checkIn, checkOut: reservations.checkOut, villaId: reservations.villaId, villaNom: villas.nom, guestName: reservations.guestName, status: reservations.status })
+    .from(reservations)
+    .leftJoin(villas, eq(reservations.villaId, villas.id))
+    .where(eq(reservations.id, reservationId))
+    .limit(1);
+  if (!resa || resa.status === "annulee") return { ok: false, erreur: "Réservation introuvable." };
+
+  const [hIn, mIn] = checkInTime.split(":").map(Number);
+  const [hOut, mOut] = checkOutTime.split(":").map(Number);
+  const newCheckIn = new Date(resa.checkIn);
+  newCheckIn.setUTCHours(hIn, mIn, 0, 0);
+  const newCheckOut = new Date(resa.checkOut);
+  newCheckOut.setUTCHours(hOut, mOut, 0, 0);
+  const change = newCheckIn.getTime() !== new Date(resa.checkIn).getTime() || newCheckOut.getTime() !== new Date(resa.checkOut).getTime();
+  if (!change) return { ok: true, nb: 0 };
+
+  await db.update(reservations).set({ checkIn: newCheckIn, checkOut: newCheckOut, updatedAt: new Date() }).where(eq(reservations.id, reservationId));
+  const { journaliser } = await import("@/lib/journal");
+  await journaliser({
+    action: "modification_heures",
+    auteur: { type: "systeme", id: null, nom: `Voyageur (${resa.guestName})`, email: null },
+    reservationId,
+    villaId: resa.villaId,
+    villaNom: resa.villaNom,
+    resume: `Heures choisies par le voyageur : arrivée ${checkInTime}, départ ${checkOutTime}`,
+  });
+  try {
+    const message = `Heures choisies par le voyageur — ${resa.guestName}${resa.villaNom ? `, ${resa.villaNom}` : ""} : arrivée ${checkInTime.replace(":", "h")}, départ ${checkOutTime.replace(":", "h")}.`;
+    await Promise.all([notifyPhoneWhatsApp(WHATSAPP_VILLA_MANAGER, message), notifyStaffWhatsApp(message)]);
+  } catch (err) {
+    console.error("Notification heures voyageur :", err);
+  }
+  revalidatePath(`/sejour/${reservationId}`);
+  revalidatePath("/dashboard");
+  return { ok: true, nb: 1 };
+}

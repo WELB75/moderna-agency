@@ -56,6 +56,9 @@ export const SERVICES: ServiceCatalogue[] = [
   { key: "art-culture", categorie: "experiences", icone: "landmark", fr: "Art et culture", en: "Art & culture" },
   // Conciergerie
   { key: "transfert-aeroport", categorie: "conciergerie", icone: "plane", fr: "Transfert aéroport", en: "Airport transfer" },
+  // Kamel, 2026-12-06 : arrivée avant 15h → on récupère les bagages à l'aéroport et on les dépose à la
+  // villa, les voyageurs profitent de Marrakech sans bagages ; message dès que la villa est prête.
+  { key: "bagages-aeroport", categorie: "conciergerie", icone: "plane", fr: "Bagages déposés à la villa (arrivée avant 15h)", en: "Luggage dropped at the villa (early arrival)" },
   { key: "chauffeur", categorie: "conciergerie", icone: "car", fr: "Chauffeur privé", en: "Private driver" },
   { key: "location-voiture", categorie: "conciergerie", icone: "car", fr: "Location de voiture", en: "Car rental" },
   { key: "livraison-courses", categorie: "conciergerie", icone: "basket", fr: "Livraison de courses", en: "Grocery delivery" },
@@ -97,6 +100,10 @@ export const SERVICES_RETIRES: ServiceCatalogue[] = [
   { key: "pack-boissons", categorie: "villa", icone: "wine", fr: "Pack eau et sodas", en: "Water & soft drinks pack" },
   { key: "cocktails", categorie: "villa", icone: "wine", fr: "Cocktails sans alcool", en: "Mocktails" },
 ];
+
+// Services dont le prix est affiché au voyageur (les autres activités sont « sur demande »,
+// Kamel 2026-12-05) : vrais prix seulement.
+export const PRIX_AFFICHES = new Set<string>(["bagages-aeroport"]);
 
 export const SERVICE_PAR_CLE = new Map([...SERVICES, ...SERVICES_RETIRES].map((s) => [s.key, s]));
 
@@ -208,6 +215,7 @@ export const TARIFS: Record<string, Tarif> = {
   "art-culture": { mad: 300, unite: "pers", duree: { fr: "visite guidée", en: "guided visit" } },
   // Conciergerie
   "transfert-aeroport": { mad: 250, unite: "forfait", duree: { fr: "jusqu'à 3 personnes", en: "up to 3 guests" } },
+  "bagages-aeroport": { mad: 500, unite: "forfait" }, // vrai prix (Kamel, 2026-12-06)
   chauffeur: { mad: 1200, unite: "jour", duree: { fr: "10 h, véhicule inclus", en: "10 h, vehicle included" } },
   "location-voiture": { mad: 400, unite: "jour", aPartirDe: true },
   "livraison-courses": { mad: 100, unite: "forfait", duree: { fr: "courses au prix coûtant", en: "groceries at cost" } },
@@ -273,6 +281,10 @@ export const DESCRIPTIONS: Record<string, { fr: string; en: string }> = {
   immersions: { fr: "Souks, épices et ruelles de la médina avec un guide local.", en: "Souks, spices and medina alleys with a local guide." },
   "art-culture": { fr: "Jardin Majorelle, palais et musées, avec un guide passionné.", en: "Majorelle Garden, palaces and museums with a passionate guide." },
   "transfert-aeroport": { fr: "Accueil à l'aéroport de Marrakech et trajet direct jusqu'à la villa.", en: "Welcome at Marrakech airport and a direct ride to the villa." },
+  "bagages-aeroport": {
+    fr: "Vous atterrissez le matin ? Nous récupérons vos bagages à l'aéroport et les déposons à la villa : profitez de Marrakech les mains libres. Dès que la villa est prête, vous recevez un message — et au plus tard, entrée à 15h.",
+    en: "Landing in the morning? We collect your luggage at the airport and drop it at the villa: enjoy Marrakech hands-free. As soon as the villa is ready you get a message — and at the latest, check-in at 3 pm.",
+  },
   chauffeur: { fr: "Un chauffeur et un véhicule climatisé à votre disposition pour la journée.", en: "A driver and an air-conditioned vehicle at your disposal for the day." },
   "location-voiture": { fr: "Voiture livrée à la villa, assurance comprise.", en: "Car delivered to the villa, insurance included." },
   "livraison-courses": { fr: "Votre liste de courses, livrée au frigo avant votre arrivée.", en: "Your shopping list, delivered to the fridge before you arrive." },

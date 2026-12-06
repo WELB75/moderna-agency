@@ -5,7 +5,7 @@ import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
-import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, SERVICES, SERVICE_PAR_CLE, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
+import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, PRIX_AFFICHES, SERVICES, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
@@ -187,7 +187,9 @@ export function CarteVoyageur({
   // Activités, expériences, conciergerie, événements : sans prix affiché (Kamel, 2026-12-05 : « mets
   // juste les titres avec la description [...] ça nous contactera directement ») — seul le total de
   // la cuisinière est chiffré.
-  const total = cuisine && !cuisiniereIncluse ? joursFactures(cuisine) * TARIF_CUISINIERE_JOUR_MAD : 0;
+  const total =
+    (cuisine && !cuisiniereIncluse ? joursFactures(cuisine) * TARIF_CUISINIERE_JOUR_MAD : 0) +
+    pretes.reduce((s, [k]) => s + (PRIX_AFFICHES.has(k) ? (TARIFS[k]?.mad ?? 0) : 0), 0);
 
   function envoyer() {
     const incomplets = Object.entries(choix).filter(([, c]) => c.jours.length === 0 || !c.heure);
@@ -271,7 +273,8 @@ export function CarteVoyageur({
                         <img src={`/sejour/${s.key}.jpg`} alt="" loading="lazy" className="h-14 w-14 shrink-0 object-cover" />
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-medium leading-snug">{s[langue]}</span>
-                          <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-neutral-500">{DESCRIPTIONS[s.key]?.[langue]}</span>
+                          <span className={cn("mt-0.5 block text-xs leading-snug text-neutral-500", !PRIX_AFFICHES.has(s.key) && "line-clamp-2")}>{DESCRIPTIONS[s.key]?.[langue]}</span>
+                          {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? <span className="mt-1 block text-xs font-semibold tabular-nums">{fmt(TARIFS[s.key].mad)} MAD</span> : null}
                         </span>
                         <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
                       </button>
