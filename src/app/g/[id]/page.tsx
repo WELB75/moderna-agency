@@ -4,6 +4,7 @@ import Image from "next/image";
 import { getDb } from "@/db";
 import { gendarmerieForms, gendarmerieOccupants, villas, reservations, contratsLocation } from "@/db/schema";
 import { chargerConditionsFiche } from "@/lib/contrat-donnees";
+import { tracerOuvertureLien } from "@/lib/consultations-lien";
 import { langueConditions } from "@/lib/conditions-sejour";
 import { ConditionsSeulesForm } from "@/components/app/conditions-seules-form";
 import { Logo } from "@/components/app/logo";
@@ -22,6 +23,7 @@ export default async function PublicGendarmerieFormPage({ params }: { params: Pr
   const [form] = await db
     .select({
       id: gendarmerieForms.id,
+      reservationId: gendarmerieForms.reservationId,
       statut: gendarmerieForms.statut,
       langue: gendarmerieForms.langue,
       villaNom: villas.nom,
@@ -40,6 +42,9 @@ export default async function PublicGendarmerieFormPage({ params }: { params: Pr
     .limit(1);
 
   if (!form) notFound();
+
+  // Preuve que le client a bien ouvert le lien de sa fiche police (voir lib/consultations-lien.ts).
+  if (form.reservationId) await tracerOuvertureLien(form.reservationId, "fiche");
 
   // Fiche rattachée à un dossier (fiche police + conditions générés depuis Documents) : le lien
   // envoyé par Beds24 mène au dossier complet tant que les conditions ne sont pas signées.

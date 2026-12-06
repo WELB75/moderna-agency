@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
 import { after } from "next/server";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { contratsLocation, gendarmerieForms, reservations } from "@/db/schema";
 import { consultationsLien } from "@/db/schema-consultations";
 import { appareilLisible } from "@/lib/journal";
 
@@ -253,4 +254,120 @@ export async function preuvesOuverture(reservationIds: string[], cible: CibleLie
     console.error("Lecture des consultations des liens impossible:", err);
   }
   return parId;
+}
+
+// --- Rattachement des autres liens client à leur réservation -----------------------------------
+// L'espace voyageur porte déjà l'id de la réservation dans son adresse ; les autres liens envoyés
+// au client sont identifiés autrement (fiche police, contrat, n° Beds24 pour la caution). Ces
+// fonctions retrouvent la réservation pour que la preuve d'ouverture se range sur la même fiche.
+
+// Contrat (conditions de séjour) : la fiche police le relie à la réservation. À défaut (contrat
+// créé seul), rapproché par villa + date d'arrivée, comme lib/arrivees-documents.ts.
+export async function reservationDuContrat(contratId: string): Promise<string | null> {
+  try {
+    const db = getDb();
+    const [parFiche] = await db
+      .select({ reservationId: gendarmerieForms.reservationId })
+      .from(gendarmerieForms)
+      .where(and(eq(gendarmerieForms.contratId, contratId), isNotNull(gendarmerieForms.reservationId)))
+      .limit(1);
+    if (parFiche?.reservationId) return parFiche.reservationId;
+
+    const [contrat] = await db
+      .select({ villaId: contratsLocation.villaId, dateArrivee: contratsLocation.dateArrivee })
+      .from(contratsLocation)
+      .where(eq(contratsLocation.id, contratId))
+      .limit(1);
+    if (!contrat?.villaId || !contrat.dateArrivee) return null;
+
+    const debut = new Date(`${contrat.dateArrivee}T00:00:00Z`);
+    const fin = new Date(`${contrat.dateArrivee}T23:59:59Z`);
+    const [resa] = await db
+      .select({ id: reservations.id })
+      .from(reservations)
+      .where(
+        and(
+          eq(reservations.villaId, contrat.villaId),
+          ne(reservations.status, "annulee"),
+          gte(reservations.checkIn, debut),
+          lte(reservations.checkIn, fin)
+        )
+      )
+      .limit(1);
+    return resa?.id ?? null;
+  } catch (err) {
+    console.error("Réservation du contrat introuvable:", err);
+    return null;
+  }
+}
+
+// Caution : le lien envoyé par Beds24 porte le n° de réservation Beds24.
+export async function reservationDuBooking(beds24BookingId: string): Promise<string | null> {
+  try {
+    const [resa] = await getDb()
+      .select({ id: reservations.id })
+      .from(reservations)
+      .where(eq(reservations.beds24BookingId, beds24BookingId))
+      .limit(1);
+    return resa?.id ?? null;
+  } catch (err) {
+    console.error("Réservation du n° Beds24 introuvable:", err);
+    return null;
+  }
+}
+
+// Même usage que tracerOuvertureLien, quand l'id de réservation demande une recherche : les
+// en-têtes sont lus tout de suite, la recherche et l'écriture partent après la réponse.
+export async function tracerOuvertureLienDiffere(
+  trouverReservation: () => Promise<string | null>,
+  cible: CibleLien
+): Promise<void> {
+  const origine = await origineVisite();
+  after(async () => {
+    try {
+      const reservationId = await trouverReservation();
+      if (reservationId) await ecrireConsultation(reservationId, cible, origine);
+    } catch (err) {
+      console.error("Échec enregistrement consultation (lien différé):", err);
+    }
+  });
+}
+
+export const LIBELLES_CIBLE: Record<string, string> = {
+  sejour: "Espace voyageur",
+  dossier: "Dossier (fiche police + conditions)",
+  fiche: "Fiche police",
+  contrat: "Conditions de séjour",
+  caution: "Caution",
+};
+
+// Tous les liens client d'une réservation, chacun avec sa preuve d'ouverture (fiche réservation
+// côté équipe). Seuls les liens réellement consultés ou prévisualisés ressortent.
+export async function preuvesParLien(reservationId: string): Promise<{ cible: string; libelle: string; preuve: PreuveOuverture }[]> {
+  try {
+    await assurerTableConsultations();
+    const lignes = await getDb()
+      .select()
+      .from(consultationsLien)
+      .where(eq(consultationsLien.reservationId, reservationId))
+      .orderBy(desc(consultationsLien.derniereVue))
+      .limit(200);
+    const parCible = new Map<string, Visite[]>();
+    for (const l of lignes) {
+      const liste = parCible.get(l.cible) ?? [];
+      liste.push(versVisite(l));
+      parCible.set(l.cible, liste);
+    }
+    const ordre = ["sejour", "dossier", "fiche", "contrat", "caution"];
+    return [...parCible.entries()]
+      .map(([cible, visites]) => ({ cible, libelle: LIBELLES_CIBLE[cible] ?? cible, preuve: resume(visites) }))
+      .sort((a, b) => {
+        const ia = ordre.indexOf(a.cible);
+        const ib = ordre.indexOf(b.cible);
+        return (ia === -1 ? ordre.length : ia) - (ib === -1 ? ordre.length : ib);
+      });
+  } catch (err) {
+    console.error("Lecture des consultations par lien impossible:", err);
+    return [];
+  }
 }

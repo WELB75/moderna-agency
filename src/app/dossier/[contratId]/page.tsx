@@ -5,6 +5,7 @@ import { gendarmerieForms, gendarmerieOccupants, reservations } from "@/db/schem
 import { Logo } from "@/components/app/logo";
 import { DossierFlow } from "@/components/app/dossier-flow";
 import { chargerContrat } from "@/lib/contrat-donnees";
+import { tracerOuvertureLien, tracerOuvertureLienDiffere, reservationDuContrat } from "@/lib/consultations-lien";
 
 // Le scan passeport (GendarmerieForm dans DossierFlow) lit la MRZ via OCR local (voir
 // passport-ocr.ts) : plus lent que le timeout par défaut des Server Actions sur cette page,
@@ -21,6 +22,7 @@ export default async function DossierPage({ params }: { params: Promise<{ contra
     await db
       .select({
         id: gendarmerieForms.id,
+        reservationId: gendarmerieForms.reservationId,
         statut: gendarmerieForms.statut,
         nbAdultesPrevu: gendarmerieForms.nbAdultesPrevu,
         nbEnfantsPrevu: gendarmerieForms.nbEnfantsPrevu,
@@ -32,6 +34,12 @@ export default async function DossierPage({ params }: { params: Promise<{ contra
       .where(eq(gendarmerieForms.contratId, contratId))
       .orderBy(asc(gendarmerieForms.createdAt))
   );
+
+  // Preuve que le client a bien ouvert le lien du dossier (fiche police + conditions). L'id de
+  // réservation vient de la fiche ; sinon il est cherché après la réponse.
+  const resaDuDossier = forms.find((f) => f.reservationId)?.reservationId ?? null;
+  if (resaDuDossier) await tracerOuvertureLien(resaDuDossier, "dossier");
+  else await tracerOuvertureLienDiffere(() => reservationDuContrat(contratId), "dossier");
 
   // Fiches pré-remplies par le staff : le client relit et signe au lieu de tout ressaisir.
   const enAttenteSignature = forms.filter((f) => f.statut === "attente_signature").map((f) => f.id);
