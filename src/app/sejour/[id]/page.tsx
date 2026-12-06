@@ -143,6 +143,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
   const now = nowInMorocco();
   const checkIn = new Date(resa.checkIn);
   const visibleDes = new Date(Date.UTC(checkIn.getUTCFullYear(), checkIn.getUTCMonth(), checkIn.getUTCDate() - 1, HEURE_AFFICHAGE_CODES, 0, 0));
+  const finSejourHeure = new Date(resa.checkOut);
   const finSejour = new Date(resa.checkOut);
   finSejour.setUTCHours(23, 59, 59, 0);
   const codesVisibles = now.getTime() >= visibleDes.getTime() && now.getTime() <= finSejour.getTime();
@@ -159,6 +160,8 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     arrivee,
     depart,
     nbNuits,
+    heureArrivee: `${String(checkIn.getUTCHours()).padStart(2, "0")}:${String(checkIn.getUTCMinutes()).padStart(2, "0")}`,
+    heureDepart: `${String(finSejourHeure.getUTCHours()).padStart(2, "0")}:${String(finSejourHeure.getUTCMinutes()).padStart(2, "0")}`,
     nbVoyageurs: voyageurs,
     personnesParDefaut: voyageurs > 0 ? voyageurs : 2,
     cuisiniereIncluse: Boolean(resa.repasInclus),

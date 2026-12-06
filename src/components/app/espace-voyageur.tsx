@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import {
+  Plane,
   BedDouble,
   BookOpen,
   CalendarDays,
@@ -23,7 +24,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { CarteVoyageur } from "@/components/app/carte-voyageur";
-import { demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
+import { definirHeuresVoyageur, demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
 import { eurDepuisMad } from "@/lib/services-catalogue";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,8 @@ export type DonneesEspaceVoyageur = {
   arrivee: string; // AAAA-MM-JJ
   depart: string;
   nbNuits: number;
+  heureArrivee: string; // HH:MM, heure du Maroc
+  heureDepart: string;
   nbVoyageurs: number;
   personnesParDefaut: number;
   cuisiniereIncluse: boolean;
@@ -81,6 +84,15 @@ const T = {
     depart: "Départ",
     des: "à partir de 15h00",
     avant: "avant 11h00",
+    vosHoraires: "Vos horaires",
+    vosHorairesTexte: "Dites-nous quand vous arrivez et quand vous partez : check-in à partir de 15h00, check-out jusqu'à 11h00.",
+    heureArrivee: "Heure d'arrivée",
+    heureDepart: "Heure de départ",
+    enregistrer: "Enregistrer",
+    horairesOk: "Merci, vos horaires sont notés. Mohamed vous contactera pour organiser l'arrivée.",
+    avant15: "Vous arrivez avant 15h ?",
+    avant15Texte: "Nous récupérons vos bagages à l'aéroport et les déposons à la villa : profitez de Marrakech les mains libres, et entrez dès que la villa est prête.",
+    avant15Btn: "Voir l'option bagages · 500 MAD",
     nuits: (n: number) => `${n} nuit${n > 1 ? "s" : ""}`,
     voyageurs: (n: number) => `${n} voyageur${n > 1 ? "s" : ""}`,
     aFaireAvant: "À faire avant votre arrivée",
@@ -140,6 +152,15 @@ const T = {
     depart: "Check-out",
     des: "from 3:00 pm",
     avant: "before 11:00 am",
+    vosHoraires: "Your times",
+    vosHorairesTexte: "Tell us when you arrive and when you leave: check-in from 3:00 pm, check-out by 11:00 am.",
+    heureArrivee: "Arrival time",
+    heureDepart: "Departure time",
+    enregistrer: "Save",
+    horairesOk: "Thank you, your times are noted. Mohamed will contact you to organise your arrival.",
+    avant15: "Arriving before 3 pm?",
+    avant15Texte: "We collect your luggage at the airport and drop it at the villa: enjoy Marrakech hands-free, and move in as soon as the villa is ready.",
+    avant15Btn: "See the luggage option · 500 MAD",
     nuits: (n: number) => `${n} night${n > 1 ? "s" : ""}`,
     voyageurs: (n: number) => `${n} guest${n > 1 ? "s" : ""}`,
     aFaireAvant: "Before you arrive",
@@ -421,6 +442,17 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
         </div>
       </div>
 
+      <Horaires d={d} t={t} />
+
+      <button type="button" onClick={() => aller("extras")} className="mx-6 mt-4 flex w-[calc(100%-3rem)] items-center gap-4 border border-neutral-900 bg-neutral-50 px-5 py-4 text-left">
+        <Plane className="h-5 w-5 shrink-0 text-neutral-500" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold">{t.avant15}</span>
+          <span className="mt-1 block text-[13px] leading-snug text-neutral-600">{t.avant15Texte}</span>
+          <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">{t.avant15Btn}</span>
+        </span>
+      </button>
+
       <div className="px-6 pt-10 pb-3">
         <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-500">{t.aFaireAvant}</p>
       </div>
@@ -443,6 +475,59 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
         })}
       </div>
     </div>
+  );
+}
+
+// Heures d'arrivée et de départ choisies par le voyageur (Kamel, 2026-12-06) : arrivée 15h00 →
+// 23h30, départ 06h00 → 11h00, par demi-heure. Enregistré sur la réservation, Mohamed prévenu.
+const HEURES_ARRIVEE = Array.from({ length: 18 }, (_, i) => `${String(15 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+const HEURES_DEPART = Array.from({ length: 11 }, (_, i) => `${String(6 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+
+function Horaires({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
+  const [arrivee, setArrivee] = useState(HEURES_ARRIVEE.includes(d.heureArrivee) ? d.heureArrivee : "15:00");
+  const [depart, setDepart] = useState(HEURES_DEPART.includes(d.heureDepart) ? d.heureDepart : "11:00");
+  const [info, setInfo] = useState<string | null>(null);
+  const [enCours, startTransition] = useTransition();
+  const change = arrivee !== d.heureArrivee || depart !== d.heureDepart;
+  function enregistrer() {
+    startTransition(async () => {
+      const r = await definirHeuresVoyageur(d.reservationId, arrivee, depart);
+      setInfo(r.ok ? t.horairesOk : r.erreur);
+      if (r.ok) window.location.reload();
+    });
+  }
+  const select = (valeur: string, options: string[], onChange: (v: string) => void) => (
+    <select value={valeur} onChange={(e) => onChange(e.target.value)} className="h-11 w-full border border-neutral-300 bg-white px-3 text-base tabular-nums">
+      {options.map((h) => (
+        <option key={h} value={h}>
+          {h.replace(":", "h")}
+        </option>
+      ))}
+    </select>
+  );
+  return (
+    <section className="mx-6 mt-4 border border-neutral-900">
+      <div className="px-5 pb-3 pt-4">
+        <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-neutral-500">{t.vosHoraires}</p>
+        <p className="mt-1 text-[13px] leading-snug text-neutral-600">{t.vosHorairesTexte}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 border-t border-neutral-200 px-5 py-4">
+        <label className="block">
+          <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heureArrivee}</span>
+          {select(arrivee, HEURES_ARRIVEE, setArrivee)}
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heureDepart}</span>
+          {select(depart, HEURES_DEPART, setDepart)}
+        </label>
+        {info ? <p className="col-span-2 text-xs text-neutral-700">{info}</p> : null}
+        {change ? (
+          <button type="button" onClick={enregistrer} disabled={enCours} className="col-span-2 h-11 bg-neutral-900 text-[11px] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-50">
+            {t.enregistrer}
+          </button>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
