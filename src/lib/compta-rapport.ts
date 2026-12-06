@@ -174,6 +174,7 @@ export async function chargerRapportCompta(ancre: Date, type?: TypeLogementCompt
       affectations: affectations.filter((a) => a.reservationId === r.id),
       depenses: depenses.filter((d) => d.reservationId === r.id),
       payeParProprietaireNoms: r.payeParProprietaireNoms,
+      villaId: r.villaId,
     });
 
     const loyer = r.loyerTotal != null ? aEUR(Number(r.loyerTotal)) : null;

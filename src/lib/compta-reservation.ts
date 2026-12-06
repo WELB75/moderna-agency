@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { cashEntries, domaines, personnel, personnelAffectations, reservations, villas } from "@/db/schema";
 import { codeDevise, getMadParEur, tarifEnDevise } from "@/lib/devises";
 import { VILLAS } from "@/lib/whatsapp-agent/villas";
+import { menageInclusDansOffre } from "@/lib/equipe-villa-sofya";
 import { estPayeParProprietaire, tarifMenageJournalier, TARIF_CUISINE_PETIT_DEJEUNER, TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER } from "@/lib/personnel-tarifs";
 import {
   arrondir,
@@ -140,6 +141,12 @@ type AffectationCompta = {
 };
 type DepenseCompta = { id: string; categorie: string | null; montant: string; devise: string; description: string | null };
 
+// Détail d'une ligne qui ne coûte rien à l'agence : on rappelle le barème pour garder la trace de
+// la prestation, sans l'ajouter aux frais.
+function detailSansCout(raison: "proprietaire" | "offre", base: string, mad: number): string {
+  return raison === "offre" ? `${base} · comprise dans l'offre du logement` : `${base} · barème ${mad} MAD réglé par le propriétaire`;
+}
+
 export function calculerCouts(e: {
   devise: string;
   nuits: number;
@@ -151,9 +158,17 @@ export function calculerCouts(e: {
   // Personnes payées directement par le propriétaire du logement (colonne de la villa) : leur
   // barème ne sort pas de la caisse agence, la ligne est donc comptée 0.
   payeParProprietaireNoms?: string[] | null;
+  // Logement du séjour : sert à repérer les prestations comprises dans l'offre (Villa Sofya).
+  villaId?: string | null;
 }): CoutSejour[] {
   const { devise, nuits, madParEur, affectations, depenses } = e;
-  const proprio = (nom: string) => estPayeParProprietaire(e.payeParProprietaireNoms, nom);
+  // Pourquoi, le cas échéant, cette intervention ne coûte rien à l'agence. Mêmes règles que le
+  // cash à prévoir de la fiche réservation et du dashboard, pour que les deux chiffres concordent.
+  const sansCout = (a: AffectationCompta): CoutSejour["sansCoutAgence"] => {
+    if (menageInclusDansOffre({ villaId: e.villaId ?? null, role: a.role, moment: a.moment })) return "offre";
+    if (estPayeParProprietaire(e.payeParProprietaireNoms, a.nom)) return "proprietaire";
+    return undefined;
+  };
   const r = { domaineNom: e.domaineNom, nbChambres: e.nbChambres };
   const couts: CoutSejour[] = [];
   const ligneCaisse = (d: (typeof depenses)[number], categorie: CoutSejour["categorie"], libelle: string): CoutSejour => ({
@@ -179,17 +194,17 @@ export function calculerCouts(e: {
     for (const a of faits) {
       const jours = a.nbJours ?? 1;
       const mad = jours * tarif;
-      const parProprio = proprio(a.nom);
+      const sans = sansCout(a);
       couts.push({
         cle: `menage-${a.nom}-${a.moment}`,
         categorie: "menage",
         libelle: `Ménage · ${a.nom}${a.moment === "sejour" ? " (pendant le séjour)" : ""}`,
-        montant: parProprio ? 0 : arrondir(convertir(mad, "MAD", devise, madParEur)),
-        montantOrigine: parProprio ? 0 : mad,
+        montant: sans ? 0 : arrondir(convertir(mad, "MAD", devise, madParEur)),
+        montantOrigine: sans ? 0 : mad,
         deviseOrigine: "MAD",
         reel: false,
-        detail: parProprio ? `${jours} j · barème ${mad} MAD réglé par le propriétaire` : a.faitAt ? "barème, fait" : "barème, prévu",
-        payeParProprietaire: parProprio,
+        detail: sans ? detailSansCout(sans, `${jours} j`, mad) : a.faitAt ? "barème, fait" : "barème, prévu",
+        sansCoutAgence: sans,
       });
     }
   }
@@ -200,18 +215,18 @@ export function calculerCouts(e: {
     for (const a of affectations.filter((x) => x.role === "cuisine")) {
       const jours = a.nbJours ?? Math.max(1, nuits);
       const mad = jours * (a.avecDejeuner ? TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER : TARIF_CUISINE_PETIT_DEJEUNER);
-      const parProprio = proprio(a.nom);
+      const sans = sansCout(a);
       const repas = a.avecDejeuner ? ", petit-déj + déjeuner" : ", petit-déj";
       couts.push({
         cle: `cuisine-${a.nom}`,
         categorie: "cuisine",
         libelle: `Cuisine · ${a.nom}`,
-        montant: parProprio ? 0 : arrondir(convertir(mad, "MAD", devise, madParEur)),
-        montantOrigine: parProprio ? 0 : mad,
+        montant: sans ? 0 : arrondir(convertir(mad, "MAD", devise, madParEur)),
+        montantOrigine: sans ? 0 : mad,
         deviseOrigine: "MAD",
         reel: false,
-        detail: parProprio ? `${jours} j${repas} · barème ${mad} MAD réglé par le propriétaire` : `${jours} j${repas} (barème)`,
-        payeParProprietaire: parProprio,
+        detail: sans ? detailSansCout(sans, `${jours} j${repas}`, mad) : `${jours} j${repas} (barème)`,
+        sansCoutAgence: sans,
       });
     }
   }
@@ -306,7 +321,7 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
     .from(cashEntries)
     .where(and(eq(cashEntries.reservationId, reservationId), eq(cashEntries.type, "depense")));
 
-  const couts = calculerCouts({ devise, nuits, domaineNom: r.domaineNom, nbChambres: r.nbChambres, madParEur, affectations, depenses, payeParProprietaireNoms: r.payeParProprietaireNoms });
+  const couts = calculerCouts({ devise, nuits, domaineNom: r.domaineNom, nbChambres: r.nbChambres, madParEur, affectations, depenses, payeParProprietaireNoms: r.payeParProprietaireNoms, villaId: r.villaId });
 
   const loyerTotal = r.loyerTotal != null ? Number(r.loyerTotal) : null;
   const montantPaye = r.montantPaye != null ? Number(r.montantPaye) : null;

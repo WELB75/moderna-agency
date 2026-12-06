@@ -1,5 +1,5 @@
 import { extrasRecusParDevise } from "@/lib/compta-reservation-format";
-import { synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
+import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "@/components/app/link";
 import { and, gte, lte, or, eq, ne, asc, desc, isNotNull, isNull, inArray } from "drizzle-orm";
 import {
@@ -420,7 +420,7 @@ export default async function DashboardPage({
     // pour les villas dont le propriétaire paie directement le personnel.
     const cashAPrevoir = (affectationsByReservationForCash.get(r.id) ?? []).reduce((sum, a) => {
       if (a.payeAt || estPayeParProprietaire(r.personnelPayeParProprietaireNoms, a.nom)) return sum;
-      if (r.villaId === VILLA_SOFYA_ID && a.role === "menage" && a.moment === "sejour") return sum; // compris dans l'offre
+      if (menageInclusDansOffre({ villaId: r.villaId, role: a.role, moment: a.moment })) return sum;
       const montant =
         a.role === "menage"
           ? montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres })

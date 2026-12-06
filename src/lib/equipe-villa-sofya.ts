@@ -64,3 +64,11 @@ export async function synchroniserEquipeSofya(db: Db, reservationIds: string[]):
   }
   return modifie;
 }
+
+// Ménage pendant le séjour à la Villa Sofya : compris dans l'offre, donc ni facturé au client ni
+// payé en plus par l'agence (règle ci-dessus). Règle unique, utilisée partout où ce ménage ne doit
+// pas peser sur la caisse : cash à prévoir (fiche réservation, dashboard) et coûts du séjour
+// (« Où va l'argent », rapport compta). Le ménage de départ, lui, reste payé normalement.
+export function menageInclusDansOffre(a: { villaId: string | null; role: string; moment: string }): boolean {
+  return a.villaId === VILLA_SOFYA_ID && a.role === "menage" && a.moment === "sejour";
+}
