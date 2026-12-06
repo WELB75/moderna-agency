@@ -29,8 +29,9 @@ export type CommandeCuisine = {
   note: string;
 };
 
-const HEURES_PETIT_DEJ = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30"];
-const HEURES_DEJEUNER = ["12:00", "12:30", "13:00", "13:30", "14:00", "14:30"];
+// Kamel, 2026-12-06 : petit-déjeuner à partir de 8h30 (8h trop tôt), déjeuner jusqu'à 17h.
+const HEURES_PETIT_DEJ = ["08:30", "09:00", "09:30", "10:00", "10:30", "11:00"];
+const HEURES_DEJEUNER = ["12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00"];
 
 export function commandeVide(nb: number, jours: string[]): CommandeCuisine {
   const unJour = jours.length === 1 ? [jours[0]] : [];
