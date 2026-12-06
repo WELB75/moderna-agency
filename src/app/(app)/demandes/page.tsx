@@ -84,8 +84,8 @@ export default async function DemandesPage() {
     const resa = { guestName: r.guestName, villaNom: r.villaNom, villaNumero: r.villaNumero, checkIn: String(r.checkIn), checkOut: String(r.checkOut) };
     const cuisiniere = cuisiniereParResa.get(r.reservationId);
     return (
-      <li key={r.id} className="px-4 py-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <li key={r.id} className="px-3 py-3 sm:px-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1 space-y-1">
             <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
               {r.label}
@@ -100,21 +100,22 @@ export default async function DemandesPage() {
               <span className="font-medium text-foreground capitalize">{jourLong(r.jour)}</span> · {r.heure === HEURE_FLEXIBLE ? "heure à convenir" : r.heure.replace(":", "h")} · {r.nb} personne{r.nb > 1 ? "s" : ""}
             </p>
             {cuisine && Object.keys(p).length > 0 ? (
-              <dl className="grid gap-x-4 gap-y-0.5 text-sm sm:grid-cols-[auto_1fr]">
+              <ul className="space-y-0.5 text-sm">
                 {(["petit-déjeuner", "déjeuner", "boissons", "courses", "précision"] as const)
                   .filter((k) => p[k])
                   .map((k) => (
-                    <div key={k} className="contents">
-                      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground sm:pt-0.5">{k}</dt>
-                      <dd className="text-foreground">{p[k]}</dd>
-                    </div>
+                    <li key={k}>
+                      <span className="font-medium capitalize">{k}</span>
+                      <span className="text-muted-foreground"> · </span>
+                      {p[k]}
+                    </li>
                   ))}
-              </dl>
+              </ul>
             ) : r.note ? (
               <p className="text-sm text-amber-700 dark:text-amber-400">{r.note}</p>
             ) : null}
           </div>
-          <div className="flex shrink-0 items-start gap-1">
+          <div className="flex shrink-0 flex-wrap items-start gap-1">
             {!compact ? <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={Boolean(r.cuisiniereIncluse) && cuisine} /> : null}
             <SupprimerDemande id={r.id} libelle={`${r.label} — ${r.guestName}`} />
           </div>
@@ -133,16 +134,16 @@ export default async function DemandesPage() {
 
   const bloc = (groupe: typeof rows, compact = false) => (
     <div key={groupe[0].reservationId} className="rounded-2xl border bg-card">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-3">
-        <span className="font-semibold">{groupe[0].guestName}</span>
-        <span className="text-sm text-muted-foreground">
-          {groupe[0].villaNom ?? "Logement non renseigné"}
-          {groupe[0].villaNumero ? ` · n°${groupe[0].villaNumero}` : ""}
-        </span>
-        {cuisiniereParResa.get(groupe[0].reservationId)?.nom ? <span className="text-xs text-muted-foreground">· cuisinière : {cuisiniereParResa.get(groupe[0].reservationId)?.nom}</span> : null}
-        <span className="ml-auto">
-          <CopierLienServices reservationId={groupe[0].reservationId} />
-        </span>
+      <div className="flex items-center justify-between gap-3 border-b px-3 py-3 sm:px-4">
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{groupe[0].guestName}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {groupe[0].villaNom ?? "Logement non renseigné"}
+            {groupe[0].villaNumero ? ` · n°${groupe[0].villaNumero}` : ""}
+            {cuisiniereParResa.get(groupe[0].reservationId)?.nom ? ` · cuisinière : ${cuisiniereParResa.get(groupe[0].reservationId)?.nom}` : ""}
+          </p>
+        </div>
+        <CopierLienServices reservationId={groupe[0].reservationId} />
       </div>
       <ul className="divide-y">{groupe.map((r) => ligne(r, compact))}</ul>
     </div>

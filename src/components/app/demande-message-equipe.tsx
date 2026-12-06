@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Copy, Languages, MessageCircle, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Copy, Languages, MessageCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supprimerDemandeService, traduireEnDarija, type EcritureDarija } from "@/lib/actions/demandes-message";
@@ -48,11 +48,13 @@ function BoutonMessage({ libelle, texte, phone, onDarija }: { libelle: string; t
 
   return (
     <details className="group rounded-lg border bg-muted/30">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium">
-        <MessageCircle className="h-3.5 w-3.5 text-muted-foreground" />
-        {libelle}
-        {phone ? <span className="text-muted-foreground">· {phone}</span> : null}
-        <span className="ml-auto text-muted-foreground group-open:hidden">voir</span>
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5">
+        <MessageCircle className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{libelle}</span>
+          {phone ? <span className="block truncate text-xs text-muted-foreground">{phone}</span> : null}
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-2 border-t px-3 py-2.5">
         <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-foreground">{texte}</pre>
@@ -62,28 +64,31 @@ function BoutonMessage({ libelle, texte, phone, onDarija }: { libelle: string; t
             {darija.arabe}
           </pre>
         ) : null}
-        <div className="grid gap-1.5 sm:grid-cols-[auto_1fr]">
-          <span className="self-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Français</span>
-          <div className="flex flex-wrap gap-1.5">
-            <Button size="sm" variant="outline" className="h-8" onClick={() => copier(texte, "fr")}>
-              {copie === "fr" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              Copier
-            </Button>
-            <Button size="sm" className="h-8" onClick={() => whatsapp(texte)}>
-              <MessageCircle className="h-3.5 w-3.5" />
-              WhatsApp
-            </Button>
+        {/* Téléphone d'abord : une ligne par langue, deux boutons pleine largeur, 40 px de haut. */}
+        <div className="space-y-2">
+          <div>
+            <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Français</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button size="sm" variant="outline" className="h-10 sm:h-8" onClick={() => copier(texte, "fr")}>
+                {copie === "fr" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                Copier
+              </Button>
+              <Button size="sm" className="h-10 sm:h-8" onClick={() => whatsapp(texte)}>
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp
+              </Button>
+            </div>
           </div>
           {onDarija !== false
             ? (["latin", "arabe"] as EcritureDarija[]).map((e) => (
-                <div key={e} className="contents">
-                  <span className="self-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{e === "latin" ? "Darija (phonétique)" : "Darija (arabe)"}</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Button size="sm" variant="outline" className="h-8" disabled={enCours} onClick={() => traduire(e, (t) => copier(t, e))}>
+                <div key={e}>
+                  <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{e === "latin" ? "Darija (phonétique)" : "Darija (arabe)"}</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button size="sm" variant="outline" className="h-10 sm:h-8" disabled={enCours} onClick={() => traduire(e, (t) => copier(t, e))}>
                       {copie === e ? <Check className="h-3.5 w-3.5" /> : <Languages className="h-3.5 w-3.5" />}
                       {enCours ? "Traduction…" : "Copier"}
                     </Button>
-                    <Button size="sm" className="h-8" disabled={enCours} onClick={() => traduire(e, whatsapp)}>
+                    <Button size="sm" className="h-10 sm:h-8" disabled={enCours} onClick={() => traduire(e, whatsapp)}>
                       <MessageCircle className="h-3.5 w-3.5" />
                       WhatsApp
                     </Button>
