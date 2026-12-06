@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
+import { Check, ChefHat, ChevronDown, Luggage, Minus, Plane, Plus, Waves, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
@@ -156,7 +156,8 @@ export function CarteVoyageur({
   const [choix, setChoix] = useState<Record<string, Choix>>({});
   const [cuisine, setCuisine] = useState<CommandeCuisine | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null); // prestation dépliée
-  const [sections, setSections] = useState<Record<string, boolean>>({});
+  // « Pour votre arrivée » ouverte d'emblée (Kamel, 2026-12-06) ; les autres repliées.
+  const [sections, setSections] = useState<Record<string, boolean>>({ arrivee: true });
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
   const [enCours, startTransition] = useTransition();
@@ -222,7 +223,69 @@ export function CarteVoyageur({
     });
   }
 
-  const categoriesAutres = CATEGORIES_SERVICES.filter((c) => c.key !== "villa");
+  const categoriesAutres = CATEGORIES_SERVICES.filter((c) => c.key !== "villa" && c.key !== "arrivee");
+  const categorieArrivee = CATEGORIES_SERVICES.find((c) => c.key === "arrivee")!;
+
+  // Accès rapides en tête de carte : transfert aéroport, bagages, piscine chauffée, cuisinière.
+  function allerA(key: string) {
+    if (key === "cuisiniere") {
+      document.getElementById("section-cuisiniere")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    setSections((x) => ({ ...x, arrivee: true }));
+    if (!choix[key]) ouvrir(key);
+    else setOuvert(key);
+    setTimeout(() => document.getElementById(`presta-${key}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  }
+  const RAPIDES: { key: string; fr: string; en: string; icone: typeof Plus }[] = [
+    { key: "transfert-aeroport", fr: "Transfert aéroport", en: "Airport transfer", icone: Plane },
+    { key: "bagages-aeroport", fr: "Bagages", en: "Luggage", icone: Luggage },
+    { key: "piscine-chauffee", fr: "Piscine chauffée", en: "Heated pool", icone: Waves },
+    { key: "cuisiniere", fr: "La cuisinière", en: "The cook", icone: ChefHat },
+  ];
+
+  const sectionCategorie = (cat: (typeof CATEGORIES_SERVICES)[number]) => {
+    const ouverte = Boolean(sections[cat.key]);
+    const services = SERVICES.filter((s) => s.categorie === cat.key);
+    const nbSel = services.filter((s) => choix[s.key]).length;
+    return (
+      <section key={cat.key} className="mx-6 mt-4 border border-neutral-900">
+        <button type="button" onClick={() => setSections((s) => ({ ...s, [cat.key]: !ouverte }))} className="flex w-full items-center gap-4 px-5 py-4 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="block text-xl font-semibold tracking-tight leading-tight">{cat[langue]}</span>
+            <span className="mt-1 block text-[13px] text-neutral-500">{cat.description[langue]}</span>
+          </span>
+          {nbSel > 0 ? <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-[11px] font-bold text-white">{nbSel}</span> : null}
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-neutral-500 transition-transform", ouverte && "rotate-180")} />
+        </button>
+        {ouverte ? (
+          <ul className="divide-y divide-neutral-200 border-t border-neutral-900">
+            {services.map((s) => {
+              const sel = Boolean(choix[s.key]);
+              const estOuvert = ouvert === s.key;
+              return (
+                <li key={s.key} id={`presta-${s.key}`}>
+                  <button type="button" onClick={() => ouvrir(s.key)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/sejour/${s.key}.jpg`} alt="" loading="lazy" className="h-14 w-14 shrink-0 object-cover" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-medium leading-snug">{s[langue]}</span>
+                      <span className={cn("mt-0.5 block text-xs leading-snug text-neutral-500", !PRIX_AFFICHES.has(s.key) && cat.key !== "arrivee" && "line-clamp-2")}>{DESCRIPTIONS[s.key]?.[langue]}</span>
+                      {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? <span className="mt-1 block text-xs font-semibold tabular-nums">{fmt(TARIFS[s.key].mad)} MAD</span> : null}
+                    </span>
+                    <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
+                  </button>
+                  {sel && estOuvert ? (
+                    <ChoixPanneau serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </section>
+    );
+  };
 
   return (
     <div className={cn("pb-6", nbSelection > 0 && "pb-36")}>
@@ -243,52 +306,30 @@ export function CarteVoyageur({
 
       {demandes.length > 0 ? <MesDemandes reservationId={reservationId} demandes={demandes} jours={jours} langue={langue} t={t} /> : null}
 
+      {/* Accès rapides */}
+      <div className="mx-6 grid grid-cols-4 gap-px border border-neutral-900 bg-neutral-900">
+        {RAPIDES.map((r) => {
+          const Icone = r.icone;
+          const sel = r.key === "cuisiniere" ? Boolean(cuisine) : Boolean(choix[r.key]);
+          return (
+            <button key={r.key} type="button" onClick={() => allerA(r.key)} className={cn("flex flex-col items-center gap-1.5 bg-white px-1 py-3 text-center", sel && "bg-neutral-900 text-white")}>
+              <Icone className="h-5 w-5" />
+              <span className="text-[10px] font-semibold uppercase leading-tight tracking-[0.08em]">{r[langue]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Pour votre arrivée */}
+      {sectionCategorie(categorieArrivee)}
+
       {/* La cuisinière */}
-      <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} typeVilla={typeVilla} commande={cuisine} onChange={setCuisine} />
+      <div id="section-cuisiniere" className="mt-4 scroll-mt-24">
+        <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} typeVilla={typeVilla} commande={cuisine} onChange={setCuisine} />
+      </div>
 
       {/* Autres catégories */}
-      {categoriesAutres.map((cat) => {
-        const ouverte = Boolean(sections[cat.key]);
-        const services = SERVICES.filter((s) => s.categorie === cat.key);
-        const nbSel = services.filter((s) => choix[s.key]).length;
-        return (
-          <section key={cat.key} className="mx-6 mt-4 border border-neutral-900">
-            <button type="button" onClick={() => setSections((s) => ({ ...s, [cat.key]: !ouverte }))} className="flex w-full items-center gap-4 px-5 py-4 text-left">
-              <span className="min-w-0 flex-1">
-                <span className="block text-xl font-semibold tracking-tight leading-tight">{cat[langue]}</span>
-                <span className="mt-1 block text-[13px] text-neutral-500">{cat.description[langue]}</span>
-              </span>
-              {nbSel > 0 ? <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-[11px] font-bold text-white">{nbSel}</span> : null}
-              <ChevronDown className={cn("h-4 w-4 shrink-0 text-neutral-500 transition-transform", ouverte && "rotate-180")} />
-            </button>
-            {ouverte ? (
-              <ul className="divide-y divide-neutral-200 border-t border-neutral-900">
-                {services.map((s) => {
-                  const sel = Boolean(choix[s.key]);
-                  const estOuvert = ouvert === s.key;
-                  return (
-                    <li key={s.key} id={`presta-${s.key}`}>
-                      <button type="button" onClick={() => ouvrir(s.key)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={`/sejour/${s.key}.jpg`} alt="" loading="lazy" className="h-14 w-14 shrink-0 object-cover" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[15px] font-medium leading-snug">{s[langue]}</span>
-                          <span className={cn("mt-0.5 block text-xs leading-snug text-neutral-500", !PRIX_AFFICHES.has(s.key) && "line-clamp-2")}>{DESCRIPTIONS[s.key]?.[langue]}</span>
-                          {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? <span className="mt-1 block text-xs font-semibold tabular-nums">{fmt(TARIFS[s.key].mad)} MAD</span> : null}
-                        </span>
-                        <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
-                      </button>
-                      {sel && estOuvert ? (
-                        <ChoixPanneau serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-          </section>
-        );
-      })}
+      {categoriesAutres.map((cat) => sectionCategorie(cat))}
 
       <p className="px-6 pt-6 text-center text-xs text-neutral-500">{t.prixNote}</p>
       <details className="px-6 pt-4 text-center">

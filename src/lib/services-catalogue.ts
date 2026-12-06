@@ -10,7 +10,7 @@ export type ServiceIcone =
   | "plane" | "car" | "basket" | "calendar" | "scissors" | "coffee" | "utensils" | "sparkles"
   | "cake" | "party" | "heart" | "camera" | "music" | "gift" | "flower" | "wine" | "clipboard" | "users";
 
-export type CategorieService = "villa" | "activites" | "experiences" | "conciergerie" | "evenements";
+export type CategorieService = "arrivee" | "villa" | "activites" | "experiences" | "conciergerie" | "evenements";
 
 export type ServiceCatalogue = {
   key: string;
@@ -20,7 +20,11 @@ export type ServiceCatalogue = {
   en: string;
 };
 
+// Ordre d'affichage = ordre logique du séjour (Kamel, 2026-12-06 : « qu'il arrive rapidement à
+// transfert aéroport, bagages, piscine chauffée et menu ») : l'arrivée d'abord, la cuisinière,
+// puis le reste.
 export const CATEGORIES_SERVICES: { key: CategorieService; fr: string; en: string; description: { fr: string; en: string } }[] = [
+  { key: "arrivee", fr: "Pour votre arrivée", en: "For your arrival", description: { fr: "Transfert, bagages et piscine chauffée : à prévoir avant d'arriver.", en: "Transfer, luggage and heated pool: to plan before you arrive." } },
   { key: "villa", fr: "La cuisinière", en: "The cook", description: { fr: "Petit-déjeuner et déjeuner préparés à la villa, du marché à la table.", en: "Breakfast and lunch prepared at the villa, from market to table." } },
   { key: "activites", fr: "Activités et excursions", en: "Activities & excursions", description: { fr: "Aventure, nature et paysages autour de Marrakech.", en: "Adventure, nature and landscapes around Marrakech." } },
   { key: "experiences", fr: "Expériences authentiques", en: "Authentic experiences", description: { fr: "Savoir-faire, bien-être et culture marocaine.", en: "Craft, well-being and Moroccan culture." } },
@@ -55,10 +59,12 @@ export const SERVICES: ServiceCatalogue[] = [
   { key: "immersions", categorie: "experiences", icone: "map", fr: "Immersions locales", en: "Local immersions" },
   { key: "art-culture", categorie: "experiences", icone: "landmark", fr: "Art et culture", en: "Art & culture" },
   // Conciergerie
-  { key: "transfert-aeroport", categorie: "conciergerie", icone: "plane", fr: "Transfert aéroport", en: "Airport transfer" },
+  // Pour votre arrivée
+  { key: "transfert-aeroport", categorie: "arrivee", icone: "plane", fr: "Transfert aéroport", en: "Airport transfer" },
   // Kamel, 2026-12-06 : arrivée avant 15h → on récupère les bagages à l'aéroport et on les dépose à la
   // villa, les voyageurs profitent de Marrakech sans bagages ; message dès que la villa est prête.
-  { key: "bagages-aeroport", categorie: "conciergerie", icone: "plane", fr: "Bagages déposés à la villa (arrivée avant 15h)", en: "Luggage dropped at the villa (early arrival)" },
+  { key: "bagages-aeroport", categorie: "arrivee", icone: "plane", fr: "Bagages déposés à la villa (arrivée avant 15h)", en: "Luggage dropped at the villa (early arrival)" },
+  { key: "piscine-chauffee", categorie: "arrivee", icone: "sparkles", fr: "Piscine chauffée", en: "Heated pool" },
   { key: "chauffeur", categorie: "conciergerie", icone: "car", fr: "Chauffeur privé", en: "Private driver" },
   { key: "location-voiture", categorie: "conciergerie", icone: "car", fr: "Location de voiture", en: "Car rental" },
   { key: "livraison-courses", categorie: "conciergerie", icone: "basket", fr: "Livraison de courses", en: "Grocery delivery" },
@@ -103,7 +109,7 @@ export const SERVICES_RETIRES: ServiceCatalogue[] = [
 
 // Services dont le prix est affiché au voyageur (les autres activités sont « sur demande »,
 // Kamel 2026-12-05) : vrais prix seulement.
-export const PRIX_AFFICHES = new Set<string>(["bagages-aeroport"]);
+export const PRIX_AFFICHES = new Set<string>([]); // Kamel, 2026-12-06 : aucun prix affiché, l'équipe confirme
 
 export const SERVICE_PAR_CLE = new Map([...SERVICES, ...SERVICES_RETIRES].map((s) => [s.key, s]));
 
@@ -215,7 +221,8 @@ export const TARIFS: Record<string, Tarif> = {
   "art-culture": { mad: 300, unite: "pers", duree: { fr: "visite guidée", en: "guided visit" } },
   // Conciergerie
   "transfert-aeroport": { mad: 250, unite: "forfait", duree: { fr: "jusqu'à 3 personnes", en: "up to 3 guests" } },
-  "bagages-aeroport": { mad: 500, unite: "forfait" }, // vrai prix (Kamel, 2026-12-06)
+  "bagages-aeroport": { mad: 500, unite: "forfait" }, // vrai prix (Kamel, 2026-12-06), non affiché
+  "piscine-chauffee": { mad: 300, unite: "jour" }, // 30 €/jour, toutes les villas — non affiché
   chauffeur: { mad: 1200, unite: "jour", duree: { fr: "10 h, véhicule inclus", en: "10 h, vehicle included" } },
   "location-voiture": { mad: 400, unite: "jour", aPartirDe: true },
   "livraison-courses": { mad: 100, unite: "forfait", duree: { fr: "courses au prix coûtant", en: "groceries at cost" } },
@@ -281,6 +288,10 @@ export const DESCRIPTIONS: Record<string, { fr: string; en: string }> = {
   immersions: { fr: "Souks, épices et ruelles de la médina avec un guide local.", en: "Souks, spices and medina alleys with a local guide." },
   "art-culture": { fr: "Jardin Majorelle, palais et musées, avec un guide passionné.", en: "Majorelle Garden, palaces and museums with a passionate guide." },
   "transfert-aeroport": { fr: "Accueil à l'aéroport de Marrakech et trajet direct jusqu'à la villa.", en: "Welcome at Marrakech airport and a direct ride to the villa." },
+  "piscine-chauffee": {
+    fr: "Le chauffage est lancé 48 h avant votre arrivée pour une eau agréable dès le premier jour. Dites-nous les jours souhaités.",
+    en: "Heating is switched on 48 h before your arrival so the water is pleasant from day one. Tell us which days you would like.",
+  },
   "bagages-aeroport": {
     fr: "Vous atterrissez le matin ? Nous récupérons vos bagages à l'aéroport et les déposons à la villa : profitez de Marrakech les mains libres. Dès que la villa est prête, vous recevez un message — et au plus tard, entrée à 15h.",
     en: "Landing in the morning? We collect your luggage at the airport and drop it at the villa: enjoy Marrakech hands-free. As soon as the villa is ready you get a message — and at the latest, check-in at 3 pm.",
