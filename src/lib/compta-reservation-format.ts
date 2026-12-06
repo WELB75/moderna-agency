@@ -163,6 +163,9 @@ export type CoutSejour = {
   deviseOrigine: string;
   reel: boolean; // true = dépense de caisse enregistrée ; false = barème de l'agence (à payer ou payé hors caisse)
   detail: string | null;
+  // Personne exemptée sur ce logement (voir estPayeParProprietaire) : la ligne reste visible pour
+  // garder la trace de l'intervention, mais son montant est 0 — rien ne sort de la caisse agence.
+  payeParProprietaire?: boolean;
 };
 
 export function convertir(montant: number, de: string, vers: string, madParEur: number): number {
