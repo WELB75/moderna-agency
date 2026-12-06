@@ -125,9 +125,11 @@ const T = {
     contactTitre: "Nous joindre",
     contactTexte: "Votre villa manager répond sur WhatsApp, 7 jours sur 7.",
     ecrireWhatsapp: "Écrire sur WhatsApp",
-    appeler: "Appeler",
+    appeler: "Appeler sur WhatsApp",
+    appelerTexte: "Gratuit — ouvre la conversation, puis appuyez sur l'icône téléphone.",
+    messageAppel: (v: string) => `Bonjour, je suis en séjour à ${v}, je souhaite vous appeler sur WhatsApp.`,
     messageWhatsapp: (v: string) => `Bonjour, je suis en séjour à ${v}.`,
-    urgence: "En cas d'urgence sur place, appelez-nous directement.",
+    urgence: "Appels et messages uniquement via WhatsApp, 7 jours sur 7.",
     equivalent: "≈",
   },
   en: {
@@ -182,9 +184,11 @@ const T = {
     contactTitre: "Get in touch",
     contactTexte: "Your villa manager answers on WhatsApp, 7 days a week.",
     ecrireWhatsapp: "Write on WhatsApp",
-    appeler: "Call",
+    appeler: "Call on WhatsApp",
+    appelerTexte: "Free — opens the chat, then tap the phone icon.",
+    messageAppel: (v: string) => `Hello, I am staying at ${v}, I would like to call you on WhatsApp.`,
     messageWhatsapp: (v: string) => `Hello, I am staying at ${v}.`,
-    urgence: "In case of an emergency on site, call us directly.",
+    urgence: "Calls and messages on WhatsApp only, 7 days a week.",
     equivalent: "≈",
   },
 };
@@ -636,10 +640,16 @@ function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
           <span className="flex-1 text-base font-medium">{t.ecrireWhatsapp}</span>
           <ChevronRight className="h-4 w-4 text-neutral-400" />
         </a>
-        <a href={`tel:${d.contact.telephone}`} className="flex items-center gap-4 px-5 py-4">
+        {/* Appel via WhatsApp uniquement, jamais via la ligne GSM (Kamel, 2026-12-06 : « éviter le
+            hors forfait ») : on ouvre la conversation WhatsApp, l'appel se lance depuis l'icône
+            téléphone en haut de celle-ci. Pas de lien tel:. */}
+        <a href={toWhatsAppUrl(d.contact.whatsapp, t.messageAppel(d.villaNom))} target="_blank" rel="noreferrer" className="flex items-center gap-4 px-5 py-4">
           <Phone className="h-5 w-5 text-neutral-500" />
-          <span className="flex-1 text-base font-medium">{t.appeler}</span>
-          <span className="text-sm text-neutral-500">{d.contact.telephone}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-medium">{t.appeler}</span>
+            <span className="block text-xs text-neutral-500">{t.appelerTexte}</span>
+          </span>
+          <ChevronRight className="h-4 w-4 text-neutral-400" />
         </a>
       </div>
       <p className="mx-6 mt-6 text-center text-xs text-neutral-500">{t.urgence}</p>
