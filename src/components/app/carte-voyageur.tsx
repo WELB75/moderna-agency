@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
-import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
 import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
@@ -94,7 +93,6 @@ const T = {
     erreur: "Une erreur est survenue, réessayez.",
     prixNote: "Activités et prestations sur demande : nous vous envoyons le tarif et les disponibilités sur WhatsApp.",
     surDemande: "Tarif sur demande",
-    credits: "Crédits photos",
     pers: (n: number) => `${n} pers.`,
     nbJours: (n: number) => `${n} jour${n > 1 ? "s" : ""}`,
   },
@@ -152,7 +150,6 @@ const T = {
     erreur: "Something went wrong, please try again.",
     prixNote: "Activities and services on request: we send you the price and availability on WhatsApp.",
     surDemande: "Price on request",
-    credits: "Photo credits",
     pers: (n: number) => `${n} guest${n > 1 ? "s" : ""}`,
     nbJours: (n: number) => `${n} day${n > 1 ? "s" : ""}`,
   },
@@ -406,19 +403,6 @@ export function CarteVoyageur({
       {categoriesAutres.map((cat) => sectionCategorie(cat))}
 
       <p className="px-6 pt-6 text-center text-xs text-neutral-500">{t.prixNote}</p>
-      <details className="px-6 pt-4 text-center">
-        <summary className="cursor-pointer list-none text-[11px] uppercase tracking-[0.18em] text-neutral-400">{t.credits}</summary>
-        <ul className="mt-3 space-y-1 text-left text-[10px] leading-snug text-neutral-400">
-          {CREDITS_PHOTOS.map((c) => (
-            <li key={c.url}>
-              <a href={c.url} target="_blank" rel="noreferrer" className="underline">
-                {c.titre}
-              </a>{" "}
-              · {c.auteur} · {c.licence}
-            </li>
-          ))}
-        </ul>
-      </details>
 
       {nbSelection > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)]">
