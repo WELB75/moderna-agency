@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Check, ChefHat, ChevronDown, Luggage, Minus, Plane, Plus, Waves, X } from "lucide-react";
+import { Check, ChefHat, ChevronDown, Luggage, Minus, Plane, Plus, ShieldCheck, Waves, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
@@ -75,7 +75,7 @@ const T = {
     conditionsAccepte: "J'ai lu et j'accepte ces conditions",
     manqueBagages: "Pour les bagages : numéro de vol, nombre de bagages et acceptation des conditions.",
     photoBagages: "Photo de vos bagages arrivés",
-    bagagesInclus: `${BAGAGES_INCLUS} bagages inclus, puis ${SUPPLEMENT_BAGAGE_MAD} MAD (${SUPPLEMENT_BAGAGE_MAD / 10} €) par bagage en plus`,
+    bagagesInclus: `${BAGAGES_INCLUS} bagages inclus · +${SUPPLEMENT_BAGAGE_MAD} MAD par bagage en plus`,
     ajouter: "Ajouter",
     retirer: "Retirer",
     ajoute: "Ajouté",
@@ -131,7 +131,7 @@ const T = {
     conditionsAccepte: "I have read and accept these conditions",
     manqueBagages: "For luggage: flight number, number of bags and acceptance of the conditions.",
     photoBagages: "Photo of your luggage at the villa",
-    bagagesInclus: `${BAGAGES_INCLUS} bags included, then ${SUPPLEMENT_BAGAGE_MAD} MAD (${SUPPLEMENT_BAGAGE_MAD / 10} €) per extra bag`,
+    bagagesInclus: `${BAGAGES_INCLUS} bags included · +${SUPPLEMENT_BAGAGE_MAD} MAD per extra bag`,
     ajouter: "Add",
     retirer: "Remove",
     ajoute: "Added",
@@ -158,6 +158,15 @@ const CRENEAUX_RAPIDES: { h: string; fr: string; en: string }[] = [
   { h: "15:00", fr: "Après-midi", en: "Afternoon" },
   { h: "20:00", fr: "Soir", en: "Evening" },
 ];
+
+// « Pour votre arrivée » : une icône (pas de photo) et une phrase courte par prestation, pour qu'on
+// s'y retrouve d'un coup d'œil (Kamel, 2026-12-07 : « je préfère des icônes, plus fluide, plus clair »).
+const ARRIVEE: Record<string, { icone: typeof Plane; court: { fr: string; en: string } }> = {
+  "transfert-aeroport": { icone: Plane, court: { fr: "Accueil à l'aéroport et trajet direct jusqu'à la villa.", en: "Welcome at the airport and a direct ride to the villa." } },
+  "bagages-aeroport": { icone: Luggage, court: { fr: "Nous récupérons vos bagages et les livrons à la villa. Photo à l'arrivée.", en: "We collect your luggage and deliver it to the villa. Photo on arrival." } },
+  "bagages-bureau": { icone: ShieldCheck, court: { fr: "Gardés dans un bureau sécurisé près de l'aéroport, puis ramenés à la villa.", en: "Kept in a secure office near the airport, then brought to the villa." } },
+  "piscine-chauffee": { icone: Waves, court: { fr: "Chauffée 48 h avant votre arrivée.", en: "Heated 48 h before you arrive." } },
+};
 
 const fmt = (n: number) => n.toLocaleString("fr-FR").replace(/ /g, " ");
 
@@ -306,6 +315,28 @@ export function CarteVoyageur({
               const estOuvert = ouvert === s.key;
               return (
                 <li key={s.key} id={`presta-${s.key}`}>
+                  {ARRIVEE[s.key] ? (
+                    <button type="button" onClick={() => ouvrir(s.key)} className="flex w-full items-center gap-4 px-4 py-4 text-left">
+                      <span className={cn("inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full", sel ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-900")}>
+                        {(() => {
+                          const Icone = ARRIVEE[s.key].icone;
+                          return <Icone className="h-6 w-6" strokeWidth={1.6} />;
+                        })()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[16px] font-semibold leading-snug">{s[langue]}</span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-neutral-500">{ARRIVEE[s.key].court[langue]}</span>
+                        {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? (
+                          <span className="mt-1.5 block text-[13px] tabular-nums">
+                            <span className="font-semibold">{fmt(TARIFS[s.key].mad)} MAD</span>
+                            <span className="text-neutral-500"> · {fmt(eurDepuisMad(TARIFS[s.key].mad))} €</span>
+                            {SERVICES_BAGAGES.has(s.key) ? <span className="block text-xs text-neutral-500">{t.bagagesInclus}</span> : null}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
+                    </button>
+                  ) : (
                   <button type="button" onClick={() => ouvrir(s.key)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={`/sejour/${s.key}.jpg`} alt="" loading="lazy" className="h-14 w-14 shrink-0 object-cover" />
@@ -316,6 +347,7 @@ export function CarteVoyageur({
                     </span>
                     <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
                   </button>
+                  )}
                   {sel && estOuvert ? (
                     <ChoixPanneau serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onPatch={(p) => maj(s.key, p)} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
                   ) : null}
