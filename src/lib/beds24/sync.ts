@@ -493,12 +493,13 @@ export async function runBeds24Sync(): Promise<
       }
     }
 
-    // Lien fiche police de chaque séjour à venir, publié dans Beds24 pour le message automatique.
-    // Jamais bloquant : en cas d'échec, la synchro des réservations reste valide.
+    // Liens client de chaque séjour à venir (espace voyageur + fiche police), publiés dans Beds24
+    // pour les messages automatiques. Jamais bloquant : en cas d'échec, la synchro des
+    // réservations reste valide.
     try {
-      await publierLiensFichePolice(allBookings, now);
+      await publierLiensClient(allBookings, now);
     } catch (err) {
-      console.error("Échec publication des liens fiche police (Beds24):", err);
+      console.error("Échec publication des liens client (Beds24):", err);
     }
 
     await notifySyncChanges(newBookings, cancelledBookings);
@@ -525,7 +526,14 @@ export async function runBeds24Sync(): Promise<
 // ne réécrit pas si l'info item existe déjà.
 export const FICHE_POLICE_INFO_CODE = "FICHEPOLICE";
 
-async function publierLiensFichePolice(bookings: Beds24Booking[], now: Date): Promise<void> {
+// Espace voyageur automatique — Kamel, 2026-12-07 : "l'url à envoyer au client on peut
+// l'automatiser sur Beds24". Même mécanisme : le lien /sejour/[réservation] est écrit en info item
+// ESPACEVOYAGEUR, et le message automatique Beds24 l'insère avec
+// [BOOKINGINFOCODETEXT:ESPACEVOYAGEUR] (penser au filtre "info code" = ESPACEVOYAGEUR côté
+// Beds24, pour qu'aucun message ne puisse partir sans le lien).
+export const ESPACE_VOYAGEUR_INFO_CODE = "ESPACEVOYAGEUR";
+
+async function publierLiensClient(bookings: Beds24Booking[], now: Date): Promise<void> {
   const baseUrl = getBaseUrl();
   if (!baseUrl) return;
   const db = getDb();
@@ -534,7 +542,10 @@ async function publierLiensFichePolice(bookings: Beds24Booking[], now: Date): Pr
   for (const booking of bookings) {
     if (!ACTIVE_STATUSES.has(booking.status)) continue;
     if (toDateTime(booking.departure, DEFAULT_CHECKOUT_HOUR) < now) continue;
-    if ((booking.infoItems ?? []).some((item) => item.code === FICHE_POLICE_INFO_CODE)) continue;
+    const dejaPublie = booking.infoItems ?? [];
+    const manqueFiche = !dejaPublie.some((item) => item.code === FICHE_POLICE_INFO_CODE);
+    const manqueEspace = !dejaPublie.some((item) => item.code === ESPACE_VOYAGEUR_INFO_CODE);
+    if (!manqueFiche && !manqueEspace) continue;
 
     const [resa] = await db
       .select({ id: reservations.id, villaId: reservations.villaId, guestName: reservations.guestName, canal: reservations.canal })
@@ -546,22 +557,29 @@ async function publierLiensFichePolice(bookings: Beds24Booking[], now: Date): Pr
     // 2026-10-18 : "Blocage Airbnb", "Travaux Azur"... gonflaient les fiches "en attente").
     if (sejourSansVoyageur(resa)) continue;
 
-    // Fiche déjà créée à la main depuis la réservation : on réutilise la plus ancienne.
-    let [fiche] = await db
-      .select({ id: gendarmerieForms.id })
-      .from(gendarmerieForms)
-      .where(eq(gendarmerieForms.reservationId, resa.id))
-      .orderBy(asc(gendarmerieForms.createdAt))
-      .limit(1);
-    if (!fiche) {
-      [fiche] = await db
-        .insert(gendarmerieForms)
-        .values({ reservationId: resa.id, villaId: resa.villaId, createdByName: "Beds24 (automatique)" })
-        .returning({ id: gendarmerieForms.id });
-    }
-    if (!fiche) continue;
+    const infoItems: { code: string; text: string }[] = [];
 
-    aPublier.push({ id: booking.id, infoItems: [{ code: FICHE_POLICE_INFO_CODE, text: `${baseUrl}/g/${fiche.id}` }] });
+    // L'espace voyageur ne dépend que de la réservation : son adresse est connue tout de suite.
+    if (manqueEspace) infoItems.push({ code: ESPACE_VOYAGEUR_INFO_CODE, text: `${baseUrl}/sejour/${resa.id}` });
+
+    if (manqueFiche) {
+      // Fiche déjà créée à la main depuis la réservation : on réutilise la plus ancienne.
+      let [fiche] = await db
+        .select({ id: gendarmerieForms.id })
+        .from(gendarmerieForms)
+        .where(eq(gendarmerieForms.reservationId, resa.id))
+        .orderBy(asc(gendarmerieForms.createdAt))
+        .limit(1);
+      if (!fiche) {
+        [fiche] = await db
+          .insert(gendarmerieForms)
+          .values({ reservationId: resa.id, villaId: resa.villaId, createdByName: "Beds24 (automatique)" })
+          .returning({ id: gendarmerieForms.id });
+      }
+      if (fiche) infoItems.push({ code: FICHE_POLICE_INFO_CODE, text: `${baseUrl}/g/${fiche.id}` });
+    }
+
+    if (infoItems.length > 0) aPublier.push({ id: booking.id, infoItems });
   }
 
   for (let i = 0; i < aPublier.length; i += 50) {

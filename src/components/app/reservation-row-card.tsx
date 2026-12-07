@@ -8,6 +8,7 @@ import { Countdown } from "@/components/app/countdown";
 import { GuestCount } from "@/components/app/guest-count";
 import { ArrivalMessageButton } from "@/components/app/arrival-message-button";
 import { CautionMessageButton } from "@/components/app/caution-message-button";
+import { CopierLienSejourButton, EspaceVoyageurButton } from "@/components/app/espace-voyageur-button";
 import { cautionMessageApplicable, estProlongationSansCaution } from "@/lib/message-templates";
 import { LocationMessageButton } from "@/components/app/location-message-button";
 import { SecurityMessageButton } from "@/components/app/security-message-button";
@@ -507,6 +508,19 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
                   appartement={r.villaType === "appartement"}
                   envoyeAt={r.messageArriveeEnvoyeAt}
                 />
+              ) : null}
+              {/* Le message tout prêt, et à côté le lien seul pour l'envoyer à la main. */}
+              {r.villaNom ? (
+                <div className="flex items-stretch gap-1.5">
+                  <EspaceVoyageurButton
+                    prominent
+                    reservationId={r.id}
+                    phone={r.guestPhone}
+                    guestName={r.guestName}
+                    villaNom={r.villaNom}
+                  />
+                  <CopierLienSejourButton reservationId={r.id} label="Copier le lien du séjour" iconOnly className="rounded-xl border" />
+                </div>
               ) : null}
               {r.villaNom && (cautionMessageApplicable(r) || estProlongationSansCaution(r)) ? (
                 <CautionMessageButton

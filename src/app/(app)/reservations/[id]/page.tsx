@@ -308,7 +308,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
         />
       ) : null}
 
-      <PreuveOuvertureCard liens={liensConsultes} />
+      <PreuveOuvertureCard reservationId={r.id} liens={liensConsultes} />
 
       <ReservationHistorique
         reservationId={r.id}

@@ -251,3 +251,15 @@ export function estProlongationSansCaution(r: {
 }): boolean {
   return !r.beds24BookingId && !(Number(r.caution) > 0) && !(r.canal ?? "").toLowerCase().includes("airbnb") && /prolongation/i.test(r.notes ?? "");
 }
+
+// Message de l'espace voyageur — Kamel, 2026-12-07 : un bouton "avec un texte expliquant cela
+// qu'on envoie direct sur WhatsApp". Un seul lien, /sejour/[réservation], qui réunit ses documents,
+// le choix de ses heures d'arrivée et de départ (15h / 11h, voir espace-voyageur.tsx), les extras
+// payants et le contact du villa manager. Pas de numéro de téléphone dans le message : les
+// voyageurs passent par WhatsApp, jamais par la ligne GSM (Kamel, 2026-12-06).
+export function buildEspaceVoyageurMessage(guestName: string, villaNom: string, url: string, lang: MessageLang = "fr"): string {
+  if (lang === "en") {
+    return `Hello ${guestName},\n\nYour stay at ${villaNom} is coming up. We have prepared your personal guest area, where everything is in one place:\n\n• your documents to complete (police form, terms of stay, security deposit)\n• your arrival and departure times (arrival from 3 pm, departure until 11 am)\n• our on-site services: cook, driver, pool heating, luggage transfer\n• your access codes and your villa manager's contact\n\n${url}\n\nThis link is personal to you — keep it, it stays valid throughout your stay.\n\nSee you very soon!`;
+  }
+  return `Bonjour ${guestName},\n\nVotre séjour à ${villaNom} approche. Nous avons préparé votre espace personnel, où tout est réuni au même endroit :\n\n• vos documents à compléter (fiche de police, conditions de séjour, caution)\n• le choix de votre heure d'arrivée et de départ (arrivée à partir de 15h, départ jusqu'à 11h)\n• nos services sur place : cuisinière, chauffeur, chauffage de la piscine, transfert de bagages\n• vos codes d'accès et le contact de votre villa manager\n\n${url}\n\nCe lien vous est personnel : gardez-le, il reste valable pendant tout votre séjour.\n\nÀ très bientôt !`;
+}

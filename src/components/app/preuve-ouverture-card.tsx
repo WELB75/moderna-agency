@@ -1,4 +1,5 @@
 import { MousePointerClick } from "lucide-react";
+import { CopierLienSejourButton } from "@/components/app/espace-voyageur-button";
 import type { PreuveOuverture } from "@/lib/consultations-lien";
 import { formatHeureMaroc } from "@/lib/journal-format";
 
@@ -65,13 +66,16 @@ function BlocLien({ libelle, preuve }: LienConsulte) {
   );
 }
 
-export function PreuveOuvertureCard({ liens }: { liens: LienConsulte[] }) {
+export function PreuveOuvertureCard({ reservationId, liens }: { reservationId: string; liens: LienConsulte[] }) {
   return (
     <div className="space-y-3 rounded-xl border bg-card p-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <MousePointerClick className="h-4 w-4" />
-        Preuve d&apos;ouverture des liens
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <MousePointerClick className="h-4 w-4" />
+          Preuve d&apos;ouverture des liens
+        </h2>
+        <CopierLienSejourButton reservationId={reservationId} label="Copier le lien du séjour" />
+      </div>
 
       {liens.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucun lien ouvert pour l&apos;instant.</p>
