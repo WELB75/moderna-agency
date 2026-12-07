@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { nettoyerTexteCollé } from "@/lib/texte-propre";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -73,7 +74,7 @@ export function ComptaReservationCard(props: Props) {
     cuisine: v.couts.filter((c) => c.categorie === "cuisine"),
     caisse: v.couts.filter((c) => c.categorie === "caisse"),
   };
-  const aPrevoir = v.couts.some((c) => !c.reel);
+  const aPrevoir = v.couts.some((c) => !c.reel && !c.sansCoutAgence);
   const solde = v.parDevise.every((p) => p.reste === 0) && (props.loyerTotal ?? v.facture) > 0;
   const router = useRouter();
   const [enCoursSolde, startSolde] = useTransition();
@@ -207,14 +208,16 @@ export function ComptaReservationCard(props: Props) {
             {([...coutsParType.menage, ...coutsParType.cuisine, ...coutsParType.caisse]).map((c) => (
               <li key={c.cle} className="flex items-start justify-between gap-3 px-3 py-2">
                 <div className="min-w-0">
-                  <p className="break-words">{c.libelle}</p>
+                  <p className={cn("break-words", c.sansCoutAgence && "text-muted-foreground")}>{c.libelle}</p>
                   <p className="text-xs text-muted-foreground">
-                    {c.reel ? "Caisse" : "Barème agence"}
-                    {c.deviseOrigine !== devise ? ` · ${formaterMontant(c.montantOrigine, c.deviseOrigine)}` : ""}
+                    {c.sansCoutAgence === "offre" ? "Comprise dans l'offre" : c.sansCoutAgence === "proprietaire" ? "Payée par le propriétaire" : c.reel ? "Caisse" : "Barème agence"}
+                    {!c.sansCoutAgence && c.deviseOrigine !== devise ? ` · ${formaterMontant(c.montantOrigine, c.deviseOrigine)}` : ""}
                     {c.detail ? ` · ${c.detail}` : ""}
                   </p>
                 </div>
-                <p className="shrink-0 tabular-nums">− {formaterMontant(c.montant, devise)}</p>
+                <p className={cn("shrink-0 tabular-nums", c.sansCoutAgence && "text-muted-foreground")}>
+                  {c.sansCoutAgence ? `${formaterMontant(0, devise)} pour l'agence` : `− ${formaterMontant(c.montant, devise)}`}
+                </p>
               </li>
             ))}
             <li className="flex items-center justify-between gap-3 bg-muted/50 px-3 py-2 text-sm font-semibold">

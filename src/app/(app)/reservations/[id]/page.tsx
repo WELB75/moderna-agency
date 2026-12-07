@@ -1,4 +1,4 @@
-import { synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
+import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "next/link";
 import { reservationRecaps } from "@/db/schema-recaps";
 import { notFound } from "next/navigation";
@@ -162,7 +162,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
 
   const cashAPrevoir = affectations.reduce((sum, a) => {
     if (a.payeAt || estPayeParProprietaire(r.personnelPayeParProprietaireNoms, a.nom)) return sum;
-    if (r.villaId === VILLA_SOFYA_ID && a.role === "menage" && a.moment === "sejour") return sum; // compris dans l'offre
+    if (menageInclusDansOffre({ villaId: r.villaId, role: a.role, moment: a.moment })) return sum;
     const montant =
       a.role === "menage"
         ? montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres })

@@ -163,6 +163,11 @@ export type CoutSejour = {
   deviseOrigine: string;
   reel: boolean; // true = dépense de caisse enregistrée ; false = barème de l'agence (à payer ou payé hors caisse)
   detail: string | null;
+  // Intervention qui ne coûte rien à l'agence : la ligne reste visible pour garder la trace, mais
+  // son montant est 0. "proprietaire" = personne payée directement par le propriétaire du logement
+  // (voir estPayeParProprietaire) ; "offre" = prestation comprise dans l'offre du logement
+  // (ménage pendant le séjour à la Villa Sofya, voir menageInclusDansOffre).
+  sansCoutAgence?: "proprietaire" | "offre";
 };
 
 export function convertir(montant: number, de: string, vers: string, madParEur: number): number {
