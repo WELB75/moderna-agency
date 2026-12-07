@@ -20,9 +20,9 @@ import { aTraduire, LANGUES_ENVOI, langueModele, nomLangueEnvoi, type LangueEnvo
 import { cn } from "@/lib/utils";
 import { lienEspaceVoyageur } from "@/components/app/espace-voyageur-button";
 
-// Un seul message, un seul bouton : demande l'horaire d'arrivée et, si la fiche de police
-// n'est pas encore complétée, crée le formulaire si besoin. Le seul lien envoyé est celui de
-// l'espace voyageur, qui contient la fiche.
+// Un seul message au voyageur (Kamel, 2026-12-07) : bienvenue, horaire d'arrivée et le lien de son
+// espace, qui contient la fiche police (créée ici si besoin), la localisation et le reste. Remplace
+// les anciens boutons « Message d'arrivée », « Message espace voyageur » et « Localisation ».
 //
 // 2026-10-31 (Fouad) : le clic principal choisit la langue tout seul d'après ce que le voyageur a
 // écrit (fil Airbnb/Booking, WhatsApp — voir lib/actions/langue-voyageur.ts) : français s'il
@@ -39,6 +39,7 @@ export function ArrivalMessageButton({
   ficheComplete,
   repasInclus = false,
   appartement = false,
+  avecLocalisation = false,
   prominent,
   envoyeAt,
 }: {
@@ -52,6 +53,7 @@ export function ArrivalMessageButton({
   ficheComplete: boolean;
   repasInclus?: boolean;
   appartement?: boolean;
+  avecLocalisation?: boolean;
   prominent?: boolean;
   envoyeAt?: Date | null;
 }) {
@@ -87,7 +89,7 @@ export function ArrivalMessageButton({
           setId(created.id);
         }
         // Six langues (2026-12-05) : modèle fr/en, traduit par l'IA pour es/de/it/pt (liens préservés).
-        let message = buildArrivalMessage(guestName, checkIn, now, lienEspaceVoyageur(reservationId), !ficheComplete, langueModele(langue) as MessageLang, repasInclus, appartement);
+        let message = buildArrivalMessage(guestName, checkIn, now, lienEspaceVoyageur(reservationId), !ficheComplete, langueModele(langue) as MessageLang, repasInclus, appartement, avecLocalisation);
         if (aTraduire(langue)) {
           const traduit = await traduireModeleMessage(message, langue).catch(() => null);
           if (traduit) message = traduit;
@@ -127,7 +129,7 @@ export function ArrivalMessageButton({
         onClick={() => handleClick(null)}
       >
         <MessageCircleMore className="h-3.5 w-3.5 shrink-0" />
-        {prominent ? <span className="flex-1 text-center">Message d&apos;arrivée</span> : "Message d'arrivée"}
+        {prominent ? <span className="flex-1 text-center">Message de bienvenue</span> : "Message de bienvenue"}
         <Languages className="h-3 w-3 shrink-0 opacity-60" aria-hidden />
       </Button>
       <DropdownMenu>
