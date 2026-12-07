@@ -225,7 +225,7 @@ export function ReservationAgendaCard({
       </summary>
 
       {/* ---- Détail ---- */}
-      <div className="space-y-4 border-t border-border px-4 pb-4 pt-3">
+      <div className="space-y-3 border-t border-border px-3 pb-3 pt-3 sm:px-4">
         {/* Repères : logement, client, dates à gauche ; voyageurs, codes, plateforme à droite ;
             alertes (client connu, cash, note, récap) en dessous. */}
         <div className="space-y-3">
@@ -294,7 +294,13 @@ export function ReservationAgendaCard({
           ) : null}
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
+        {/* 2026-12-07 (Kamel : « tout cet espace vide ! ») : deux colonnes de même largeur,
+            alignées en haut (items-start) et non étirées, et les messages remontés sous la
+            validation au lieu d'une barre à part en bas de carte — c'est ce vide-là, sous
+            « Valider le check-in », que la colonne de droite (documents, paiement, extras)
+            creusait. Une seule colonne quand il n'y a pas de bloc paiement (séjour
+            propriétaire), sinon la moitié droite reste vide. */}
+        <div className={cn("grid items-start gap-x-6 gap-y-4", !isProprietaire && "lg:grid-cols-2")}>
           {/* Équipe + validation */}
           <div className="space-y-3">
             <SectionLabel>Équipe</SectionLabel>
@@ -351,6 +357,71 @@ export function ReservationAgendaCard({
               <ValidateCheckinCheckoutButton reservationId={r.id} kind={kind} valideAt={valideAt} validePar={validePar} />
               {surPlace ? <ValidateCheckinCheckoutButton reservationId={r.id} kind="out" valideAt={r.checkoutValideAt} validePar={r.checkoutValidePar} /> : null}
             </div>
+
+            {/* Messages : juste sous la validation, dans la même colonne, parce qu'ils se
+                suivent dans le travail (on valide l'arrivée, on envoie le mot de bienvenue) et
+                parce qu'un bouton seul sur une barre pleine largeur en bas de carte « ce n'est
+                pas top » (Kamel, 2026-12-07). Un départ propriétaire n'a aucun message à
+                envoyer : pas de titre dans ce cas. */}
+            {isIn || !isProprietaire ? (
+              <div className="space-y-2 pt-2">
+                <SectionLabel>Messages</SectionLabel>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {isIn ? (
+                    <>
+                      {r.villaId ? (
+                        <ArrivalMessageButton
+                          reservationId={r.id}
+                          villaId={r.villaId}
+                          phone={r.guestPhone}
+                          guestName={r.guestName}
+                          checkIn={new Date(r.checkIn)}
+                          now={nowInMorocco()}
+                          ficheId={r.ficheId}
+                          ficheComplete={r.ficheStatut === "complete"}
+                          repasInclus={r.repasInclusDansLoyer}
+                          appartement={r.villaType === "appartement"}
+                          avecLocalisation={Boolean(r.domaineMapsUrl)}
+                          envoyeAt={r.messageArriveeEnvoyeAt}
+                        />
+                      ) : null}
+                      <CopierLienSejourButton reservationId={r.id} label="Copier le lien du séjour" iconOnly />
+                      {r.villaNom && (cautionMessageApplicable(r) || estProlongationSansCaution(r)) ? (
+                        <CautionMessageButton
+                          reservationId={r.id}
+                          phone={r.guestPhone}
+                          guestName={r.guestName}
+                          villaNom={r.villaNom}
+                          beds24BookingId={r.beds24BookingId ?? null}
+                          chercherOrigine={!r.beds24BookingId}
+                          montant={Number(r.caution) || null}
+                          devise={r.devisePaiement}
+                        />
+                      ) : null}
+                      {r.villaId && r.domaineSecuritePhone ? (
+                        <SecurityMessageButton
+                          securityPhone={r.domaineSecuritePhone}
+                          guestName={r.guestName}
+                          villaNom={r.villaNom ?? "Villa"}
+                          villaNumero={r.villaNumero ?? "?"}
+                          reservationId={r.id}
+                          checkIn={new Date(r.checkIn)}
+                          envoyeAt={r.messageSecuriteEnvoyeAt}
+                        />
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      {r.guestPhone && r.villaNom ? (
+                        <CheckoutMessageButton phone={r.guestPhone} guestName={r.guestName} villaNom={r.villaNom} />
+                      ) : null}
+                      {r.guestPhone ? <DepartureMessageButton phone={r.guestPhone} guestName={r.guestName} /> : null}
+                      <StayRatingButton reservationId={r.id} />
+                    </>
+                  )}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {/* Documents + paiement (un départ n'a ni fiche police ni contrat à montrer) */}
@@ -378,77 +449,27 @@ export function ReservationAgendaCard({
                 />
               </div>
               {r.loyerTotal === null ? <p className="text-sm text-muted-foreground">Aucun montant renseigné.</p> : null}
-              <OptionsFactureesServeur reservationId={r.id} />
             </div>
           )}
         </div>
 
-        {/* Messages + outils */}
-        <div className="space-y-2 border-t border-border pt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {isIn ? (
-              <>
-                {r.villaId ? (
-                  <ArrivalMessageButton
-                    reservationId={r.id}
-                    villaId={r.villaId}
-                    phone={r.guestPhone}
-                    guestName={r.guestName}
-                    checkIn={new Date(r.checkIn)}
-                    now={nowInMorocco()}
-                    ficheId={r.ficheId}
-                    ficheComplete={r.ficheStatut === "complete"}
-                    repasInclus={r.repasInclusDansLoyer}
-                    appartement={r.villaType === "appartement"}
-                    avecLocalisation={Boolean(r.domaineMapsUrl)}
-                    envoyeAt={r.messageArriveeEnvoyeAt}
-                  />
-                ) : null}
-                <CopierLienSejourButton reservationId={r.id} label="Copier le lien du séjour" iconOnly />
-                {r.villaNom && (cautionMessageApplicable(r) || estProlongationSansCaution(r)) ? (
-                  <CautionMessageButton
-                    reservationId={r.id}
-                    phone={r.guestPhone}
-                    guestName={r.guestName}
-                    villaNom={r.villaNom}
-                    beds24BookingId={r.beds24BookingId ?? null}
-                    chercherOrigine={!r.beds24BookingId}
-                    montant={Number(r.caution) || null}
-                    devise={r.devisePaiement}
-                  />
-                ) : null}
-                {r.villaId && r.domaineSecuritePhone ? (
-                  <SecurityMessageButton
-                    securityPhone={r.domaineSecuritePhone}
-                    guestName={r.guestName}
-                    villaNom={r.villaNom ?? "Villa"}
-                    villaNumero={r.villaNumero ?? "?"}
-                    reservationId={r.id}
-                    checkIn={new Date(r.checkIn)}
-                    envoyeAt={r.messageSecuriteEnvoyeAt}
-                  />
-                ) : null}
-              </>
-            ) : !isProprietaire ? (
-              <>
-                {r.guestPhone && r.villaNom ? (
-                  <CheckoutMessageButton phone={r.guestPhone} guestName={r.guestName} villaNom={r.villaNom} />
-                ) : null}
-                {r.guestPhone ? <DepartureMessageButton phone={r.guestPhone} guestName={r.guestName} /> : null}
-                <StayRatingButton reservationId={r.id} />
-              </>
-            ) : null}
+        {/* Les extras passent sous les deux colonnes, sur toute la largeur : c'est le bloc le
+            plus haut de la carte, et le garder dans une demi-colonne creusait tout le vide en
+            face. Pleine largeur, chaque extra tient sur une seule ligne sur ordinateur
+            (nom + total, puis « 4 j × 300 MAD » et l'encaissement à la suite). */}
+        {isProprietaire ? null : <OptionsFactureesServeur reservationId={r.id} />}
 
-            <div className="ml-auto flex items-center gap-1">
-              <ProlongerSejourDialog reservationId={r.id} checkOut={new Date(r.checkOut)} />
-              <EditReservationTimeDialog reservationId={r.id} checkIn={new Date(r.checkIn)} checkOut={new Date(r.checkOut)} />
-              <ConfirmDeleteButton
-                action={deleteReservation.bind(null, r.id)}
-                title="Supprimer cette réservation ?"
-                description={descriptionSuppression(r)}
-              />
-            </div>
-          </div>
+        {/* Outils d'exception (prolonger, corriger l'heure, supprimer) : un pied de carte fin,
+            aligné à droite, et non une barre pleine largeur comme avant — ce sont des actions
+            rares, elles n'ont pas à occuper la même place que le travail du jour. */}
+        <div className="flex flex-wrap items-center justify-end gap-1 border-t border-border pt-2">
+          <ProlongerSejourDialog reservationId={r.id} checkOut={new Date(r.checkOut)} />
+          <EditReservationTimeDialog reservationId={r.id} checkIn={new Date(r.checkIn)} checkOut={new Date(r.checkOut)} />
+          <ConfirmDeleteButton
+            action={deleteReservation.bind(null, r.id)}
+            title="Supprimer cette réservation ?"
+            description={descriptionSuppression(r)}
+          />
         </div>
       </div>
     </details>
