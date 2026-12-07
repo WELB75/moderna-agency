@@ -63,7 +63,10 @@ export const SERVICES: ServiceCatalogue[] = [
   { key: "transfert-aeroport", categorie: "arrivee", icone: "plane", fr: "Transfert aéroport", en: "Airport transfer" },
   // Kamel, 2026-12-06 : arrivée avant 15h → on récupère les bagages à l'aéroport et on les dépose à la
   // villa, les voyageurs profitent de Marrakech sans bagages ; message dès que la villa est prête.
-  { key: "bagages-aeroport", categorie: "arrivee", icone: "plane", fr: "Bagages déposés à la villa (arrivée avant 15h)", en: "Luggage dropped at the villa (early arrival)" },
+  // Kamel, 2026-12-07 : deux formules, toujours faites par nous (jamais le chauffeur du client, risque de
+  // vol ou de perte) : livraison directe à la villa, ou consigne sécurisée près de l'aéroport.
+  { key: "bagages-aeroport", categorie: "arrivee", icone: "plane", fr: "Bagages livrés directement à la villa", en: "Luggage delivered straight to the villa" },
+  { key: "bagages-bureau", categorie: "arrivee", icone: "plane", fr: "Bagages en consigne sécurisée près de l'aéroport", en: "Luggage in secure storage near the airport" },
   { key: "piscine-chauffee", categorie: "arrivee", icone: "sparkles", fr: "Piscine chauffée", en: "Heated pool" },
   { key: "chauffeur", categorie: "conciergerie", icone: "car", fr: "Chauffeur privé", en: "Private driver" },
   { key: "location-voiture", categorie: "conciergerie", icone: "car", fr: "Location de voiture", en: "Car rental" },
@@ -221,7 +224,8 @@ export const TARIFS: Record<string, Tarif> = {
   "art-culture": { mad: 300, unite: "pers", duree: { fr: "visite guidée", en: "guided visit" } },
   // Conciergerie
   "transfert-aeroport": { mad: 250, unite: "forfait", duree: { fr: "jusqu'à 3 personnes", en: "up to 3 guests" } },
-  "bagages-aeroport": { mad: 500, unite: "forfait" }, // vrai prix (Kamel, 2026-12-06), non affiché
+  "bagages-aeroport": { mad: 500, unite: "forfait" }, // livraison directe à la villa — non affiché
+  "bagages-bureau": { mad: 310, unite: "forfait" }, // consigne près de l'aéroport puis retour à la villa — non affiché
   "piscine-chauffee": { mad: 300, unite: "jour" }, // 30 €/jour, toutes les villas — non affiché
   chauffeur: { mad: 1200, unite: "jour", duree: { fr: "10 h, véhicule inclus", en: "10 h, vehicle included" } },
   "location-voiture": { mad: 400, unite: "jour", aPartirDe: true },
@@ -293,8 +297,12 @@ export const DESCRIPTIONS: Record<string, { fr: string; en: string }> = {
     en: "Heating is switched on 48 h before your arrival so the water is pleasant from day one. Tell us which days you would like.",
   },
   "bagages-aeroport": {
-    fr: "Vous atterrissez le matin ? Nous récupérons vos bagages à l'aéroport et les déposons à la villa : profitez de Marrakech les mains libres. Dès que la villa est prête, vous recevez un message — et au plus tard, entrée à 15h.",
-    en: "Landing in the morning? We collect your luggage at the airport and drop it at the villa: enjoy Marrakech hands-free. As soon as the villa is ready you get a message — and at the latest, check-in at 3 pm.",
+    fr: "Nous récupérons vos bagages à l'aéroport et les livrons directement à la villa, sans que vous les portiez. Vous recevez une photo de vos bagages dès leur arrivée, visible dans votre espace.",
+    en: "We collect your luggage at the airport and deliver it straight to the villa, hands-free. You get a photo of your luggage as soon as it arrives, visible in your space.",
+  },
+  "bagages-bureau": {
+    fr: "Nous récupérons vos bagages à l'aéroport et les gardons dans un bureau sécurisé à quelques minutes de l'aéroport, puis nous les ramenons à la villa. Vous recevez une photo à leur arrivée.",
+    en: "We collect your luggage at the airport and keep it in a secure office a few minutes from the airport, then bring it to the villa. You get a photo when it arrives.",
   },
   chauffeur: { fr: "Un chauffeur et un véhicule climatisé à votre disposition pour la journée.", en: "A driver and an air-conditioned vehicle at your disposal for the day." },
   "location-voiture": { fr: "Voiture livrée à la villa, assurance comprise.", en: "Car delivered to the villa, insurance included." },
@@ -314,3 +322,10 @@ export const DESCRIPTIONS: Record<string, { fr: string; en: string }> = {
   "photo-video": { fr: "Un photographe vous suit pour des souvenirs soignés, photos et vidéo.", en: "A photographer follows you for polished memories, photos and video." },
   gateaux: { fr: "Gâteaux et douceurs sur mesure, décorés selon votre thème.", en: "Custom cakes and sweets decorated to your theme." },
 };
+
+
+// Services bagages : toujours assurés par l'équipe, jamais par le chauffeur du voyageur (risque de vol
+// ou de perte ; Kamel, 2026-12-07). Le voyageur accepte ces conditions en envoyant la demande ; le
+// serveur refuse une demande sans ce marqueur dans la note.
+export const SERVICES_BAGAGES = new Set<string>(["bagages-aeroport", "bagages-bureau"]);
+export const MARQUEUR_CONDITIONS_BAGAGES = "Conditions bagages acceptées";

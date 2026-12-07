@@ -5,7 +5,8 @@ import { demandesServices } from "@/db/schema-services";
 import { DemandeServiceActions } from "@/components/app/demande-service-actions";
 import { DemandeMessageEquipe, SupprimerDemande } from "@/components/app/demande-message-equipe";
 import { CopierLienServices } from "@/components/app/copier-lien-services";
-import { HEURE_FLEXIBLE } from "@/lib/services-catalogue";
+import { DemandePhotoBagages } from "@/components/app/demande-photo-bagages";
+import { HEURE_FLEXIBLE, SERVICES_BAGAGES } from "@/lib/services-catalogue";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
 import { coursesParCoursier, estCuisiniere, jourLong, messageCoursier, messageCuisiniere, partiesNote } from "@/lib/demandes-message";
 import { nowInMorocco } from "@/lib/now";
@@ -40,6 +41,7 @@ export default async function DemandesPage() {
       note: demandesServices.note,
       statut: demandesServices.statut,
       montantMad: demandesServices.montantMad,
+      photoUrl: demandesServices.photoUrl,
       paiement: demandesServices.paiementStatut,
       guestName: reservations.guestName,
       checkIn: reservations.checkIn,
@@ -114,6 +116,7 @@ export default async function DemandesPage() {
             ) : r.note ? (
               <p className="text-sm text-amber-700 dark:text-amber-400">{r.note}</p>
             ) : null}
+            {SERVICES_BAGAGES.has(r.serviceKey) && !compact ? <DemandePhotoBagages id={r.id} photoUrl={r.photoUrl} /> : null}
           </div>
           <div className="flex shrink-0 flex-wrap items-start gap-1">
             {!compact ? <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={Boolean(r.cuisiniereIncluse) && cuisine} /> : null}

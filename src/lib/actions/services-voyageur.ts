@@ -6,7 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
-import { CRENEAUX, HEURE_FLEXIBLE, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
+import { CRENEAUX, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, SERVICES_BAGAGES, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
 import { assurerColonnesExtras, creerSessionPaiementExtras, enregistrerPaiementExtras } from "@/lib/extras-paiement";
 import { notifyPhoneWhatsApp, notifyStaffWhatsApp } from "@/lib/whatsapp";
 
@@ -65,6 +65,7 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
     if (d.heure !== HEURE_FLEXIBLE && !CRENEAUX.includes(d.heure)) return { ok: false, erreur: `Heure invalide (${service.fr}).` };
     const nb = Math.trunc(Number(d.nbPersonnes));
     if (!Number.isFinite(nb) || nb < 1 || nb > 30) return { ok: false, erreur: `Nombre de personnes invalide (${service.fr}).` };
+    if (SERVICES_BAGAGES.has(service.key) && !d.note?.includes(MARQUEUR_CONDITIONS_BAGAGES)) return { ok: false, erreur: `Acceptez les conditions du service bagages (${service.fr}).` };
     lignes.push({
       reservationId,
       serviceKey: service.key,
