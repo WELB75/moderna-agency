@@ -494,7 +494,7 @@ function ChoixPanneau({
           {jours.map((j) => {
             const sel = choix.jours.includes(j);
             return (
-              <button key={j} type="button" onClick={() => onJour(j)} className={cn("h-9 shrink-0 border px-3 text-xs capitalize", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+              <button key={j} type="button" onClick={() => onJour(j)} className={cn("h-9 shrink-0 rounded-full border px-3.5 text-xs capitalize", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
                 {jourCourt(j, langue)}
               </button>
             );
@@ -507,11 +507,11 @@ function ChoixPanneau({
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heure}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {CRENEAUX_RAPIDES.map((c) => (
-              <button key={c.h} type="button" onClick={() => { onHeure(c.h); setAutreHeure(false); }} className={cn("h-9 border px-3 text-xs", choix.heure === c.h && !autreHeure ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+              <button key={c.h} type="button" onClick={() => { onHeure(c.h); setAutreHeure(false); }} className={cn("h-9 rounded-full border px-3.5 text-xs", choix.heure === c.h && !autreHeure ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
                 {c[langue]} · {c.h}
               </button>
             ))}
-            <button type="button" onClick={() => { onHeure(HEURE_FLEXIBLE); setAutreHeure(false); }} className={cn("h-9 border px-3 text-xs", choix.heure === HEURE_FLEXIBLE ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+            <button type="button" onClick={() => { onHeure(HEURE_FLEXIBLE); setAutreHeure(false); }} className={cn("h-9 rounded-full border px-3.5 text-xs", choix.heure === HEURE_FLEXIBLE ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
               {t.flexible}
             </button>
             {autreHeure ? (
@@ -598,7 +598,7 @@ function ChoixPanneau({
 
       <input value={choix.note} onChange={(e) => onNote(e.target.value)} maxLength={300} placeholder={t.note} className="h-10 w-full border border-neutral-300 bg-white px-3 text-sm placeholder:text-neutral-400" />
 
-      <button type="button" onClick={onValider} disabled={!pret} className="h-11 w-full bg-neutral-900 text-[11px] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40">
+      <button type="button" onClick={onValider} disabled={!pret} className="h-12 w-full rounded-2xl bg-neutral-900 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-opacity disabled:opacity-30">
         {t.ajouter}
       </button>
     </div>
@@ -685,7 +685,7 @@ function MesDemandes({ reservationId, demandes, jours, langue, t }: { reservatio
                 <div className="mt-3 space-y-3 border border-neutral-200 bg-neutral-50 p-3">
                   <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {jours.map((j) => (
-                      <button key={j} type="button" onClick={() => setBrouillon((b) => ({ ...b, jour: j }))} className={cn("h-9 shrink-0 border px-3 text-xs capitalize", brouillon.jour === j ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+                      <button key={j} type="button" onClick={() => setBrouillon((b) => ({ ...b, jour: j }))} className={cn("h-9 shrink-0 rounded-full border px-3.5 text-xs capitalize", brouillon.jour === j ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
                         {jourCourt(j, langue)}
                       </button>
                     ))}
@@ -693,11 +693,11 @@ function MesDemandes({ reservationId, demandes, jours, langue, t }: { reservatio
                   {!d.serviceKey.startsWith("cuisiniere-") ? (
                     <div className="flex flex-wrap gap-1.5">
                       {CRENEAUX_RAPIDES.map((c) => (
-                        <button key={c.h} type="button" onClick={() => setBrouillon((b) => ({ ...b, heure: c.h }))} className={cn("h-9 border px-3 text-xs", brouillon.heure === c.h ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+                        <button key={c.h} type="button" onClick={() => setBrouillon((b) => ({ ...b, heure: c.h }))} className={cn("h-9 rounded-full border px-3.5 text-xs", brouillon.heure === c.h ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
                           {c[langue]} · {c.h}
                         </button>
                       ))}
-                      <button type="button" onClick={() => setBrouillon((b) => ({ ...b, heure: HEURE_FLEXIBLE }))} className={cn("h-9 border px-3 text-xs", brouillon.heure === HEURE_FLEXIBLE ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+                      <button type="button" onClick={() => setBrouillon((b) => ({ ...b, heure: HEURE_FLEXIBLE }))} className={cn("h-9 rounded-full border px-3.5 text-xs", brouillon.heure === HEURE_FLEXIBLE ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
                         {t.flexible}
                       </button>
                       <select value={CRENEAUX.includes(brouillon.heure) && !CRENEAUX_RAPIDES.some((c) => c.h === brouillon.heure) ? brouillon.heure : ""} onChange={(e) => e.target.value && setBrouillon((b) => ({ ...b, heure: e.target.value }))} className="h-9 border border-neutral-300 bg-white px-2 text-xs">
