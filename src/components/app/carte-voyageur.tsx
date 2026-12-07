@@ -5,7 +5,7 @@ import { Check, ChefHat, ChevronDown, Luggage, Minus, Plane, Plus, Waves, X } fr
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
-import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, PRIX_AFFICHES, SERVICES, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
+import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
@@ -20,10 +20,21 @@ import { cn } from "@/lib/utils";
 
 type Langue = "fr" | "en";
 type Statut = "demandee" | "confirmee" | "refusee" | "terminee";
-type DemandeExistante = { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: Statut };
+type DemandeExistante = { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: Statut; photoUrl?: string | null };
 // La cuisinière a son propre composant (carte-cuisiniere.tsx) : une commande (repas, jours,
 // composition) transformée ici en une demande par jour. Les autres prestations : un jour, une heure.
-type Choix = { jours: string[]; heure: string; nb: number; note: string };
+// Services bagages : en plus, numéro de vol, nombre de bagages par taille et acceptation des conditions.
+type Choix = { jours: string[]; heure: string; nb: number; note: string; vol: string; petits: number; moyens: number; grands: number; accepte: boolean };
+
+const choixVide = (jours: string[], nb: number): Choix => ({ jours, heure: "", nb, note: "", vol: "", petits: 0, moyens: 0, grands: 0, accepte: false });
+const nbBagages = (c: Choix) => c.petits + c.moyens + c.grands;
+// Une prestation est prête quand elle a un jour et une heure ; les bagages demandent en plus le
+// vol, au moins un bagage et l'acceptation des conditions.
+const choixPret = (key: string, c: Choix) => c.jours.length > 0 && Boolean(c.heure) && (!SERVICES_BAGAGES.has(key) || (c.vol.trim() !== "" && nbBagages(c) > 0 && c.accepte));
+function noteBagages(c: Choix, langue: Langue): string {
+  const tailles = [c.petits && `${c.petits} petit(s)`, c.moyens && `${c.moyens} moyen(s)`, c.grands && `${c.grands} grand(s)`].filter(Boolean).join(", ");
+  return [`Vol ${c.vol.trim()}`, `Bagages : ${tailles}`, `${MARQUEUR_CONDITIONS_BAGAGES} (langue ${langue})`, c.note.trim()].filter(Boolean).join(" · ");
+}
 
 const T = {
   fr: {
@@ -50,6 +61,20 @@ const T = {
     flexible: "Flexible",
     personnes: "Personnes",
     note: "Une précision ? (facultatif)",
+    vol: "Numéro de vol (ex. AT 801)",
+    taillePetit: "Petits (cabine, sac)",
+    tailleMoyen: "Moyens",
+    tailleGrand: "Grands",
+    tailleNote: "Indiquez le nombre de bagages par taille. Les valises doivent être fermées.",
+    conditionsTitre: "Conditions du service bagages",
+    conditions: [
+      "Ce service est assuré uniquement par notre équipe. Votre propre chauffeur ne peut pas venir chercher les bagages : c'est notre condition, pour éviter tout vol ou perte.",
+      "Nous ne les ouvrons jamais à l'aéroport. Gardez avec vous vos objets de valeur : papiers, argent, bijoux, ordinateur, médicaments.",
+      "Chaque bagage est compté, étiqueté et photographié à la prise en charge et à l'arrivée. Vous voyez la photo dans votre espace.",
+    ],
+    conditionsAccepte: "J'ai lu et j'accepte ces conditions",
+    manqueBagages: "Pour les bagages : numéro de vol, nombre de bagages et acceptation des conditions.",
+    photoBagages: "Photo de vos bagages arrivés",
     ajouter: "Ajouter",
     retirer: "Retirer",
     ajoute: "Ajouté",
@@ -91,6 +116,20 @@ const T = {
     flexible: "Flexible",
     personnes: "Guests",
     note: "Anything to add? (optional)",
+    vol: "Flight number (e.g. AT 801)",
+    taillePetit: "Small (cabin, bag)",
+    tailleMoyen: "Medium",
+    tailleGrand: "Large",
+    tailleNote: "Tell us how many bags of each size. Suitcases must be closed.",
+    conditionsTitre: "Luggage service conditions",
+    conditions: [
+      "This service is provided by our team only. Your own driver cannot collect the luggage: this is our condition, to avoid any theft or loss.",
+      "We never open bags at the airport. Keep your valuables with you: documents, cash, jewellery, laptop, medication.",
+      "Every bag is counted, tagged and photographed when we take it and when it arrives. You can see the photo in your space.",
+    ],
+    conditionsAccepte: "I have read and accept these conditions",
+    manqueBagages: "For luggage: flight number, number of bags and acceptance of the conditions.",
+    photoBagages: "Photo of your luggage at the villa",
     ajouter: "Add",
     retirer: "Remove",
     ajoute: "Added",
@@ -164,7 +203,7 @@ export function CarteVoyageur({
 
   function ouvrir(key: string) {
     setOuvert((o) => (o === key ? null : key));
-    setChoix((c) => (c[key] ? c : { ...c, [key]: { jours: jours.length === 1 ? [jours[0]] : [], heure: "", nb: personnesParDefaut, note: "" } }));
+    setChoix((c) => (c[key] ? c : { ...c, [key]: choixVide(jours.length === 1 ? [jours[0]] : [], personnesParDefaut) }));
   }
   function retirer(key: string) {
     setChoix((c) => {
@@ -182,7 +221,7 @@ export function CarteVoyageur({
   }
 
   // Demandes prêtes (au moins un jour et une heure) + la commande cuisinière (une ligne par jour).
-  const pretes = Object.entries(choix).filter(([, c]) => c.jours.length > 0 && c.heure);
+  const pretes = Object.entries(choix).filter(([k, c]) => choixPret(k, c));
   const nbDemandes = pretes.length + (cuisine ? lignesCommande(cuisine).length : 0);
   const nbSelection = Object.keys(choix).length + (cuisine ? 1 : 0);
   // Activités, expériences, conciergerie, événements : sans prix affiché (Kamel, 2026-12-05 : « mets
@@ -193,9 +232,9 @@ export function CarteVoyageur({
     pretes.reduce((s, [k]) => s + (PRIX_AFFICHES.has(k) ? (TARIFS[k]?.mad ?? 0) : 0), 0);
 
   function envoyer() {
-    const incomplets = Object.entries(choix).filter(([, c]) => c.jours.length === 0 || !c.heure);
+    const incomplets = Object.entries(choix).filter(([k, c]) => !choixPret(k, c));
     if (incomplets.length > 0) {
-      setErreur(t.manque);
+      setErreur(SERVICES_BAGAGES.has(incomplets[0][0]) ? t.manqueBagages : t.manque);
       setOuvert(incomplets[0][0]);
       setTimeout(() => document.getElementById(`presta-${incomplets[0][0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
       return;
@@ -205,7 +244,7 @@ export function CarteVoyageur({
       try {
         const lignes = [
           ...(cuisine ? lignesCommande(cuisine) : []),
-          ...pretes.map(([serviceKey, c]) => ({ serviceKey, jour: c.jours[0], heure: c.heure, nbPersonnes: c.nb, note: c.note })),
+          ...pretes.map(([serviceKey, c]) => ({ serviceKey, jour: c.jours[0], heure: c.heure, nbPersonnes: c.nb, note: SERVICES_BAGAGES.has(serviceKey) ? noteBagages(c, langue) : c.note })),
         ];
         const res = await envoyerDemandesServices(reservationId, lignes);
         if (!res.ok) {
@@ -276,7 +315,7 @@ export function CarteVoyageur({
                     <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
                   </button>
                   {sel && estOuvert ? (
-                    <ChoixPanneau serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
+                    <ChoixPanneau serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onPatch={(p) => maj(s.key, p)} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
                   ) : null}
                 </li>
               );
@@ -382,6 +421,7 @@ function ChoixPanneau({
   onHeure,
   onNb,
   onNote,
+  onPatch,
   onRetirer,
   onValider,
 }: {
@@ -394,12 +434,14 @@ function ChoixPanneau({
   onHeure: (h: string) => void;
   onNb: (n: number) => void;
   onNote: (n: string) => void;
+  onPatch: (p: Partial<Choix>) => void;
   onRetirer: () => void;
   onValider: () => void;
 }) {
   const sv = SERVICE_PAR_CLE.get(serviceKey);
   const [autreHeure, setAutreHeure] = useState(false);
-  const pret = choix.jours.length > 0 && Boolean(choix.heure);
+  const pret = choixPret(serviceKey, choix);
+  const bagages = SERVICES_BAGAGES.has(serviceKey);
   return (
     <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-4">
       <div className="flex items-center justify-between">
@@ -454,6 +496,43 @@ function ChoixPanneau({
           </div>
         </div>
       )}
+
+      {bagages ? (
+        <div className="space-y-3">
+          <input value={choix.vol} onChange={(e) => onPatch({ vol: e.target.value })} maxLength={20} placeholder={t.vol} className="h-10 w-full border border-neutral-300 bg-white px-3 text-sm placeholder:text-neutral-400" />
+          <div>
+            <p className="text-[12px] leading-snug text-neutral-500">{t.tailleNote}</p>
+            <div className="mt-2 space-y-2">
+              {([["petits", t.taillePetit], ["moyens", t.tailleMoyen], ["grands", t.tailleGrand]] as const).map(([champ, libelle]) => (
+                <div key={champ} className="flex items-center justify-between">
+                  <span className="text-sm">{libelle}</span>
+                  <span className="inline-flex items-center border border-neutral-300 bg-white">
+                    <button type="button" onClick={() => onPatch({ [champ]: Math.max(0, choix[champ] - 1) })} className="flex h-9 w-9 items-center justify-center" aria-label="-">
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="w-8 text-center text-sm tabular-nums">{choix[champ]}</span>
+                    <button type="button" onClick={() => onPatch({ [champ]: Math.min(20, choix[champ] + 1) })} className="flex h-9 w-9 items-center justify-center" aria-label="+">
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="border border-neutral-900 bg-white p-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em]">{t.conditionsTitre}</p>
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-neutral-700">
+              {t.conditions.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+            <label className="mt-3 flex items-start gap-2 text-[13px] font-medium">
+              <input type="checkbox" checked={choix.accepte} onChange={(e) => onPatch({ accepte: e.target.checked })} className="mt-0.5 h-4 w-4" />
+              {t.conditionsAccepte}
+            </label>
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex items-center justify-between">
         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.personnes}</p>
@@ -536,6 +615,13 @@ function MesDemandes({ reservationId, demandes, jours, langue, t }: { reservatio
                 </span>
                 <span className={cn("shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em]", d.statut === "confirmee" ? "text-emerald-700" : d.statut === "refusee" ? "text-red-700" : "text-neutral-500")}>{t.statuts[d.statut]}</span>
               </div>
+              {d.photoUrl ? (
+                <a href={d.photoUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block">
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t.photoBagages}</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={d.photoUrl} alt={t.photoBagages} loading="lazy" className="mt-1 max-h-56 w-full border border-neutral-200 object-cover" />
+                </a>
+              ) : null}
               {modifiable ? (
                 <div className="mt-1.5 flex gap-3 text-[11px] font-medium uppercase tracking-[0.14em]">
                   <button type="button" disabled={enCours} onClick={() => (enEdition ? setEdition(null) : ouvrirEdition(d))} className="underline underline-offset-4">

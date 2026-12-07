@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { demandesServices } from "@/db/schema-services";
+import { assurerColonnesExtras } from "@/lib/extras-paiement";
 
 // Traduction en darija marocaine (écriture arabe) d'un message pour la cuisinière ou le coursier,
 // à copier-coller dans WhatsApp (Kamel, 2026-12-05). Même consigne que les messages techniciens
@@ -52,5 +53,15 @@ export async function traduireEnDarija(texte: string, ecriture: EcritureDarija =
 export async function supprimerDemandeService(id: string): Promise<void> {
   await auth.protect();
   await getDb().delete(demandesServices).where(eq(demandesServices.id, id));
+  revalidatePath("/demandes");
+}
+
+// Photo des bagages arrivés à la villa (services bagages) : posée par l'équipe, affichée dans
+// l'espace du voyageur. L'adresse vient d'un envoi R2 fait depuis /demandes ; null retire la photo.
+export async function enregistrerPhotoBagages(id: string, url: string | null): Promise<void> {
+  await auth.protect();
+  if (url !== null && !/^https:\/\//.test(url)) throw new Error("Adresse de photo invalide.");
+  await assurerColonnesExtras();
+  await getDb().update(demandesServices).set({ photoUrl: url, updatedAt: new Date() }).where(eq(demandesServices.id, id));
   revalidatePath("/demandes");
 }

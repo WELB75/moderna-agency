@@ -30,6 +30,7 @@ export function assurerColonnesExtras(): Promise<void> {
       await db.execute(sql`ALTER TABLE demandes_services ADD COLUMN IF NOT EXISTS stripe_checkout_session_id text`);
       await db.execute(sql`ALTER TABLE demandes_services ADD COLUMN IF NOT EXISTS stripe_payment_intent_id text`);
       await db.execute(sql`ALTER TABLE demandes_services ADD COLUMN IF NOT EXISTS payee_at timestamptz`);
+      await db.execute(sql`ALTER TABLE demandes_services ADD COLUMN IF NOT EXISTS photo_url text`);
     })().catch((err) => {
       colonnesPretes = null; // on retentera au prochain appel
       throw err;

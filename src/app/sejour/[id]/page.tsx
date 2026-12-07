@@ -105,6 +105,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
         statut: demandesServices.statut,
         montantMad: demandesServices.montantMad,
         paiementStatut: demandesServices.paiementStatut,
+        photoUrl: demandesServices.photoUrl,
       })
       .from(demandesServices)
       .where(eq(demandesServices.reservationId, id))
@@ -197,7 +198,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
           : null,
     },
     extras: {
-      demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut })),
+      demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut, photoUrl: d.photoUrl })),
       aPayer: demandes
         .filter((d) => d.statut === "confirmee" && d.paiementStatut === "a_payer" && d.montantMad && d.montantMad > 0)
         .map((d) => ({ id: d.id, serviceLabel: d.serviceLabel, jour: d.jour, montantMad: d.montantMad as number })),
