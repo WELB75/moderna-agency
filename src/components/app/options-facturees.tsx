@@ -139,7 +139,7 @@ export function OptionsFacturees({
           const occupe = enCours && actif === o.categorie;
           const d = ligne ? deviseDeLigne(ligne, devise) : deviseExtras;
           return (
-            <li key={o.categorie} className={ligne ? "bg-primary/[0.04]" : undefined}>
+            <li key={o.categorie} className={`md:flex md:items-center ${ligne ? "bg-primary/[0.04]" : ""}`}>
               <button
                 type="button"
                 role="checkbox"
@@ -147,7 +147,7 @@ export function OptionsFacturees({
                 aria-label={o.label}
                 disabled={enCours}
                 onClick={() => agir(o.categorie, () => basculerOptionFacturee(reservationId, o.categorie, deviseExtras))}
-                className="flex min-h-10 w-full items-center gap-2.5 px-3 py-2 text-left disabled:opacity-60"
+                className="flex min-h-10 w-full items-center gap-2.5 px-3 py-2 text-left disabled:opacity-60 md:w-auto md:min-w-0 md:flex-1"
               >
                 <Coche active={Boolean(ligne)} />
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
@@ -156,7 +156,7 @@ export function OptionsFacturees({
                 </span>
               </button>
               {ligne ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2.5 pl-[2.375rem] pr-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2.5 pl-[2.375rem] pr-3 md:shrink-0 md:justify-end md:pb-0 md:pl-0">
                   <Calcul
                     cle={o.categorie}
                     quantite={ligne.quantite}
@@ -202,8 +202,8 @@ export function OptionsFacturees({
           if (l.categorie !== "autre") return null;
           const d = deviseDeLigne(l, devise);
           return (
-            <li key={`${l.id ?? i}`} className="bg-primary/[0.04]">
-              <div className="flex min-h-10 items-center gap-2.5 py-1 pl-3 pr-1.5">
+            <li key={`${l.id ?? i}`} className="bg-primary/[0.04] md:flex md:items-center">
+              <div className="flex min-h-10 items-center gap-2.5 py-1 pl-3 pr-1.5 md:min-w-0 md:flex-1">
                 <Coche active />
                 <span className="min-w-0 flex-1 truncate">{l.libelle}</span>
                 <span className="shrink-0 font-medium tabular-nums">{enCours && actif === `libre-${i}` ? "…" : formaterMontant(montantLigne(l), d)}</span>
@@ -218,7 +218,7 @@ export function OptionsFacturees({
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2.5 pl-[2.375rem] pr-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2.5 pl-[2.375rem] pr-3 md:shrink-0 md:justify-end md:pb-0 md:pl-0">
                 <Calcul
                   cle={`libre-${i}`}
                   quantite={l.quantite}
