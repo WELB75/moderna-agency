@@ -65,8 +65,8 @@ export const SERVICES: ServiceCatalogue[] = [
   // villa, les voyageurs profitent de Marrakech sans bagages ; message dès que la villa est prête.
   // Kamel, 2026-12-07 : deux formules, toujours faites par nous (jamais le chauffeur du client, risque de
   // vol ou de perte) : livraison directe à la villa, ou consigne sécurisée près de l'aéroport.
-  { key: "bagages-aeroport", categorie: "arrivee", icone: "plane", fr: "Bagages livrés directement à la villa", en: "Luggage delivered straight to the villa" },
-  { key: "bagages-bureau", categorie: "arrivee", icone: "plane", fr: "Bagages en consigne sécurisée près de l'aéroport", en: "Luggage in secure storage near the airport" },
+  { key: "bagages-aeroport", categorie: "arrivee", icone: "plane", fr: "Bagages livrés à la villa", en: "Luggage delivered to the villa" },
+  { key: "bagages-bureau", categorie: "arrivee", icone: "plane", fr: "Bagages en consigne sécurisée", en: "Secure luggage storage" },
   { key: "piscine-chauffee", categorie: "arrivee", icone: "sparkles", fr: "Piscine chauffée", en: "Heated pool" },
   { key: "chauffeur", categorie: "conciergerie", icone: "car", fr: "Chauffeur privé", en: "Private driver" },
   { key: "location-voiture", categorie: "conciergerie", icone: "car", fr: "Location de voiture", en: "Car rental" },
