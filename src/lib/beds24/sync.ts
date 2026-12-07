@@ -20,6 +20,7 @@ import { initiateMenageRequest } from "@/lib/whatsapp-agent/staff";
 import { getBaseUrl } from "@/lib/base-url";
 import { estDirham, getMadParEur, madVersEur, MAD_PAR_EUR_FIXE } from "@/lib/devises";
 import { BEDS24_VILLA_MAPPING } from "@/lib/beds24/mapping";
+import { voyageursApresSynchro, type Voyageurs } from "@/lib/beds24/voyageurs";
 import { statutApresSynchro } from "@/lib/annulation-resa";
 import { estSejourProprietaire, sejourSansVoyageur } from "@/lib/conditions-sejour";
 import { AUTEUR_SYNCHRO_BEDS24, journaliser } from "@/lib/journal";
@@ -281,6 +282,8 @@ export async function runBeds24Sync(): Promise<
             id: reservations.id,
             guestPhone: reservations.guestPhone,
             canal: reservations.canal,
+            nbAdultes: reservations.nbAdultes,
+            nbEnfants: reservations.nbEnfants,
             rawData: reservations.rawData,
             status: reservations.status,
             caution: reservations.caution,
@@ -336,6 +339,7 @@ export async function runBeds24Sync(): Promise<
             beds24Referer: booking.referer ?? null,
             beds24ApiReference: booking.apiReference ?? null,
             beds24ApiSource: booking.apiSource ?? null,
+            beds24Voyageurs: { adultes: booking.numAdult ?? null, enfants: booking.numChild ?? null },
             ...(loyer.conversion ? { conversion: loyer.conversion } : {}),
             // Tout ce que le canal a écrit en clair (remarques, heure d'arrivée, pays) : affiché dans
             // « Transmis par Booking.com / Airbnb » sur la fiche (lib/revenus-plateforme.ts).
@@ -373,10 +377,18 @@ export async function runBeds24Sync(): Promise<
           // Canal : une résa Airbnb importée par iCal arrive étiquetée "direct" côté Beds24 ; si le
           // canal a été corrigé à la main (Airbnb, Booking.com...), on ne le remet pas à Direct.
           const canal = values.canal === "Direct" && existing.canal && existing.canal !== "Direct" ? existing.canal : values.canal;
+          const voyageurs = voyageursApresSynchro(
+            { adultes: existing.nbAdultes, enfants: existing.nbEnfants },
+            (existing.rawData as { beds24Voyageurs?: Voyageurs } | null)?.beds24Voyageurs,
+            values.rawData.beds24Voyageurs
+          );
           await db
             .update(reservations)
             .set({
               ...values,
+              nbAdultes: voyageurs.adultes,
+              nbEnfants: voyageurs.enfants,
+              guestsCount: (voyageurs.adultes ?? 0) + (voyageurs.enfants ?? 0) || null,
               // Prix Beds24 à 0 (réservation directe saisie sans prix) : on garde le loyer déjà
               // renseigné dans l'app (ou repris de SuperHote) au lieu de le remettre à vide.
               loyerTotal: sql`coalesce(${values.loyerTotal}::numeric, ${reservations.loyerTotal})`,
