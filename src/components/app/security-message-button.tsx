@@ -9,6 +9,10 @@ import { buildSecurityMessage } from "@/lib/message-templates";
 import { cn } from "@/lib/utils";
 import { originApp } from "@/lib/app-origin";
 
+// Masqué (Kamel, 2026-12-07) : le message au gardien part tout seul (lib/securite-auto.ts). Le code
+// est gardé « on sait jamais » : repasser à true pour réafficher le bouton sur les cartes d'arrivée.
+const AFFICHER_BOUTON: boolean = false;
+
 export function SecurityMessageButton({
   securityPhone,
   guestName,
@@ -39,6 +43,8 @@ export function SecurityMessageButton({
     setEnvoye(true);
     marquerMessageEnvoye(reservationId, "securite").catch(() => {});
   }
+
+  if (!AFFICHER_BOUTON) return null;
 
   return (
     <Button
