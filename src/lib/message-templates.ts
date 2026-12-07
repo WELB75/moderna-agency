@@ -22,7 +22,10 @@ export function buildArrivalMessage(
   guestName: string,
   checkIn: Date,
   now: Date,
-  ficheLink: string | null,
+  // Lien unique /sejour/[réservation] (Kamel, 2026-12-07 : « un seul à envoyer au client et non deux ») :
+  // la fiche de police se remplit depuis l'espace, on n'envoie plus son lien /g/ à part.
+  espaceLink: string,
+  ficheAFaire: boolean,
   lang: MessageLang = "fr",
   // Certaines villas (ex. Villa 16, Villa 13) ont déjà la cuisinière comprise dans le loyer —
   // il ne faut jamais la reproposer comme un service payant à ces clients-là. Kamel, 2026-08-13 :
@@ -58,11 +61,11 @@ export function buildArrivalMessage(
 
     const base = `Hello ${guestName},\n\nI hope you are doing well.\n\nThis is Mohamed, regarding your check-in ${when}.\n\nDo you have an idea of your arrival time at ${lieuEn}?`;
 
-    const fiche = ficheLink
-      ? `For the police registration form (required for the security of ${residenceEn} and to protect you as well as the owner): each adult fills in their own form, it takes 2 minutes. Take a photo of your passport's photo page, the fields fill in automatically, then check and sign.\n\n👉 Link to forward to the other travellers:\n\n${ficheLink}\n\nPlease do it now if you can, at the latest the day before your arrival. Whatever is saved stays saved.`
-      : null;
+    const espace = ficheAFaire
+      ? `Everything is in your guest area, a single link: the police registration form (required for the security of ${residenceEn} and to protect you as well as the owner), your documents, your arrival and departure times and our services.\n\n👉 ${espaceLink}\n\nFor the police form, each adult fills in their own (2 minutes, with a photo of the passport): forward this link to the other travellers. Please do it now if you can, at the latest the day before your arrival.`
+      : `Your arrival and departure times, our services and your access codes are in your guest area:\n\n👉 ${espaceLink}`;
 
-    return [base, fiche, cuisineEn, "Thank you,\nMohamed, Moderna Agency"].filter(Boolean).join("\n\n");
+    return [base, espace, cuisineEn, "Thank you,\nMohamed, Moderna Agency"].filter(Boolean).join("\n\n");
   }
 
   const quand = isSameDay(checkIn, now)
@@ -73,11 +76,11 @@ export function buildArrivalMessage(
 
   const base = `Bonjour ${guestName},\n\nJ'espère que vous allez bien.\n\nC'est Mohamed, pour votre check-in ${quand}.\n\nAvez-vous une idée de votre horaire d'arrivée à ${lieuFr} ?`;
 
-  const fiche = ficheLink
-    ? `Pour la fiche de police (obligatoire, sécurité ${residenceFr} et protection du client comme du propriétaire) : chaque adulte remplit sa propre fiche, en 2 minutes. Prenez en photo la page de votre passeport avec votre photo, les champs se remplissent automatiquement, il ne reste qu'à vérifier et signer.\n\n👉 Lien à transférer aux autres voyageurs :\n\n${ficheLink}\n\nFaites-le dès maintenant si possible, et au plus tard la veille de votre arrivée. Ce qui est enregistré reste enregistré.`
-    : null;
+  const espace = ficheAFaire
+    ? `Tout est réuni dans votre espace voyageur, un seul lien : la fiche de police (obligatoire, sécurité ${residenceFr} et protection du client comme du propriétaire), vos documents, vos heures d'arrivée et de départ et nos services.\n\n👉 ${espaceLink}\n\nPour la fiche de police, chaque adulte remplit la sienne (2 minutes, avec la photo du passeport) : transférez ce lien aux autres voyageurs. Faites-le dès maintenant si possible, et au plus tard la veille de votre arrivée.`
+    : `Vos heures d'arrivée et de départ, nos services et vos codes d'accès sont dans votre espace voyageur :\n\n👉 ${espaceLink}`;
 
-  return [base, fiche, cuisineFr, "Merci,\nMohamed, Moderna Agency"].filter(Boolean).join("\n\n");
+  return [base, espace, cuisineFr, "Merci,\nMohamed, Moderna Agency"].filter(Boolean).join("\n\n");
 }
 
 // Message envoyé avec la localisation du domaine, pour que le client trouve facilement le
