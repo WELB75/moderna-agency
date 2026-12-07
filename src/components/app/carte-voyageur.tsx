@@ -5,7 +5,7 @@ import { Check, ChefHat, ChevronDown, Luggage, Minus, Plane, Plus, Waves, X } fr
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
-import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
+import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
@@ -75,6 +75,7 @@ const T = {
     conditionsAccepte: "J'ai lu et j'accepte ces conditions",
     manqueBagages: "Pour les bagages : numéro de vol, nombre de bagages et acceptation des conditions.",
     photoBagages: "Photo de vos bagages arrivés",
+    bagagesInclus: `${BAGAGES_INCLUS} bagages inclus, puis ${SUPPLEMENT_BAGAGE_MAD} MAD (${SUPPLEMENT_BAGAGE_MAD / 10} €) par bagage en plus`,
     ajouter: "Ajouter",
     retirer: "Retirer",
     ajoute: "Ajouté",
@@ -130,6 +131,7 @@ const T = {
     conditionsAccepte: "I have read and accept these conditions",
     manqueBagages: "For luggage: flight number, number of bags and acceptance of the conditions.",
     photoBagages: "Photo of your luggage at the villa",
+    bagagesInclus: `${BAGAGES_INCLUS} bags included, then ${SUPPLEMENT_BAGAGE_MAD} MAD (${SUPPLEMENT_BAGAGE_MAD / 10} €) per extra bag`,
     ajouter: "Add",
     retirer: "Remove",
     ajoute: "Added",
@@ -229,7 +231,7 @@ export function CarteVoyageur({
   // la cuisinière est chiffré.
   const total =
     (cuisine && !cuisiniereIncluse ? joursFactures(cuisine) * TARIF_CUISINIERE_JOUR_MAD : 0) +
-    pretes.reduce((s, [k]) => s + (PRIX_AFFICHES.has(k) ? (TARIFS[k]?.mad ?? 0) : 0), 0);
+    pretes.reduce((s, [k, c]) => s + (SERVICES_BAGAGES.has(k) ? prixBagagesMad(k, nbBagages(c)) : PRIX_AFFICHES.has(k) ? (TARIFS[k]?.mad ?? 0) : 0), 0);
 
   function envoyer() {
     const incomplets = Object.entries(choix).filter(([k, c]) => !choixPret(k, c));
@@ -244,7 +246,7 @@ export function CarteVoyageur({
       try {
         const lignes = [
           ...(cuisine ? lignesCommande(cuisine) : []),
-          ...pretes.map(([serviceKey, c]) => ({ serviceKey, jour: c.jours[0], heure: c.heure, nbPersonnes: c.nb, note: SERVICES_BAGAGES.has(serviceKey) ? noteBagages(c, langue) : c.note })),
+          ...pretes.map(([serviceKey, c]) => ({ serviceKey, jour: c.jours[0], heure: c.heure, nbPersonnes: c.nb, note: SERVICES_BAGAGES.has(serviceKey) ? noteBagages(c, langue) : c.note, ...(SERVICES_BAGAGES.has(serviceKey) ? { nbBagages: nbBagages(c) } : {}) })),
         ];
         const res = await envoyerDemandesServices(reservationId, lignes);
         if (!res.ok) {
@@ -310,7 +312,7 @@ export function CarteVoyageur({
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-medium leading-snug">{s[langue]}</span>
                       <span className={cn("mt-0.5 block text-xs leading-snug text-neutral-500", !PRIX_AFFICHES.has(s.key) && cat.key !== "arrivee" && "line-clamp-2")}>{DESCRIPTIONS[s.key]?.[langue]}</span>
-                      {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? <span className="mt-1 block text-xs font-semibold tabular-nums">{fmt(TARIFS[s.key].mad)} MAD</span> : null}
+                      {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? <span className="mt-1 block text-xs font-semibold tabular-nums">{fmt(TARIFS[s.key].mad)} MAD ≈ {fmt(eurDepuisMad(TARIFS[s.key].mad))} € · {t.bagagesInclus}</span> : null}
                     </span>
                     <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
                   </button>
@@ -519,6 +521,9 @@ function ChoixPanneau({
               ))}
             </div>
           </div>
+          <p className="text-sm font-semibold tabular-nums">
+            {fmt(prixBagagesMad(serviceKey, nbBagages(choix)))} MAD <span className="font-sans text-xs font-normal text-neutral-500">≈ {fmt(eurDepuisMad(prixBagagesMad(serviceKey, nbBagages(choix))))} € · {t.bagagesInclus}</span>
+          </p>
           <div className="border border-neutral-900 bg-white p-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em]">{t.conditionsTitre}</p>
             <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-neutral-700">

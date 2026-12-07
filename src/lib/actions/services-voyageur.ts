@@ -6,7 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
-import { CRENEAUX, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, SERVICES_BAGAGES, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
+import { CRENEAUX, HEURE_FLEXIBLE, prixBagagesMad, MARQUEUR_CONDITIONS_BAGAGES, SERVICES_BAGAGES, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
 import { assurerColonnesExtras, creerSessionPaiementExtras, enregistrerPaiementExtras } from "@/lib/extras-paiement";
 import { notifyPhoneWhatsApp, notifyStaffWhatsApp } from "@/lib/whatsapp";
 
@@ -19,7 +19,7 @@ const WHATSAPP_VILLA_MANAGER = "+33768907966";
 // connexion : la réservation désignée par l'adresse (UUID aléatoire) borne la portée, et tout est
 // revalidé ici côté serveur (clés du catalogue, dates dans le séjour, créneaux, nombre de
 // personnes), jamais fait confiance au navigateur.
-export type DemandeEntree = { serviceKey: string; jour: string; heure: string; nbPersonnes: number; note?: string };
+export type DemandeEntree = { serviceKey: string; jour: string; heure: string; nbPersonnes: number; note?: string; nbBagages?: number };
 type Resultat = { ok: true; nb: number } | { ok: false; erreur: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -66,8 +66,12 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
     const nb = Math.trunc(Number(d.nbPersonnes));
     if (!Number.isFinite(nb) || nb < 1 || nb > 30) return { ok: false, erreur: `Nombre de personnes invalide (${service.fr}).` };
     if (SERVICES_BAGAGES.has(service.key) && !d.note?.includes(MARQUEUR_CONDITIONS_BAGAGES)) return { ok: false, erreur: `Acceptez les conditions du service bagages (${service.fr}).` };
+    // Bagages : le montant est posé tout de suite d'après le nombre de bagages (forfait + supplément).
+    const nbBagages = Math.trunc(Number(d.nbBagages));
+    if (SERVICES_BAGAGES.has(service.key) && (!Number.isFinite(nbBagages) || nbBagages < 1 || nbBagages > 40)) return { ok: false, erreur: `Indiquez le nombre de bagages (${service.fr}).` };
     lignes.push({
       reservationId,
+      ...(SERVICES_BAGAGES.has(service.key) ? { montantMad: prixBagagesMad(service.key, nbBagages) } : {}),
       serviceKey: service.key,
       serviceLabel: service.fr,
       jour: d.jour,
