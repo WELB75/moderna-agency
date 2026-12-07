@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Check, ChefHat, ChevronDown, Luggage, Minus, Plane, Plus, ShieldCheck, Waves, X } from "lucide-react";
+import {
+  Backpack, Bike, Cake, CalendarCheck, Camera, Check, ChefHat, ChevronDown, ClipboardList, Coffee, Compass, Droplets, Flame, Flower2, Footprints, Gift, Hand, Heart, Landmark, Luggage, Map as MapIcone,
+  Minus, Mountain, Music, Palette, PartyPopper, Plane, Plus, Scissors, ShieldCheck, ShoppingBasket, Sparkles, Sunrise, Tent, Utensils, Waves, Wind, Wine, X, Car,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CREDITS_PHOTOS } from "@/lib/services-photos-credits";
@@ -62,16 +65,18 @@ const T = {
     personnes: "Personnes",
     note: "Une précision ? (facultatif)",
     vol: "Numéro de vol (ex. AT 801)",
-    taillePetit: "Petits (cabine, sac)",
+    taillePetit: "Petit",
     tailleMoyen: "Moyens",
     tailleGrand: "Grands",
-    tailleNote: "Indiquez le nombre de bagages par taille. Les valises doivent être fermées.",
+    tailleNote: "Combien de bagages ? Petit : sac, cabine. Les valises doivent être fermées.",
     conditionsTitre: "Conditions du service bagages",
     conditions: [
       "Ce service est assuré uniquement par notre équipe. Votre propre chauffeur ne peut pas venir chercher les bagages : c'est notre condition, pour éviter tout vol ou perte.",
       "Nous ne les ouvrons jamais à l'aéroport. Gardez avec vous vos objets de valeur : papiers, argent, bijoux, ordinateur, médicaments.",
       "Chaque bagage est compté, étiqueté et photographié à la prise en charge et à l'arrivée. Vous voyez la photo dans votre espace.",
     ],
+    conditionsResume: "Notre équipe s'occupe de tout : pas de chauffeur extérieur, rien n'est ouvert à l'aéroport. Gardez vos objets de valeur sur vous.",
+    conditionsLire: "Lire les conditions",
     conditionsAccepte: "J'ai lu et j'accepte ces conditions",
     manqueBagages: "Pour les bagages : numéro de vol, nombre de bagages et acceptation des conditions.",
     photoBagages: "Photo de vos bagages arrivés",
@@ -118,16 +123,18 @@ const T = {
     personnes: "Guests",
     note: "Anything to add? (optional)",
     vol: "Flight number (e.g. AT 801)",
-    taillePetit: "Small (cabin, bag)",
+    taillePetit: "Small",
     tailleMoyen: "Medium",
     tailleGrand: "Large",
-    tailleNote: "Tell us how many bags of each size. Suitcases must be closed.",
+    tailleNote: "How many bags? Small: bag, cabin size. Suitcases must be closed.",
     conditionsTitre: "Luggage service conditions",
     conditions: [
       "This service is provided by our team only. Your own driver cannot collect the luggage: this is our condition, to avoid any theft or loss.",
       "We never open bags at the airport. Keep your valuables with you: documents, cash, jewellery, laptop, medication.",
       "Every bag is counted, tagged and photographed when we take it and when it arrives. You can see the photo in your space.",
     ],
+    conditionsResume: "Our team takes care of everything: no outside driver, nothing is opened at the airport. Keep your valuables with you.",
+    conditionsLire: "Read the conditions",
     conditionsAccepte: "I have read and accept these conditions",
     manqueBagages: "For luggage: flight number, number of bags and acceptance of the conditions.",
     photoBagages: "Photo of your luggage at the villa",
@@ -166,6 +173,13 @@ const ARRIVEE: Record<string, { icone: typeof Plane; court: { fr: string; en: st
   "bagages-aeroport": { icone: Luggage, court: { fr: "Nous récupérons vos bagages et les livrons à la villa. Photo à l'arrivée.", en: "We collect your luggage and deliver it to the villa. Photo on arrival." } },
   "bagages-bureau": { icone: ShieldCheck, court: { fr: "Gardés dans un bureau sécurisé près de l'aéroport, puis ramenés à la villa.", en: "Kept in a secure office near the airport, then brought to the villa." } },
   "piscine-chauffee": { icone: Waves, court: { fr: "Chauffée 48 h avant votre arrivée.", en: "Heated 48 h before you arrive." } },
+};
+
+// Une icône par prestation (champ `icone` du catalogue), à la place des photos.
+const ICONES: Record<string, typeof Plane> = {
+  basket: ShoppingBasket, bike: Bike, cake: Cake, calendar: CalendarCheck, camera: Camera, car: Car, chef: ChefHat, clipboard: ClipboardList, coffee: Coffee, compass: Compass, flame: Flame,
+  flower: Flower2, footprints: Footprints, gift: Gift, hand: Hand, heart: Heart, horse: Compass, landmark: Landmark, map: MapIcone, mountain: Mountain, music: Music, palette: Palette, party: PartyPopper,
+  plane: Plane, scissors: Scissors, spa: Droplets, sparkles: Sparkles, sunrise: Sunrise, tent: Tent, utensils: Utensils, waves: Waves, wind: Wind, wine: Wine,
 };
 
 const fmt = (n: number) => n.toLocaleString("fr-FR").replace(/ /g, " ");
@@ -299,7 +313,7 @@ export function CarteVoyageur({
     const services = SERVICES.filter((s) => s.categorie === cat.key);
     const nbSel = services.filter((s) => choix[s.key]).length;
     return (
-      <section key={cat.key} className="mx-6 mt-4 border border-neutral-900">
+      <section key={cat.key} className="mx-5 mt-4 overflow-hidden rounded-2xl border border-neutral-200 shadow-sm">
         <button type="button" onClick={() => setSections((s) => ({ ...s, [cat.key]: !ouverte }))} className="flex w-full items-center gap-4 px-5 py-4 text-left">
           <span className="min-w-0 flex-1">
             <span className="block text-xl font-semibold tracking-tight leading-tight">{cat[langue]}</span>
@@ -309,45 +323,32 @@ export function CarteVoyageur({
           <ChevronDown className={cn("h-4 w-4 shrink-0 text-neutral-500 transition-transform", ouverte && "rotate-180")} />
         </button>
         {ouverte ? (
-          <ul className="divide-y divide-neutral-200 border-t border-neutral-900">
+          <ul className="divide-y divide-neutral-100 border-t border-neutral-200">
             {services.map((s) => {
               const sel = Boolean(choix[s.key]);
               const estOuvert = ouvert === s.key;
               return (
                 <li key={s.key} id={`presta-${s.key}`}>
-                  {ARRIVEE[s.key] ? (
-                    <button type="button" onClick={() => ouvrir(s.key)} className="flex w-full items-center gap-4 px-4 py-4 text-left">
-                      <span className={cn("inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full", sel ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-900")}>
-                        {(() => {
-                          const Icone = ARRIVEE[s.key].icone;
-                          return <Icone className="h-6 w-6" strokeWidth={1.6} />;
-                        })()}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[16px] font-semibold leading-snug">{s[langue]}</span>
-                        <span className="mt-0.5 block text-[13px] leading-snug text-neutral-500">{ARRIVEE[s.key].court[langue]}</span>
-                        {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? (
-                          <span className="mt-1.5 block text-[13px] tabular-nums">
-                            <span className="font-semibold">{fmt(TARIFS[s.key].mad)} MAD</span>
-                            <span className="text-neutral-500"> · {fmt(eurDepuisMad(TARIFS[s.key].mad))} €</span>
-                            {SERVICES_BAGAGES.has(s.key) ? <span className="block text-xs text-neutral-500">{t.bagagesInclus}</span> : null}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
-                    </button>
-                  ) : (
-                  <button type="button" onClick={() => ouvrir(s.key)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/sejour/${s.key}.jpg`} alt="" loading="lazy" className="h-14 w-14 shrink-0 object-cover" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-medium leading-snug">{s[langue]}</span>
-                      <span className={cn("mt-0.5 block text-xs leading-snug text-neutral-500", !PRIX_AFFICHES.has(s.key) && cat.key !== "arrivee" && "line-clamp-2")}>{DESCRIPTIONS[s.key]?.[langue]}</span>
-                      {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? <span className="mt-1 block text-xs font-semibold tabular-nums">{fmt(TARIFS[s.key].mad)} MAD ≈ {fmt(eurDepuisMad(TARIFS[s.key].mad))} € · {t.bagagesInclus}</span> : null}
+                  <button type="button" onClick={() => ouvrir(s.key)} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-neutral-50">
+                    <span className={cn("inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-colors", sel ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-800")}>
+                      {(() => {
+                        const Icone = ARRIVEE[s.key]?.icone ?? ICONES[s.icone] ?? Sparkles;
+                        return <Icone className="h-6 w-6" strokeWidth={1.6} />;
+                      })()}
                     </span>
-                    <span className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[16px] font-semibold leading-snug">{s[langue]}</span>
+                      <span className={cn("mt-0.5 block text-[13px] leading-snug text-neutral-500", !ARRIVEE[s.key] && "line-clamp-2")}>{ARRIVEE[s.key]?.court[langue] ?? DESCRIPTIONS[s.key]?.[langue]}</span>
+                      {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? (
+                        <span className="mt-1.5 block text-[13px] tabular-nums">
+                          <span className="font-semibold">{fmt(TARIFS[s.key].mad)} MAD</span>
+                          <span className="text-neutral-500"> · {fmt(eurDepuisMad(TARIFS[s.key].mad))} €</span>
+                          {SERVICES_BAGAGES.has(s.key) ? <span className="block text-xs text-neutral-500">{t.bagagesInclus}</span> : null}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className={cn("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
                   </button>
-                  )}
                   {sel && estOuvert ? (
                     <ChoixPanneau serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onPatch={(p) => maj(s.key, p)} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
                   ) : null}
@@ -532,20 +533,28 @@ function ChoixPanneau({
       )}
 
       {bagages ? (
-        <div className="space-y-3">
-          <input value={choix.vol} onChange={(e) => onPatch({ vol: e.target.value })} maxLength={20} placeholder={t.vol} className="h-10 w-full border border-neutral-300 bg-white px-3 text-sm placeholder:text-neutral-400" />
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-2xl bg-neutral-900 px-4 py-3 text-white">
+            <span className="text-[13px] text-neutral-300">{t.bagagesInclus}</span>
+            <span className="text-lg font-semibold tabular-nums">{fmt(prixBagagesMad(serviceKey, nbBagages(choix)))} MAD</span>
+          </div>
+          <div className="relative">
+            <Plane className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <input value={choix.vol} onChange={(e) => onPatch({ vol: e.target.value.toUpperCase() })} maxLength={20} placeholder={t.vol} className="h-11 w-full rounded-xl border border-neutral-300 bg-white pl-10 pr-3 text-sm placeholder:text-neutral-400" />
+          </div>
           <div>
             <p className="text-[12px] leading-snug text-neutral-500">{t.tailleNote}</p>
-            <div className="mt-2 space-y-2">
-              {([["petits", t.taillePetit], ["moyens", t.tailleMoyen], ["grands", t.tailleGrand]] as const).map(([champ, libelle]) => (
-                <div key={champ} className="flex items-center justify-between">
-                  <span className="text-sm">{libelle}</span>
-                  <span className="inline-flex items-center border border-neutral-300 bg-white">
-                    <button type="button" onClick={() => onPatch({ [champ]: Math.max(0, choix[champ] - 1) })} className="flex h-9 w-9 items-center justify-center" aria-label="-">
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {([["petits", t.taillePetit, Backpack, "h-5 w-5"], ["moyens", t.tailleMoyen, Luggage, "h-6 w-6"], ["grands", t.tailleGrand, Luggage, "h-8 w-8"]] as const).map(([champ, libelle, Icone, taille]) => (
+                <div key={champ} className={cn("flex flex-col items-center rounded-2xl border px-2 py-3 transition-colors", choix[champ] > 0 ? "border-neutral-900 bg-white" : "border-neutral-200 bg-white")}>
+                  <span className="flex h-9 items-center"><Icone className={taille} strokeWidth={1.5} /></span>
+                  <span className="mt-1 text-[12px] font-medium">{libelle}</span>
+                  <span className="mt-2 inline-flex items-center gap-1">
+                    <button type="button" onClick={() => onPatch({ [champ]: Math.max(0, choix[champ] - 1) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300" aria-label="-">
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="w-8 text-center text-sm tabular-nums">{choix[champ]}</span>
-                    <button type="button" onClick={() => onPatch({ [champ]: Math.min(20, choix[champ] + 1) })} className="flex h-9 w-9 items-center justify-center" aria-label="+">
+                    <span className="w-5 text-center text-base font-semibold tabular-nums">{choix[champ]}</span>
+                    <button type="button" onClick={() => onPatch({ [champ]: Math.min(20, choix[champ] + 1) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-900 bg-neutral-900 text-white" aria-label="+">
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </span>
@@ -553,18 +562,21 @@ function ChoixPanneau({
               ))}
             </div>
           </div>
-          <p className="text-sm font-semibold tabular-nums">
-            {fmt(prixBagagesMad(serviceKey, nbBagages(choix)))} MAD <span className="font-sans text-xs font-normal text-neutral-500">≈ {fmt(eurDepuisMad(prixBagagesMad(serviceKey, nbBagages(choix))))} € · {t.bagagesInclus}</span>
-          </p>
-          <div className="border border-neutral-900 bg-white p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em]">{t.conditionsTitre}</p>
-            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-neutral-700">
-              {t.conditions.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-            </ul>
-            <label className="mt-3 flex items-start gap-2 text-[13px] font-medium">
-              <input type="checkbox" checked={choix.accepte} onChange={(e) => onPatch({ accepte: e.target.checked })} className="mt-0.5 h-4 w-4" />
+          <div className="rounded-2xl border border-neutral-200 bg-white p-3">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.6} />
+              <p className="text-[13px] leading-snug text-neutral-700">{t.conditionsResume}</p>
+            </div>
+            <details className="mt-2 pl-8">
+              <summary className="cursor-pointer text-[12px] font-medium underline underline-offset-4">{t.conditionsLire}</summary>
+              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-neutral-600">
+                {t.conditions.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </details>
+            <label className={cn("mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 text-[13px] font-medium", choix.accepte ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>
+              <input type="checkbox" checked={choix.accepte} onChange={(e) => onPatch({ accepte: e.target.checked })} className="h-4 w-4 accent-white" />
               {t.conditionsAccepte}
             </label>
           </div>
