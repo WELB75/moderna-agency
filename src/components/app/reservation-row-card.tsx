@@ -8,9 +8,8 @@ import { Countdown } from "@/components/app/countdown";
 import { GuestCount } from "@/components/app/guest-count";
 import { ArrivalMessageButton } from "@/components/app/arrival-message-button";
 import { CautionMessageButton } from "@/components/app/caution-message-button";
-import { CopierLienSejourButton, EspaceVoyageurButton } from "@/components/app/espace-voyageur-button";
+import { CopierLienSejourButton } from "@/components/app/espace-voyageur-button";
 import { cautionMessageApplicable, estProlongationSansCaution } from "@/lib/message-templates";
-import { LocationMessageButton } from "@/components/app/location-message-button";
 import { SecurityMessageButton } from "@/components/app/security-message-button";
 import { CuisineCoursesMessageButton } from "@/components/app/cuisine-courses-message-button";
 import { CheckoutMessageButton } from "@/components/app/checkout-message-button";
@@ -493,35 +492,27 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
               pas checkin donc fais le"). */}
           {kind === "in" ? (
             <div className="flex flex-col gap-1.5">
-              {r.villaId ? (
-                <ArrivalMessageButton
-                  prominent
-                  reservationId={r.id}
-                  villaId={r.villaId}
-                  phone={r.guestPhone}
-                  guestName={r.guestName}
-                  checkIn={new Date(r.checkIn)}
-                  now={nowInMorocco()}
-                  ficheId={r.ficheId}
-                  ficheComplete={r.ficheStatut === "complete"}
-                  repasInclus={r.repasInclusDansLoyer}
-                  appartement={r.villaType === "appartement"}
-                  envoyeAt={r.messageArriveeEnvoyeAt}
-                />
-              ) : null}
               {/* Le message tout prêt, et à côté le lien seul pour l'envoyer à la main. */}
-              {r.villaNom ? (
-                <div className="flex items-stretch gap-1.5">
-                  <EspaceVoyageurButton
+              <div className="flex items-stretch gap-1.5">
+                {r.villaId ? (
+                  <ArrivalMessageButton
                     prominent
                     reservationId={r.id}
+                    villaId={r.villaId}
                     phone={r.guestPhone}
                     guestName={r.guestName}
-                    villaNom={r.villaNom}
+                    checkIn={new Date(r.checkIn)}
+                    now={nowInMorocco()}
+                    ficheId={r.ficheId}
+                    ficheComplete={r.ficheStatut === "complete"}
+                    repasInclus={r.repasInclusDansLoyer}
+                    appartement={r.villaType === "appartement"}
+                    avecLocalisation={Boolean(r.domaineMapsUrl)}
+                    envoyeAt={r.messageArriveeEnvoyeAt}
                   />
-                  <CopierLienSejourButton reservationId={r.id} label="Copier le lien du séjour" iconOnly className="rounded-xl border" />
-                </div>
-              ) : null}
+                ) : null}
+                <CopierLienSejourButton reservationId={r.id} label="Copier le lien du séjour" iconOnly className="rounded-xl border" />
+              </div>
               {r.villaNom && (cautionMessageApplicable(r) || estProlongationSansCaution(r)) ? (
                 <CautionMessageButton
                   prominent
@@ -533,18 +524,6 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
                   chercherOrigine={!r.beds24BookingId}
                   montant={Number(r.caution) || null}
                   devise={r.devisePaiement}
-                />
-              ) : null}
-              {r.domaineMapsUrl ? (
-                <LocationMessageButton
-                  prominent
-                  reservationId={r.id}
-                  phone={r.guestPhone}
-                  guestName={r.guestName}
-                  domaineNom={r.domaineNom ?? "domaine"}
-                  mapsUrl={r.domaineMapsUrl}
-                  wazeUrl={r.domaineWazeUrl}
-                  envoyeAt={r.messageLocalisationEnvoyeAt}
                 />
               ) : null}
               {r.villaId && r.domaineSecuritePhone ? (

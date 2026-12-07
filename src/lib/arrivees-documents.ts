@@ -46,7 +46,7 @@ export type ArriveeDocuments = {
   devisePaiement: string;
   cautionPayee: boolean;
   nbAdultes: number | null;
-  // Le bouton « Message d'arrivée » (qui embarque le lien de la fiche police) a été utilisé.
+  // Le bouton « Message de bienvenue » (lien de l'espace voyageur, fiche police comprise) a été utilisé.
   ficheEnvoyee: boolean;
   villaId: string | null;
   villaNom: string | null;

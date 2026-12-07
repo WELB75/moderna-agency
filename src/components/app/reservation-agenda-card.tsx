@@ -23,9 +23,8 @@ import { Badge } from "@/components/ui/badge";
 import { Countdown } from "@/components/app/countdown";
 import { ArrivalMessageButton } from "@/components/app/arrival-message-button";
 import { CautionMessageButton } from "@/components/app/caution-message-button";
-import { CopierLienSejourButton, EspaceVoyageurButton } from "@/components/app/espace-voyageur-button";
+import { CopierLienSejourButton } from "@/components/app/espace-voyageur-button";
 import { cautionMessageApplicable, estProlongationSansCaution } from "@/lib/message-templates";
-import { LocationMessageButton } from "@/components/app/location-message-button";
 import { SecurityMessageButton } from "@/components/app/security-message-button";
 import { CuisineCoursesMessageButton } from "@/components/app/cuisine-courses-message-button";
 import { CheckoutMessageButton } from "@/components/app/checkout-message-button";
@@ -401,15 +400,8 @@ export function ReservationAgendaCard({
                     ficheComplete={r.ficheStatut === "complete"}
                     repasInclus={r.repasInclusDansLoyer}
                     appartement={r.villaType === "appartement"}
+                    avecLocalisation={Boolean(r.domaineMapsUrl)}
                     envoyeAt={r.messageArriveeEnvoyeAt}
-                  />
-                ) : null}
-                {r.villaNom ? (
-                  <EspaceVoyageurButton
-                    reservationId={r.id}
-                    phone={r.guestPhone}
-                    guestName={r.guestName}
-                    villaNom={r.villaNom}
                   />
                 ) : null}
                 <CopierLienSejourButton reservationId={r.id} label="Copier le lien du séjour" iconOnly />
@@ -423,17 +415,6 @@ export function ReservationAgendaCard({
                     chercherOrigine={!r.beds24BookingId}
                     montant={Number(r.caution) || null}
                     devise={r.devisePaiement}
-                  />
-                ) : null}
-                {r.guestPhone && r.domaineMapsUrl ? (
-                  <LocationMessageButton
-                    reservationId={r.id}
-                    phone={r.guestPhone}
-                    guestName={r.guestName}
-                    domaineNom={r.domaineNom ?? "domaine"}
-                    mapsUrl={r.domaineMapsUrl}
-                    wazeUrl={r.domaineWazeUrl}
-                    envoyeAt={r.messageLocalisationEnvoyeAt}
                   />
                 ) : null}
                 {r.villaId && r.domaineSecuritePhone ? (

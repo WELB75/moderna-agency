@@ -35,22 +35,14 @@ export function buildArrivalMessage(
   // Appartement : pas de cuisinière (service réservé aux villas) et on parle de l'appartement et de
   // la résidence, pas de la villa et du domaine. Kamel, 2026-11-03 : « tu proposes une cuisinière
   // alors qu'il n'y en a pas pour les appartements ».
-  appartement: boolean = false
+  appartement: boolean = false,
+  // Faux si le domaine n'a pas de lien Maps : on ne promet pas un itinéraire absent de l'espace.
+  avecLocalisation: boolean = true
 ): string {
-  const cuisineFr = appartement
-    ? null
-    : repasInclus
-      ? `Une cuisinière est déjà incluse dans votre séjour, sans supplément. Seuls restent à votre charge, si besoin : le supplément au-delà de la capacité de la villa et les courses/épicerie.`
-      : `Souhaitez-vous également les services d'une cuisinière pendant votre séjour ? Dites-le-nous et nous vous indiquerons les formules.`;
-  const cuisineEn = appartement
-    ? null
-    : repasInclus
-      ? `A cook is already included in your stay, at no extra cost. Only the extra-guest supplement (beyond the villa's capacity) and groceries remain payable, if needed.`
-      : `Would you also like the services of a cook during your stay? Let us know and we will send you the options.`;
-  const lieuEn = appartement ? "the apartment" : "the villa";
-  const lieuFr = appartement ? "l'appartement" : "la villa";
-  const residenceEn = appartement ? "the residence" : "the domain";
-  const residenceFr = appartement ? "de la résidence" : "du domaine";
+  // La cuisinière payante est citée dans la liste des services ; seule la cuisinière déjà comprise
+  // dans le loyer mérite sa phrase.
+  const incluse = repasInclus && !appartement;
+  const cuisine = !appartement && !repasInclus;
 
   if (lang === "en") {
     const when = isSameDay(checkIn, now)
@@ -58,14 +50,25 @@ export function buildArrivalMessage(
       : isSameDay(checkIn, addDays(now, 1))
         ? "tomorrow"
         : `on ${format(checkIn, "MMMM d", { locale: enUS })}`;
+    const liste = [
+      ficheAFaire ? "your documents to complete, including the police form" : null,
+      avecLocalisation ? "the address and directions (Google Maps, Waze)" : null,
+      "your arrival and departure times (arrival from 3 pm, departure until 11 am)",
+      `our on-site services: ${cuisine ? "cook, " : ""}driver, ${appartement ? "" : "pool heating, "}luggage transfer`,
+      `your access codes and your ${appartement ? "on-site contact" : "villa manager's contact"}`,
+    ].filter(Boolean).map((l) => `• ${l}`).join("\n");
 
-    const base = `Hello ${guestName},\n\nI hope you are doing well.\n\nThis is Mohamed, regarding your check-in ${when}.\n\nDo you have an idea of your arrival time at ${lieuEn}?`;
-
-    const espace = ficheAFaire
-      ? `Everything is in your guest area, a single link: the police registration form (required for the security of ${residenceEn} and to protect you as well as the owner), your documents, your arrival and departure times and our services.\n\n👉 ${espaceLink}\n\nFor the police form, each adult fills in their own (2 minutes, with a photo of the passport): forward this link to the other travellers. Please do it now if you can, at the latest the day before your arrival.`
-      : `Your arrival and departure times, our services and your access codes are in your guest area:\n\n👉 ${espaceLink}`;
-
-    return [base, espace, cuisineEn, "Thank you,\nMohamed, Moderna Agency"].filter(Boolean).join("\n\n");
+    return [
+      `Hello ${guestName},`,
+      "Thank you for your booking, and welcome!",
+      `This is Mohamed, regarding your check-in ${when}. Do you have an idea of your arrival time at ${appartement ? "the apartment" : "the villa"}?`,
+      `We have prepared your personal guest area, where everything is in one place:\n\n${liste}\n\n👉 ${espaceLink}`,
+      ficheAFaire
+        ? `The police form is required (security of ${appartement ? "the residence" : "the domain"}, and protection for you and the owner): each adult fills in their own, it takes 2 minutes with a photo of the passport. Forward this link to the other travellers and do it at the latest the day before your arrival.`
+        : null,
+      incluse ? "A cook is already included in your stay, at no extra cost. Only the extra-guest supplement (beyond the villa's capacity) and groceries remain payable, if needed." : null,
+      "See you very soon!\nMohamed, Moderna Agency",
+    ].filter(Boolean).join("\n\n");
   }
 
   const quand = isSameDay(checkIn, now)
@@ -73,31 +76,25 @@ export function buildArrivalMessage(
     : isSameDay(checkIn, addDays(now, 1))
       ? "de demain"
       : `du ${format(checkIn, "d MMMM", { locale: fr })}`;
+  const liste = [
+    ficheAFaire ? "vos documents à compléter, dont la fiche de police" : null,
+    avecLocalisation ? "l'adresse et l'itinéraire (Google Maps, Waze)" : null,
+    "vos heures d'arrivée et de départ (arrivée à partir de 15h, départ jusqu'à 11h)",
+    `nos services sur place : ${cuisine ? "cuisinière, " : ""}chauffeur, ${appartement ? "" : "chauffage de la piscine, "}transfert de bagages`,
+    `vos codes d'accès et ${appartement ? "votre contact sur place" : "le contact de votre villa manager"}`,
+  ].filter(Boolean).map((l) => `• ${l}`).join("\n");
 
-  const base = `Bonjour ${guestName},\n\nJ'espère que vous allez bien.\n\nC'est Mohamed, pour votre check-in ${quand}.\n\nAvez-vous une idée de votre horaire d'arrivée à ${lieuFr} ?`;
-
-  const espace = ficheAFaire
-    ? `Tout est réuni dans votre espace voyageur, un seul lien : la fiche de police (obligatoire, sécurité ${residenceFr} et protection du client comme du propriétaire), vos documents, vos heures d'arrivée et de départ et nos services.\n\n👉 ${espaceLink}\n\nPour la fiche de police, chaque adulte remplit la sienne (2 minutes, avec la photo du passeport) : transférez ce lien aux autres voyageurs. Faites-le dès maintenant si possible, et au plus tard la veille de votre arrivée.`
-    : `Vos heures d'arrivée et de départ, nos services et vos codes d'accès sont dans votre espace voyageur :\n\n👉 ${espaceLink}`;
-
-  return [base, espace, cuisineFr, "Merci,\nMohamed, Moderna Agency"].filter(Boolean).join("\n\n");
-}
-
-// Message envoyé avec la localisation du domaine, pour que le client trouve facilement le
-// chemin le jour de son arrivée. Disponible en français et en anglais.
-export function buildLocationMessage(
-  guestName: string,
-  domaineNom: string,
-  mapsUrl: string,
-  wazeUrl: string | null = null,
-  lang: MessageLang = "fr"
-): string {
-  if (lang === "en") {
-    const links = wazeUrl ? `🚗 Google Maps: ${mapsUrl}\n🚗 Waze: ${wazeUrl}` : mapsUrl;
-    return `Hello ${guestName},\n\nHere is the location of ${domaineNom} for your arrival.\n\n${links}\n\nFeel free to message us if you need help finding the way. See you soon!\n\nMohamed, Moderna Agency`;
-  }
-  const links = wazeUrl ? `🚗 Google Maps : ${mapsUrl}\n🚗 Waze : ${wazeUrl}` : mapsUrl;
-  return `Bonjour ${guestName},\n\nVoici la localisation du ${domaineNom} pour votre arrivée.\n\n${links}\n\nN'hésitez pas à nous écrire si vous avez besoin d'aide pour trouver le chemin. À bientôt !\n\nMohamed, Moderna Agency`;
+  return [
+    `Bonjour ${guestName},`,
+    "Merci pour votre réservation et bienvenue !",
+    `C'est Mohamed, pour votre check-in ${quand}. Avez-vous une idée de votre horaire d'arrivée à ${appartement ? "l'appartement" : "la villa"} ?`,
+    `Nous avons préparé votre espace voyageur, où tout est réuni au même endroit :\n\n${liste}\n\n👉 ${espaceLink}`,
+    ficheAFaire
+      ? `La fiche de police est obligatoire (sécurité ${appartement ? "de la résidence" : "du domaine"}, protection du client comme du propriétaire) : chaque adulte remplit la sienne, en 2 minutes avec la photo du passeport. Transférez ce lien aux autres voyageurs et faites-le au plus tard la veille de votre arrivée.`
+      : null,
+    incluse ? "Une cuisinière est déjà incluse dans votre séjour, sans supplément. Seuls restent à votre charge, si besoin : le supplément au-delà de la capacité de la villa et les courses/épicerie." : null,
+    "À très bientôt !\nMohamed, Moderna Agency",
+  ].filter(Boolean).join("\n\n");
 }
 
 // Message unique de bienvenue, envoyé une fois que les infos pratiques sont prêtes (guide, code,
@@ -253,16 +250,4 @@ export function estProlongationSansCaution(r: {
   notes?: string | null;
 }): boolean {
   return !r.beds24BookingId && !(Number(r.caution) > 0) && !(r.canal ?? "").toLowerCase().includes("airbnb") && /prolongation/i.test(r.notes ?? "");
-}
-
-// Message de l'espace voyageur — Kamel, 2026-12-07 : un bouton "avec un texte expliquant cela
-// qu'on envoie direct sur WhatsApp". Un seul lien, /sejour/[réservation], qui réunit ses documents,
-// le choix de ses heures d'arrivée et de départ (15h / 11h, voir espace-voyageur.tsx), les extras
-// payants et le contact du villa manager. Pas de numéro de téléphone dans le message : les
-// voyageurs passent par WhatsApp, jamais par la ligne GSM (Kamel, 2026-12-06).
-export function buildEspaceVoyageurMessage(guestName: string, villaNom: string, url: string, lang: MessageLang = "fr"): string {
-  if (lang === "en") {
-    return `Hello ${guestName},\n\nYour stay at ${villaNom} is coming up. We have prepared your personal guest area, where everything is in one place:\n\n• your documents to complete (police form, terms of stay, security deposit)\n• your arrival and departure times (arrival from 3 pm, departure until 11 am)\n• our on-site services: cook, driver, pool heating, luggage transfer\n• your access codes and your villa manager's contact\n\n${url}\n\nThis link is personal to you — keep it, it stays valid throughout your stay.\n\nSee you very soon!`;
-  }
-  return `Bonjour ${guestName},\n\nVotre séjour à ${villaNom} approche. Nous avons préparé votre espace personnel, où tout est réuni au même endroit :\n\n• vos documents à compléter (fiche de police, conditions de séjour, caution)\n• le choix de votre heure d'arrivée et de départ (arrivée à partir de 15h, départ jusqu'à 11h)\n• nos services sur place : cuisinière, chauffeur, chauffage de la piscine, transfert de bagages\n• vos codes d'accès et le contact de votre villa manager\n\n${url}\n\nCe lien vous est personnel : gardez-le, il reste valable pendant tout votre séjour.\n\nÀ très bientôt !`;
 }
