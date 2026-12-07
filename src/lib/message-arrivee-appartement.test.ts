@@ -7,14 +7,14 @@ const now = new Date("2026-11-03T10:00:00Z");
 
 test("appartement : pas de cuisinière, ni villa ni domaine", () => {
   for (const lang of ["fr", "en"] as const) {
-    const m = buildArrivalMessage("Abir", arrivee, now, "https://x/g/1", lang, false, true);
+    const m = buildArrivalMessage("Abir", arrivee, now, "https://x/sejour/1", true, lang, false, true);
     assert.doesNotMatch(m, /cuisini|cook|villa|domain|domaine/i);
     assert.match(m, /appartement|apartment/);
   }
 });
 
 test("villa : cuisinière toujours proposée", () => {
-  const m = buildArrivalMessage("Abir", arrivee, now, "https://x/g/1", "fr", false, false);
+  const m = buildArrivalMessage("Abir", arrivee, now, "https://x/sejour/1", true, "fr", false, false);
   assert.match(m, /cuisinière/);
   assert.match(m, /à la villa/);
 });

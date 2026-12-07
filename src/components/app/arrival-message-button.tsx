@@ -18,11 +18,11 @@ import { detecterLangueVoyageur } from "@/lib/actions/langue-voyageur";
 import { traduireModeleMessage } from "@/lib/actions/traduction";
 import { aTraduire, LANGUES_ENVOI, langueModele, nomLangueEnvoi, type LangueEnvoi } from "@/lib/langues-envoi";
 import { cn } from "@/lib/utils";
-import { originApp } from "@/lib/app-origin";
+import { lienEspaceVoyageur } from "@/components/app/espace-voyageur-button";
 
 // Un seul message, un seul bouton : demande l'horaire d'arrivée et, si la fiche de police
-// n'est pas encore complétée, crée le formulaire si besoin et ajoute son lien dans le même
-// message plutôt que d'envoyer deux messages séparés.
+// n'est pas encore complétée, crée le formulaire si besoin. Le seul lien envoyé est celui de
+// l'espace voyageur, qui contient la fiche.
 //
 // 2026-10-31 (Fouad) : le clic principal choisit la langue tout seul d'après ce que le voyageur a
 // écrit (fil Airbnb/Booking, WhatsApp — voir lib/actions/langue-voyageur.ts) : français s'il
@@ -65,7 +65,7 @@ export function ArrivalMessageButton({
     // sinon les navigateurs (Safari en particulier) ne la reconnaissent plus comme une
     // action utilisateur légitime et bloquent le passage vers l'app WhatsApp, laissant une
     // page vide bloquée sur l'écran de chargement WhatsApp. On ouvre donc un onglet vide
-    // tout de suite, et on le redirige une fois le lien de fiche (éventuellement créé) prêt.
+    // tout de suite, et on le redirige une fois la fiche (éventuellement créée) prête.
     // Sans numéro (ex. résa Airbnb importée par iCal, sans coordonnées) : pas de WhatsApp possible,
     // on copie le message pour le coller dans la conversation Airbnb.
     const win = phone ? window.open("", "_blank") : null;
@@ -81,18 +81,13 @@ export function ArrivalMessageButton({
             toast.info("Aucun message du voyageur trouvé : envoi en français (la flèche permet de choisir).");
           }
         }
-        let ficheLink: string | null = null;
-        if (!ficheComplete) {
-          let formId = id;
-          if (!formId) {
-            const created = await createGendarmerieForm(reservationId, villaId);
-            formId = created.id;
-            setId(formId);
-          }
-          ficheLink = `${originApp()}/g/${formId}`;
+        // La fiche doit exister pour apparaître dans l'espace voyageur.
+        if (!ficheComplete && !id) {
+          const created = await createGendarmerieForm(reservationId, villaId);
+          setId(created.id);
         }
         // Six langues (2026-12-05) : modèle fr/en, traduit par l'IA pour es/de/it/pt (liens préservés).
-        let message = buildArrivalMessage(guestName, checkIn, now, ficheLink, langueModele(langue) as MessageLang, repasInclus, appartement);
+        let message = buildArrivalMessage(guestName, checkIn, now, lienEspaceVoyageur(reservationId), !ficheComplete, langueModele(langue) as MessageLang, repasInclus, appartement);
         if (aTraduire(langue)) {
           const traduit = await traduireModeleMessage(message, langue).catch(() => null);
           if (traduit) message = traduit;
