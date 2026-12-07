@@ -112,7 +112,8 @@ export const SERVICES_RETIRES: ServiceCatalogue[] = [
 
 // Services dont le prix est affiché au voyageur (les autres activités sont « sur demande »,
 // Kamel 2026-12-05) : vrais prix seulement.
-export const PRIX_AFFICHES = new Set<string>([]); // Kamel, 2026-12-06 : aucun prix affiché, l'équipe confirme
+// Kamel, 2026-12-06 : aucun prix affiché, l'équipe confirme — sauf les bagages (2026-12-07).
+export const PRIX_AFFICHES = new Set<string>(["bagages-aeroport", "bagages-bureau"]);
 
 export const SERVICE_PAR_CLE = new Map([...SERVICES, ...SERVICES_RETIRES].map((s) => [s.key, s]));
 
@@ -224,8 +225,8 @@ export const TARIFS: Record<string, Tarif> = {
   "art-culture": { mad: 300, unite: "pers", duree: { fr: "visite guidée", en: "guided visit" } },
   // Conciergerie
   "transfert-aeroport": { mad: 250, unite: "forfait", duree: { fr: "jusqu'à 3 personnes", en: "up to 3 guests" } },
-  "bagages-aeroport": { mad: 500, unite: "forfait" }, // livraison directe à la villa — non affiché
-  "bagages-bureau": { mad: 310, unite: "forfait" }, // consigne près de l'aéroport puis retour à la villa — non affiché
+  "bagages-aeroport": { mad: 500, unite: "forfait" }, // livraison directe à la villa (4 bagages inclus)
+  "bagages-bureau": { mad: 300, unite: "forfait" }, // consigne près de l'aéroport puis retour à la villa (30 €, 4 bagages inclus)
   "piscine-chauffee": { mad: 300, unite: "jour" }, // 30 €/jour, toutes les villas — non affiché
   chauffeur: { mad: 1200, unite: "jour", duree: { fr: "10 h, véhicule inclus", en: "10 h, vehicle included" } },
   "location-voiture": { mad: 400, unite: "jour", aPartirDe: true },
@@ -329,3 +330,12 @@ export const DESCRIPTIONS: Record<string, { fr: string; en: string }> = {
 // serveur refuse une demande sans ce marqueur dans la note.
 export const SERVICES_BAGAGES = new Set<string>(["bagages-aeroport", "bagages-bureau"]);
 export const MARQUEUR_CONDITIONS_BAGAGES = "Conditions bagages acceptées";
+
+// Prix des bagages (Kamel, 2026-12-07) : le forfait couvre jusqu'à 4 bagages (petit, moyen ou grand
+// comptent chacun pour un), puis 50 MAD (5 €) par bagage supplémentaire.
+export const BAGAGES_INCLUS = 4;
+export const SUPPLEMENT_BAGAGE_MAD = 50;
+export function prixBagagesMad(key: string, nbBagages: number): number {
+  const base = TARIFS[key]?.mad ?? 0;
+  return base + Math.max(0, nbBagages - BAGAGES_INCLUS) * SUPPLEMENT_BAGAGE_MAD;
+}
