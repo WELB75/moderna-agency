@@ -39,6 +39,8 @@ export function AddInterventionDialog({
   domaines,
   technicians = [],
   token,
+  defaultVillaId = "",
+  defaultDomaineId = "",
 }: {
   villas: { id: string; nom: string; numero: string; domaineId: string | null }[];
   domaines: { id: string; nom: string }[];
@@ -46,10 +48,13 @@ export function AddInterventionDialog({
   contacts?: { villaId: string | null; domaineId: string | null; nom: string; role: string }[];
   // Présent uniquement sur l'espace maintenance public (/m/[token]) — voir intervention-card.tsx.
   token?: string;
+  // Ouvert depuis la maintenance d'une villa : elle est déjà choisie.
+  defaultVillaId?: string;
+  defaultDomaineId?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [villaId, setVillaId] = useState("");
-  const [domaineId, setDomaineId] = useState("");
+  const [villaId, setVillaId] = useState(defaultVillaId);
+  const [domaineId, setDomaineId] = useState(defaultDomaineId);
   const [technicianId, setTechnicianId] = useState("");
   const [urgence, setUrgence] = useState<Urgence>("normale");
   const [categorie, setCategorie] = useState<Categorie>("autre");
@@ -132,8 +137,8 @@ export function AddInterventionDialog({
         setTimeout(() => {
           setOpen(false);
           setJustCreated(false);
-          setVillaId("");
-          setDomaineId("");
+          setVillaId(defaultVillaId);
+          setDomaineId(defaultDomaineId);
           setTechnicianId("");
           setUrgence("normale");
           setCategorie("autre");

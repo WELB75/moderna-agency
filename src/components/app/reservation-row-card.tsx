@@ -18,6 +18,7 @@ import { StayRatingButton } from "@/components/app/stay-rating-button";
 import { EditReservationTimeDialog } from "@/components/app/edit-reservation-time-dialog";
 import { ProlongerSejourDialog } from "@/components/app/prolonger-sejour-dialog";
 import { ValidateCheckinCheckoutButton } from "@/components/app/validate-checkin-checkout-button";
+import { BoutonMaintenance } from "@/components/app/bouton-maintenance";
 import { FichePoliceStatusChip } from "@/components/app/fiche-police-status-chip";
 import { ContratStatusChip } from "@/components/app/contrat-status-chip";
 import { DeclarationSyndicChip } from "@/components/app/declaration-syndic-chip";
@@ -442,6 +443,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
             valideAt={kind === "in" ? r.checkinValideAt : r.checkoutValideAt}
             validePar={kind === "in" ? r.checkinValidePar : r.checkoutValidePar}
           />
+          {r.villaId ? <BoutonMaintenance villaId={r.villaId} /> : null}
         </div>
       </div>
 

@@ -33,6 +33,7 @@ import { StayRatingButton } from "@/components/app/stay-rating-button";
 import { EditReservationTimeDialog } from "@/components/app/edit-reservation-time-dialog";
 import { ProlongerSejourDialog } from "@/components/app/prolonger-sejour-dialog";
 import { ValidateCheckinCheckoutButton } from "@/components/app/validate-checkin-checkout-button";
+import { BoutonMaintenance } from "@/components/app/bouton-maintenance";
 import { FichePoliceStatusChip } from "@/components/app/fiche-police-status-chip";
 import { EcheanceDocuments } from "@/components/app/echeance-documents";
 import { ContratStatusChip } from "@/components/app/contrat-status-chip";
@@ -351,6 +352,7 @@ export function ReservationAgendaCard({
               <ValidateCheckinCheckoutButton reservationId={r.id} kind={kind} valideAt={valideAt} validePar={validePar} />
               {surPlace ? <ValidateCheckinCheckoutButton reservationId={r.id} kind="out" valideAt={r.checkoutValideAt} validePar={r.checkoutValidePar} /> : null}
             </div>
+            {r.villaId ? <BoutonMaintenance villaId={r.villaId} /> : null}
           </div>
 
           {/* Documents + paiement (un départ n'a ni fiche police ni contrat à montrer) */}
