@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { contratsLocation, domaines, gendarmerieForms, gendarmerieOccupants, reservations, villas } from "@/db/schema";
 import { villaEstGeree } from "@/lib/domaines-actifs";
 import { sejourSansVoyageur } from "@/lib/conditions-sejour";
-import { nomCourt, voyageursDistincts } from "@/lib/fiche-police-progression";
+import { nomCourt, nomsManquants, voyageursDistincts } from "@/lib/fiche-police-progression";
 
 // Arrivées à venir et état de leurs documents (fiche police, contrat, caution) — source commune
 // des tuiles « Prochaines échéances » de l'accueil et du bloc « Fiche police, contrat et caution »
@@ -33,6 +33,8 @@ export type FicheArrivee = {
   occupantsAttendus: number | null;
   // Qui a déjà scanné, pour savoir qui relancer (Kamel, 2026-12-08).
   noms: string[];
+  // Prénoms annoncés par le voyageur et pas encore reçus (en rouge sur l'accueil).
+  manquants: string[];
   // Passeports d'enfants (photos, pas de fiche) : reçus / annoncés. Kamel, 2026-11-01 : « il faut
   // qu'on ait les passeports de tout le monde » — la fiche n'est verte que quand ils sont là.
   enfantsRecus: number;
@@ -105,6 +107,7 @@ export async function chargerArriveesDocuments(now: Date, nbJours: number): Prom
             statut: gendarmerieForms.statut,
             nbAdultesPrevu: gendarmerieForms.nbAdultesPrevu,
             nbEnfantsPrevu: gendarmerieForms.nbEnfantsPrevu,
+            nomsAttendus: gendarmerieForms.nomsAttendus,
             enfantsRecus: sql<number>`jsonb_array_length(coalesce(${gendarmerieForms.enfantsPassportUrls}, '[]'::jsonb))`.mapWith(Number),
           })
           .from(gendarmerieForms)
@@ -157,6 +160,7 @@ export async function chargerArriveesDocuments(now: Date, nbJours: number): Prom
       statut: (f.statut === "complete" ? "complete" : "en_attente") as "complete" | "en_attente",
       occupantsRecus: personnes.length,
       noms: personnes.map(nomCourt),
+      manquants: nomsManquants(f.nomsAttendus ?? [], personnes),
       occupantsAttendus: null,
       enfantsRecus: f.enfantsRecus ?? 0,
       enfantsAttendus: 0,
@@ -181,6 +185,7 @@ export async function chargerArriveesDocuments(now: Date, nbJours: number): Prom
           statut: f.statut,
           occupantsRecus: f.occupantsRecus,
           noms: f.noms,
+          manquants: f.manquants,
           occupantsAttendus: nombreAdultesAttendus({ nbAdultesPrevu: f.nbAdultesPrevu, nbAdultes: r.nbAdultes }),
           enfantsRecus: f.enfantsRecus,
           enfantsAttendus: Math.max(0, f.nbEnfantsPrevu ?? r.nbEnfants ?? 0),

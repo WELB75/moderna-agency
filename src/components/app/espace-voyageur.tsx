@@ -24,6 +24,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { CarteVoyageur } from "@/components/app/carte-voyageur";
+import { enregistrerNomsAttendus } from "@/lib/actions/voyageurs-annonces";
 import { definirHeuresVoyageur, demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
 import { eurDepuisMad } from "@/lib/services-catalogue";
 import { toWhatsAppUrl } from "@/lib/phone";
@@ -61,7 +62,7 @@ export type DonneesEspaceVoyageur = {
   // d'affichage est passée (sinon null).
   acces: { visibleDes: string; visible: boolean; aDesCodes: boolean; wifi: string | null; boitier: string | null; porte: string | null };
   documents: {
-    fiche: { lien: string; statut: StatutDoc; recus: number; attendus: number | null; prenoms: string[] } | null;
+    fiche: { lien: string; statut: StatutDoc; recus: number; attendus: number | null; prenoms: string[]; manquants: string[] } | null;
     contrat: { lien: string; statut: StatutDoc } | null;
     caution: { lien: string; statut: StatutDoc; montant: string | null } | null;
   };
@@ -102,6 +103,11 @@ const T = {
     toutEstPret: "Tout est prêt pour votre arrivée.",
     ficheTitre: "Fiche police",
     dejaScanne: "Déjà enregistrés :",
+    quiManque: "Qui doit encore scanner ?",
+    quiManqueTexte: "Indiquez leurs prénoms, pour savoir qui n'a pas encore envoyé son passeport.",
+    prenomChamp: "Prénom",
+    enregistrerNoms: "Enregistrer",
+    nomsEnregistres: "Prénoms enregistrés",
     ficheTexte: "Obligatoire au Maroc pour chaque adulte : passeport et signature, 2 minutes par personne.",
     contratTitre: "Conditions de séjour",
     contratTexte: "À lire et signer en ligne.",
@@ -171,6 +177,11 @@ const T = {
     toutEstPret: "Everything is ready for your arrival.",
     ficheTitre: "Police form",
     dejaScanne: "Already registered:",
+    quiManque: "Who still needs to scan?",
+    quiManqueTexte: "Enter their first names, so we know who has not sent their passport yet.",
+    prenomChamp: "First name",
+    enregistrerNoms: "Save",
+    nomsEnregistres: "Names saved",
     ficheTexte: "Required in Morocco for each adult: passport and signature, 2 minutes per person.",
     contratTitre: "Stay conditions",
     contratTexte: "To read and sign online.",
@@ -368,6 +379,47 @@ function LigneDocument({ lien, statut, titre, texte, detail, t }: { lien: string
   );
 }
 
+// Un champ par passeport manquant : les prénoms saisis apparaissent en rouge chez l'agence.
+function QuiDoitScanner({ reservationId, nombre, noms, t }: { reservationId: string; nombre: number; noms: string[]; t: Textes }) {
+  const [valeurs, setValeurs] = useState(() => Array.from({ length: nombre }, (_, i) => noms[i] ?? ""));
+  const [enregistre, setEnregistre] = useState(false);
+  const [enCours, startTransition] = useTransition();
+  return (
+    <form
+      className="mx-6 mt-3 border border-neutral-900 px-5 py-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        startTransition(async () => {
+          await enregistrerNomsAttendus(reservationId, valeurs);
+          setEnregistre(true);
+        });
+      }}
+    >
+      <p className="text-sm font-semibold">{t.quiManque}</p>
+      <p className="mt-1 text-xs text-neutral-500">{t.quiManqueTexte}</p>
+      <div className="mt-3 space-y-2">
+        {valeurs.map((v, i) => (
+          <input
+            key={i}
+            value={v}
+            maxLength={40}
+            aria-label={`${t.prenomChamp} ${i + 1}`}
+            placeholder={`${t.prenomChamp} ${i + 1}`}
+            onChange={(e) => {
+              setEnregistre(false);
+              setValeurs(valeurs.map((x, j) => (j === i ? e.target.value : x)));
+            }}
+            className="w-full border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900"
+          />
+        ))}
+      </div>
+      <button type="submit" disabled={enCours} className="mt-3 w-full bg-neutral-900 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white disabled:opacity-50">
+        {enregistre ? t.nomsEnregistres : t.enregistrerNoms}
+      </button>
+    </form>
+  );
+}
+
 function ListeDocuments({ d, t, seulementAFaire }: { d: DonneesEspaceVoyageur; t: Textes; seulementAFaire?: boolean }) {
   const { fiche, contrat, caution } = d.documents;
   const items = [
@@ -376,12 +428,18 @@ function ListeDocuments({ d, t, seulementAFaire }: { d: DonneesEspaceVoyageur; t
     caution ? { cle: "caution", lien: caution.lien, statut: caution.statut, titre: t.cautionTitre, texte: t.cautionTexte, detail: caution.montant ?? undefined } : null,
   ].filter((x): x is NonNullable<typeof x> => Boolean(x) && (!seulementAFaire || x!.statut !== "fait"));
   if (items.length === 0) return null;
+  const aScanner = fiche && fiche.statut !== "fait" && fiche.attendus ? fiche.attendus - fiche.recus : 0;
   return (
-    <div className="mx-6 border border-neutral-900">
-      {items.map((i) => (
-        <LigneDocument key={i.cle} lien={i.lien} statut={i.statut} titre={i.titre} texte={i.texte} detail={i.detail} t={t} />
-      ))}
-    </div>
+    <>
+      <div className="mx-6 border border-neutral-900">
+        {items.map((i) => (
+          <LigneDocument key={i.cle} lien={i.lien} statut={i.statut} titre={i.titre} texte={i.texte} detail={i.detail} t={t} />
+        ))}
+      </div>
+      {fiche && aScanner > 0 && fiche.prenoms.length > 0 ? (
+        <QuiDoitScanner key={aScanner} reservationId={d.reservationId} nombre={aScanner} noms={fiche.manquants} t={t} />
+      ) : null}
+    </>
   );
 }
 
