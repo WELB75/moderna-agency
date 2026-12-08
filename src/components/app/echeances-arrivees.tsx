@@ -73,6 +73,7 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
           ficheStatut: a.ficheStatut,
           contratStatut: a.contratStatut,
           progressionFiche: progressionFiche(a.fiche),
+          nomsRecus: a.fiche && a.ficheStatut !== "complete" ? a.fiche.noms : [],
           ficheId: a.fiche?.id ?? null,
           ficheEnvoyee: a.ficheEnvoyee,
           contratRequis: a.contratRequis,
