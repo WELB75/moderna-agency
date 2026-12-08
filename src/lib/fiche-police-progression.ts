@@ -34,16 +34,3 @@ export function nomCourt(v: { nom: string | null; prenom: string | null }): stri
   const mots = [v.prenom?.trim().split(/\s+/)[0], v.nom?.trim().split(/\s+/).at(-1)].filter((m): m is string => Boolean(m));
   return mots.map((m) => m.charAt(0).toUpperCase() + m.slice(1).toLowerCase()).join(" ") || "?";
 }
-
-// Prénoms donnés par le voyageur (« qui doit encore scanner ? ») qui ne correspondent à aucun
-// passeport reçu. Un passeport reçu ne « couvre » qu'un seul prénom annoncé.
-export function nomsManquants(annonces: string[], scannes: { nom: string | null; prenom: string | null }[]): string[] {
-  const libres = scannes.map((s) => `${s.prenom ?? ""} ${s.nom ?? ""}`.split(/[\s-]+/).map(normaliser).filter(Boolean));
-  return annonces.filter((annonce) => {
-    const mots = annonce.split(/[\s-]+/).map(normaliser).filter(Boolean);
-    const i = libres.findIndex((l) => mots.every((m) => l.includes(m)));
-    if (i === -1) return true;
-    libres.splice(i, 1);
-    return false;
-  });
-}

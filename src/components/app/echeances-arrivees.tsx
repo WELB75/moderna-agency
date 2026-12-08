@@ -1,4 +1,4 @@
-import { chargerArriveesDocuments, enfantsManquants, progressionFiche, type FicheArrivee } from "@/lib/arrivees-documents";
+import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-documents";
 import { calculerEcheance } from "@/lib/echeance-documents";
 import { villasSeulement } from "@/lib/vue-villas";
 import { ListeEcheances } from "@/components/app/liste-echeances";
@@ -38,21 +38,6 @@ function statutCautionLigne(a: { caution: string | null; cautionPayee: boolean }
   return Number(a.caution) > 0 ? "a_recevoir" : "aucune";
 }
 
-// Qui n'a pas scanné : les prénoms connus, puis le nombre de ceux qu'on ne sait pas nommer. Rien tant
-// que personne n'a commencé (la pastille « Envoyée · 0/6 » suffit).
-function aRelancer(f: FicheArrivee): string[] {
-  if (f.noms.length === 0 && f.manquants.length === 0) return [];
-  const adultes = f.occupantsAttendus ? Math.max(0, f.occupantsAttendus - f.occupantsRecus) : 0;
-  const connus = f.manquants.slice(0, adultes);
-  const inconnus = adultes - connus.length;
-  const enfants = enfantsManquants(f);
-  return [
-    ...connus,
-    ...(inconnus > 0 ? [`${inconnus} ${connus.length > 0 ? "autre" : "personne"}${inconnus > 1 ? "s" : ""} (nom inconnu)`] : []),
-    ...(enfants > 0 ? [`${enfants} enfant${enfants > 1 ? "s" : ""}`] : []),
-  ];
-}
-
 export async function EcheancesArrivees({ now }: { now: Date }) {
   const [arrivees, seulementVillas] = await Promise.all([chargerArriveesDocuments(now, NB_JOURS), villasSeulement()]);
   // Kamel, 2026-11-05 : pour lui et Mohamed, seulement les villas de Moderna 1 (Zaraba) et Moderna 2 (lib/vue-villas.ts).
@@ -89,7 +74,6 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
           contratStatut: a.contratStatut,
           progressionFiche: progressionFiche(a.fiche),
           nomsRecus: a.fiche && a.ficheStatut !== "complete" ? a.fiche.noms : [],
-          nomsManquants: a.fiche && a.ficheStatut !== "complete" ? aRelancer(a.fiche) : [],
           ficheId: a.fiche?.id ?? null,
           ficheEnvoyee: a.ficheEnvoyee,
           contratRequis: a.contratRequis,
