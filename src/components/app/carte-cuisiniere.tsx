@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBasket, X } from "lucide-react";
-import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, type ArticleCarte, type TypeVillaCuisine } from "@/lib/services-catalogue";
+import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, type ArticleCarte, type TypeVillaCuisine, eurDepuisMad } from "@/lib/services-catalogue";
 import { cn } from "@/lib/utils";
 import { Prix } from "@/components/app/prix";
 import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
@@ -478,7 +478,7 @@ export function CarteCuisiniere({
                 {tt.total}
                 <span className="block text-[12px] font-normal text-neutral-500">{joursFactures(b)} × {TARIF_CUISINIERE_JOUR_MAD} MAD</span>
               </span>
-              <Prix mad={joursFactures(b) * TARIF_CUISINIERE_JOUR_MAD} droite />
+              <Prix mad={joursFactures(b) * TARIF_CUISINIERE_JOUR_MAD} eur={joursFactures(b) * eurDepuisMad(TARIF_CUISINIERE_JOUR_MAD)} droite />
             </div>
           ) : null}
           <button type="button" onClick={valider} className="h-12 w-full rounded-full bg-neutral-900 text-[14px] font-semibold text-white">

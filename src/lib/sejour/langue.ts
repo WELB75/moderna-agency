@@ -58,8 +58,8 @@ const LIBELLES: Record<string, Autres> = {
   "Pasta bolognese": l("Pasta a la boloñesa", "Pasta Bolognese", "Pasta alla bolognese", "Massa à bolonhesa"),
   "Moroccan salad": l("Ensalada marroquí", "Marokkanischer Salat", "Insalata marocchina", "Salada marroquina"),
   Water: l("Agua", "Wasser", "Acqua", "Água"),
-  "Single-storey villa: up to 8 guests — beyond that, 50 MAD per extra guest per stay.": l("Villa de una planta: máximo 8 personas; a partir de ahí, 50 MAD por persona y estancia.", "Ebenerdige Villa: bis 8 Personen, darüber 50 MAD pro Person und Aufenthalt.", "Villa su un piano: massimo 8 persone, oltre 50 MAD a persona per soggiorno.", "Villa térrea: máximo 8 pessoas; acima disso, 50 MAD por pessoa e por estadia."),
-  "Two-storey villa: up to 10 guests — beyond that, 50 MAD per extra guest per day.": l("Villa de dos plantas: máximo 10 personas; a partir de ahí, 50 MAD por persona y día.", "Zweistöckige Villa: bis 10 Personen, darüber 50 MAD pro Person und Tag.", "Villa su due piani: massimo 10 persone, oltre 50 MAD a persona al giorno.", "Villa de dois pisos: máximo 10 pessoas; acima disso, 50 MAD por pessoa e por dia."),
+  "Single-storey villa: up to 8 guests — beyond that, 50 MAD (≈ €5) per extra guest per stay.": l("Villa de una planta: máximo 8 personas; a partir de ahí, 50 MAD (≈ 5 €) por persona y estancia.", "Ebenerdige Villa: bis 8 Personen, darüber 50 MAD (≈ 5 €) pro Person und Aufenthalt.", "Villa su un piano: massimo 8 persone, oltre 50 MAD (≈ 5 €) a persona per soggiorno.", "Villa térrea: máximo 8 pessoas; acima disso, 50 MAD (≈ 5 €) por pessoa e por estadia."),
+  "Two-storey villa: up to 10 guests — beyond that, 50 MAD (≈ €5) per extra guest per day.": l("Villa de dos plantas: máximo 10 personas; a partir de ahí, 50 MAD (≈ 5 €) por persona y día.", "Zweistöckige Villa: bis 10 Personen, darüber 50 MAD (≈ 5 €) pro Person und Tag.", "Villa su due piani: massimo 10 persone, oltre 50 MAD (≈ 5 €) a persona al giorno.", "Villa de dois pisos: máximo 10 pessoas; acima disso, 50 MAD (≈ 5 €) por pessoa e por dia."),
 };
 
 export function tr(o: { fr: string; en: string }, langue: Langue): string {
