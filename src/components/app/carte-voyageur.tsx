@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
-import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICES_BAGAGES_DEPART, SERVICES_CONSIGNE, codeRetrait, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
+import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICES_BAGAGES_DEPART, SERVICES_CONSIGNE, codeRetrait, BUREAU_BAGAGES_MAPS, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
@@ -84,6 +84,7 @@ const T = {
     heurePrise: "Heure de prise en charge à la villa",
     codeRetrait: "Code de retrait",
     auBureau: "Vos bagages sont à notre bureau",
+    voirBureau: "Voir le bureau sur la carte",
     remis: "Bagages remis",
     conditionsDepart: [
       "Ce service est assuré uniquement par notre équipe.",
@@ -153,6 +154,7 @@ const T = {
     heurePrise: "Pick-up time at the villa",
     codeRetrait: "Pick-up code",
     auBureau: "Your luggage is at our office",
+    voirBureau: "See our office on the map",
     remis: "Luggage handed back",
     conditionsDepart: [
       "This service is provided by our team only.",
@@ -472,6 +474,14 @@ export function CarteVoyageur({
   );
 }
 
+function LienBureau({ libelle }: { libelle: string }) {
+  return (
+    <a href={BUREAU_BAGAGES_MAPS} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-neutral-900 bg-white py-3 text-[13px] font-semibold">
+      <MapIcone className="h-4 w-4" /> {libelle}
+    </a>
+  );
+}
+
 function ChoixPanneau({
   appartement,
   serviceKey,
@@ -564,6 +574,7 @@ function ChoixPanneau({
 
       {bagages ? (
         <div className="space-y-4">
+          {serviceKey === "bagages-depart-bureau" ? <LienBureau libelle={t.voirBureau} /> : null}
           <div className="flex items-center justify-between rounded-2xl bg-neutral-900 px-4 py-3 text-white">
             <span className="text-[13px] text-neutral-300">{t.bagagesInclus}</span>
             <span className="text-lg font-semibold tabular-nums">{fmt(prixBagagesMad(serviceKey, nbBagages(choix)))} MAD</span>
@@ -709,6 +720,7 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }:
                   {d.bagageEtape ? <span className="font-semibold text-emerald-700">{d.bagageEtape === "rendu" ? t.remis : t.auBureau}</span> : null}
                 </p>
               ) : null}
+              {d.serviceKey === "bagages-depart-bureau" && d.statut !== "refusee" && d.bagageEtape !== "rendu" ? <LienBureau libelle={t.voirBureau} /> : null}
               {d.photoUrl ? (
                 <a href={d.photoUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block">
                   <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t.photoBagages}</span>

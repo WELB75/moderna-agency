@@ -347,6 +347,8 @@ export const SERVICES_BAGAGES = new Set<string>(["bagages-aeroport", "bagages-bu
 // Bagages qui passent par le bureau : suivis par l'équipe (pris en charge, puis remis).
 export const SERVICES_CONSIGNE = new Set<string>(["bagages-bureau", ...SERVICES_BAGAGES_DEPART]);
 // Code à 4 chiffres à présenter pour récupérer ses bagages, tiré de l'identifiant de la demande.
+// Bureau de consigne, à 2 minutes de l'aéroport (Kamel, 2026-12-08).
+export const BUREAU_BAGAGES_MAPS = "https://maps.app.goo.gl/n4kf5dDi8HvMuQ8h9";
 export function codeRetrait(demandeId: string): string {
   return String((parseInt(demandeId.replace(/-/g, "").slice(0, 8), 16) % 9000) + 1000);
 }
