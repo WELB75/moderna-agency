@@ -31,6 +31,8 @@ export const demandesServices = pgTable(
     payeeAt: timestamp("payee_at", { withTimezone: true }),
     // Photo des bagages arrivés à la villa (services bagages), posée par l'équipe, visible du voyageur.
     photoUrl: text("photo_url"),
+    // Bagages passant par le bureau : null (pas encore pris), "pris" (en consigne), "rendu".
+    bagageEtape: text("bagage_etape").$type<"pris" | "rendu">(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

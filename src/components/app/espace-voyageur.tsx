@@ -73,6 +73,7 @@ export type DonneesEspaceVoyageur = {
   };
   contact: { whatsapp: string; telephone: string; nom: string; role: string };
   ongletInitial: Onglet;
+  proposerBagagesDepart: boolean;
 };
 
 const T = {
@@ -90,6 +91,9 @@ const T = {
     heureDepart: "Heure de départ",
     enregistrer: "Enregistrer",
     horairesOk: "Merci, vos horaires sont notés. Mohamed vous contactera pour organiser l'arrivée.",
+    volTard: "Votre vol est plus tard ?",
+    volTardTexte: "Nous prenons vos bagages à la villa et les gardons à 2 minutes de l'aéroport. Profitez de votre dernier jour les mains libres.",
+    volTardBtn: "Voir l'option départ",
     avant15: "Vous arrivez avant 15h ?",
     avant15Texte: "Nous récupérons vos bagages à l'aéroport (jamais votre chauffeur, pour éviter tout vol ou perte) et les livrons à la villa ou les gardons dans un bureau sécurisé. Vous recevez une photo à leur arrivée.",
     avant15Btn: "Voir l'option bagages",
@@ -159,6 +163,9 @@ const T = {
     heureDepart: "Departure time",
     enregistrer: "Save",
     horairesOk: "Thank you, your times are noted. Mohamed will contact you to organise your arrival.",
+    volTard: "Flying later in the day?",
+    volTardTexte: "We collect your luggage at the villa and keep it 2 minutes from the airport. Enjoy your last day hands-free.",
+    volTardBtn: "See the departure option",
     avant15: "Arriving before 3 pm?",
     avant15Texte: "We collect your luggage at the airport (never your own driver, to avoid theft or loss) and either deliver it to the villa or keep it in a secure office. You get a photo when it arrives.",
     avant15Btn: "See the luggage option",
@@ -446,6 +453,17 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
 
       <Horaires d={d} t={t} />
 
+      {d.proposerBagagesDepart ? (
+        <button type="button" onClick={() => aller("extras")} className="mx-6 mt-4 flex w-[calc(100%-3rem)] items-center gap-4 border-2 border-[#660033] px-5 py-4 text-left">
+          <Plane className="h-5 w-5 shrink-0 text-[#660033]" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold">{t.volTard}</span>
+            <span className="mt-1 block text-[13px] leading-snug text-neutral-600">{t.volTardTexte}</span>
+            <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">{t.volTardBtn}</span>
+          </span>
+        </button>
+      ) : null}
+
       <button type="button" onClick={() => aller("extras")} className="mx-6 mt-4 flex w-[calc(100%-3rem)] items-center gap-4 border border-neutral-900 bg-neutral-50 px-5 py-4 text-left">
         <Plane className="h-5 w-5 shrink-0 text-neutral-500" />
         <span className="min-w-0 flex-1">
@@ -694,7 +712,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
         </details>
       ) : null}
 
-      <CarteVoyageur reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} />
+      <CarteVoyageur ouvrirDepart={d.proposerBagagesDepart} reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} />
     </div>
   );
 }

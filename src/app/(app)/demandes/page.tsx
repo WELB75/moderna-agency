@@ -6,7 +6,8 @@ import { DemandeServiceActions } from "@/components/app/demande-service-actions"
 import { DemandeMessageEquipe, SupprimerDemande } from "@/components/app/demande-message-equipe";
 import { CopierLienServices } from "@/components/app/copier-lien-services";
 import { DemandePhotoBagages } from "@/components/app/demande-photo-bagages";
-import { HEURE_FLEXIBLE, SERVICES_BAGAGES } from "@/lib/services-catalogue";
+import { EtapeBagages } from "@/components/app/etape-bagages";
+import { codeRetrait, HEURE_FLEXIBLE, SERVICES_BAGAGES, SERVICES_CONSIGNE } from "@/lib/services-catalogue";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
 import { coursesParCoursier, estCuisiniere, jourLong, messageCoursier, messageCuisiniere, partiesNote } from "@/lib/demandes-message";
 import { nowInMorocco } from "@/lib/now";
@@ -42,6 +43,7 @@ export default async function DemandesPage() {
       statut: demandesServices.statut,
       montantMad: demandesServices.montantMad,
       photoUrl: demandesServices.photoUrl,
+      bagageEtape: demandesServices.bagageEtape,
       paiement: demandesServices.paiementStatut,
       guestName: reservations.guestName,
       checkIn: reservations.checkIn,
@@ -73,6 +75,9 @@ export default async function DemandesPage() {
   const passees = rows.filter((r) => r.jour < aujourdhui);
   const enAttente = aVenir.filter((r) => r.statut === "demandee");
   const traitees = aVenir.filter((r) => r.statut !== "demandee");
+
+  // Bagages actuellement au bureau, quelle que soit la date de la demande.
+  const enConsigne = rows.filter((r) => r.bagageEtape === "pris");
 
   const parResa = (liste: typeof rows) => {
     const m = new Map<string, typeof rows>();
@@ -117,6 +122,7 @@ export default async function DemandesPage() {
               <p className="text-sm text-amber-700 dark:text-amber-400">{r.note}</p>
             ) : null}
             {SERVICES_BAGAGES.has(r.serviceKey) && !compact ? <DemandePhotoBagages id={r.id} photoUrl={r.photoUrl} /> : null}
+            {SERVICES_CONSIGNE.has(r.serviceKey) && r.statut !== "refusee" && (!compact || r.bagageEtape === "pris") ? <EtapeBagages id={r.id} etape={r.bagageEtape} code={codeRetrait(r.id)} /> : null}
           </div>
           <div className="flex shrink-0 flex-wrap items-start gap-1">
             {!compact ? <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={Boolean(r.cuisiniereIncluse) && cuisine} /> : null}
@@ -160,6 +166,22 @@ export default async function DemandesPage() {
           Ce que les voyageurs ont demandé depuis leur espace. Confirme, puis envoie le message prêt à la cuisinière ou à Brahim (français ou darija).
         </p>
       </div>
+      {enConsigne.length > 0 ? (
+        <section className="rounded-2xl border border-amber-500/50 bg-card">
+          <h2 className="border-b px-4 py-3 text-sm font-semibold">Bagages au bureau · {enConsigne.length}</h2>
+          <ul className="divide-y">
+            {enConsigne.map((r) => (
+              <li key={r.id} className="px-4 py-3">
+                <p className="text-sm font-semibold">
+                  {r.guestName} <span className="font-normal text-muted-foreground">· {r.villaNom} · {r.label}</span>
+                </p>
+                {r.note ? <p className="text-xs text-muted-foreground">{r.note}</p> : null}
+                <EtapeBagages id={r.id} etape="pris" code={codeRetrait(r.id)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">À traiter · {enAttente.length}</h2>
         {enAttente.length === 0 ? <p className="text-sm text-muted-foreground">Aucune demande en attente.</p> : parResa(enAttente).map((g) => bloc(g))}

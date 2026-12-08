@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
-import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
+import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICES_BAGAGES_DEPART, SERVICES_CONSIGNE, codeRetrait, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
@@ -22,20 +22,20 @@ import { cn } from "@/lib/utils";
 
 type Langue = "fr" | "en";
 type Statut = "demandee" | "confirmee" | "refusee" | "terminee";
-type DemandeExistante = { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: Statut; photoUrl?: string | null };
+type DemandeExistante = { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: Statut; photoUrl?: string | null; bagageEtape?: string | null };
 // La cuisinière a son propre composant (carte-cuisiniere.tsx) : une commande (repas, jours,
 // composition) transformée ici en une demande par jour. Les autres prestations : un jour, une heure.
 // Services bagages : en plus, numéro de vol, nombre de bagages par taille et acceptation des conditions.
-type Choix = { jours: string[]; heure: string; nb: number; note: string; vol: string; petits: number; moyens: number; grands: number; accepte: boolean };
+type Choix = { jours: string[]; heure: string; nb: number; note: string; vol: string; heureVol: string; petits: number; moyens: number; grands: number; accepte: boolean };
 
-const choixVide = (jours: string[], nb: number): Choix => ({ jours, heure: "", nb, note: "", vol: "", petits: 0, moyens: 0, grands: 0, accepte: false });
+const choixVide = (jours: string[], nb: number): Choix => ({ jours, heure: "", nb, note: "", vol: "", heureVol: "", petits: 0, moyens: 0, grands: 0, accepte: false });
 const nbBagages = (c: Choix) => c.petits + c.moyens + c.grands;
 // Une prestation est prête quand elle a un jour et une heure ; les bagages demandent en plus le
 // vol, au moins un bagage et l'acceptation des conditions.
-const choixPret = (key: string, c: Choix) => c.jours.length > 0 && Boolean(c.heure) && (!SERVICES_BAGAGES.has(key) || (c.vol.trim() !== "" && nbBagages(c) > 0 && c.accepte));
+const choixPret = (key: string, c: Choix) => c.jours.length > 0 && Boolean(c.heure) && (!SERVICES_BAGAGES.has(key) || (c.vol.trim() !== "" && (!SERVICES_BAGAGES_DEPART.has(key) || c.heureVol !== "") && nbBagages(c) > 0 && c.accepte));
 function noteBagages(c: Choix, langue: Langue): string {
   const tailles = [c.petits && `${c.petits} petit(s)`, c.moyens && `${c.moyens} moyen(s)`, c.grands && `${c.grands} grand(s)`].filter(Boolean).join(", ");
-  return [`Vol ${c.vol.trim()}`, `Bagages : ${tailles}`, `${MARQUEUR_CONDITIONS_BAGAGES} (langue ${langue})`, c.note.trim()].filter(Boolean).join(" · ");
+  return [`Vol ${c.vol.trim()}${c.heureVol ? ` à ${c.heureVol}` : ""}`, `Bagages : ${tailles}`, `${MARQUEUR_CONDITIONS_BAGAGES} (langue ${langue})`, c.note.trim()].filter(Boolean).join(" · ");
 }
 
 const T = {
@@ -78,7 +78,19 @@ const T = {
     conditionsLire: "Lire les conditions",
     conditionsAccepte: "J'ai lu et j'accepte ces conditions",
     manqueBagages: "Pour les bagages : numéro de vol, nombre de bagages et acceptation des conditions.",
-    photoBagages: "Photo de vos bagages arrivés",
+    photoBagages: "Photo de vos bagages",
+    heureVol: "Heure de votre vol",
+    heurePrise: "Heure de prise en charge à la villa",
+    codeRetrait: "Code de retrait",
+    auBureau: "Vos bagages sont à notre bureau",
+    remis: "Bagages remis",
+    conditionsDepart: [
+      "Ce service est assuré uniquement par notre équipe.",
+      "Gardez avec vous vos objets de valeur : papiers, billets, argent, bijoux, ordinateur, médicaments.",
+      "Chaque bagage est compté, étiqueté et photographié à la prise en charge. Il n'est remis que sur présentation de votre code de retrait.",
+    ],
+    conditionsDepartResume: "Bagages étiquetés, photographiés et rendus sur code. Gardez vos objets de valeur sur vous.",
+    manqueDepart: "Pour les bagages : numéro et heure du vol, nombre de bagages et acceptation des conditions.",
     bagagesInclus: `${BAGAGES_INCLUS} bagages inclus · +${SUPPLEMENT_BAGAGE_MAD} MAD par bagage en plus`,
     ajouter: "Ajouter",
     retirer: "Retirer",
@@ -135,7 +147,19 @@ const T = {
     conditionsLire: "Read the conditions",
     conditionsAccepte: "I have read and accept these conditions",
     manqueBagages: "For luggage: flight number, number of bags and acceptance of the conditions.",
-    photoBagages: "Photo of your luggage at the villa",
+    photoBagages: "Photo of your luggage",
+    heureVol: "Your flight time",
+    heurePrise: "Pick-up time at the villa",
+    codeRetrait: "Pick-up code",
+    auBureau: "Your luggage is at our office",
+    remis: "Luggage handed back",
+    conditionsDepart: [
+      "This service is provided by our team only.",
+      "Keep your valuables with you: passport, tickets, money, jewellery, laptop, medication.",
+      "Each bag is counted, tagged and photographed at pick-up. It is only handed back against your pick-up code.",
+    ],
+    conditionsDepartResume: "Bags tagged, photographed and handed back against your code. Keep valuables with you.",
+    manqueDepart: "For luggage: flight number and time, number of bags and acceptance of the conditions.",
     bagagesInclus: `${BAGAGES_INCLUS} bags included · +${SUPPLEMENT_BAGAGE_MAD} MAD per extra bag`,
     ajouter: "Add",
     retirer: "Remove",
@@ -169,6 +193,8 @@ const ARRIVEE: Record<string, { icone: typeof Plane; court: { fr: string; en: st
   "transfert-aeroport": { icone: Plane, court: { fr: "Accueil à l'aéroport et trajet direct jusqu'à la villa.", en: "Welcome at the airport and a direct ride to the villa." } },
   "bagages-aeroport": { icone: Luggage, court: { fr: "Nous récupérons vos bagages et les livrons à la villa. Photo à l'arrivée.", en: "We collect your luggage and deliver it to the villa. Photo on arrival." } },
   "bagages-bureau": { icone: ShieldCheck, court: { fr: "Gardés dans un bureau sécurisé près de l'aéroport, puis ramenés à la villa.", en: "Kept in a secure office near the airport, then brought to the villa." } },
+  "bagages-depart-bureau": { icone: ShieldCheck, court: { fr: "Pris à la villa, vous les récupérez au bureau à 2 min de l'aéroport.", en: "Collected at the villa, picked up at our office 2 min from the airport." } },
+  "bagages-depart-terminal": { icone: Luggage, court: { fr: "Pris à la villa, remis au terminal avant votre vol.", en: "Collected at the villa, handed to you at the terminal." } },
   "piscine-chauffee": { icone: Waves, court: { fr: "Chauffée 48 h avant votre arrivée.", en: "Heated 48 h before you arrive." } },
 };
 
@@ -202,6 +228,7 @@ export function CarteVoyageur({
   langue,
   cuisiniereIncluse,
   typeVilla,
+  ouvrirDepart = false,
 }: {
   reservationId: string;
   arrivee: string;
@@ -211,6 +238,8 @@ export function CarteVoyageur({
   langue: Langue;
   cuisiniereIncluse: boolean;
   typeVilla: TypeVillaCuisine;
+  // Arrivée depuis la proposition « votre vol est plus tard ? » : la rubrique départ est dépliée.
+  ouvrirDepart?: boolean;
 }) {
   const t = T[langue];
   const jours = useMemo(() => joursDuSejour(arrivee, depart), [arrivee, depart]);
@@ -218,14 +247,17 @@ export function CarteVoyageur({
   const [cuisine, setCuisine] = useState<CommandeCuisine | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null); // prestation dépliée
   // « Pour votre arrivée » ouverte d'emblée (Kamel, 2026-12-06) ; les autres repliées.
-  const [sections, setSections] = useState<Record<string, boolean>>({ arrivee: true });
+  const [sections, setSections] = useState<Record<string, boolean>>({ arrivee: !ouvrirDepart, depart: ouvrirDepart });
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
   const [enCours, startTransition] = useTransition();
 
   function ouvrir(key: string) {
     setOuvert((o) => (o === key ? null : key));
-    setChoix((c) => (c[key] ? c : { ...c, [key]: choixVide(jours.length === 1 ? [jours[0]] : [], personnesParDefaut) }));
+    // Bagages au départ : le dernier jour à 11h (heure du check-out), modifiable.
+    const depart = SERVICES_BAGAGES_DEPART.has(key);
+    const vide = choixVide(depart ? [jours[jours.length - 1]] : jours.length === 1 ? [jours[0]] : [], personnesParDefaut);
+    setChoix((c) => (c[key] ? c : { ...c, [key]: depart && CRENEAUX.includes("11:00") ? { ...vide, heure: "11:00" } : vide }));
   }
   function retirer(key: string) {
     setChoix((c) => {
@@ -256,7 +288,7 @@ export function CarteVoyageur({
   function envoyer() {
     const incomplets = Object.entries(choix).filter(([k, c]) => !choixPret(k, c));
     if (incomplets.length > 0) {
-      setErreur(SERVICES_BAGAGES.has(incomplets[0][0]) ? t.manqueBagages : t.manque);
+      setErreur(SERVICES_BAGAGES_DEPART.has(incomplets[0][0]) ? t.manqueDepart : SERVICES_BAGAGES.has(incomplets[0][0]) ? t.manqueBagages : t.manque);
       setOuvert(incomplets[0][0]);
       setTimeout(() => document.getElementById(`presta-${incomplets[0][0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
       return;
@@ -284,7 +316,7 @@ export function CarteVoyageur({
     });
   }
 
-  const categoriesAutres = CATEGORIES_SERVICES.filter((c) => c.key !== "villa" && c.key !== "arrivee");
+  const categoriesAutres = CATEGORIES_SERVICES.filter((c) => c.key !== "villa" && c.key !== "arrivee" && c.key !== "depart");
   const categorieArrivee = CATEGORIES_SERVICES.find((c) => c.key === "arrivee")!;
 
   // Accès rapides en tête de carte : transfert aéroport, bagages, piscine chauffée, cuisinière.
@@ -394,6 +426,9 @@ export function CarteVoyageur({
       {/* Pour votre arrivée */}
       {sectionCategorie(categorieArrivee)}
 
+      {/* Pour votre départ */}
+      {sectionCategorie(CATEGORIES_SERVICES.find((c) => c.key === "depart")!)}
+
       {/* La cuisinière */}
       <div id="section-cuisiniere" className="mt-4 scroll-mt-24">
         <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} typeVilla={typeVilla} commande={cuisine} onChange={setCuisine} />
@@ -461,6 +496,7 @@ function ChoixPanneau({
   const [autreHeure, setAutreHeure] = useState(false);
   const pret = choixPret(serviceKey, choix);
   const bagages = SERVICES_BAGAGES.has(serviceKey);
+  const auDepart = SERVICES_BAGAGES_DEPART.has(serviceKey);
   return (
     <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-4">
       <div className="flex items-center justify-between">
@@ -488,8 +524,9 @@ function ChoixPanneau({
 
       {(
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heure}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{auDepart ? t.heurePrise : t.heure}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
+            {auDepart && choix.heure === "11:00" && !autreHeure ? <span className="inline-flex h-9 items-center rounded-full border border-neutral-900 bg-neutral-900 px-3.5 text-xs text-white">11:00</span> : null}
             {CRENEAUX_RAPIDES.map((c) => (
               <button key={c.h} type="button" onClick={() => { onHeure(c.h); setAutreHeure(false); }} className={cn("h-9 rounded-full border px-3.5 text-xs", choix.heure === c.h && !autreHeure ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
                 {c[langue]} · {c.h}
@@ -526,6 +563,12 @@ function ChoixPanneau({
             <Plane className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
             <input value={choix.vol} onChange={(e) => onPatch({ vol: e.target.value.toUpperCase() })} maxLength={20} placeholder={t.vol} className="h-11 w-full rounded-xl border border-neutral-300 bg-white pl-10 pr-3 text-sm placeholder:text-neutral-400" />
           </div>
+          {auDepart ? (
+            <label className="flex items-center justify-between gap-3 rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-sm">
+              {t.heureVol}
+              <input type="time" value={choix.heureVol} onChange={(e) => onPatch({ heureVol: e.target.value })} className="h-8 bg-white text-base text-neutral-900" />
+            </label>
+          ) : null}
           <div>
             <p className="text-[12px] leading-snug text-neutral-500">{t.tailleNote}</p>
             <div className="mt-2 grid grid-cols-3 gap-2">
@@ -549,12 +592,12 @@ function ChoixPanneau({
           <div className="rounded-2xl border border-neutral-200 bg-white p-3">
             <div className="flex items-start gap-3">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.6} />
-              <p className="text-[13px] leading-snug text-neutral-700">{t.conditionsResume}</p>
+              <p className="text-[13px] leading-snug text-neutral-700">{auDepart ? t.conditionsDepartResume : t.conditionsResume}</p>
             </div>
             <details className="mt-2 pl-8">
               <summary className="cursor-pointer text-[12px] font-medium underline underline-offset-4">{t.conditionsLire}</summary>
               <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-neutral-600">
-                {t.conditions.map((c) => (
+                {(auDepart ? t.conditionsDepart : t.conditions).map((c) => (
                   <li key={c}>{c}</li>
                 ))}
               </ul>
@@ -648,6 +691,14 @@ function MesDemandes({ reservationId, demandes, jours, langue, t }: { reservatio
                 </span>
                 <span className={cn("shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em]", d.statut === "confirmee" ? "text-emerald-700" : d.statut === "refusee" ? "text-red-700" : "text-neutral-500")}>{t.statuts[d.statut]}</span>
               </div>
+              {SERVICES_CONSIGNE.has(d.serviceKey) && d.statut !== "refusee" ? (
+                <p className="mt-2 flex flex-wrap items-center justify-between gap-2 border border-neutral-900 px-3 py-2 text-xs">
+                  <span>
+                    {t.codeRetrait} <strong className="ml-1 text-base tabular-nums tracking-[0.2em]">{codeRetrait(d.id)}</strong>
+                  </span>
+                  {d.bagageEtape ? <span className="font-semibold text-emerald-700">{d.bagageEtape === "rendu" ? t.remis : t.auBureau}</span> : null}
+                </p>
+              ) : null}
               {d.photoUrl ? (
                 <a href={d.photoUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block">
                   <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t.photoBagages}</span>
