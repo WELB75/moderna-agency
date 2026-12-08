@@ -61,7 +61,7 @@ export type DonneesEspaceVoyageur = {
   // d'affichage est passée (sinon null).
   acces: { visibleDes: string; visible: boolean; aDesCodes: boolean; wifi: string | null; boitier: string | null; porte: string | null };
   documents: {
-    fiche: { lien: string; statut: StatutDoc; recus: number; attendus: number | null } | null;
+    fiche: { lien: string; statut: StatutDoc; recus: number; attendus: number | null; prenoms: string[] } | null;
     contrat: { lien: string; statut: StatutDoc } | null;
     caution: { lien: string; statut: StatutDoc; montant: string | null } | null;
   };
@@ -101,6 +101,7 @@ const T = {
     codesBientot: (d: string) => `Vos codes d'accès et WiFi apparaîtront ici le ${d}.`,
     toutEstPret: "Tout est prêt pour votre arrivée.",
     ficheTitre: "Fiche police",
+    dejaScanne: "Déjà enregistrés :",
     ficheTexte: "Obligatoire au Maroc pour chaque adulte : passeport et signature, 2 minutes par personne.",
     contratTitre: "Conditions de séjour",
     contratTexte: "À lire et signer en ligne.",
@@ -169,6 +170,7 @@ const T = {
     codesBientot: (d: string) => `Your access and WiFi codes will appear here on ${d}.`,
     toutEstPret: "Everything is ready for your arrival.",
     ficheTitre: "Police form",
+    dejaScanne: "Already registered:",
     ficheTexte: "Required in Morocco for each adult: passport and signature, 2 minutes per person.",
     contratTitre: "Stay conditions",
     contratTexte: "To read and sign online.",
@@ -369,7 +371,7 @@ function LigneDocument({ lien, statut, titre, texte, detail, t }: { lien: string
 function ListeDocuments({ d, t, seulementAFaire }: { d: DonneesEspaceVoyageur; t: Textes; seulementAFaire?: boolean }) {
   const { fiche, contrat, caution } = d.documents;
   const items = [
-    fiche ? { cle: "fiche", lien: fiche.lien, statut: fiche.statut, titre: t.ficheTitre, texte: t.ficheTexte, detail: fiche.attendus ? `${fiche.recus}/${fiche.attendus}` : undefined } : null,
+    fiche ? { cle: "fiche", lien: fiche.lien, statut: fiche.statut, titre: t.ficheTitre, texte: fiche.statut !== "fait" && fiche.prenoms.length > 0 ? `${t.dejaScanne} ${fiche.prenoms.join(", ")}` : t.ficheTexte, detail: fiche.attendus ? `${fiche.recus}/${fiche.attendus}` : undefined } : null,
     contrat ? { cle: "contrat", lien: contrat.lien, statut: contrat.statut, titre: t.contratTitre, texte: t.contratTexte } : null,
     caution ? { cle: "caution", lien: caution.lien, statut: caution.statut, titre: t.cautionTitre, texte: t.cautionTexte, detail: caution.montant ?? undefined } : null,
   ].filter((x): x is NonNullable<typeof x> => Boolean(x) && (!seulementAFaire || x!.statut !== "fait"));

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { contratsLocation, domaines, gendarmerieForms, gendarmerieOccupants, reservations, villas } from "@/db/schema";
+import { nomCourt, voyageursDistincts } from "@/lib/fiche-police-progression";
 import { demandesServices } from "@/db/schema-services";
 import { EspaceVoyageur, type DonneesEspaceVoyageur, type Onglet } from "@/components/app/espace-voyageur";
 import { confirmerRetourPaiementExtras } from "@/lib/actions/services-voyageur";
@@ -116,12 +117,9 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
         statut: gendarmerieForms.statut,
         contratId: gendarmerieForms.contratId,
         nbAdultesPrevu: gendarmerieForms.nbAdultesPrevu,
-        occupants: sql<number>`count(${gendarmerieOccupants.id})`.mapWith(Number),
       })
       .from(gendarmerieForms)
-      .leftJoin(gendarmerieOccupants, eq(gendarmerieOccupants.formId, gendarmerieForms.id))
       .where(eq(gendarmerieForms.reservationId, id))
-      .groupBy(gendarmerieForms.id)
       .orderBy(asc(gendarmerieForms.createdAt)),
     // Le contrat n'est pas lié à la réservation en base : rapproché par villa + date d'arrivée,
     // comme dans lib/arrivees-documents.ts.
@@ -134,8 +132,28 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     resa.beds24BookingId && stripeConfigure() ? etatPageCaution(resa.beds24BookingId).catch(() => null) : Promise.resolve(null),
   ]);
 
+  const occupants =
+    fiches.length > 0
+      ? await db
+          .select({
+            formId: gendarmerieOccupants.formId,
+            nom: gendarmerieOccupants.nom,
+            prenom: gendarmerieOccupants.prenom,
+            numeroPiece: gendarmerieOccupants.numeroPiece,
+            dateNaissance: gendarmerieOccupants.dateNaissance,
+          })
+          .from(gendarmerieOccupants)
+          .where(inArray(gendarmerieOccupants.formId, fiches.map((f) => f.id)))
+          .orderBy(asc(gendarmerieOccupants.createdAt))
+      : [];
+  const fichesComptees = fiches.map((f) => {
+    const personnes = voyageursDistincts(occupants.filter((o) => o.formId === f.id));
+    // Prénoms seuls côté voyageur, comme sur la fiche publique.
+    return { ...f, occupants: personnes.length, prenoms: personnes.map((p) => nomCourt({ prenom: p.prenom || p.nom, nom: null })) };
+  });
+
   // Fiche police : une fiche complète l'emporte, sinon celle qui a reçu le plus de passeports.
-  const fiche = fiches.reduce<(typeof fiches)[number] | null>((meilleure, f) => {
+  const fiche = fichesComptees.reduce<(typeof fichesComptees)[number] | null>((meilleure, f) => {
     if (!meilleure) return f;
     if (f.statut === "complete" && meilleure.statut !== "complete") return f;
     if (f.statut === meilleure.statut && f.occupants > meilleure.occupants) return f;
@@ -188,6 +206,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
             lien: fiche.contratId && fiche.statut !== "complete" ? `/dossier/${fiche.contratId}` : `/g/${fiche.id}`,
             statut: fiche.statut === "complete" ? "fait" : fiche.occupants > 0 ? "en_cours" : "a_faire",
             recus: fiche.occupants,
+            prenoms: fiche.prenoms,
             attendus,
           }
         : null,

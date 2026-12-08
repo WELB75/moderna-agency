@@ -86,6 +86,7 @@ export type LigneEcheanceProps = {
   ficheStatut: "complete" | "en_attente" | null;
   contratStatut: "signe" | "en_attente" | null;
   progressionFiche: string | null;
+  nomsRecus?: string[];
   ficheId: string | null;
   ficheEnvoyee: boolean;
   // Faux pour un séjour Famille : le contrat n'est pas demandé.
@@ -104,6 +105,7 @@ export function LigneEcheance({
   ficheStatut,
   contratStatut,
   progressionFiche,
+  nomsRecus = [],
   ficheEnvoyee,
   contratRequis = true,
   cautionStatut = "aucune",
@@ -215,7 +217,7 @@ export function LigneEcheance({
         // et les « C » de Contrat tombent au même endroit sur toutes les lignes.
         // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 7 colonnes.
         "sm:grid sm:w-auto sm:grid-cols-[14px_minmax(0,1fr)_7rem] sm:items-center sm:gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:border-l-[3px] sm:border-b-border sm:bg-transparent sm:px-3 sm:py-2",
-        "xl:h-[46px] xl:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_8.75rem_6.5rem_7.5rem_8rem] xl:py-0",
+        "xl:min-h-[46px] xl:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_8.75rem_6.5rem_7.5rem_8rem] xl:py-0",
         lisere,
         // En dernier : tailwind-merge garde la dernière classe `display`, donc placé avant « sm:grid »
         // le masquage était silencieusement écarté et toutes les lignes s'affichaient sur PC.
@@ -275,6 +277,13 @@ export function LigneEcheance({
         {/* Délai aligné à droite, libellé dessous. */}
         <span className="text-right">{delai}</span>
       </span>
+
+      {/* Qui a déjà scanné : les autres sont ceux à relancer. */}
+      {nomsRecus.length > 0 ? (
+        <span className="text-[11px] leading-snug text-muted-foreground sm:col-start-2 sm:col-end-[-1]">
+          Ont scanné : <span className="text-foreground">{nomsRecus.join(", ")}</span>
+        </span>
+      ) : null}
     </Link>
   );
 }

@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { contratsLocation, domaines, gendarmerieForms, gendarmerieOccupants, reservations, villas } from "@/db/schema";
 import { villaEstGeree } from "@/lib/domaines-actifs";
 import { sejourSansVoyageur } from "@/lib/conditions-sejour";
+import { nomCourt, voyageursDistincts } from "@/lib/fiche-police-progression";
 
 // Arrivées à venir et état de leurs documents (fiche police, contrat, caution) — source commune
 // des tuiles « Prochaines échéances » de l'accueil et du bloc « Fiche police, contrat et caution »
@@ -30,6 +31,8 @@ export type FicheArrivee = {
   statut: "complete" | "en_attente";
   occupantsRecus: number;
   occupantsAttendus: number | null;
+  // Qui a déjà scanné, pour savoir qui relancer (Kamel, 2026-12-08).
+  noms: string[];
   // Passeports d'enfants (photos, pas de fiche) : reçus / annoncés. Kamel, 2026-11-01 : « il faut
   // qu'on ait les passeports de tout le monde » — la fiche n'est verte que quand ils sont là.
   enfantsRecus: number;
@@ -103,17 +106,9 @@ export async function chargerArriveesDocuments(now: Date, nbJours: number): Prom
             nbAdultesPrevu: gendarmerieForms.nbAdultesPrevu,
             nbEnfantsPrevu: gendarmerieForms.nbEnfantsPrevu,
             enfantsRecus: sql<number>`jsonb_array_length(coalesce(${gendarmerieForms.enfantsPassportUrls}, '[]'::jsonb))`.mapWith(Number),
-            occupants: sql<number>`count(${gendarmerieOccupants.id})`.mapWith(Number),
           })
           .from(gendarmerieForms)
-          // Passeports reçus comptés par jointure + group by, pas par sous-requête : avec
-          // `(select count(*) from occupants where form_id = ${gendarmerieForms.id})`, drizzle
-          // rendait `"form_id" = "id"` sans préfixe de table, donc `id` était celui de l'occupant
-          // → toujours 0 (Fouad, 2026-10-31 : « y a deux passeports déjà faits et sur la ligne y a
-          // écrit 0/5 »).
-          .leftJoin(gendarmerieOccupants, eq(gendarmerieOccupants.formId, gendarmerieForms.id))
           .where(inArray(gendarmerieForms.reservationId, ids))
-          .groupBy(gendarmerieForms.id)
       : [],
     // Le contrat n'est pas lié à la réservation en base : rapproché par villa + date d'arrivée,
     // comme sur les cartes de l'agenda (dashboard/page.tsx).
@@ -124,6 +119,22 @@ export async function chargerArriveesDocuments(now: Date, nbJours: number): Prom
           .where(inArray(contratsLocation.villaId, villaIds))
       : [],
   ]);
+
+  // Passeports reçus : lus à part (et non en sous-requête, qui renvoyait toujours 0) puis dédoublonnés.
+  const occupants =
+    fiches.length > 0
+      ? await db
+          .select({
+            formId: gendarmerieOccupants.formId,
+            nom: gendarmerieOccupants.nom,
+            prenom: gendarmerieOccupants.prenom,
+            numeroPiece: gendarmerieOccupants.numeroPiece,
+            dateNaissance: gendarmerieOccupants.dateNaissance,
+          })
+          .from(gendarmerieOccupants)
+          .where(inArray(gendarmerieOccupants.formId, fiches.map((f) => f.id)))
+          .orderBy(asc(gendarmerieOccupants.createdAt))
+      : [];
 
   const contratParVillaEtDate = new Map<string, { id: string; statut: "signe" | "en_attente" }>();
   for (const c of contrats) {
@@ -140,10 +151,12 @@ export async function chargerArriveesDocuments(now: Date, nbJours: number): Prom
   const ficheParResa = new Map<string, FicheArrivee & { nbAdultesPrevu: number | null; nbEnfantsPrevu: number | null }>();
   for (const f of fiches) {
     if (!f.reservationId) continue;
+    const personnes = voyageursDistincts(occupants.filter((o) => o.formId === f.id));
     const candidate = {
       id: f.id,
       statut: (f.statut === "complete" ? "complete" : "en_attente") as "complete" | "en_attente",
-      occupantsRecus: f.occupants ?? 0,
+      occupantsRecus: personnes.length,
+      noms: personnes.map(nomCourt),
       occupantsAttendus: null,
       enfantsRecus: f.enfantsRecus ?? 0,
       enfantsAttendus: 0,
@@ -167,6 +180,7 @@ export async function chargerArriveesDocuments(now: Date, nbJours: number): Prom
           id: f.id,
           statut: f.statut,
           occupantsRecus: f.occupantsRecus,
+          noms: f.noms,
           occupantsAttendus: nombreAdultesAttendus({ nbAdultesPrevu: f.nbAdultesPrevu, nbAdultes: r.nbAdultes }),
           enfantsRecus: f.enfantsRecus,
           enfantsAttendus: Math.max(0, f.nbEnfantsPrevu ?? r.nbEnfants ?? 0),
