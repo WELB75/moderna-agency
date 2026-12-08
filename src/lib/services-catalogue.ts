@@ -170,8 +170,8 @@ export const CARTE_REPAS = {
   // Une seule phrase, celle du logement du voyageur (Kamel, 2026-12-05 : « garder plain-pied quand
   // c'est un plain-pied, R+1 quand c'est un R+1 » — R+1 = villas 13 et 14 seulement).
   capacite: {
-    "plain-pied": { fr: "Villa plain-pied : 8 personnes maximum — au-delà, 50 MAD par personne et par séjour.", en: "Single-storey villa: up to 8 guests — beyond that, 50 MAD per extra guest per stay." },
-    "r+1": { fr: "Villa R+1 : 10 personnes maximum — au-delà, 50 MAD par personne et par jour.", en: "Two-storey villa: up to 10 guests — beyond that, 50 MAD per extra guest per day." },
+    "plain-pied": { fr: "Villa plain-pied : 8 personnes maximum — au-delà, 50 MAD (≈ 5 €) par personne et par séjour.", en: "Single-storey villa: up to 8 guests — beyond that, 50 MAD (≈ €5) per extra guest per stay." },
+    "r+1": { fr: "Villa R+1 : 10 personnes maximum — au-delà, 50 MAD (≈ 5 €) par personne et par jour.", en: "Two-storey villa: up to 10 guests — beyond that, 50 MAD (≈ €5) per extra guest per day." },
   },
 };
 
@@ -202,7 +202,9 @@ export const CRENEAUX: string[] = Array.from({ length: 34 }, (_, i) => {
 export type UnitePrix = "pers" | "forfait" | "jour" | "offert" | "devis";
 export type Tarif = { mad: number; unite: UnitePrix; aPartirDe?: boolean; duree?: { fr: string; en: string } };
 
-export const TAUX_MAD_PAR_EUR = 10;
+// Taux affiché et débité aux voyageurs (Kamel, 2026-12-08) : 11 MAD pour 1 €. La comptabilité a le
+// sien (lib/devises.ts).
+export const TAUX_MAD_PAR_EUR = 11;
 
 export const TARIFS: Record<string, Tarif> = {
   // À la villa (cuisinière : 300 MAD / jour pour tout le groupe, vrai prix)

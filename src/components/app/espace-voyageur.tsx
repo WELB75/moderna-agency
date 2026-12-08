@@ -28,7 +28,7 @@ import { CarteVoyageur } from "@/components/app/carte-voyageur";
 import { definirHeuresVoyageur, demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
 import { LANGUES_ENVOI } from "@/lib/langues-envoi";
 import { Prix } from "@/components/app/prix";
-import { SERVICE_PAR_CLE } from "@/lib/services-catalogue";
+import { eurDepuisMad, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
 import { estLangue, LOCALE, tr, type Langue } from "@/lib/sejour/langue";
 import { ESPACE_DE, ESPACE_ES, ESPACE_IT, ESPACE_PT } from "@/lib/sejour/textes-espace";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
@@ -700,7 +700,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
           </ul>
           <div className="flex items-center gap-4 border-t border-neutral-900 bg-neutral-900 px-5 py-3.5 text-white">
             <div className="min-w-0 flex-1">
-              <Prix mad={total} clair />
+              <Prix mad={total} eur={d.extras.aPayer.reduce((s, l) => s + eurDepuisMad(l.montantMad), 0)} clair />
             </div>
             <button type="button" onClick={payer} disabled={enCours} className="h-12 shrink-0 rounded-full bg-white px-6 text-[14px] font-semibold text-neutral-900 disabled:opacity-60">
               {enCours ? t.paiementEnCours : t.payer}
@@ -724,7 +724,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
                 <span className="min-w-0 truncate">
                   {nomService(l.serviceLabel, langue, d.villaType === "appartement")} · <span className="text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
-                <span className="shrink-0 text-emerald-700 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
+                <span className="shrink-0 text-emerald-700 tabular-nums">{fmtNb(l.montantMad)} MAD · {fmtNb(eurDepuisMad(l.montantMad))} €</span>
               </li>
             ))}
           </ul>

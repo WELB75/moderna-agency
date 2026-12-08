@@ -7,7 +7,7 @@ import { ChevronDown,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
-import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICES_BAGAGES_DEPART, SERVICES_CONSIGNE, codeRetrait, BUREAU_BAGAGES_MAPS, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD } from "@/lib/services-catalogue";
+import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICES_BAGAGES_DEPART, SERVICES_CONSIGNE, codeRetrait, BUREAU_BAGAGES_MAPS, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
 import { LOCALE, tr, type Langue } from "@/lib/sejour/langue";
 import { CARTE_DE, CARTE_ES, CARTE_IT, CARTE_PT } from "@/lib/sejour/textes-carte";
@@ -300,9 +300,12 @@ export function CarteVoyageur({
   // Activités, expériences, conciergerie, événements : sans prix affiché (Kamel, 2026-12-05 : « mets
   // juste les titres avec la description [...] ça nous contactera directement ») — seul le total de
   // la cuisinière est chiffré.
-  const total =
-    (cuisine && !cuisiniereIncluse ? joursFactures(cuisine) * TARIF_CUISINIERE_JOUR_MAD : 0) +
-    Object.entries(choix).reduce((s, [k, c]) => s + (SERVICES_BAGAGES.has(k) ? prixBagagesMad(k, nbBagages(c)) : PRIX_AFFICHES.has(k) ? (TARIFS[k]?.mad ?? 0) : 0), 0);
+  const montants = [
+    ...(cuisine && !cuisiniereIncluse ? Array<number>(joursFactures(cuisine)).fill(TARIF_CUISINIERE_JOUR_MAD) : []),
+    ...Object.entries(choix).map(([k, c]) => (SERVICES_BAGAGES.has(k) ? prixBagagesMad(k, nbBagages(c)) : PRIX_AFFICHES.has(k) ? (TARIFS[k]?.mad ?? 0) : 0)),
+  ];
+  const total = montants.reduce((s, m) => s + m, 0);
+  const totalEur = montants.reduce((s, m) => s + eurDepuisMad(m), 0);
 
   function envoyer() {
     const incomplets = Object.entries(choix).filter(([k, c]) => !choixPret(k, c));
@@ -439,7 +442,7 @@ export function CarteVoyageur({
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-[12px] text-neutral-400">{tt.total} · {t.selection(Math.max(nbDemandes, nbSelection))}</p>
-                  {total > 0 ? <Prix mad={total} clair /> : <p className="text-lg font-semibold">{cuisine && cuisiniereIncluse ? tt.inclus : "—"}</p>}
+                  {total > 0 ? <Prix mad={total} eur={totalEur} clair /> : <p className="text-lg font-semibold">{cuisine && cuisiniereIncluse ? tt.inclus : "—"}</p>}
                 </div>
                 <button type="button" onClick={envoyer} disabled={enCours} className="h-12 shrink-0 rounded-full bg-white px-5 text-[14px] font-semibold text-neutral-900 disabled:opacity-60">
                   {enCours ? t.envoi : tt.envoyer}
