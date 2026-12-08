@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { CarteVoyageur } from "@/components/app/carte-voyageur";
 import { definirHeuresVoyageur, demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
-import { pourLogement } from "@/lib/texte-logement";
+import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { eurDepuisMad } from "@/lib/services-catalogue";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
@@ -671,7 +671,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
             {d.extras.aPayer.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 px-5 py-3">
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-medium">{l.serviceLabel}</span>
+                  <span className="block truncate text-[15px] font-medium">{d.villaType === "appartement" ? texteAppartement(l.serviceLabel) : l.serviceLabel}</span>
                   <span className="block text-xs text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
                 <span className="shrink-0 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
@@ -704,7 +704,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
             {d.extras.payees.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                 <span className="min-w-0 truncate">
-                  {l.serviceLabel} · <span className="text-neutral-500">{fmtJour(l.jour, langue)}</span>
+                  {d.villaType === "appartement" ? texteAppartement(l.serviceLabel) : l.serviceLabel} · <span className="text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
                 <span className="shrink-0 text-emerald-700 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
               </li>

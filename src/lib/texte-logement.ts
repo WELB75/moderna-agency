@@ -9,6 +9,7 @@ const REMPLACEMENTS: [RegExp, string][] = [
   [/la villa/g, "l'appartement"],
   [/La villa/g, "L'appartement"],
   [/the villa/g, "the apartment"],
+  [/Villa decoration/g, "Apartment decoration"],
   [/The villa/g, "The apartment"],
 ];
 
