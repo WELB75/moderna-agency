@@ -1,3 +1,5 @@
+import { MAD_PAR_EUR_FIXE } from "@/lib/devises";
+
 // Catalogue des services proposés au voyageur sur son lien /sejour/[id] (2026-11-18) : repris de la
 // brochure Moderna (activités, expériences, conciergerie, événements), plus les services à la
 // villa. Le voyageur coche, choisit le jour, l'heure et le nombre de personnes ; l'équipe confirme.
@@ -121,9 +123,9 @@ export const PRIX_AFFICHES = new Set<string>(["bagages-aeroport", "bagages-burea
 
 export const SERVICE_PAR_CLE = new Map([...SERVICES, ...SERVICES_RETIRES].map((s) => [s.key, s]));
 
-// Les prix voyageurs sont fixés EN EUROS ; le dirham s'en déduit à 11 pour 1 € (Kamel, 2026-12-08).
-// La comptabilité a son propre taux (lib/devises.ts).
-export const TAUX_MAD_PAR_EUR = 11;
+// Les prix voyageurs sont fixés EN EUROS ; le dirham s'en déduit au taux de l'agence (lib/devises.ts,
+// 11 pour 1 €).
+export const TAUX_MAD_PAR_EUR = MAD_PAR_EUR_FIXE;
 const prixEur = (euros: number) => euros * TAUX_MAD_PAR_EUR;
 
 // Carte des repas de la cuisinière (image « carte-repas-moderna-agency », 2026-12-05) : formules

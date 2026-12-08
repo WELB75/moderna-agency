@@ -3,11 +3,12 @@
 // arrivaient tels quels avec un "€" collé dessus (ex. 6216 MAD affichés "6216,00 €").
 // Fouad, 2026-10-15 : "la villa Wimiliim faut bien qu'elle soit en euros comme les autres partout".
 //
-// Taux dirham/euro FIXE à 10 (Kamel, 2026-11-05 : "30 euros, c'est 300 dirhams", pas le taux du
-// jour ≈ 11). Il s'applique à toutes les conversions de l'app (tarifs des options, rapports de
-// caisse, statistiques). Les dollars et les livres, eux, suivent toujours le taux du jour.
+// Taux dirham/euro FIXE à 11 (Kamel, 2026-12-08 : les prix se fixent en euros, « tu fais la
+// conversion ×11 » ; il était à 10 depuis le 05/11). Il s'applique à toutes les conversions de l'app
+// (tarifs des options, rapports de caisse, statistiques, espace voyageur). Les dollars et les livres,
+// eux, suivent toujours le taux du jour.
 
-export const MAD_PAR_EUR_FIXE = 10;
+export const MAD_PAR_EUR_FIXE = 11;
 
 const URL_TAUX = "https://open.er-api.com/v6/latest/EUR";
 export function estDirham(devise: string | null | undefined): boolean {
@@ -15,7 +16,7 @@ export function estDirham(devise: string | null | undefined): boolean {
   return code === "MAD" || code === "DH" || code === "DHS";
 }
 
-// Nombre de dirhams pour 1 euro : toujours 10.
+// Nombre de dirhams pour 1 euro : toujours le taux fixe.
 export async function getMadParEur(): Promise<number> {
   return MAD_PAR_EUR_FIXE;
 }
@@ -44,7 +45,7 @@ export function codeDevise(devise: string | null | undefined): string {
   return code || "EUR";
 }
 
-// Nombre d'unités de la devise pour 1 euro : 1 pour l'euro, 10 pour le dirham (fixe), taux du jour
+// Nombre d'unités de la devise pour 1 euro : 1 pour l'euro, 11 pour le dirham (fixe), taux du jour
 // pour les dollars et les livres (taux de secours si l'API ne répond pas).
 export async function tauxPourUnEuro(devise: string | null | undefined): Promise<number | null> {
   const code = codeDevise(devise);
@@ -61,7 +62,7 @@ export async function tauxPourUnEuro(devise: string | null | undefined): Promise
   return TAUX_SECOURS[code] ?? null;
 }
 
-// Convertit un montant d'une devise à une autre en passant par l'euro (30 € = 300 MAD), à deux
+// Convertit un montant d'une devise à une autre en passant par l'euro (30 € = 330 MAD), à deux
 // décimales. Devise inconnue : montant inchangé.
 export async function convertirMontant(montant: number, de: string | null | undefined, vers: string | null | undefined): Promise<number> {
   if (codeDevise(de) === codeDevise(vers)) return montant;
