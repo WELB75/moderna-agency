@@ -29,6 +29,11 @@ type DemandeExistante = { id: string; serviceKey: string; jour: string; heure: s
 // Services bagages : en plus, numéro de vol, nombre de bagages par taille et acceptation des conditions.
 type Choix = { jours: string[]; heure: string; nb: number; note: string; vol: string; heureVol: string; petits: number; moyens: number; grands: number; accepte: boolean };
 
+// La carte met en avant la bagagerie et la cuisinière (Kamel, 2026-12-08). Transfert, piscine,
+// activités, expériences, conciergerie et événements sont masqués, pas supprimés : repasser à true
+// pour les réafficher.
+const AUTRES_SERVICES_VISIBLES: boolean = false;
+
 const choixVide = (jours: string[], nb: number): Choix => ({ jours, heure: "", nb, note: "", vol: "", heureVol: "", petits: 0, moyens: 0, grands: 0, accepte: false });
 const nbBagages = (c: Choix) => c.petits + c.moyens + c.grands;
 // Une prestation est prête quand elle a un jour et une heure ; les bagages demandent en plus le
@@ -254,7 +259,7 @@ export function CarteVoyageur({
   const [cuisine, setCuisine] = useState<CommandeCuisine | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null); // prestation dépliée
   // « Pour votre arrivée » ouverte d'emblée (Kamel, 2026-12-06) ; les autres repliées.
-  const [sections, setSections] = useState<Record<string, boolean>>({ arrivee: !ouvrirDepart, depart: ouvrirDepart });
+  const [sections, setSections] = useState<Record<string, boolean>>({ arrivee: !ouvrirDepart, depart: true });
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
   const [enCours, startTransition] = useTransition();
@@ -338,22 +343,20 @@ export function CarteVoyageur({
     setTimeout(() => document.getElementById(`presta-${key}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   }
   const RAPIDES: { key: string; fr: string; en: string; icone: typeof Plus }[] = [
-    { key: "transfert-aeroport", fr: "Transfert aéroport", en: "Airport transfer", icone: Plane },
-    { key: "bagages-aeroport", fr: "Bagages", en: "Luggage", icone: Luggage },
-    { key: "piscine-chauffee", fr: "Piscine chauffée", en: "Heated pool", icone: Waves },
+    { key: "bagages-aeroport", fr: "Bagagerie", en: "Luggage", icone: Luggage },
     { key: "cuisiniere", fr: "La cuisinière", en: "The cook", icone: ChefHat },
-  ].filter((r) => !appartement || (r.key !== "cuisiniere" && r.key !== "piscine-chauffee"));
+  ];
 
   const sectionCategorie = (cat: (typeof CATEGORIES_SERVICES)[number]) => {
     const ouverte = Boolean(sections[cat.key]);
-    const services = SERVICES.filter((s) => s.categorie === cat.key && !(appartement && s.key === "piscine-chauffee"));
+    const services = SERVICES.filter((s) => s.categorie === cat.key && !(appartement && s.key === "piscine-chauffee") && (AUTRES_SERVICES_VISIBLES || SERVICES_BAGAGES.has(s.key)));
     const nbSel = services.filter((s) => choix[s.key]).length;
     return (
       <section key={cat.key} className="mx-5 mt-4 overflow-hidden rounded-2xl border border-neutral-200 shadow-sm">
         <button type="button" onClick={() => setSections((s) => ({ ...s, [cat.key]: !ouverte }))} className="flex w-full items-center gap-4 px-5 py-4 text-left">
           <span className="min-w-0 flex-1">
-            <span className="block text-xl font-semibold tracking-tight leading-tight">{cat[langue]}</span>
-            <span className="mt-1 block text-[13px] text-neutral-500">{appartement && cat.key === "arrivee" ? (langue === "fr" ? "Transfert et bagages : à prévoir avant d'arriver." : "Transfer and luggage: to plan before you arrive.") : cat.description[langue]}</span>
+            <span className="block text-xl font-semibold tracking-tight leading-tight">{!AUTRES_SERVICES_VISIBLES && cat.key === "arrivee" ? (langue === "fr" ? "Bagages à l'arrivée" : "Luggage on arrival") : !AUTRES_SERVICES_VISIBLES && cat.key === "depart" ? (langue === "fr" ? "Bagages au départ" : "Luggage on departure") : cat[langue]}</span>
+            <span className="mt-1 block text-[13px] text-neutral-500">{!AUTRES_SERVICES_VISIBLES && cat.key === "arrivee" ? (langue === "fr" ? "Arrivez les mains libres : à prévoir avant votre vol." : "Arrive hands-free: to plan before your flight.") : cat.description[langue]}</span>
           </span>
           {nbSel > 0 ? <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-[11px] font-bold text-white">{nbSel}</span> : null}
           <ChevronDown className={cn("h-4 w-4 shrink-0 text-neutral-500 transition-transform", ouverte && "rotate-180")} />
@@ -416,8 +419,9 @@ export function CarteVoyageur({
 
       {demandes.length > 0 ? <MesDemandes reservationId={reservationId} demandes={demandes} jours={jours} langue={langue} t={t} appartement={appartement} /> : null}
 
-      {/* Accès rapides */}
-      <div className="mx-6 grid grid-cols-4 gap-px border border-neutral-900 bg-neutral-900">
+      {/* Accès rapides : les deux services mis en avant. En appartement il n'y a que la bagagerie, déjà en tête. */}
+      {appartement ? null : (
+      <div className="mx-6 grid grid-cols-2 gap-px border border-neutral-900 bg-neutral-900">
         {RAPIDES.map((r) => {
           const Icone = r.icone;
           const sel = r.key === "cuisiniere" ? Boolean(cuisine) : Boolean(choix[r.key]);
@@ -429,6 +433,7 @@ export function CarteVoyageur({
           );
         })}
       </div>
+      )}
 
       {/* Pour votre arrivée */}
       {sectionCategorie(categorieArrivee)}
@@ -444,9 +449,12 @@ export function CarteVoyageur({
       )}
 
       {/* Autres catégories */}
-      {categoriesAutres.map((cat) => sectionCategorie(cat))}
-
-      <p className="px-6 pt-6 text-center text-xs text-neutral-500">{t.prixNote}</p>
+      {AUTRES_SERVICES_VISIBLES ? (
+        <>
+          {categoriesAutres.map((cat) => sectionCategorie(cat))}
+          <p className="px-6 pt-6 text-center text-xs text-neutral-500">{t.prixNote}</p>
+        </>
+      ) : null}
 
       {nbSelection > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)]">
