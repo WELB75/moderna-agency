@@ -20,6 +20,7 @@ import { initiateMenageRequest } from "@/lib/whatsapp-agent/staff";
 import { getBaseUrl } from "@/lib/base-url";
 import { estDirham, getMadParEur, madVersEur, MAD_PAR_EUR_FIXE } from "@/lib/devises";
 import { BEDS24_VILLA_MAPPING } from "@/lib/beds24/mapping";
+import { fermerBlocagesEnAttente } from "@/lib/beds24/blocages-en-attente";
 import { voyageursApresSynchro, type Voyageurs } from "@/lib/beds24/voyageurs";
 import { statutApresSynchro } from "@/lib/annulation-resa";
 import { estSejourProprietaire, sejourSansVoyageur } from "@/lib/conditions-sejour";
@@ -512,6 +513,12 @@ export async function runBeds24Sync(): Promise<
       await publierLiensClient(allBookings, now);
     } catch (err) {
       console.error("Échec publication des liens client (Beds24):", err);
+    }
+
+    try {
+      await fermerBlocagesEnAttente();
+    } catch (err) {
+      console.error("Échec fermeture des blocages en attente:", err);
     }
 
     await notifySyncChanges(newBookings, cancelledBookings);
