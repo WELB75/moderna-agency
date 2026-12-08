@@ -10,7 +10,7 @@ import { LOCALE, tr, type Langue } from "@/lib/sejour/langue";
 import { CUISINE_DE, CUISINE_ES, CUISINE_IT, CUISINE_PT } from "@/lib/sejour/textes-cuisine";
 
 // La cuisinière, dans l'espace voyageur (Kamel, 2026-12-05) :
-// - pas de prix quand elle est incluse dans le loyer (ex. Villa 16), sinon 300 MAD / jour pour tout
+// - pas de prix quand elle est incluse dans le loyer (ex. Villa 16), sinon 30 € / jour pour tout
 //   le groupe, quel que soit le choix ;
 // - petit-déjeuner et déjeuner se choisissent SÉPARÉMENT, chacun avec ses jours et son heure
 //   (« petit-déjeuner à telle date, telle heure, déjeuner pareil ») ;
@@ -53,7 +53,7 @@ export function platDuJour(c: CommandeCuisine, jour: string): string | null {
   return c.dejeuner.parJour && c.dejeuner.jours.length > 1 ? (c.dejeuner.platParJour[jour] ?? null) : c.dejeuner.platCommun;
 }
 
-// Jours de cuisinière facturés : union des jours petit-déjeuner et déjeuner (300 MAD / jour, quel
+// Jours de cuisinière facturés : union des jours petit-déjeuner et déjeuner (30 € / jour, quel
 // que soit le nombre de repas ce jour-là).
 export function joursFactures(c: CommandeCuisine): number {
   const s = new Set<string>();
@@ -476,7 +476,7 @@ export function CarteCuisiniere({
             <div className="flex items-center justify-between rounded-2xl border border-neutral-900 bg-white px-4 py-3">
               <span className="text-[14px] font-semibold">
                 {tt.total}
-                <span className="block text-[12px] font-normal text-neutral-500">{joursFactures(b)} × {TARIF_CUISINIERE_JOUR_MAD} MAD</span>
+                <span className="block text-[12px] font-normal text-neutral-500">{joursFactures(b)} × {eurDepuisMad(TARIF_CUISINIERE_JOUR_MAD)} €</span>
               </span>
               <Prix mad={joursFactures(b) * TARIF_CUISINIERE_JOUR_MAD} eur={joursFactures(b) * eurDepuisMad(TARIF_CUISINIERE_JOUR_MAD)} droite />
             </div>

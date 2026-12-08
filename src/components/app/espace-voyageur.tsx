@@ -724,7 +724,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
                 <span className="min-w-0 truncate">
                   {nomService(l.serviceLabel, langue, d.villaType === "appartement")} · <span className="text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
-                <span className="shrink-0 text-emerald-700 tabular-nums">{fmtNb(l.montantMad)} MAD · {fmtNb(eurDepuisMad(l.montantMad))} €</span>
+                <span className="shrink-0 text-emerald-700 tabular-nums">{fmtNb(eurDepuisMad(l.montantMad))} € · {fmtNb(l.montantMad)} MAD</span>
               </li>
             ))}
           </ul>
