@@ -54,7 +54,7 @@ export function buildArrivalMessage(
       ficheAFaire ? "your documents to complete, including the police form" : null,
       avecLocalisation ? "the address and directions (Google Maps, Waze)" : null,
       "your arrival and departure times (arrival from 3 pm, departure until 11 am)",
-      `our on-site services: ${cuisine ? "cook, " : ""}driver, ${appartement ? "" : "pool heating, "}luggage transfer`,
+      `our on-site services: luggage storage${cuisine ? " and a cook (breakfast and lunch)" : ""}`,
       `your access codes and your ${appartement ? "on-site contact" : "villa manager's contact"}`,
     ].filter(Boolean).map((l) => `• ${l}`).join("\n");
 
@@ -80,7 +80,7 @@ export function buildArrivalMessage(
     ficheAFaire ? "vos documents à compléter, dont la fiche de police" : null,
     avecLocalisation ? "l'adresse et l'itinéraire (Google Maps, Waze)" : null,
     "vos heures d'arrivée et de départ (arrivée à partir de 15h, départ jusqu'à 11h)",
-    `nos services sur place : ${cuisine ? "cuisinière, " : ""}chauffeur, ${appartement ? "" : "chauffage de la piscine, "}transfert de bagages`,
+    `nos services sur place : bagagerie${cuisine ? " et cuisinière (petit-déjeuner et déjeuner)" : ""}`,
     `vos codes d'accès et ${appartement ? "votre contact sur place" : "le contact de votre villa manager"}`,
   ].filter(Boolean).map((l) => `• ${l}`).join("\n");
 
