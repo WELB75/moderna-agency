@@ -80,6 +80,9 @@ const LOCALES: Record<ConditionsLang, string> = {
   fr: "fr-FR",
   en: "en-GB",
   es: "es-ES",
+  de: "de-DE",
+  it: "it-IT",
+  pt: "pt-PT",
   ar: "ar-MA",
   nl: "nl-NL",
 };
@@ -513,12 +516,168 @@ const TEXTES: Record<ConditionsLang, Textes> = {
     },
     mention: "ترجمة للعلم فقط، والنسخة الفرنسية هي المعتمدة.",
   },
+  de: {
+    titre: "Aufenthaltsbedingungen",
+    intro: (nom) =>
+      `Zwischen ${AGENCE_NOM} (${AGENCE_ADRESSE}), die die Unterkunft im Auftrag des Eigentümers verwaltet („die Agentur“), und ${nom ?? "dem Mieter"} („der Mieter“), der diese Bedingungen für sich und alle mit ihm wohnenden Personen annimmt.`,
+    sejour: {
+      titre: "1. Der Aufenthalt",
+      logement: (l, a) => `Unterkunft: ${l}, ${a}.`,
+      dates: (a, d) => `Vom ${a} bis zum ${d}.`,
+      datesInconnues: "Zu den Daten der Buchung.",
+      voyageurs: (a, e) => `Gäste: ${a} Erwachsene${a > 1 ? "" : "r"}${e > 0 ? `, ${e} ${e > 1 ? "Kinder" : "Kind"}` : ""}.`,
+      agence: "Die Agentur übergibt die Unterkunft sauber und in gutem Zustand und behebt jede Störung, die nicht vom Mieter verursacht wurde.",
+    },
+    paiement: {
+      titre: "2. Preis und Zahlung",
+      plateforme: (p) => `Über ${p} gebucht: Preis, Zahlung und Stornierungsbedingungen richten sich nach ${p}. Diese Bedingungen gelten zusätzlich.`,
+      total: (m) => `Gesamtpreis: ${m}.`,
+      acompte: (m) => `Geleistete Anzahlung: ${m}.`,
+      solde: (m, d) => `Restbetrag: ${m}, zahlbar ${d ? `bis spätestens ${d}` : "vor der Ankunft"}. Die Schlüssel werden erst nach vollständiger Zahlung übergeben.`,
+      annulation: "Storniert der Mieter, wird die Anzahlung nicht erstattet.",
+      convenu: "Preis und Zahlungsbedingungen sind die bei der Buchung vereinbarten.",
+    },
+    occupants: {
+      titre: "3. Bewohner",
+      lignes: ["Nur die im Polizeiformular angegebenen Personen dürfen in der Unterkunft wohnen oder sie betreten. Jeder weitere Besucher muss vorab schriftlich von der Agentur genehmigt werden."],
+    },
+    regles: {
+      titre: "4. Hausregeln",
+      lignes: [
+        "Keine Feiern oder Veranstaltungen ohne schriftliche Zustimmung der Agentur.",
+        "Keine Tiere.",
+        "Im Innenbereich nicht rauchen.",
+        "Rücksicht auf die Nachbarschaft und Ruhe, besonders nachts.",
+        "Das marokkanische Recht und die öffentliche Ordnung achten.",
+        "Die Unterkunft nicht untervermieten.",
+      ],
+    },
+    securite: {
+      titre: "5. Sicherheit",
+      lignes: ["Kinder müssen jederzeit von einem Erwachsenen beaufsichtigt werden, besonders am Pool.", "Die in der Unterkunft ausgehängten Sicherheitshinweise sind einzuhalten."],
+    },
+    degats: {
+      titre: "6. Schäden und Kaution",
+      responsabilite: "Der Mieter haftet für Schäden, die er oder seine Gruppe verursacht, und meldet sie der Agentur sofort.",
+      caution: (m) => `Vor der Ankunft wird eine Kaution von ${m} verlangt (Kartenvormerkung oder Hinterlegung). Sie wird nach der Abnahme bei Abreise abzüglich etwaiger Schäden zurückgegeben.`,
+      procedurePlateforme: (p) => `Etwaige Schäden werden nach dem Verfahren von ${p} geregelt.`,
+      objets: "Die Agentur haftet nicht für verlorene oder gestohlene persönliche Gegenstände und nicht für Ausfälle von Wasser, Strom oder Internet, die sie nicht zu vertreten hat.",
+    },
+    manquement: { titre: "7. Schwerer Verstoß", ligne: "Bei einem schweren Verstoß gegen diese Bedingungen (Feier, nicht gemeldete Personen, rechtswidriges Verhalten) kann die Agentur den Aufenthalt beenden." },
+    droit: { titre: "8. Anwendbares Recht", ligne: "Diese Bedingungen unterliegen marokkanischem Recht. Für Streitigkeiten sind die Gerichte in Marrakesch zuständig." },
+    mention: "Übersetzung nur zur Information — maßgeblich ist die französische Fassung.",
+  },
+  it: {
+    titre: "Condizioni di soggiorno",
+    intro: (nom) =>
+      `Tra ${AGENCE_NOM} (${AGENCE_ADRESSE}), che gestisce l'alloggio per conto del proprietario («l'Agenzia»), e ${nom ?? "l'ospite"} («l'Ospite»), che accetta queste condizioni per sé e per tutte le persone che soggiornano con lui.`,
+    sejour: {
+      titre: "1. Il soggiorno",
+      logement: (l, a) => `Alloggio: ${l}, ${a}.`,
+      dates: (a, d) => `Dal ${a} al ${d}.`,
+      datesInconnues: "Nelle date della prenotazione.",
+      voyageurs: (a, e) => `Ospiti: ${a} adult${a > 1 ? "i" : "o"}${e > 0 ? `, ${e} bambin${e > 1 ? "i" : "o"}` : ""}.`,
+      agence: "L'Agenzia consegna l'alloggio pulito e in buono stato e interviene per ogni guasto non causato dall'Ospite.",
+    },
+    paiement: {
+      titre: "2. Prezzo e pagamento",
+      plateforme: (p) => `Prenotazione effettuata su ${p}: prezzo, pagamento e condizioni di cancellazione sono quelli di ${p}. Le presenti condizioni si aggiungono.`,
+      total: (m) => `Prezzo totale: ${m}.`,
+      acompte: (m) => `Acconto versato: ${m}.`,
+      solde: (m, d) => `Saldo: ${m}, da pagare ${d ? `entro il ${d}` : "prima dell'arrivo"}. Le chiavi vengono consegnate solo dopo il pagamento completo.`,
+      annulation: "In caso di cancellazione da parte dell'Ospite, l'acconto non è rimborsato.",
+      convenu: "Il prezzo e le modalità di pagamento sono quelli concordati al momento della prenotazione.",
+    },
+    occupants: {
+      titre: "3. Occupanti",
+      lignes: ["Possono soggiornare o entrare nell'alloggio solo le persone dichiarate nella scheda di polizia. Ogni visitatore in più deve essere autorizzato in anticipo e per iscritto dall'Agenzia."],
+    },
+    regles: {
+      titre: "4. Regole della casa",
+      lignes: [
+        "Niente feste o eventi senza il consenso scritto dell'Agenzia.",
+        "Niente animali.",
+        "Non fumare all'interno.",
+        "Rispettare il vicinato e la quiete, soprattutto di notte.",
+        "Rispettare la legge marocchina e l'ordine pubblico.",
+        "Non subaffittare l'alloggio.",
+      ],
+    },
+    securite: {
+      titre: "5. Sicurezza",
+      lignes: ["I bambini devono essere sorvegliati da un adulto in ogni momento, in particolare vicino alla piscina.", "Le istruzioni di sicurezza esposte nell'alloggio vanno rispettate."],
+    },
+    degats: {
+      titre: "6. Danni e cauzione",
+      responsabilite: "L'Ospite risponde dei danni causati da lui o dal suo gruppo e li segnala all'Agenzia non appena si verificano.",
+      caution: (m) => `Prima dell'arrivo è richiesta una cauzione di ${m} (preautorizzazione sulla carta o deposito). Viene restituita dopo il controllo finale, al netto di eventuali danni.`,
+      procedurePlateforme: (p) => `Gli eventuali danni sono regolati secondo la procedura di ${p}.`,
+      objets: "L'Agenzia non risponde di oggetti personali smarriti o rubati, né di interruzioni di acqua, elettricità o internet che non dipendono da essa.",
+    },
+    manquement: { titre: "7. Violazione grave", ligne: "In caso di violazione grave di queste condizioni (festa, persone non dichiarate, comportamento illegale), l'Agenzia può porre fine al soggiorno." },
+    droit: { titre: "8. Legge applicabile", ligne: "Queste condizioni sono disciplinate dal diritto marocchino. Ogni controversia è di competenza dei tribunali di Marrakech." },
+    mention: "Traduzione a solo scopo informativo — fa fede la versione francese.",
+  },
+  pt: {
+    titre: "Condições da estadia",
+    intro: (nom) =>
+      `Entre ${AGENCE_NOM} (${AGENCE_ADRESSE}), que gere o alojamento por conta do proprietário («a Agência»), e ${nom ?? "o hóspede"} («o Hóspede»), que aceita estas condições para si e para todas as pessoas que ficam consigo.`,
+    sejour: {
+      titre: "1. A estadia",
+      logement: (l, a) => `Alojamento: ${l}, ${a}.`,
+      dates: (a, d) => `De ${a} a ${d}.`,
+      datesInconnues: "Nas datas da reserva.",
+      voyageurs: (a, e) => `Hóspedes: ${a} adulto${a > 1 ? "s" : ""}${e > 0 ? `, ${e} criança${e > 1 ? "s" : ""}` : ""}.`,
+      agence: "A Agência entrega o alojamento limpo e em bom estado e resolve qualquer avaria não causada pelo Hóspede.",
+    },
+    paiement: {
+      titre: "2. Preço e pagamento",
+      plateforme: (p) => `Reserva feita em ${p}: o preço, o pagamento e as condições de cancelamento são os de ${p}. As presentes condições acrescem.`,
+      total: (m) => `Preço total: ${m}.`,
+      acompte: (m) => `Sinal pago: ${m}.`,
+      solde: (m, d) => `Saldo: ${m}, a pagar ${d ? `até ${d}` : "antes da chegada"}. As chaves só são entregues após o pagamento integral.`,
+      annulation: "Em caso de cancelamento pelo Hóspede, o sinal não é reembolsado.",
+      convenu: "O preço e as condições de pagamento são os acordados no momento da reserva.",
+    },
+    occupants: {
+      titre: "3. Ocupantes",
+      lignes: ["Só as pessoas declaradas na ficha de polícia podem ficar ou entrar no alojamento. Qualquer visitante adicional tem de ser autorizado antecipadamente e por escrito pela Agência."],
+    },
+    regles: {
+      titre: "4. Regras da casa",
+      lignes: [
+        "Sem festas nem eventos sem o acordo escrito da Agência.",
+        "Sem animais.",
+        "Não fumar no interior.",
+        "Respeitar a vizinhança e o sossego, sobretudo à noite.",
+        "Respeitar a lei marroquina e a ordem pública.",
+        "Não subarrendar o alojamento.",
+      ],
+    },
+    securite: {
+      titre: "5. Segurança",
+      lignes: ["As crianças têm de estar sempre vigiadas por um adulto, em especial perto da piscina.", "As instruções de segurança afixadas no alojamento devem ser respeitadas."],
+    },
+    degats: {
+      titre: "6. Danos e caução",
+      responsabilite: "O Hóspede responde pelos danos causados por si ou pelo seu grupo e comunica-os à Agência logo que ocorram.",
+      caution: (m) => `Antes da chegada é pedida uma caução de ${m} (cativação no cartão ou depósito). É devolvida após a vistoria de saída, deduzidos eventuais danos.`,
+      procedurePlateforme: (p) => `Os eventuais danos são tratados segundo o procedimento de ${p}.`,
+      objets: "A Agência não é responsável por objetos pessoais perdidos ou roubados, nem por cortes de água, eletricidade ou internet que não dependam dela.",
+    },
+    manquement: { titre: "7. Incumprimento grave", ligne: "Em caso de incumprimento grave destas condições (festa, pessoas não declaradas, comportamento ilegal), a Agência pode pôr fim à estadia." },
+    droit: { titre: "8. Lei aplicável", ligne: "Estas condições regem-se pelo direito marroquino. Qualquer litígio é da competência dos tribunais de Marraquexe." },
+    mention: "Tradução apenas informativa — prevalece a versão francesa.",
+  },
 };
 
 const LIBELLE_PIECE: Record<ConditionsLang, string> = {
   fr: "pièce d'identité n°",
   en: "ID no.",
   es: "documento n.º",
+  de: "Ausweis-Nr.",
+  it: "documento n.",
+  pt: "documento n.º",
   nl: "ID-nr.",
   ar: "وثيقة الهوية رقم",
 };
@@ -634,6 +793,24 @@ export const ACCEPTATION_TEXTE: Record<
     erreurCase: "يرجى قبول شروط الإقامة.",
     erreurSignature: "توقيع المقيم 1 إلزامي.",
   },
+  de: {
+    case: "Ich habe die Aufenthaltsbedingungen gelesen und akzeptiere sie für mich und meine Gruppe.",
+    aide: "Die Unterschrift von Person 1 oben gilt auch für diese Bedingungen.",
+    erreurCase: "Bitte akzeptieren Sie die Aufenthaltsbedingungen.",
+    erreurSignature: "Die Unterschrift von Person 1 ist erforderlich.",
+  },
+  it: {
+    case: "Ho letto e accetto le condizioni di soggiorno, per me e per il mio gruppo.",
+    aide: "La firma dell'ospite 1 qui sopra vale anche per queste condizioni.",
+    erreurCase: "Accettate le condizioni di soggiorno.",
+    erreurSignature: "La firma dell'ospite 1 è obbligatoria.",
+  },
+  pt: {
+    case: "Li e aceito as condições da estadia, por mim e pelo meu grupo.",
+    aide: "A assinatura do hóspede 1 acima vale também para estas condições.",
+    erreurCase: "Aceite as condições da estadia.",
+    erreurSignature: "A assinatura do hóspede 1 é obrigatória.",
+  },
 };
 
 // Écran « il ne reste que la signature » de /g/[id] : fiche police déjà remplie, conditions pas
@@ -699,8 +876,38 @@ export const SIGNATURE_SEULE_TEXTE: Record<
     merci: "شكرًا، تم توقيع شروط الإقامة.",
     erreurSignature: "التوقيع إلزامي.",
   },
+  de: {
+    titre: "Letzter Schritt: Aufenthaltsbedingungen unterschreiben",
+    intro: "Ihr Polizeiformular ist bereits erfasst, danke. Sie müssen nur noch die folgenden Aufenthaltsbedingungen lesen und unterschreiben. Ihre Angaben stammen aus Ihrem Ausweis und Ihrer Buchung.",
+    signature: "Unterschrift (mit Finger oder Maus)",
+    effacer: "Löschen",
+    bouton: "Unterschreiben und senden",
+    envoi: "Wird gesendet...",
+    merci: "Danke, die Aufenthaltsbedingungen sind unterschrieben.",
+    erreurSignature: "Die Unterschrift ist erforderlich.",
+  },
+  it: {
+    titre: "Ultimo passo: firmare le condizioni di soggiorno",
+    intro: "La scheda di polizia è già registrata, grazie. Resta solo da leggere e firmare le condizioni di soggiorno qui sotto. I dati provengono dal documento d'identità e dalla prenotazione.",
+    signature: "Firma (con il dito o il mouse)",
+    effacer: "Cancella",
+    bouton: "Firma e invia",
+    envoi: "Invio...",
+    merci: "Grazie, le condizioni di soggiorno sono state firmate.",
+    erreurSignature: "La firma è obbligatoria.",
+  },
+  pt: {
+    titre: "Último passo: assinar as condições da estadia",
+    intro: "A ficha de polícia já está registada, obrigado. Falta apenas ler e assinar as condições abaixo. Os dados foram retirados do documento de identificação e da reserva.",
+    signature: "Assinatura (com o dedo ou o rato)",
+    effacer: "Apagar",
+    bouton: "Assinar e enviar",
+    envoi: "A enviar...",
+    merci: "Obrigado, as condições da estadia foram assinadas.",
+    erreurSignature: "A assinatura é obrigatória.",
+  },
 };
 
 export function langueConditions(langue: string | null | undefined): ConditionsLang {
-  return langue === "fr" || langue === "en" || langue === "es" || langue === "nl" || langue === "ar" ? langue : "fr";
+  return langue && langue in TEXTES ? (langue as ConditionsLang) : "fr";
 }

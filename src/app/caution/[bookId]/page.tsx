@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { format } from "date-fns";
-import { enGB, fr } from "date-fns/locale";
+import { de, enGB, es, fr, it, pt } from "date-fns/locale";
+import { CAUTION_DE, CAUTION_ES, CAUTION_IT, CAUTION_PT } from "@/lib/caution/textes-autres";
 import { Building2, CheckCircle2, ChevronDown, Clock, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Logo, Wordmark } from "@/components/app/logo";
 import { enregistrerSessionTerminee, etatPageCaution, type ContexteCaution } from "@/lib/caution/service";
@@ -16,7 +17,9 @@ import { CautionBouton } from "./caution-bouton";
 // montant ; la carte est saisie sur la page Stripe, jamais ici.
 export const metadata: Metadata = { title: "Caution du séjour · Superhosts", robots: { index: false, follow: false } };
 
-type Lang = "fr" | "en";
+type Lang = "fr" | "en" | "es" | "de" | "it" | "pt";
+const LOCALES = { fr, en: enGB, es, de, it, pt };
+const NOMS: Record<Lang, string> = { fr: "Français", en: "English", es: "Español", de: "Deutsch", it: "Italiano", pt: "Português" };
 
 const TEXTES = {
   fr: {
@@ -60,7 +63,6 @@ const TEXTES = {
     terminee: "Ce séjour est terminé : aucune caution n'est plus demandée.",
     question: "Une question ?",
     contact: "Écrire à l'équipe sur WhatsApp",
-    autreLangue: "English",
     pied: "Superhosts · Conciergerie à Marrakech · superhosts.ma",
   },
   en: {
@@ -104,9 +106,12 @@ const TEXTES = {
     terminee: "This stay is over: no deposit is requested any more.",
     question: "Any question?",
     contact: "Message the team on WhatsApp",
-    autreLangue: "Français",
     pied: "Superhosts · Concierge service in Marrakech · superhosts.ma",
   },
+  es: CAUTION_ES,
+  de: CAUTION_DE,
+  it: CAUTION_IT,
+  pt: CAUTION_PT,
 } as const;
 
 const WHATSAPP = "https://wa.me/212668730909";
@@ -120,7 +125,7 @@ export default async function PageCaution({
 }) {
   const { bookId } = await params;
   const sp = await searchParams;
-  const lang: Lang = sp.lang === "en" ? "en" : "fr";
+  const lang: Lang = sp.lang && sp.lang in NOMS ? (sp.lang as Lang) : "fr";
   const t = TEXTES[lang];
 
   // Retour de Stripe : on vérifie auprès de Stripe (sans attendre le webhook) que l'empreinte est
@@ -142,7 +147,6 @@ export default async function PageCaution({
 
   const etat = await etatPageCaution(bookId);
   const chemin = `/caution/${encodeURIComponent(bookId)}`;
-  const lienLangue = `${chemin}${lang === "fr" ? "?lang=en" : ""}`;
 
   const ctx = etat.type === "a_faire" || etat.type === "deja_enregistree" ? etat.ctx : null;
   const formulaire = etat.type === "a_faire" && verification !== "attente";
@@ -159,11 +163,16 @@ export default async function PageCaution({
             <Lock className="h-3.5 w-3.5" />
             {t.securise}
           </span>
-          <Link href={lienLangue} className="underline-offset-2 hover:underline">
-            {t.autreLangue}
-          </Link>
         </div>
       </header>
+
+      <nav aria-label="Language" className="mx-auto flex max-w-5xl flex-wrap justify-center gap-1.5 px-4 pb-4 text-[13px]">
+        {(Object.keys(NOMS) as Lang[]).map((l) => (
+          <Link key={l} href={`${chemin}?lang=${l}`} className={`rounded-full border px-3 py-1 ${l === lang ? "border-[#660033] bg-[#660033] text-white" : "border-[#ece7e4] bg-white text-[#6b6460] dark:border-[#2a2a2d] dark:bg-[#18181b] dark:text-[#b4b4ba]"}`}>
+            {NOMS[l]}
+          </Link>
+        ))}
+      </nav>
 
       <main className="mx-auto max-w-5xl px-4 pb-12 sm:px-6">
         {formulaire && ctx ? (
@@ -223,7 +232,7 @@ function nombreNuits(a: Date, b: Date): number {
 
 function CarteSejour({ ctx, lang }: { ctx: ContexteCaution; lang: Lang }) {
   const t = TEXTES[lang];
-  const locale = lang === "en" ? enGB : fr;
+  const locale = LOCALES[lang];
   const court = (d: Date) => format(new Date(d), "EEE d MMM", { locale });
   const long = (d: Date) => format(new Date(d), "EEE d MMMM yyyy", { locale });
   return (

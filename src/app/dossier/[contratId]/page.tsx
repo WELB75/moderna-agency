@@ -69,6 +69,7 @@ export default async function DossierPage({ params }: { params: Promise<{ contra
       {contrat.statut === "signe" ? (
         <div className="py-16 text-center">
           <p className="text-lg font-medium">Ce dossier a déjà été complété. Merci.</p>
+          <p className="mt-1 text-muted-foreground">This file has already been completed. Thank you.</p>
         </div>
       ) : (
         <DossierFlow

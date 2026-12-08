@@ -22,6 +22,7 @@ export default async function PublicContratPage({ params }: { params: Promise<{ 
       {contrat.statut === "signe" ? (
         <div className="py-16 text-center">
           <p className="text-lg font-medium">Ces conditions ont déjà été signées. Merci.</p>
+          <p className="mt-1 text-muted-foreground">These terms have already been signed. Thank you.</p>
         </div>
       ) : (
         <ContratForm
