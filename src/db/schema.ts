@@ -529,8 +529,6 @@ export const gendarmerieForms = pgTable("gendarmerie_forms", {
   // le bon nombre de personnes dès l'ouverture du lien, sans devoir cliquer "Ajouter" à la main.
   nbAdultesPrevu: integer("nb_adultes_prevu"),
   nbEnfantsPrevu: integer("nb_enfants_prevu"),
-  // Prénoms de ceux qui doivent encore scanner, saisis par le voyageur dans son espace.
-  nomsAttendus: jsonb("noms_attendus").$type<string[]>(),
   createdByUserId: text("created_by_user_id"),
   createdByName: text("created_by_name"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

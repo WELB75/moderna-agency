@@ -87,7 +87,6 @@ export type LigneEcheanceProps = {
   contratStatut: "signe" | "en_attente" | null;
   progressionFiche: string | null;
   nomsRecus?: string[];
-  nomsManquants?: string[];
   ficheId: string | null;
   ficheEnvoyee: boolean;
   // Faux pour un séjour Famille : le contrat n'est pas demandé.
@@ -107,7 +106,6 @@ export function LigneEcheance({
   contratStatut,
   progressionFiche,
   nomsRecus = [],
-  nomsManquants = [],
   ficheEnvoyee,
   contratRequis = true,
   cautionStatut = "aucune",
@@ -280,15 +278,10 @@ export function LigneEcheance({
         <span className="text-right">{delai}</span>
       </span>
 
-      {/* Qui a scanné, et en rouge qui relancer. */}
-      {nomsRecus.length > 0 || nomsManquants.length > 0 ? (
+      {/* Qui a déjà scanné : les autres sont ceux à relancer. */}
+      {nomsRecus.length > 0 ? (
         <span className="text-[11px] leading-snug text-muted-foreground sm:col-start-2 sm:col-end-[-1]">
-          {nomsRecus.length > 0 ? (
-            <span className="block">
-              Ont scanné : <span className="text-foreground">{nomsRecus.join(", ")}</span>
-            </span>
-          ) : null}
-          {nomsManquants.length > 0 ? <span className={cn("block", TEXTE.urgent)}>Pas scanné : {nomsManquants.join(", ")}</span> : null}
+          Ont scanné : <span className="text-foreground">{nomsRecus.join(", ")}</span>
         </span>
       ) : null}
     </Link>

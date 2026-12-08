@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ficheTerminee, passeportsManquants, voyageursDistincts, nomCourt, nomsManquants } from "./fiche-police-progression.ts";
+import { ficheTerminee, passeportsManquants, voyageursDistincts, nomCourt } from "./fiche-police-progression.ts";
 
 test("la fiche est complète quand tous les adultes attendus sont enregistrés", () => {
   assert.equal(ficheTerminee(0, 4), false);
@@ -28,10 +28,4 @@ test("un passeport envoyé deux fois ne compte qu'une fois", () => {
   assert.equal(voyageursDistincts([a, b, c]).length, 2);
   assert.equal(voyageursDistincts([{ ...a, numeroPiece: null }, { ...b, numeroPiece: null }]).length, 1);
   assert.equal(nomCourt(b), "Sarah Guimarães");
-});
-
-test("les prénoms annoncés disparaissent une fois le passeport reçu", () => {
-  const scannes = [{ prenom: "SARAH VICTORIA", nom: "MIRANDA GUIMARÃES" }];
-  assert.deepEqual(nomsManquants(["Sarah", "João"], scannes), ["João"]);
-  assert.deepEqual(nomsManquants(["Sarah", "Sarah"], scannes), ["Sarah"]);
 });
