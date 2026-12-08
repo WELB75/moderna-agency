@@ -9,6 +9,8 @@ import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICES_BAGAGES_DEPART, SERVICES_CONSIGNE, codeRetrait, BUREAU_BAGAGES_MAPS, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
+import { LOCALE, tr, type Langue } from "@/lib/sejour/langue";
+import { CARTE_DE, CARTE_ES, CARTE_IT, CARTE_PT } from "@/lib/sejour/textes-carte";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
@@ -21,7 +23,6 @@ import { cn } from "@/lib/utils";
 // de l'heure et du nombre de personnes. Barre d'envoi fixe en bas. Même action serveur qu'avant
 // (envoyerDemandesServices) : une ligne par prestation et par jour.
 
-type Langue = "fr" | "en";
 type Statut = "demandee" | "confirmee" | "refusee" | "terminee";
 type DemandeExistante = { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: Statut; photoUrl?: string | null; bagageEtape?: string | null };
 // La cuisinière a son propre composant (carte-cuisiniere.tsx) : une commande (repas, jours,
@@ -185,6 +186,10 @@ const T = {
     pers: (n: number) => `${n} guest${n > 1 ? "s" : ""}`,
     nbJours: (n: number) => `${n} day${n > 1 ? "s" : ""}`,
   },
+  es: CARTE_ES,
+  de: CARTE_DE,
+  it: CARTE_IT,
+  pt: CARTE_PT,
 };
 type Textes = (typeof T)["fr"];
 
@@ -223,7 +228,7 @@ function joursDuSejour(arrivee: string, depart: string): string[] {
 }
 
 function jourCourt(iso: string, langue: Langue): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(langue === "fr" ? "fr-FR" : "en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(LOCALE[langue], { weekday: "short", day: "numeric", timeZone: "UTC" });
 }
 
 
@@ -252,8 +257,8 @@ export function CarteVoyageur({
   // Appartement : ni cuisinière ni piscine chauffée, et on ne parle pas de « villa ».
   appartement?: boolean;
 }) {
-  const t = pourLogement(T[langue], appartement);
-  const txt = (s: string | undefined) => (s && appartement ? texteAppartement(s) : s);
+  const t = pourLogement(T[langue], appartement, langue);
+  const txt = (s: string | undefined) => (s && appartement ? texteAppartement(s, langue) : s);
   const jours = useMemo(() => joursDuSejour(arrivee, depart), [arrivee, depart]);
   const [choix, setChoix] = useState<Record<string, Choix>>({});
   const [cuisine, setCuisine] = useState<CommandeCuisine | null>(null);
@@ -355,8 +360,8 @@ export function CarteVoyageur({
       <section key={cat.key} className="mx-5 mt-4 overflow-hidden rounded-2xl border border-neutral-200 shadow-sm">
         <button type="button" onClick={() => setSections((s) => ({ ...s, [cat.key]: !ouverte }))} className="flex w-full items-center gap-4 px-5 py-4 text-left">
           <span className="min-w-0 flex-1">
-            <span className="block text-xl font-semibold tracking-tight leading-tight">{!AUTRES_SERVICES_VISIBLES && cat.key === "arrivee" ? (langue === "fr" ? "Bagages à l'arrivée" : "Luggage on arrival") : !AUTRES_SERVICES_VISIBLES && cat.key === "depart" ? (langue === "fr" ? "Bagages au départ" : "Luggage on departure") : cat[langue]}</span>
-            <span className="mt-1 block text-[13px] text-neutral-500">{!AUTRES_SERVICES_VISIBLES && cat.key === "arrivee" ? (langue === "fr" ? "Arrivez les mains libres : à prévoir avant votre vol." : "Arrive hands-free: to plan before your flight.") : cat.description[langue]}</span>
+            <span className="block text-xl font-semibold tracking-tight leading-tight">{tr(!AUTRES_SERVICES_VISIBLES && cat.key === "arrivee" ? { fr: "Bagages à l'arrivée", en: "Luggage on arrival" } : !AUTRES_SERVICES_VISIBLES && cat.key === "depart" ? { fr: "Bagages au départ", en: "Luggage on departure" } : cat, langue)}</span>
+            <span className="mt-1 block text-[13px] text-neutral-500">{tr(!AUTRES_SERVICES_VISIBLES && cat.key === "arrivee" ? { fr: "Arrivez les mains libres : à prévoir avant votre vol.", en: "Arrive hands-free: to plan before your flight." } : cat.description, langue)}</span>
           </span>
           {nbSel > 0 ? <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-[11px] font-bold text-white">{nbSel}</span> : null}
           <ChevronDown className={cn("h-4 w-4 shrink-0 text-neutral-500 transition-transform", ouverte && "rotate-180")} />
@@ -376,8 +381,8 @@ export function CarteVoyageur({
                       })()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[16px] font-semibold leading-snug">{txt(s[langue])}</span>
-                      <span className={cn("mt-0.5 block text-[13px] leading-snug text-neutral-500", !ARRIVEE[s.key] && "line-clamp-2")}>{txt(ARRIVEE[s.key]?.court[langue] ?? DESCRIPTIONS[s.key]?.[langue])}</span>
+                      <span className="block text-[16px] font-semibold leading-snug">{txt(tr(s, langue))}</span>
+                      <span className={cn("mt-0.5 block text-[13px] leading-snug text-neutral-500", !ARRIVEE[s.key] && "line-clamp-2")}>{txt(ARRIVEE[s.key] ? tr(ARRIVEE[s.key].court, langue) : DESCRIPTIONS[s.key] ? tr(DESCRIPTIONS[s.key], langue) : undefined)}</span>
                       {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? (
                         <span className="mt-1.5 block text-[13px] tabular-nums">
                           <span className="font-semibold">{fmt(TARIFS[s.key].mad)} MAD</span>
@@ -428,7 +433,7 @@ export function CarteVoyageur({
           return (
             <button key={r.key} type="button" onClick={() => allerA(r.key)} className={cn("flex flex-col items-center gap-1.5 bg-white px-1 py-3 text-center", sel && "bg-neutral-900 text-white")}>
               <Icone className="h-5 w-5" />
-              <span className="text-[10px] font-semibold uppercase leading-tight tracking-[0.08em]">{r[langue]}</span>
+              <span className="text-[10px] font-semibold uppercase leading-tight tracking-[0.08em]">{tr(r, langue)}</span>
             </button>
           );
         })}
@@ -527,7 +532,7 @@ function ChoixPanneau({
   return (
     <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-4">
       <div className="flex items-center justify-between">
-        <p className="text-base font-medium">{appartement && sv ? texteAppartement(sv[langue]) : sv?.[langue]}</p>
+        <p className="text-base font-medium">{sv ? (appartement ? texteAppartement(tr(sv, langue), langue) : tr(sv, langue)) : null}</p>
         <button type="button" onClick={onRetirer} className="inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-neutral-500">
           <X className="h-3.5 w-3.5" /> {t.retirer}
         </button>
@@ -556,7 +561,7 @@ function ChoixPanneau({
             {auDepart && choix.heure === "11:00" && !autreHeure ? <span className="inline-flex h-9 items-center rounded-full border border-neutral-900 bg-neutral-900 px-3.5 text-xs text-white">11:00</span> : null}
             {CRENEAUX_RAPIDES.map((c) => (
               <button key={c.h} type="button" onClick={() => { onHeure(c.h); setAutreHeure(false); }} className={cn("h-9 rounded-full border px-3.5 text-xs", choix.heure === c.h && !autreHeure ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
-                {c[langue]} · {c.h}
+                {tr(c, langue)} · {c.h}
               </button>
             ))}
             <button type="button" onClick={() => { onHeure(HEURE_FLEXIBLE); setAutreHeure(false); }} className={cn("h-9 rounded-full border px-3.5 text-xs", choix.heure === HEURE_FLEXIBLE ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
@@ -663,7 +668,7 @@ function ChoixPanneau({
 // Mes demandes : chaque ligne se modifie (jour, heure, personnes) ou s'annule directement depuis
 // l'espace tant qu'elle n'est pas terminée ; une demande confirmée modifiée repasse en attente.
 function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }: { reservationId: string; demandes: DemandeExistante[]; jours: string[]; langue: Langue; t: Textes; appartement: boolean }) {
-  const txt = (s: string) => (appartement ? texteAppartement(s) : s);
+  const txt = (s: string) => (appartement ? texteAppartement(s, langue) : s);
   const router = useRouter();
   const [edition, setEdition] = useState<string | null>(null);
   const [brouillon, setBrouillon] = useState<{ jour: string; heure: string; nb: number }>({ jour: "", heure: HEURE_FLEXIBLE, nb: 1 });
@@ -713,7 +718,7 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }:
             <li key={d.id} className="px-4 py-2.5">
               <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium">{sv ? txt(sv[langue]) : d.serviceKey}</span>
+                  <span className="block truncate text-[15px] font-medium">{sv ? txt(tr(sv, langue)) : d.serviceKey}</span>
                   <span className="block text-xs text-neutral-500">
                     {jourCourt(d.jour, langue)} · {d.heure === HEURE_FLEXIBLE ? t.flexible : d.heure} · {t.pers(d.nbPersonnes)}
                   </span>
@@ -759,7 +764,7 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }:
                     <div className="flex flex-wrap gap-1.5">
                       {CRENEAUX_RAPIDES.map((c) => (
                         <button key={c.h} type="button" onClick={() => setBrouillon((b) => ({ ...b, heure: c.h }))} className={cn("h-9 rounded-full border px-3.5 text-xs", brouillon.heure === c.h ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
-                          {c[langue]} · {c.h}
+                          {tr(c, langue)} · {c.h}
                         </button>
                       ))}
                       <button type="button" onClick={() => setBrouillon((b) => ({ ...b, heure: HEURE_FLEXIBLE }))} className={cn("h-9 rounded-full border px-3.5 text-xs", brouillon.heure === HEURE_FLEXIBLE ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>

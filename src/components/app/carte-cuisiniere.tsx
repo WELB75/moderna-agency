@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBasket, X } from "lucide-react";
 import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, type ArticleCarte, type TypeVillaCuisine } from "@/lib/services-catalogue";
 import { cn } from "@/lib/utils";
+import { LOCALE, tr, type Langue } from "@/lib/sejour/langue";
+import { CUISINE_DE, CUISINE_ES, CUISINE_IT, CUISINE_PT } from "@/lib/sejour/textes-cuisine";
 
 // La cuisinière, dans l'espace voyageur (Kamel, 2026-12-05) :
 // - pas de prix quand elle est incluse dans le loyer (ex. Villa 16), sinon 300 MAD / jour pour tout
@@ -182,11 +184,15 @@ const T = {
     resume: (c: CommandeCuisine) =>
       [c.petitDej.actif ? `Breakfast ${c.petitDej.jours.length} d at ${c.petitDej.heure}` : "", c.dejeuner.actif ? `Lunch ${c.dejeuner.jours.length} d at ${c.dejeuner.heure}` : ""].filter(Boolean).join(" · ") + ` · ${c.nb} guests`,
   },
+  es: CUISINE_ES,
+  de: CUISINE_DE,
+  it: CUISINE_IT,
+  pt: CUISINE_PT,
 };
 type Textes = (typeof T)["fr"];
 
-function jourCourt(iso: string, langue: "fr" | "en"): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(langue === "fr" ? "fr-FR" : "en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
+function jourCourt(iso: string, langue: Langue): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(LOCALE[langue], { weekday: "short", day: "numeric", timeZone: "UTC" });
 }
 
 function Stepper({ valeur, onChange, max }: { valeur: number; onChange: (n: number) => void; max?: number }) {
@@ -203,7 +209,7 @@ function Stepper({ valeur, onChange, max }: { valeur: number; onChange: (n: numb
   );
 }
 
-function ListeQuantites({ articles, valeurs, onChange, langue, maxTotal }: { articles: ArticleCarte[]; valeurs: Record<string, number>; onChange: (v: Record<string, number>) => void; langue: "fr" | "en"; maxTotal?: number }) {
+function ListeQuantites({ articles, valeurs, onChange, langue, maxTotal }: { articles: ArticleCarte[]; valeurs: Record<string, number>; onChange: (v: Record<string, number>) => void; langue: Langue; maxTotal?: number }) {
   const total = Object.values(valeurs).reduce((s, n) => s + n, 0);
   return (
     <ul className="divide-y divide-neutral-200 border border-neutral-200 bg-white">
@@ -211,7 +217,7 @@ function ListeQuantites({ articles, valeurs, onChange, langue, maxTotal }: { art
         const v = valeurs[a.key] ?? 0;
         return (
           <li key={a.key} className="flex items-center justify-between gap-3 px-3 py-2">
-            <span className={cn("text-sm", v > 0 && "font-medium")}>{a[langue]}</span>
+            <span className={cn("text-sm", v > 0 && "font-medium")}>{tr(a, langue)}</span>
             <Stepper valeur={v} onChange={(n) => onChange({ ...valeurs, [a.key]: n })} max={maxTotal !== undefined ? v + Math.max(0, maxTotal - total) : undefined} />
           </li>
         );
@@ -245,7 +251,7 @@ function Puces({ options, valeur, onChange, rendu }: { options: string[]; valeur
 }
 
 // Bloc « jours + heure » d'un repas, avec sa case pour l'activer ou non.
-function BlocRepas({ titre, repas, jours, heures, langue, t, onChange, children }: { titre: string; repas: RepasChoix; jours: string[]; heures: string[]; langue: "fr" | "en"; t: Textes; onChange: (r: RepasChoix) => void; children?: React.ReactNode }) {
+function BlocRepas({ titre, repas, jours, heures, langue, t, onChange, children }: { titre: string; repas: RepasChoix; jours: string[]; heures: string[]; langue: Langue; t: Textes; onChange: (r: RepasChoix) => void; children?: React.ReactNode }) {
   return (
     <div className={cn("border", repas.actif ? "border-neutral-900 bg-white" : "border-neutral-200 bg-white/60")}>
       <button type="button" onClick={() => onChange({ ...repas, actif: !repas.actif })} className="flex w-full items-center gap-3 px-4 py-3 text-left">
@@ -289,7 +295,7 @@ export function CarteCuisiniere({
   onChange,
 }: {
   jours: string[];
-  langue: "fr" | "en";
+  langue: Langue;
   nbDefaut: number;
   inclus: boolean;
   typeVilla: TypeVillaCuisine;
@@ -316,7 +322,7 @@ export function CarteCuisiniere({
       <option value="">{t.choisirPlat}</option>
       {CARTE_REPAS.platsPrincipaux.map((p) => (
         <option key={p.key} value={p.key}>
-          {p[langue]}
+          {tr(p, langue)}
         </option>
       ))}
     </select>
@@ -337,7 +343,7 @@ export function CarteCuisiniere({
             <p className="mt-1 text-[13px] text-neutral-600">{t.prixTexte}</p>
           </>
         )}
-        {typeVilla ? <p className="mt-2 text-xs text-neutral-500">{CARTE_REPAS.capacite[typeVilla][langue]}</p> : null}
+        {typeVilla ? <p className="mt-2 text-xs text-neutral-500">{tr(CARTE_REPAS.capacite[typeVilla], langue)}</p> : null}
       </header>
 
       <div className="border-t border-neutral-900 bg-amber-50 px-5 py-4">
@@ -429,7 +435,7 @@ export function CarteCuisiniere({
                         <li key={p.key}>
                           <button type="button" onClick={() => maj({ dejeuner: { ...b.dejeuner, platCommun: p.key } })} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
                             <span className={cn("inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-400")}>{sel ? <Check className="h-3 w-3" /> : null}</span>
-                            <span className={cn("text-sm", sel && "font-medium")}>{p[langue]}</span>
+                            <span className={cn("text-sm", sel && "font-medium")}>{tr(p, langue)}</span>
                           </button>
                         </li>
                       );
