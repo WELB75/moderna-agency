@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBasket, X } from "lucide-react";
 import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, type ArticleCarte, type TypeVillaCuisine } from "@/lib/services-catalogue";
 import { cn } from "@/lib/utils";
+import { Prix } from "@/components/app/prix";
+import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
 import { LOCALE, tr, type Langue } from "@/lib/sejour/langue";
 import { CUISINE_DE, CUISINE_ES, CUISINE_IT, CUISINE_PT } from "@/lib/sejour/textes-cuisine";
 
@@ -197,7 +199,7 @@ function jourCourt(iso: string, langue: Langue): string {
 
 function Stepper({ valeur, onChange, max }: { valeur: number; onChange: (n: number) => void; max?: number }) {
   return (
-    <span className="inline-flex items-center border border-neutral-300 bg-white">
+    <span className="inline-flex items-center rounded-full border border-neutral-300 bg-white">
       <button type="button" onClick={() => onChange(Math.max(0, valeur - 1))} className="flex h-9 w-9 items-center justify-center" aria-label="-">
         <Minus className="h-3.5 w-3.5" />
       </button>
@@ -241,7 +243,7 @@ function Puces({ options, valeur, onChange, rendu }: { options: string[]; valeur
       {options.map((o) => {
         const sel = Array.isArray(valeur) ? valeur.includes(o) : valeur === o;
         return (
-          <button key={o} type="button" onClick={() => onChange(o)} className={cn("h-9 shrink-0 border px-3 text-xs capitalize", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+          <button key={o} type="button" onClick={() => onChange(o)} className={cn("h-9 shrink-0 rounded-full border px-3.5 text-xs capitalize", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
             {rendu ? rendu(o) : o}
           </button>
         );
@@ -253,7 +255,7 @@ function Puces({ options, valeur, onChange, rendu }: { options: string[]; valeur
 // Bloc « jours + heure » d'un repas, avec sa case pour l'activer ou non.
 function BlocRepas({ titre, repas, jours, heures, langue, t, onChange, children }: { titre: string; repas: RepasChoix; jours: string[]; heures: string[]; langue: Langue; t: Textes; onChange: (r: RepasChoix) => void; children?: React.ReactNode }) {
   return (
-    <div className={cn("border", repas.actif ? "border-neutral-900 bg-white" : "border-neutral-200 bg-white/60")}>
+    <div className={cn("overflow-hidden rounded-2xl border", repas.actif ? "border-neutral-900 bg-white" : "border-neutral-200 bg-white/60")}>
       <button type="button" onClick={() => onChange({ ...repas, actif: !repas.actif })} className="flex w-full items-center gap-3 px-4 py-3 text-left">
         <span className={cn("inline-flex h-5 w-5 shrink-0 items-center justify-center border", repas.actif ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-400")}>{repas.actif ? <Check className="h-3.5 w-3.5" /> : null}</span>
         <span className="text-base font-semibold">{titre}</span>
@@ -303,6 +305,7 @@ export function CarteCuisiniere({
   onChange: (c: CommandeCuisine | null) => void;
 }) {
   const t = T[langue];
+  const tt = TARIFS_TEXTES[langue];
   const [ouvert, setOuvert] = useState(false);
   const [b, setB] = useState<CommandeCuisine>(() => commande ?? commandeVide(nbDefaut, jours));
   const [erreur, setErreur] = useState<string | null>(null);
@@ -329,47 +332,27 @@ export function CarteCuisiniere({
   );
 
   return (
-    <section className="mx-6 border border-neutral-900">
-      <header className="px-5 pb-4 pt-5">
-        <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-neutral-500">{t.titre}</p>
-        {inclus ? (
-          <>
-            <p className="mt-1 text-xl font-semibold leading-tight tracking-tight text-emerald-800">{t.inclus}</p>
-            <p className="mt-1 text-[13px] text-neutral-600">{t.inclusTexte}</p>
-          </>
-        ) : (
-          <>
-            <p className="mt-1 text-xl font-semibold leading-tight tracking-tight">{t.prix}</p>
-            <p className="mt-1 text-[13px] text-neutral-600">{t.prixTexte}</p>
-          </>
-        )}
-        {typeVilla ? <p className="mt-2 text-xs text-neutral-500">{tr(CARTE_REPAS.capacite[typeVilla], langue)}</p> : null}
+    <section className="mx-5 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+      <header className="p-5">
+        <div className="flex items-start justify-between gap-4">
+          <h2 className="text-[19px] font-semibold tracking-tight">{t.titre}</h2>
+          {inclus ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-[13px] font-semibold text-emerald-800">{tt.inclus}</span> : <Prix mad={TARIF_CUISINIERE_JOUR_MAD} unite={tt.parJour} droite />}
+        </div>
+        <ul className="mt-4 space-y-2 text-[13px] leading-snug">
+          <li className="flex items-start gap-2">
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+            {tt.repas}
+          </li>
+          <li className="flex items-start gap-2 font-semibold text-amber-900">
+            <ShoppingBasket className="mt-0.5 h-4 w-4 shrink-0" />
+            {tt.coursesNonComprises}
+          </li>
+        </ul>
+        {typeVilla ? <p className="mt-3 border-t border-neutral-100 pt-3 text-xs text-neutral-500">{tr(CARTE_REPAS.capacite[typeVilla], langue)}</p> : null}
       </header>
 
-      <div className="border-t border-neutral-900 bg-amber-50 px-5 py-4">
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-900">
-          <ShoppingBasket className="h-4 w-4" />
-          {t.coursesTitre}
-        </p>
-        <p className="mt-1 text-[13px] text-amber-900/80">{t.coursesTexte}</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {(["moi", "coursier"] as Courses[]).map((c) => {
-            const sel = b.courses === c;
-            return (
-              <button key={c} type="button" onClick={() => maj({ courses: c })} className={cn("border px-3 py-2.5 text-left", sel ? "border-neutral-900 bg-white" : "border-amber-200 bg-white/60")}>
-                <span className="flex items-center gap-1.5 text-[12px] font-semibold">
-                  <span className={cn("inline-flex h-4 w-4 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-400")}>{sel ? <Check className="h-3 w-3" /> : null}</span>
-                  {c === "moi" ? t.coursesMoi : t.coursesCoursier}
-                </span>
-                <span className="mt-1 block text-[11px] leading-snug text-neutral-600">{c === "moi" ? t.coursesMoiTexte : t.coursesCoursierTexte}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {commande && !ouvert ? (
-        <div className="flex items-center gap-3 border-t border-neutral-900 bg-neutral-900 px-5 py-3.5 text-white">
+        <div className="flex items-center gap-3 bg-neutral-900 px-5 py-3.5 text-white">
           <Check className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1">
             <span className="block text-[11px] font-semibold uppercase tracking-[0.14em]">{t.ajoute}</span>
@@ -385,14 +368,36 @@ export function CarteCuisiniere({
       ) : null}
 
       {!commande && !ouvert ? (
-        <button type="button" onClick={() => setOuvert(true)} className="flex w-full items-center justify-center gap-2 border-t border-neutral-900 px-5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em]">
+        <button type="button" onClick={() => setOuvert(true)} className="mx-5 mb-5 flex h-12 w-[calc(100%-2.5rem)] items-center justify-center gap-2 rounded-full bg-neutral-900 text-[14px] font-semibold text-white">
           <Plus className="h-4 w-4" />
           {t.composerBtn}
         </button>
       ) : null}
 
       {ouvert ? (
-        <div className="space-y-4 border-t border-neutral-900 bg-neutral-50 px-4 py-5">
+        <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-5">
+          <div className="rounded-2xl bg-amber-50 p-4">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-900">
+              <ShoppingBasket className="h-4 w-4" />
+              {t.coursesTitre}
+            </p>
+            <p className="mt-1 text-[13px] text-amber-900/80">{t.coursesTexte}</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {(["moi", "coursier"] as Courses[]).map((c) => {
+                const sel = b.courses === c;
+                return (
+                  <button key={c} type="button" onClick={() => maj({ courses: c })} className={cn("rounded-xl border px-3 py-2.5 text-left", sel ? "border-neutral-900 bg-white" : "border-amber-200 bg-white/60")}>
+                    <span className="flex items-center gap-1.5 text-[12px] font-semibold">
+                      <span className={cn("inline-flex h-4 w-4 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-400")}>{sel ? <Check className="h-3 w-3" /> : null}</span>
+                      {c === "moi" ? t.coursesMoi : t.coursesCoursier}
+                    </span>
+                    <span className="mt-1 block text-[11px] leading-snug text-neutral-600">{c === "moi" ? t.coursesMoiTexte : t.coursesCoursierTexte}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex items-center justify-between px-1">
             <Etiquette>{t.personnes}</Etiquette>
             <Stepper valeur={b.nb} onChange={(n) => maj({ nb: Math.max(1, n) })} />
@@ -467,7 +472,16 @@ export function CarteCuisiniere({
           <input value={b.note} onChange={(e) => maj({ note: e.target.value })} maxLength={300} placeholder={t.note} className="h-10 w-full border border-neutral-300 bg-white px-3 text-sm placeholder:text-neutral-400" />
 
           {erreur ? <p className="text-sm text-red-700">{erreur}</p> : null}
-          <button type="button" onClick={valider} className="h-11 w-full bg-neutral-900 text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
+          {!inclus && joursFactures(b) > 0 ? (
+            <div className="flex items-center justify-between rounded-2xl border border-neutral-900 bg-white px-4 py-3">
+              <span className="text-[14px] font-semibold">
+                {tt.total}
+                <span className="block text-[12px] font-normal text-neutral-500">{joursFactures(b)} × {TARIF_CUISINIERE_JOUR_MAD} MAD</span>
+              </span>
+              <Prix mad={joursFactures(b) * TARIF_CUISINIERE_JOUR_MAD} droite />
+            </div>
+          ) : null}
+          <button type="button" onClick={valider} className="h-12 w-full rounded-full bg-neutral-900 text-[14px] font-semibold text-white">
             {t.ajouter}
           </button>
         </div>

@@ -22,14 +22,16 @@ import {
   ShieldCheck,
   Sparkles,
   Wifi,
+  Globe,
 } from "lucide-react";
 import { CarteVoyageur } from "@/components/app/carte-voyageur";
 import { definirHeuresVoyageur, demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
+import { LANGUES_ENVOI } from "@/lib/langues-envoi";
+import { Prix } from "@/components/app/prix";
 import { SERVICE_PAR_CLE } from "@/lib/services-catalogue";
-import { estLangue, LANGUES_SEJOUR, LOCALE, tr, type Langue } from "@/lib/sejour/langue";
+import { estLangue, LOCALE, tr, type Langue } from "@/lib/sejour/langue";
 import { ESPACE_DE, ESPACE_ES, ESPACE_IT, ESPACE_PT } from "@/lib/sejour/textes-espace";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
-import { eurDepuisMad } from "@/lib/services-catalogue";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
@@ -300,18 +302,18 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
       <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
         <div className="flex items-center justify-between px-5 pt-4 pb-2 text-[11px] font-medium uppercase tracking-[0.2em]">
           <span className="text-neutral-500">Superhosts</span>
-          <span className="flex items-center gap-2">
-            {LANGUES_SEJOUR.map((l, n) => (
-              <span key={l} className="flex items-center gap-2">
-                {n > 0 ? <span className="text-neutral-300">/</span> : null}
-                <button type="button" onClick={() => changerLangue(l)} className={cn("pb-0.5 uppercase", langue === l ? "border-b border-neutral-900 text-neutral-900" : "text-neutral-400")}>
-                  {l}
-                </button>
-              </span>
-            ))}
-          </span>
+          <label className="relative flex items-center gap-1.5 rounded-full border border-neutral-300 py-1.5 pl-3 pr-2 normal-case tracking-normal">
+            <Globe className="h-3.5 w-3.5 text-neutral-500" />
+            <select value={langue} onChange={(e) => changerLangue(e.target.value as Langue)} aria-label="Language" className="bg-transparent text-[13px] font-medium text-neutral-900 outline-none">
+              {LANGUES_ENVOI.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-        <nav className="flex overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Sections">
+        <nav className="grid grid-cols-5 px-1" aria-label="Sections">
           {ONGLETS.map((o) => {
             const Icone = ICONES[o];
             const badge = o === "documents" ? nbAFaire : o === "extras" ? nbAPayer : 0;
@@ -321,13 +323,13 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
                 type="button"
                 onClick={() => changerOnglet(o)}
                 className={cn(
-                  "relative flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors",
+                  "relative flex min-w-0 flex-col items-center gap-1 border-b-2 px-0.5 pb-2 pt-1.5 text-[11px] font-medium transition-colors",
                   onglet === o ? "border-neutral-900 text-neutral-900" : "border-transparent text-neutral-400"
                 )}
               >
-                <Icone className="h-3.5 w-3.5" />
-                {t.onglets[o]}
-                {badge > 0 ? <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#660033] px-1 text-[10px] font-bold text-white">{badge}</span> : null}
+                <Icone className="h-5 w-5" strokeWidth={1.6} />
+                <span className="max-w-full truncate">{t.onglets[o]}</span>
+                {badge > 0 ? <span className="absolute right-2 top-0 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#660033] px-1 text-[10px] font-bold text-white">{badge}</span> : null}
               </button>
             );
           })}
@@ -677,9 +679,9 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
       {d.extras.retourPaiement === "annule" ? <p className="mx-6 mt-6 border border-neutral-300 px-5 py-3 text-center text-sm text-neutral-600">{t.paiementAnnule}</p> : null}
 
       {d.extras.aPayer.length > 0 ? (
-        <section className="mx-6 mt-6 border border-neutral-900">
+        <section className="mx-5 mt-6 overflow-hidden rounded-2xl border border-neutral-900">
           <div className="px-5 py-4">
-            <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.aRegler}</p>
+            <p className="text-[17px] font-semibold tracking-tight">{t.aRegler}</p>
             <p className="mt-1 text-[13px] text-neutral-500">{t.aReglerTexte}</p>
           </div>
           <ul className="divide-y divide-neutral-200 border-t border-neutral-200 text-sm">
@@ -689,17 +691,15 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
                   <span className="block truncate text-[15px] font-medium">{nomService(l.serviceLabel, langue, d.villaType === "appartement")}</span>
                   <span className="block text-xs text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
-                <span className="shrink-0 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
+                <span className="shrink-0"><Prix mad={l.montantMad} droite /></span>
               </li>
             ))}
           </ul>
           <div className="flex items-center gap-4 border-t border-neutral-900 bg-neutral-900 px-5 py-3.5 text-white">
             <div className="min-w-0 flex-1">
-              <p className="text-base font-medium tabular-nums">
-                {fmtNb(total)} MAD <span className="font-sans text-xs text-neutral-400">{t.equivalent} {fmtNb(eurDepuisMad(total))} €</span>
-              </p>
+              <Prix mad={total} clair />
             </div>
-            <button type="button" onClick={payer} disabled={enCours} className="h-11 shrink-0 bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-900 disabled:opacity-60">
+            <button type="button" onClick={payer} disabled={enCours} className="h-12 shrink-0 rounded-full bg-white px-6 text-[14px] font-semibold text-neutral-900 disabled:opacity-60">
               {enCours ? t.paiementEnCours : t.payer}
             </button>
           </div>
