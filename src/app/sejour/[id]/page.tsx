@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { contratsLocation, domaines, gendarmerieForms, gendarmerieOccupants, reservations, villas } from "@/db/schema";
+import { SERVICES_BAGAGES_DEPART } from "@/lib/services-catalogue";
 import { nomCourt, voyageursDistincts } from "@/lib/fiche-police-progression";
 import { demandesServices } from "@/db/schema-services";
 import { EspaceVoyageur, type DonneesEspaceVoyageur, type Onglet } from "@/components/app/espace-voyageur";
@@ -107,6 +108,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
         montantMad: demandesServices.montantMad,
         paiementStatut: demandesServices.paiementStatut,
         photoUrl: demandesServices.photoUrl,
+        bagageEtape: demandesServices.bagageEtape,
       })
       .from(demandesServices)
       .where(eq(demandesServices.reservationId, id))
@@ -217,13 +219,18 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
           : null,
     },
     extras: {
-      demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut, photoUrl: d.photoUrl })),
+      demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut, photoUrl: d.photoUrl, bagageEtape: d.bagageEtape })),
       aPayer: demandes
         .filter((d) => d.statut === "confirmee" && d.paiementStatut === "a_payer" && d.montantMad && d.montantMad > 0)
         .map((d) => ({ id: d.id, serviceLabel: d.serviceLabel, jour: d.jour, montantMad: d.montantMad as number })),
       payees: demandes.filter((d) => d.paiementStatut === "payee" && d.montantMad).map((d) => ({ id: d.id, serviceLabel: d.serviceLabel, jour: d.jour, montantMad: d.montantMad as number })),
       retourPaiement,
     },
+    // À partir de l'avant-veille du départ, tant qu'aucune consigne départ n'est demandée.
+    proposerBagagesDepart:
+      now.toISOString().slice(0, 10) >= new Date(Date.parse(`${depart}T00:00:00Z`) - 2 * 86400000).toISOString().slice(0, 10) &&
+      now.toISOString().slice(0, 10) <= depart &&
+      !demandes.some((d) => SERVICES_BAGAGES_DEPART.has(d.serviceKey) && d.statut !== "refusee"),
     contact: CONTACT,
     ongletInitial: ongletDemande,
   };
