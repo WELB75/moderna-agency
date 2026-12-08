@@ -121,9 +121,14 @@ export const PRIX_AFFICHES = new Set<string>(["bagages-aeroport", "bagages-burea
 
 export const SERVICE_PAR_CLE = new Map([...SERVICES, ...SERVICES_RETIRES].map((s) => [s.key, s]));
 
+// Les prix voyageurs sont fixés EN EUROS ; le dirham s'en déduit à 11 pour 1 € (Kamel, 2026-12-08).
+// La comptabilité a son propre taux (lib/devises.ts).
+export const TAUX_MAD_PAR_EUR = 11;
+const prixEur = (euros: number) => euros * TAUX_MAD_PAR_EUR;
+
 // Carte des repas de la cuisinière (image « carte-repas-moderna-agency », 2026-12-05) : formules
 // par jour, menus, suppléments au-delà de la capacité, frais non inclus.
-export const TARIF_CUISINIERE_JOUR_MAD = 300; // pour tout le groupe, par jour (Kamel, 2026-12-05)
+export const TARIF_CUISINIERE_JOUR_MAD = prixEur(30); // pour tout le groupe, par jour
 
 export type ArticleCarte = { key: string; fr: string; en: string };
 
@@ -170,8 +175,8 @@ export const CARTE_REPAS = {
   // Une seule phrase, celle du logement du voyageur (Kamel, 2026-12-05 : « garder plain-pied quand
   // c'est un plain-pied, R+1 quand c'est un R+1 » — R+1 = villas 13 et 14 seulement).
   capacite: {
-    "plain-pied": { fr: "Villa plain-pied : 8 personnes maximum — au-delà, 50 MAD (≈ 5 €) par personne et par séjour.", en: "Single-storey villa: up to 8 guests — beyond that, 50 MAD (≈ €5) per extra guest per stay." },
-    "r+1": { fr: "Villa R+1 : 10 personnes maximum — au-delà, 50 MAD (≈ 5 €) par personne et par jour.", en: "Two-storey villa: up to 10 guests — beyond that, 50 MAD (≈ €5) per extra guest per day." },
+    "plain-pied": { fr: "Villa plain-pied : 8 personnes maximum — au-delà, 5 € (55 MAD) par personne et par séjour.", en: "Single-storey villa: up to 8 guests — beyond that, €5 (55 MAD) per extra guest per stay." },
+    "r+1": { fr: "Villa R+1 : 10 personnes maximum — au-delà, 5 € (55 MAD) par personne et par jour.", en: "Two-storey villa: up to 10 guests — beyond that, €5 (55 MAD) per extra guest per day." },
   },
 };
 
@@ -202,15 +207,12 @@ export const CRENEAUX: string[] = Array.from({ length: 34 }, (_, i) => {
 export type UnitePrix = "pers" | "forfait" | "jour" | "offert" | "devis";
 export type Tarif = { mad: number; unite: UnitePrix; aPartirDe?: boolean; duree?: { fr: string; en: string } };
 
-// Taux affiché et débité aux voyageurs (Kamel, 2026-12-08) : 11 MAD pour 1 €. La comptabilité a le
-// sien (lib/devises.ts).
-export const TAUX_MAD_PAR_EUR = 11;
 
 export const TARIFS: Record<string, Tarif> = {
-  // À la villa (cuisinière : 300 MAD / jour pour tout le groupe, vrai prix)
-  "cuisiniere-petit-dejeuner": { mad: 300, unite: "jour" },
-  "cuisiniere-dejeuner": { mad: 300, unite: "jour" },
-  "cuisiniere-complet": { mad: 300, unite: "jour" },
+  // À la villa (cuisinière : 30 € / jour pour tout le groupe, vrai prix)
+  "cuisiniere-petit-dejeuner": { mad: prixEur(30), unite: "jour" },
+  "cuisiniere-dejeuner": { mad: prixEur(30), unite: "jour" },
+  "cuisiniere-complet": { mad: prixEur(30), unite: "jour" },
   // Activités et excursions
   "quad-buggy": { mad: 600, unite: "pers", duree: { fr: "2 h", en: "2 h" } },
   dromadaire: { mad: 350, unite: "pers", duree: { fr: "1 h, coucher de soleil", en: "1 h, sunset" } },
@@ -231,11 +233,11 @@ export const TARIFS: Record<string, Tarif> = {
   "art-culture": { mad: 300, unite: "pers", duree: { fr: "visite guidée", en: "guided visit" } },
   // Conciergerie
   "transfert-aeroport": { mad: 250, unite: "forfait", duree: { fr: "jusqu'à 3 personnes", en: "up to 3 guests" } },
-  "bagages-aeroport": { mad: 500, unite: "forfait" }, // livraison directe à la villa (4 bagages inclus)
-  "bagages-bureau": { mad: 300, unite: "forfait" }, // consigne près de l'aéroport puis retour à la villa (30 €, 4 bagages inclus)
-  "bagages-depart-bureau": { mad: 300, unite: "forfait" }, // prise à la villa, retrait au bureau (4 bagages inclus)
-  "bagages-depart-terminal": { mad: 400, unite: "forfait" }, // + 100 MAD jusqu'au terminal
-  "piscine-chauffee": { mad: 300, unite: "jour" }, // 30 €/jour, toutes les villas — non affiché
+  "bagages-aeroport": { mad: prixEur(50), unite: "forfait" }, // livraison directe à la villa (4 bagages inclus)
+  "bagages-bureau": { mad: prixEur(30), unite: "forfait" }, // consigne près de l'aéroport puis retour à la villa (30 €, 4 bagages inclus)
+  "bagages-depart-bureau": { mad: prixEur(30), unite: "forfait" }, // prise à la villa, retrait au bureau (4 bagages inclus)
+  "bagages-depart-terminal": { mad: prixEur(40), unite: "forfait" }, // + 10 € jusqu'au terminal
+  "piscine-chauffee": { mad: prixEur(30), unite: "jour" }, // 30 €/jour, toutes les villas — non affiché
   chauffeur: { mad: 1200, unite: "jour", duree: { fr: "10 h, véhicule inclus", en: "10 h, vehicle included" } },
   "location-voiture": { mad: 400, unite: "jour", aPartirDe: true },
   "livraison-courses": { mad: 100, unite: "forfait", duree: { fr: "courses au prix coûtant", en: "groceries at cost" } },
@@ -357,9 +359,9 @@ export function codeRetrait(demandeId: string): string {
 export const MARQUEUR_CONDITIONS_BAGAGES = "Conditions bagages acceptées";
 
 // Prix des bagages (Kamel, 2026-12-07) : le forfait couvre jusqu'à 4 bagages (petit, moyen ou grand
-// comptent chacun pour un), puis 50 MAD (5 €) par bagage supplémentaire.
+// comptent chacun pour un), puis 5 € par bagage supplémentaire.
 export const BAGAGES_INCLUS = 4;
-export const SUPPLEMENT_BAGAGE_MAD = 50;
+export const SUPPLEMENT_BAGAGE_MAD = prixEur(5);
 export function prixBagagesMad(key: string, nbBagages: number): number {
   const base = TARIFS[key]?.mad ?? 0;
   return base + Math.max(0, nbBagages - BAGAGES_INCLUS) * SUPPLEMENT_BAGAGE_MAD;

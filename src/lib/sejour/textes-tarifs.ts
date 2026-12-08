@@ -3,7 +3,7 @@ import { BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, eurDepuisMad } from "@/lib/servi
 import type { Langue } from "@/lib/sejour/langue";
 
 const N = BAGAGES_INCLUS;
-const S = `${SUPPLEMENT_BAGAGE_MAD} MAD (≈ ${eurDepuisMad(SUPPLEMENT_BAGAGE_MAD)} €)`;
+const S = `${eurDepuisMad(SUPPLEMENT_BAGAGE_MAD)} € (${SUPPLEMENT_BAGAGE_MAD} MAD)`;
 
 type TextesTarifs = {
   titre: string; bagagerie: string; cuisine: string; aLArrivee: string; auDepart: string; regle: string;
