@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { contratsLocation, domaines, gendarmerieForms, gendarmerieOccupants, reservations, villas } from "@/db/schema";
-import { nomCourt, voyageursDistincts } from "@/lib/fiche-police-progression";
+import { nomCourt, nomsManquants, voyageursDistincts } from "@/lib/fiche-police-progression";
 import { demandesServices } from "@/db/schema-services";
 import { EspaceVoyageur, type DonneesEspaceVoyageur, type Onglet } from "@/components/app/espace-voyageur";
 import { confirmerRetourPaiementExtras } from "@/lib/actions/services-voyageur";
@@ -117,6 +117,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
         statut: gendarmerieForms.statut,
         contratId: gendarmerieForms.contratId,
         nbAdultesPrevu: gendarmerieForms.nbAdultesPrevu,
+        nomsAttendus: gendarmerieForms.nomsAttendus,
       })
       .from(gendarmerieForms)
       .where(eq(gendarmerieForms.reservationId, id))
@@ -149,7 +150,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
   const fichesComptees = fiches.map((f) => {
     const personnes = voyageursDistincts(occupants.filter((o) => o.formId === f.id));
     // Prénoms seuls côté voyageur, comme sur la fiche publique.
-    return { ...f, occupants: personnes.length, prenoms: personnes.map((p) => nomCourt({ prenom: p.prenom || p.nom, nom: null })) };
+    return { ...f, occupants: personnes.length, prenoms: personnes.map((p) => nomCourt({ prenom: p.prenom || p.nom, nom: null })), manquants: nomsManquants(f.nomsAttendus ?? [], personnes) };
   });
 
   // Fiche police : une fiche complète l'emporte, sinon celle qui a reçu le plus de passeports.
@@ -207,6 +208,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
             statut: fiche.statut === "complete" ? "fait" : fiche.occupants > 0 ? "en_cours" : "a_faire",
             recus: fiche.occupants,
             prenoms: fiche.prenoms,
+            manquants: fiche.manquants,
             attendus,
           }
         : null,
