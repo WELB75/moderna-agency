@@ -296,6 +296,9 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
 
   const nbAFaire = [donnees.documents.fiche, donnees.documents.contrat, donnees.documents.caution].filter((d) => d && d.statut !== "fait").length;
   const nbAPayer = donnees.extras.aPayer.length;
+  // La page de caution s'ouvre dans la langue choisie ici.
+  const { caution } = donnees.documents;
+  const avecLangue = caution ? { ...donnees, documents: { ...donnees.documents, caution: { ...caution, lien: `${caution.lien}?lang=${langue}` } } } : donnees;
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-xl bg-white pb-24 font-sans text-neutral-900">
@@ -336,10 +339,10 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
         </nav>
       </header>
 
-      {onglet === "sejour" ? <OngletSejour d={donnees} t={t} langue={langue} aller={changerOnglet} /> : null}
+      {onglet === "sejour" ? <OngletSejour d={avecLangue} t={t} langue={langue} aller={changerOnglet} /> : null}
       {onglet === "arrivee" ? <OngletArrivee d={donnees} t={t} langue={langue} /> : null}
       {onglet === "extras" ? <OngletExtras d={donnees} t={t} langue={langue} /> : null}
-      {onglet === "documents" ? <OngletDocuments d={donnees} t={t} /> : null}
+      {onglet === "documents" ? <OngletDocuments d={avecLangue} t={t} /> : null}
       {onglet === "contact" ? <OngletContact d={donnees} t={t} /> : null}
     </div>
   );
