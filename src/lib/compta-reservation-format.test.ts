@@ -231,9 +231,9 @@ test("retirerLigneIndex et modifierLigneIndex agissent sur une seule ligne", () 
   assert.equal(m[1].quantite, 3);
 });
 
-test("prixFormuleCuisine : 20 (un repas seul) / 30 (les deux) euros par jour, rien si les repas sont inclus ou en appartement", () => {
-  assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Petit-déjeuner"), 20);
-  assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Déjeuner"), 20);
+test("prixFormuleCuisine : 30 euros par jour, un repas ou les deux, rien si les repas sont inclus ou en appartement", () => {
+  assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Petit-déjeuner"), 30);
+  assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Déjeuner"), 30);
   assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Petit-déjeuner et déjeuner"), 30);
   assert.equal(prixFormuleCuisine({ ...TARIFS_PAR_DEFAUT, cuisineIncluse: true }, "Déjeuner"), null);
   assert.equal(prixFormuleCuisine({ ...TARIFS_PAR_DEFAUT, cuisine: null, cuisinePetitDej: null, cuisineDejeuner: null }, "Petit-déjeuner"), null);
