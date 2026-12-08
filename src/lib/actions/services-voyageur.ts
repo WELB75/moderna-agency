@@ -41,6 +41,7 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
       status: reservations.status,
       villaNom: villas.nom,
       villaNumero: villas.numero,
+      villaType: villas.type,
     })
     .from(reservations)
     .leftJoin(villas, eq(reservations.villaId, villas.id))
@@ -61,6 +62,7 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
   for (const d of demandes) {
     const service = SERVICE_PAR_CLE.get(d.serviceKey);
     if (!service) return { ok: false, erreur: "Service inconnu." };
+    if (resa.villaType === "appartement" && (service.categorie === "villa" || service.key === "piscine-chauffee")) return { ok: false, erreur: `Service non disponible en appartement (${service.fr}).` };
     if (!JOUR_RE.test(d.jour) || d.jour < debut || d.jour > fin) return { ok: false, erreur: `Choisissez un jour pendant votre séjour (${service.fr}).` };
     if (d.heure !== HEURE_FLEXIBLE && !CRENEAUX.includes(d.heure)) return { ok: false, erreur: `Heure invalide (${service.fr}).` };
     const nb = Math.trunc(Number(d.nbPersonnes));

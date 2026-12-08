@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICES_BAGAGES_DEPART, SERVICES_CONSIGNE, codeRetrait, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
+import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
 
@@ -229,6 +230,7 @@ export function CarteVoyageur({
   cuisiniereIncluse,
   typeVilla,
   ouvrirDepart = false,
+  appartement = false,
 }: {
   reservationId: string;
   arrivee: string;
@@ -240,8 +242,11 @@ export function CarteVoyageur({
   typeVilla: TypeVillaCuisine;
   // Arrivée depuis la proposition « votre vol est plus tard ? » : la rubrique départ est dépliée.
   ouvrirDepart?: boolean;
+  // Appartement : ni cuisinière ni piscine chauffée, et on ne parle pas de « villa ».
+  appartement?: boolean;
 }) {
-  const t = T[langue];
+  const t = pourLogement(T[langue], appartement);
+  const txt = (s: string | undefined) => (s && appartement ? texteAppartement(s) : s);
   const jours = useMemo(() => joursDuSejour(arrivee, depart), [arrivee, depart]);
   const [choix, setChoix] = useState<Record<string, Choix>>({});
   const [cuisine, setCuisine] = useState<CommandeCuisine | null>(null);
@@ -335,18 +340,18 @@ export function CarteVoyageur({
     { key: "bagages-aeroport", fr: "Bagages", en: "Luggage", icone: Luggage },
     { key: "piscine-chauffee", fr: "Piscine chauffée", en: "Heated pool", icone: Waves },
     { key: "cuisiniere", fr: "La cuisinière", en: "The cook", icone: ChefHat },
-  ];
+  ].filter((r) => !appartement || (r.key !== "cuisiniere" && r.key !== "piscine-chauffee"));
 
   const sectionCategorie = (cat: (typeof CATEGORIES_SERVICES)[number]) => {
     const ouverte = Boolean(sections[cat.key]);
-    const services = SERVICES.filter((s) => s.categorie === cat.key);
+    const services = SERVICES.filter((s) => s.categorie === cat.key && !(appartement && s.key === "piscine-chauffee"));
     const nbSel = services.filter((s) => choix[s.key]).length;
     return (
       <section key={cat.key} className="mx-5 mt-4 overflow-hidden rounded-2xl border border-neutral-200 shadow-sm">
         <button type="button" onClick={() => setSections((s) => ({ ...s, [cat.key]: !ouverte }))} className="flex w-full items-center gap-4 px-5 py-4 text-left">
           <span className="min-w-0 flex-1">
             <span className="block text-xl font-semibold tracking-tight leading-tight">{cat[langue]}</span>
-            <span className="mt-1 block text-[13px] text-neutral-500">{cat.description[langue]}</span>
+            <span className="mt-1 block text-[13px] text-neutral-500">{appartement && cat.key === "arrivee" ? (langue === "fr" ? "Transfert et bagages : à prévoir avant d'arriver." : "Transfer and luggage: to plan before you arrive.") : cat.description[langue]}</span>
           </span>
           {nbSel > 0 ? <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-neutral-900 px-1.5 text-[11px] font-bold text-white">{nbSel}</span> : null}
           <ChevronDown className={cn("h-4 w-4 shrink-0 text-neutral-500 transition-transform", ouverte && "rotate-180")} />
@@ -366,8 +371,8 @@ export function CarteVoyageur({
                       })()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[16px] font-semibold leading-snug">{s[langue]}</span>
-                      <span className={cn("mt-0.5 block text-[13px] leading-snug text-neutral-500", !ARRIVEE[s.key] && "line-clamp-2")}>{ARRIVEE[s.key]?.court[langue] ?? DESCRIPTIONS[s.key]?.[langue]}</span>
+                      <span className="block text-[16px] font-semibold leading-snug">{txt(s[langue])}</span>
+                      <span className={cn("mt-0.5 block text-[13px] leading-snug text-neutral-500", !ARRIVEE[s.key] && "line-clamp-2")}>{txt(ARRIVEE[s.key]?.court[langue] ?? DESCRIPTIONS[s.key]?.[langue])}</span>
                       {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? (
                         <span className="mt-1.5 block text-[13px] tabular-nums">
                           <span className="font-semibold">{fmt(TARIFS[s.key].mad)} MAD</span>
@@ -379,7 +384,7 @@ export function CarteVoyageur({
                     <span className={cn("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>{sel ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</span>
                   </button>
                   {sel && estOuvert ? (
-                    <ChoixPanneau serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onPatch={(p) => maj(s.key, p)} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
+                    <ChoixPanneau appartement={appartement} serviceKey={s.key} choix={choix[s.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(s.key, j)} onHeure={(h) => maj(s.key, { heure: h })} onNb={(n) => maj(s.key, { nb: n })} onNote={(n) => maj(s.key, { note: n })} onPatch={(p) => maj(s.key, p)} onRetirer={() => retirer(s.key)} onValider={() => setOuvert(null)} />
                   ) : null}
                 </li>
               );
@@ -407,7 +412,7 @@ export function CarteVoyageur({
         </div>
       ) : null}
 
-      {demandes.length > 0 ? <MesDemandes reservationId={reservationId} demandes={demandes} jours={jours} langue={langue} t={t} /> : null}
+      {demandes.length > 0 ? <MesDemandes reservationId={reservationId} demandes={demandes} jours={jours} langue={langue} t={t} appartement={appartement} /> : null}
 
       {/* Accès rapides */}
       <div className="mx-6 grid grid-cols-4 gap-px border border-neutral-900 bg-neutral-900">
@@ -430,9 +435,11 @@ export function CarteVoyageur({
       {sectionCategorie(CATEGORIES_SERVICES.find((c) => c.key === "depart")!)}
 
       {/* La cuisinière */}
+      {appartement ? null : (
       <div id="section-cuisiniere" className="mt-4 scroll-mt-24">
         <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} typeVilla={typeVilla} commande={cuisine} onChange={setCuisine} />
       </div>
+      )}
 
       {/* Autres catégories */}
       {categoriesAutres.map((cat) => sectionCategorie(cat))}
@@ -466,6 +473,7 @@ export function CarteVoyageur({
 }
 
 function ChoixPanneau({
+  appartement,
   serviceKey,
   choix,
   jours,
@@ -479,6 +487,7 @@ function ChoixPanneau({
   onRetirer,
   onValider,
 }: {
+  appartement: boolean;
   serviceKey: string;
   choix: Choix;
   jours: string[];
@@ -500,7 +509,7 @@ function ChoixPanneau({
   return (
     <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-4">
       <div className="flex items-center justify-between">
-        <p className="text-base font-medium">{sv?.[langue]}</p>
+        <p className="text-base font-medium">{appartement && sv ? texteAppartement(sv[langue]) : sv?.[langue]}</p>
         <button type="button" onClick={onRetirer} className="inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-neutral-500">
           <X className="h-3.5 w-3.5" /> {t.retirer}
         </button>
@@ -634,7 +643,8 @@ function ChoixPanneau({
 
 // Mes demandes : chaque ligne se modifie (jour, heure, personnes) ou s'annule directement depuis
 // l'espace tant qu'elle n'est pas terminée ; une demande confirmée modifiée repasse en attente.
-function MesDemandes({ reservationId, demandes, jours, langue, t }: { reservationId: string; demandes: DemandeExistante[]; jours: string[]; langue: Langue; t: Textes }) {
+function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }: { reservationId: string; demandes: DemandeExistante[]; jours: string[]; langue: Langue; t: Textes; appartement: boolean }) {
+  const txt = (s: string) => (appartement ? texteAppartement(s) : s);
   const router = useRouter();
   const [edition, setEdition] = useState<string | null>(null);
   const [brouillon, setBrouillon] = useState<{ jour: string; heure: string; nb: number }>({ jour: "", heure: HEURE_FLEXIBLE, nb: 1 });
@@ -684,7 +694,7 @@ function MesDemandes({ reservationId, demandes, jours, langue, t }: { reservatio
             <li key={d.id} className="px-4 py-2.5">
               <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium">{sv ? sv[langue] : d.serviceKey}</span>
+                  <span className="block truncate text-[15px] font-medium">{sv ? txt(sv[langue]) : d.serviceKey}</span>
                   <span className="block text-xs text-neutral-500">
                     {jourCourt(d.jour, langue)} · {d.heure === HEURE_FLEXIBLE ? t.flexible : d.heure} · {t.pers(d.nbPersonnes)}
                   </span>

@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { CarteVoyageur } from "@/components/app/carte-voyageur";
 import { definirHeuresVoyageur, demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
+import { pourLogement } from "@/lib/texte-logement";
 import { eurDepuisMad } from "@/lib/services-catalogue";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
@@ -243,7 +244,7 @@ function fmtNb(n: number): string {
 export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) {
   const [langue, setLangue] = useState<Langue>("en");
   const [onglet, setOnglet] = useState<Onglet>(donnees.ongletInitial);
-  const t = T[langue];
+  const t = pourLogement(T[langue], donnees.villaType === "appartement");
 
   // Même clé que ServicesVoyageur, pour que la langue soit la même partout.
   useEffect(() => {
@@ -712,7 +713,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
         </details>
       ) : null}
 
-      <CarteVoyageur ouvrirDepart={d.proposerBagagesDepart} reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} />
+      <CarteVoyageur appartement={d.villaType === "appartement"} ouvrirDepart={d.proposerBagagesDepart} reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} />
     </div>
   );
 }
@@ -737,7 +738,7 @@ function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
       <Titre sur={t.onglets.contact} titre={t.contactTitre} texte={t.contactTexte} />
       <div className="mx-6 mb-4 border border-neutral-900 px-5 py-4 text-center">
         <p className="text-xl font-semibold tracking-tight leading-tight">{d.contact.nom}</p>
-        <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{d.contact.role}</p>
+        <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{d.villaType === "appartement" ? "Conciergerie" : d.contact.role}</p>
       </div>
       <div className="mx-6 divide-y divide-neutral-900 border border-neutral-900">
         <a href={toWhatsAppUrl(d.contact.whatsapp, t.messageWhatsapp(d.villaNom))} target="_blank" rel="noreferrer" className="flex items-center gap-4 px-5 py-4">
