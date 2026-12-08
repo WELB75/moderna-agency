@@ -25,6 +25,9 @@ import {
 } from "lucide-react";
 import { CarteVoyageur } from "@/components/app/carte-voyageur";
 import { definirHeuresVoyageur, demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
+import { SERVICE_PAR_CLE } from "@/lib/services-catalogue";
+import { estLangue, LANGUES_SEJOUR, LOCALE, tr, type Langue } from "@/lib/sejour/langue";
+import { ESPACE_DE, ESPACE_ES, ESPACE_IT, ESPACE_PT } from "@/lib/sejour/textes-espace";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { eurDepuisMad } from "@/lib/services-catalogue";
 import { toWhatsAppUrl } from "@/lib/phone";
@@ -37,7 +40,7 @@ import { cn } from "@/lib/utils";
 // comme avant. Les codes ne sont jamais envoyés au navigateur avant l'heure d'affichage (filtrés
 // côté serveur, voir app/sejour/[id]/page.tsx).
 
-export type Langue = "fr" | "en";
+export type { Langue };
 export type Onglet = "sejour" | "arrivee" | "extras" | "documents" | "contact";
 type StatutDoc = "fait" | "a_faire" | "en_cours";
 
@@ -222,19 +225,30 @@ const T = {
     urgence: "Calls and messages on WhatsApp only, 7 days a week.",
     equivalent: "≈",
   },
+  es: ESPACE_ES,
+  de: ESPACE_DE,
+  it: ESPACE_IT,
+  pt: ESPACE_PT,
 };
 
 const ONGLETS: Onglet[] = ["sejour", "arrivee", "extras", "documents", "contact"];
 const ICONES: Record<Onglet, typeof BedDouble> = { sejour: BedDouble, arrivee: MapPin, extras: Sparkles, documents: FileSignature, contact: MessageCircle };
 
+// Le libellé enregistré avec une demande est en français : on le retraduit pour le voyageur.
+function nomService(libelle: string, langue: Langue, appartement: boolean): string {
+  const service = [...SERVICE_PAR_CLE.values()].find((s) => s.fr === libelle);
+  const nom = service ? tr(service, langue) : libelle;
+  return appartement ? texteAppartement(nom, langue) : nom;
+}
+
 function fmtJour(iso: string, langue: Langue, long = false): string {
   const d = new Date(`${iso}T00:00:00Z`);
-  return d.toLocaleDateString(langue === "fr" ? "fr-FR" : "en-GB", { weekday: long ? "long" : "short", day: "numeric", month: long ? "long" : "short", timeZone: "UTC" });
+  return d.toLocaleDateString(LOCALE[langue], { weekday: long ? "long" : "short", day: "numeric", month: long ? "long" : "short", timeZone: "UTC" });
 }
 
 function fmtDateHeure(iso: string, langue: Langue): string {
   const d = new Date(iso);
-  return d.toLocaleString(langue === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  return d.toLocaleString(LOCALE[langue], { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 }
 
 function fmtNb(n: number): string {
@@ -244,18 +258,19 @@ function fmtNb(n: number): string {
 export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) {
   const [langue, setLangue] = useState<Langue>("en");
   const [onglet, setOnglet] = useState<Onglet>(donnees.ongletInitial);
-  const t = pourLogement(T[langue], donnees.villaType === "appartement");
+  const t = pourLogement(T[langue], donnees.villaType === "appartement", langue);
 
   // Même clé que ServicesVoyageur, pour que la langue soit la même partout.
   useEffect(() => {
     try {
       const memo = localStorage.getItem("sejour-langue");
-      if (memo === "fr" || memo === "en") {
+      if (estLangue(memo)) {
         setLangue(memo);
         return;
       }
     } catch {}
-    setLangue(navigator.language?.toLowerCase().startsWith("fr") ? "fr" : "en");
+    const navigateur = navigator.language?.slice(0, 2).toLowerCase();
+    setLangue(estLangue(navigateur) ? navigateur : "en");
   }, []);
 
   function changerLangue(l: Langue) {
@@ -286,7 +301,7 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
         <div className="flex items-center justify-between px-5 pt-4 pb-2 text-[11px] font-medium uppercase tracking-[0.2em]">
           <span className="text-neutral-500">Superhosts</span>
           <span className="flex items-center gap-2">
-            {(["fr", "en"] as const).map((l, n) => (
+            {LANGUES_SEJOUR.map((l, n) => (
               <span key={l} className="flex items-center gap-2">
                 {n > 0 ? <span className="text-neutral-300">/</span> : null}
                 <button type="button" onClick={() => changerLangue(l)} className={cn("pb-0.5 uppercase", langue === l ? "border-b border-neutral-900 text-neutral-900" : "text-neutral-400")}>
@@ -671,7 +686,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
             {d.extras.aPayer.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 px-5 py-3">
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-medium">{d.villaType === "appartement" ? texteAppartement(l.serviceLabel) : l.serviceLabel}</span>
+                  <span className="block truncate text-[15px] font-medium">{nomService(l.serviceLabel, langue, d.villaType === "appartement")}</span>
                   <span className="block text-xs text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
                 <span className="shrink-0 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
@@ -704,7 +719,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
             {d.extras.payees.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                 <span className="min-w-0 truncate">
-                  {d.villaType === "appartement" ? texteAppartement(l.serviceLabel) : l.serviceLabel} · <span className="text-neutral-500">{fmtJour(l.jour, langue)}</span>
+                  {nomService(l.serviceLabel, langue, d.villaType === "appartement")} · <span className="text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
                 <span className="shrink-0 text-emerald-700 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
               </li>
