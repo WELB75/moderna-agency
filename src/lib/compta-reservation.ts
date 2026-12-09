@@ -411,7 +411,9 @@ export async function tarifsEnDevise(t: TarifsOptions, devise: string): Promise<
     c(t.piscine),
     c(t.menageJournalier),
   ]);
-  return { ...t, menage: menage ?? t.menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier };
+  // Femme de ménage pendant le séjour : 20 € ou 200 MAD (Kamel, 2026-12-09), pas 220 au taux de 11.
+  const menageJour = menageJournalier !== null && codeDevise(devise) === "MAD" ? 200 : menageJournalier;
+  return { ...t, menage: menage ?? t.menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier: menageJour };
 }
 
 export type ContexteOptionsReservation = ContexteOptions & { montantPaye: number | null; devise: string; canal: string | null; plateforme: boolean };
