@@ -682,7 +682,9 @@ export default async function DashboardPage({
                 <LinkBeds24Button className="w-full" />
                 <ImportSuperhoteCsvDialog />
               </div>
-              {lastSync?.finishedAt ? (
+              {/* Seulement si elle est récente : une « dernière synchro (échec) » vieille de plusieurs
+                  semaines (ancienne synchro Superhote) n'apprend rien et inquiète pour rien. */}
+              {lastSync?.finishedAt && differenceInCalendarDays(now, lastSync.finishedAt) <= 7 ? (
                 <p className="text-xs text-muted-foreground">
                   Dernière synchro {lastSync.success === false ? "(échec)" : ""} : {format(lastSync.finishedAt, "d MMM HH:mm", { locale: fr })}
                 </p>

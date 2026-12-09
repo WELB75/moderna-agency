@@ -47,6 +47,7 @@ import { GuestWhatsAppButton } from "@/components/app/guest-whatsapp-button";
 import { EditGuestPhoneButton } from "@/components/app/edit-guest-phone-button";
 import { EditNotesButton } from "@/components/app/edit-notes-button";
 import { CopierLienServices } from "@/components/app/copier-lien-services";
+import { SejourProprietaireButton } from "@/components/app/sejour-proprietaire-button";
 import { AEncaisserChip } from "@/components/app/a-encaisser-chip";
 import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
 import { CanalDot } from "@/components/app/canal-badge";
@@ -272,6 +273,12 @@ export function ReservationAgendaCard({
                   </Link>
                 ) : null}
                 {!isBloque && !isProprietaire ? <CopierLienServices reservationId={r.id} /> : null}
+                {/* Changer le type après coup : seulement sur une réservation en direct, ou pour annuler. */}
+                {r.canal === "Blocage · Propriétaire" ? (
+                  <SejourProprietaireButton reservationId={r.id} estProprietaire />
+                ) : !isBloque && !isProprietaire && normaliseCanal(r.canal) === "direct" ? (
+                  <SejourProprietaireButton reservationId={r.id} estProprietaire={false} />
+                ) : null}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">

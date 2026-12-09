@@ -369,6 +369,47 @@ export async function updateGuestPhone(reservationId: string, phone: string) {
   revalidatePath(`/reservations/${reservationId}`);
 }
 
+// Type d'une réservation changé après coup : client en direct ↔ séjour du propriétaire (Kamel,
+// 2026-12-09). Même valeur que l'assistant de création (« Blocage · Propriétaire »), donc traitée
+// partout comme un blocage : ni fiche police, ni contrat, ni caution, ni numéro à réclamer. Les
+// montants déjà saisis ne sont pas effacés (rien n'est perdu si on revient en arrière). Réservé aux
+// réservations en direct : une réservation Airbnb / Booking.com n'est jamais un séjour propriétaire,
+// et la synchro Beds24 y remettrait de toute façon son canal.
+const CANAL_PROPRIETAIRE = "Blocage · Propriétaire";
+export async function definirSejourProprietaire(reservationId: string, proprietaire: boolean) {
+  await auth.protect();
+  if (!reservationId) throw new Error("Réservation introuvable.");
+
+  const db = getDb();
+  const [resa] = await db.select({ canal: reservations.canal }).from(reservations).where(eq(reservations.id, reservationId)).limit(1);
+  if (!resa) throw new Error("Réservation introuvable.");
+  const actuel = (resa.canal ?? "").trim();
+  if (proprietaire) {
+    if (normaliseCanal(actuel) !== "direct") throw new Error("Seule une réservation en direct peut devenir un séjour du propriétaire.");
+  } else if (actuel !== CANAL_PROPRIETAIRE) {
+    throw new Error("Cette réservation n'est pas un séjour du propriétaire.");
+  }
+
+  await db
+    .update(reservations)
+    .set({ canal: proprietaire ? CANAL_PROPRIETAIRE : "Direct", updatedAt: new Date() })
+    .where(eq(reservations.id, reservationId));
+
+  const info = await infoResaJournal(reservationId);
+  await tracer({
+    categorie: "reservation",
+    action: "type_modifie",
+    libelle: proprietaire ? "Réservation passée en séjour du propriétaire" : "Séjour du propriétaire remis en réservation en direct",
+    resume: info.sejour,
+    ...info,
+  });
+
+  revalidatePath("/dashboard");
+  revalidatePath("/villas");
+  revalidatePath("/calendrier");
+  revalidatePath(`/reservations/${reservationId}`);
+}
+
 // Nom affiché d'une réservation — Fouad, 2026-10-14, sur une résa Airbnb annulée restée à
 // 0 € (Villa Nessya, été 2027) : "laisse Airbnb à la place de Hamza". Pour une réservation
 // Beds24, la synchro remet le nom envoyé par le canal à chaque passage : la correction ne tient
