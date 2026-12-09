@@ -625,7 +625,7 @@ export default async function DashboardPage({
             {DASHBOARD_DOMAINES.map((d) => {
               const resas = upcomingByDomaine.get(d)!;
               return (
-                <TabsContent key={d} value={d} tabIndex={-1} aria-label="Votre journée" className="min-w-0 flex-none lg:w-full lg:max-w-[28rem]">
+                <TabsContent key={d} value={d} tabIndex={-1} aria-label="Votre journée" className="min-w-0 lg:max-w-[28rem]">
                   <JourneeCompteurs
                     arrivees={resas.filter((r) => isSameDay(new Date(r.checkIn), now)).length}
                     departs={resas.filter((r) => isSameDay(new Date(r.checkOut), now)).length}
