@@ -10,12 +10,14 @@ import {
   ChevronDown,
   CircleCheck,
   DoorClosedLocked,
+  Hourglass,
   Home,
   Info,
   KeyRound,
   LogIn,
   LogOut,
   MessageCircleWarning,
+  PlaneTakeoff,
   UserCheck,
   Users,
   Wallet,
@@ -121,10 +123,53 @@ export function ReservationAgendaCard({
     <CarteRepliable
       defaultOpen={defaultOpen}
       className={cn(
-        "group rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,26,23,0.04)] transition-opacity",
+        "group transition-opacity",
+        // Sur place : ligne nue dans le panneau teinté (dashboard/page.tsx) ; agenda : carte grise.
+        surPlace ? "open:bg-card/60" : "rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,26,23,0.04)]",
         isDone && "opacity-70 open:opacity-100"
       )}
       summary={
+        surPlace ? (
+          // L'essentiel seulement (Kamel, 2026-12-09) : « Wimiliim 16 », le voyageur, son WhatsApp,
+          // quand il part, dans combien de temps, ce qu'il reste à encaisser.
+          <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 marker:content-none select-none sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] sm:gap-x-4 [&::-webkit-details-marker]:hidden">
+            <span className="col-start-1 row-start-1 flex h-11 min-w-11 items-center justify-center rounded-2xl bg-primary px-2 text-lg font-bold tabular-nums text-primary-foreground shadow-sm">
+              {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
+            </span>
+            <div className="col-start-2 row-start-1 min-w-0">
+              <p className="truncate text-[15px] font-semibold leading-tight">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
+              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                <span className="truncate">{r.guestName}</span>
+                {r.guestPhone ? (
+                  <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />
+                ) : numeroManquant ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
+                    <MessageCircleWarning className="h-3.5 w-3.5" />
+                    Numéro à ajouter
+                  </span>
+                ) : null}
+              </p>
+            </div>
+            {/* Départ : jour et heure, puis le temps qu'il reste. */}
+            <div className="col-start-1 col-end-3 row-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:col-start-3 sm:col-end-4 sm:row-start-1">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <PlaneTakeoff className="h-4 w-4 text-primary dark:text-pink-300" />
+                <span className="font-medium first-letter:uppercase">{format(target, "EEE d MMM", { locale: fr })}</span>
+                <span className="tabular-nums text-muted-foreground">{format(target, "HH:mm")}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
+                <Hourglass className="h-3.5 w-3.5" />
+                <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-sm font-normal text-muted-foreground" />
+              </span>
+            </div>
+            {montrerAEncaisser ? (
+              <div className="col-start-1 col-end-4 row-start-3 sm:col-start-4 sm:col-end-5 sm:row-start-1">
+                <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal sm:whitespace-nowrap" />
+              </div>
+            ) : null}
+            <ChevronDown className="col-start-3 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5" aria-hidden />
+          </summary>
+        ) : (
         <>
       {/* Grille, pas flex (2026-12-04, Kamel : « parfait sur ordi et smartphone ») : sur téléphone
           le compte à rebours et les états descendent sur une deuxième ligne pleine largeur, au
@@ -237,6 +282,7 @@ export function ReservationAgendaCard({
         <ChevronDown className="col-start-4 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5 sm:row-end-3" aria-hidden />
       </summary>
         </>
+        )
       }
     >
 
