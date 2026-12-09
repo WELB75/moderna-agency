@@ -52,6 +52,8 @@ export type ArriveeDocuments = {
   nbAdultes: number | null;
   // Le bouton « Message de bienvenue » (lien de l'espace voyageur, fiche police comprise) a été utilisé.
   ficheEnvoyee: boolean;
+  // Pas de numéro WhatsApp sur la réservation : à récupérer pour envoyer le premier message.
+  numeroManquant: boolean;
   villaId: string | null;
   villaNom: string | null;
   villaType: "villa" | "appartement" | null;
@@ -85,6 +87,7 @@ export const chargerArriveesDocuments = cache(async function chargerArriveesDocu
         nbAdultes: reservations.nbAdultes,
         nbEnfants: reservations.nbEnfants,
         messageArriveeEnvoyeAt: reservations.messageArriveeEnvoyeAt,
+        guestPhone: reservations.guestPhone,
         villaId: villas.id,
         villaNom: villas.nom,
         villaType: villas.type,
@@ -191,10 +194,11 @@ export const chargerArriveesDocuments = cache(async function chargerArriveesDocu
       : null;
     const cle = r.villaId ? `${r.villaId}|${format(r.checkIn, "yyyy-MM-dd")}` : null;
     const contrat = cle ? (contratParVillaEtDate.get(cle) ?? null) : null;
-    const { messageArriveeEnvoyeAt, ...resa } = r;
+    const { messageArriveeEnvoyeAt, guestPhone, ...resa } = r;
     return {
       ...resa,
       ficheEnvoyee: Boolean(messageArriveeEnvoyeAt),
+      numeroManquant: !guestPhone?.trim(),
       fiche,
       contrat,
       // Statut d'affichage : « complete » en base dès que les adultes sont là (la sécurité est

@@ -43,7 +43,7 @@ import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card"
 import { RowIcon, RowTitle } from "@/components/app/dashboard-ui";
 import { domaineLabel } from "@/lib/domaine-labels";
 import { type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
-import { Wrench, ChevronLeft, ChevronRight, MoreVertical, Home } from "lucide-react";
+import { Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
 import { nowInMorocco } from "@/lib/now";
 import { normaliseCanal } from "@/lib/canal";
 import { lienPlateforme } from "@/lib/lien-plateforme";
@@ -703,7 +703,7 @@ export default async function DashboardPage({
 
             <div className="space-y-3">
               <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} reservations={upcomingByDomaine.get(d)!} />
-              <Agenda reservations={upcomingByDomaine.get(d)!} days={days} now={now} semaineCourante={offsetSemaines === 0} />
+              <Agenda reservations={upcomingByDomaine.get(d)!} days={days} now={now} semaineCourante={offsetSemaines === 0} surPlaceIds={new Set(surPlaceByDomaine.get(d)!.map((r) => r.id))} />
             </div>
 
             <MaintenanceCard maintenance={maintenanceByDomaine.get(d)!} />
@@ -726,7 +726,7 @@ function domaineLabelCourt(nom: string): string {
 function SurPlaceMaintenant({ reservations: resas }: { reservations: ReservationRow[] }) {
   if (resas.length === 0) return null;
   return (
-    <section className="space-y-2" aria-label="Clients sur place">
+    <section id="sur-place" className="scroll-mt-20 space-y-2" aria-label="Clients sur place">
       {/* Même titre de section partout sur l'accueil (2026-12-09) : 15 px gras + nombre en gris,
           calé sur le bord des cartes (plus de retrait de 4 px d'un bloc à l'autre). */}
       <div className="flex items-baseline gap-2">
@@ -847,11 +847,14 @@ function Agenda({
   days,
   now,
   semaineCourante,
+  surPlaceIds,
 }: {
   reservations: ReservationRow[];
   days: Date[];
   now: Date;
   semaineCourante: boolean;
+  // Séjours épinglés dans « Sur place maintenant », juste au-dessus.
+  surPlaceIds: Set<string>;
 }) {
   type Item = { r: ReservationRow; kind: "in" | "out"; at: Date };
   const parJour = days.map((day) => {
@@ -932,6 +935,28 @@ function Agenda({
             <div className="space-y-2">
               {bloc.items.map(({ r, kind }) => {
                 const fait = kind === "in" ? Boolean(r.checkinValideAt) : Boolean(r.checkoutValideAt);
+                // Arrivée déjà validée d'un client sur place : sa carte complète est épinglée dans
+                // « Sur place maintenant » (même détail, plus le check-out). Ici, une simple ligne
+                // qui y renvoie, au lieu de la même carte une deuxième fois (2026-12-09).
+                if (kind === "in" && r.checkinValideAt && surPlaceIds.has(r.id)) {
+                  return (
+                    <a
+                      key={`${kind}-${r.id}`}
+                      href="#sur-place"
+                      className="flex items-center gap-3 rounded-2xl border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/40 sm:px-4"
+                    >
+                      <span className="w-14 shrink-0 text-center font-semibold tabular-nums">{format(new Date(r.checkIn), "HH:mm")}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        <span className="font-medium text-foreground">{r.villaNom ?? "Logement"}</span> · {r.guestName}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        <CircleCheck className="h-3.5 w-3.5" />
+                        Arrivé
+                      </span>
+                      <span className="hidden shrink-0 text-xs sm:inline">Voir « Sur place » ↑</span>
+                    </a>
+                  );
+                }
                 return <ReservationAgendaCard key={`${kind}-${r.id}`} r={r} kind={kind} defaultOpen={aujourdhui && !fait} />;
               })}
             </div>

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 // par carte.
 export function BoutonMaintenance({ villaId }: { villaId: string }) {
   return (
-    <Button asChild variant="ghost" size="sm" className="h-6 text-xs text-muted-foreground">
+    <Button asChild variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground sm:h-6">
       <Link href={`/maintenance?villa=${villaId}`}>
         <Wrench className="h-3.5 w-3.5" />
         Maintenance

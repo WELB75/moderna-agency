@@ -15,6 +15,7 @@ import {
   KeyRound,
   LogIn,
   LogOut,
+  MessageCircleWarning,
   UserCheck,
   Users,
   Wallet,
@@ -49,6 +50,7 @@ import { CopierLienServices } from "@/components/app/copier-lien-services";
 import { AEncaisserChip } from "@/components/app/a-encaisser-chip";
 import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
 import { CanalDot } from "@/components/app/canal-badge";
+import { CarteRepliable } from "@/components/app/carte-repliable";
 import { SectionLabel, pastilleOutilClass } from "@/components/app/dashboard-ui";
 import {
   InlineAlert,
@@ -109,15 +111,20 @@ export function ReservationAgendaCard({
   // Reste affichée après la validation du check-in / check-out : une somme due ne doit pas
   // disparaître parce que le client est parti, seulement quand elle est encaissée.
   const montrerAEncaisser = !isBloque && !isProprietaire;
+  // Rappel « numéro WhatsApp » (Kamel, 2026-12-09 : « il faut toujours récupérer le numéro WhatsApp
+  // afin d'envoyer le premier message via WhatsApp ») : affiché tant qu'il manque, sur l'arrivée
+  // et pendant le séjour ; pas répété sur la carte de départ, ni pour un blocage.
+  const numeroManquant = !r.guestPhone?.trim() && !isBloque && (isIn || surPlace);
 
   return (
-    <details
-      open={defaultOpen || undefined}
+    <CarteRepliable
+      defaultOpen={defaultOpen}
       className={cn(
         "group rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,26,23,0.04)] transition-opacity",
         isDone && "opacity-70 open:opacity-100"
       )}
-    >
+      summary={
+        <>
       {/* Grille, pas flex (2026-12-04, Kamel : « parfait sur ordi et smartphone ») : sur téléphone
           le compte à rebours et les états descendent sur une deuxième ligne pleine largeur, au
           lieu de se serrer à droite du nom et de le réduire à « V… ». Sur PC, une seule rangée :
@@ -135,7 +142,9 @@ export function ReservationAgendaCard({
                 ? "bg-yellow-400/15 text-yellow-700 dark:text-yellow-400"
                 : isIn && !surPlace
                   ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                  : "bg-red-500/10 text-red-700 dark:text-red-400"
+                  : // Un départ n'est pas une alerte : gris. Le rouge reste réservé à ce qui
+                    // demande une action (ménage non assigné, retard, numéro manquant).
+                    "bg-muted text-foreground/80"
             )}
           >
             {isIn && !surPlace ? <LogIn className="h-3 w-3" /> : <LogOut className="h-3 w-3" />}
@@ -188,12 +197,13 @@ export function ReservationAgendaCard({
             {isIn && nuits > 0 ? <span className="hidden shrink-0 text-xs sm:inline">· {nuits} nuit{nuits > 1 ? "s" : ""}</span> : null}
           </p>
         </div>
-          {statuts.length > 0 || r.notes || suivreDocuments || montrerAEncaisser ? (
+          {statuts.length > 0 || r.notes || suivreDocuments || montrerAEncaisser || numeroManquant ? (
             <p className="col-start-3 col-end-5 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:col-end-4">
               {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal sm:hidden" /> : null}
               {/* Fiche police + contrat : un seul compte à rebours jusqu'à la limite J-1 (24 h
                   avant l'arrivée), au lieu de deux mentions "Fiche police" / "Contrat" sans
                   notion d'urgence. */}
+              {numeroManquant ? <StatutMini icon={MessageCircleWarning} label="Numéro WhatsApp à ajouter" tone="urgent" /> : null}
               {suivreDocuments ? (
                 <EcheanceDocuments checkIn={new Date(r.checkIn)} ficheStatut={r.ficheStatut} contratStatut={r.contratStatut} progression={r.ficheProgression} />
               ) : null}
@@ -225,6 +235,9 @@ export function ReservationAgendaCard({
         </div>
         <ChevronDown className="col-start-4 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5 sm:row-end-3" aria-hidden />
       </summary>
+        </>
+      }
+    >
 
       {/* ---- Détail ---- */}
       <div className="space-y-4 border-t border-border px-4 pb-4 pt-3">
@@ -457,7 +470,7 @@ export function ReservationAgendaCard({
           </div>
         </div>
       </div>
-    </details>
+    </CarteRepliable>
   );
 }
 
