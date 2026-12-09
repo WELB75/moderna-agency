@@ -360,7 +360,18 @@ function Coche({ active }: { active: boolean }) {
 // en solder un et l'autre plus tard »). Sous la ligne de calcul :
 // - rien de reçu : un lien « Encaisser », qui déplie montant (pré-rempli avec le reste) + devise + moyen ;
 // - en partie : « Reçu 500 MAD · reste 700 MAD » et le même lien pour le complément ;
-// - soldé : « Encaissé · Espèces 1 200 MAD » en vert. Chaque paiement se retire d'une croix.
+// - soldé : « Encaissé par Mohamed le 9 déc. » en vert, sous le détail des paiements (Kamel, 2026-12-09).
+// Avant : « Encaissé · Espèces 1 200 MAD » en vert. Chaque paiement se retire d'une croix.
+// « Mohamed » pour « Mohamed Coach » : le prénom suffit pour dire qui a encaissé.
+const prenomDe = (nom: string | null) => nom?.trim().split(/\s+/)[0] || null;
+const jourCourt = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Casablanca" });
+// « par Mohamed le 9 déc. » (plusieurs encaisseurs : « par Mohamed et Kamel », date du dernier paiement).
+function parEtQuand(paiements: PaiementExtra[]): string {
+  const noms = [...new Set(paiements.map((p) => prenomDe(p.par)).filter((n): n is string => Boolean(n)))];
+  const dernier = paiements.length > 0 ? paiements[paiements.length - 1].le : null;
+  return [noms.length > 0 ? `par ${noms.join(" et ")}` : "", dernier ? `le ${jourCourt(dernier)}` : ""].filter(Boolean).join(" ");
+}
+
 const CHAMP_REGLEMENT = "h-8 rounded-md border border-border bg-background px-1.5 text-[13px] text-foreground disabled:opacity-60";
 
 function Reglement({
@@ -407,6 +418,7 @@ function Reglement({
               <span className="min-w-0">
                 <span className="font-medium tabular-nums text-foreground">{formaterMontant(p.montant, p.devise)}</span> · {libelleMoyen(p.moyen)}
                 {codeDevise(p.devise) !== codeDevise(deviseLigne) ? ` · compté ${formaterMontant(recuUn(p, deviseLigne), deviseLigne)}` : ""}
+                {!solde && parEtQuand([p]) ? ` · ${parEtQuand([p])}` : ""}
               </span>
               <button
                 type="button"
@@ -423,7 +435,7 @@ function Reglement({
         </ul>
       ) : null}
       {solde ? (
-        <p className="font-medium text-emerald-700 dark:text-emerald-400">Encaissé</p>
+        <p className="font-medium text-emerald-700 dark:text-emerald-400">{["Encaissé", parEtQuand(paiements)].filter(Boolean).join(" ")}</p>
       ) : toutSolde ? null : (
         <>
           <button
