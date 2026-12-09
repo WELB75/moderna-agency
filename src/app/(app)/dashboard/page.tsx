@@ -43,7 +43,7 @@ import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card"
 import { RowIcon, RowTitle } from "@/components/app/dashboard-ui";
 import { domaineLabel } from "@/lib/domaine-labels";
 import { type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
-import { Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
+import { BedDouble, Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
 import { nowInMorocco } from "@/lib/now";
 import { normaliseCanal } from "@/lib/canal";
 import { lienPlateforme } from "@/lib/lien-plateforme";
@@ -62,9 +62,7 @@ import {
 } from "@/lib/personnel-tarifs";
 import { phonesMatch } from "@/lib/phone";
 import { buildPersonnelOptions, getQualiteMoyenneById } from "@/lib/personnel-options";
-import { chargerVoisins, voisinsAutour } from "@/lib/taches-du-jour";
 import { reservationRecaps } from "@/db/schema-recaps";
-import { TachesDuJour, type TacheJour, type TacheStatut } from "@/components/app/taches-du-jour";
 
 const DAYS_AHEAD = 7;
 
@@ -529,89 +527,8 @@ export default async function DashboardPage({
 
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(viewAnchor, i));
 
-  // Tâches du jour (une ligne par check-out, ménage de départ, check-in, cuisine) avec dernier
-  // départ / prochaine arrivée de la villa — uniquement sur la semaine en cours.
-  const tachesDuJour: TacheJour[] = [];
-  if (offsetSemaines === 0) {
-    const duJour = upcomingWithDocs.filter((r) => isSameDay(new Date(r.checkIn), now) || isSameDay(new Date(r.checkOut), now));
-    const voisins = await chargerVoisins(
-      Array.from(new Set(duJour.map((r) => r.villaId).filter((id): id is string => Boolean(id)))),
-      now
-    );
-    const statutPersonnel = (assignes: { faitAt: Date | null }[]): TacheStatut =>
-      assignes.length === 0 ? "non_assigne" : assignes.every((a) => a.faitAt) ? "fait" : "assigne";
-    for (const r of duJour) {
-      const liste = r.villaId ? (voisins.get(r.villaId) ?? []) : [];
-      const base = {
-        reservationId: r.id,
-        villaNom: r.villaNom,
-        villaNumero: r.villaNumero,
-        villaPhotoUrl: r.villaPhotoUrl,
-        domaineNom: r.domaineNom,
-      };
-      if (isSameDay(new Date(r.checkOut), now)) {
-        const at = new Date(r.checkOut);
-        const autour = voisinsAutour(liste, at);
-        tachesDuJour.push({
-          ...base,
-          key: `out-${r.id}`,
-          type: "checkout",
-          at,
-          statut: r.checkoutValideAt ? "fait" : "a_faire",
-          personnes: r.checkoutValidePar ? [r.checkoutValidePar] : [],
-          extra: [],
-          ...autour,
-        });
-        tachesDuJour.push({
-          ...base,
-          key: `menage-${r.id}`,
-          type: "menage",
-          at,
-          statut: statutPersonnel(r.menageDepartAssignes),
-          personnes: r.menageDepartAssignes.map((a) => a.nom),
-          extra: [],
-          ...autour,
-        });
-      }
-      if (isSameDay(new Date(r.checkIn), now)) {
-        const at = new Date(r.checkIn);
-        const autour = voisinsAutour(liste, at);
-        tachesDuJour.push({
-          ...base,
-          key: `in-${r.id}`,
-          type: "checkin",
-          at,
-          // Fiche police complète + contrat signé mais check-in pas encore validé : le dire
-          // clairement plutôt que "À faire" (Kamel, 2026-10-15 : "j'ai tout fait pourquoi c'est
-          // écrit à faire ?").
-          statut: r.checkinValideAt
-            ? "fait"
-            : r.ficheStatut === "complete" && r.contratStatut === "signe"
-              ? "a_valider"
-              : "a_faire",
-          personnes: r.checkinValidePar ? [r.checkinValidePar] : [],
-          extra: [
-            { label: "Fiche police", ok: r.ficheStatut === "complete" },
-            { label: "Contrat", ok: r.contratStatut === "signe" },
-          ],
-          ...autour,
-        });
-        if (r.cuisineAssignes.length > 0) {
-          tachesDuJour.push({
-            ...base,
-            key: `cuisine-${r.id}`,
-            type: "cuisine",
-            at,
-            statut: statutPersonnel(r.cuisineAssignes),
-            personnes: r.cuisineAssignes.map((a) => a.nom),
-            extra: [],
-            ...autour,
-          });
-        }
-      }
-    }
-    tachesDuJour.sort((a, b) => a.at.getTime() - b.at.getTime());
-  }
+  // « Tâches du jour » retiré de l'accueil (Kamel, 2026-12-09 : « on l'utilise pas, supprime-la ») :
+  // le bloc et sa lecture des séjours voisins ne sont plus calculés.
 
   return (
     // Les onglets englobent aussi l'en-tête (2026-12-09) : les compteurs Arrivées / Départs / Sur
@@ -695,10 +612,7 @@ export default async function DashboardPage({
 
         {DASHBOARD_DOMAINES.map((d) => (
           <TabsContent key={d} value={d} className="space-y-6">
-            {/* Un seul bloc "sur place maintenant" : tâches du jour (semaine en cours) + villas
-                libres, deux lignes du même gabarit au lieu de deux cartes différentes. */}
-            <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-              {offsetSemaines === 0 ? <TachesDuJour taches={tachesDuJour.filter((t) => t.domaineNom === d)} now={now} /> : null}
+            <div className="rounded-2xl border border-border bg-card">
               <VillasLibresRow villas={villasLibresByDomaine.get(d)!} planVillas={planVillasByDomaine.get(d)!} />
             </div>
 
@@ -729,14 +643,23 @@ function domaineLabelCourt(nom: string): string {
 function SurPlaceMaintenant({ reservations: resas }: { reservations: ReservationRow[] }) {
   if (resas.length === 0) return null;
   return (
-    <section id="sur-place" className="scroll-mt-20 space-y-2" aria-label="Clients sur place">
-      {/* Même titre de section partout sur l'accueil (2026-12-09) : 15 px gras + nombre en gris,
-          calé sur le bord des cartes (plus de retrait de 4 px d'un bloc à l'autre). */}
-      <div className="flex items-baseline gap-2">
+    // 2026-12-09 (Kamel : « sobre et ludique, avec de jolies icônes, que ça crée une cassure avec
+    // le reste ») : un panneau teinté bordeaux, à part des cartes grises de l'agenda. Une ligne par
+    // séjour avec l'essentiel seulement (logement + numéro, voyageur, WhatsApp, départ, reste à
+    // encaisser) ; le détail complet reste à un clic.
+    <section
+      id="sur-place"
+      className="scroll-mt-20 overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-br from-primary/[0.14] via-primary/[0.05] to-transparent"
+      aria-label="Clients sur place"
+    >
+      <div className="flex items-center gap-2.5 px-4 pb-1 pt-3.5">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-primary dark:text-pink-300">
+          <BedDouble className="h-4 w-4" />
+        </span>
         <h2 className="text-[15px] font-semibold">Sur place maintenant</h2>
         <span className="text-sm text-muted-foreground">· {resas.length}</span>
       </div>
-      <div className="space-y-2">
+      <div className="divide-y divide-primary/15">
         {resas.map((r) => (
           <ReservationAgendaCard key={`surplace-${r.id}`} r={r} kind="in" surPlace />
         ))}
@@ -822,11 +745,15 @@ function VillasLibresRow({
           ) : (
             <span className="flex flex-wrap gap-1.5 pt-1">
               {villas.map((v) => (
-                <Link key={v.id} href={`/villas/${v.id}`} title={v.nom}>
-                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                    {/* Pas de numéro en base (Noria) : le nom plutôt qu'un « n°? » (Kamel, 2026-12-04). */}
-                    {v.numero && v.numero.trim() !== "" && v.numero.trim() !== "?" ? `n°${v.numero}` : v.nom}
-                  </Badge>
+                <Link
+                  key={v.id}
+                  href={`/villas/${v.id}`}
+                  title={v.nom}
+                  // Le chiffre seul, dans un rond (Kamel, 2026-12-09 : « juste des beaux chiffres, sans n° »).
+                  // Pas de numéro en base (Noria) : le nom, dans la même pastille.
+                  className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-emerald-500/15 px-2 text-sm font-semibold tabular-nums text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-400"
+                >
+                  {v.numero && v.numero.trim() !== "" && v.numero.trim() !== "?" ? v.numero.trim() : v.nom}
                 </Link>
               ))}
             </span>
