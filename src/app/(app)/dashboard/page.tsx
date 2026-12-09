@@ -121,6 +121,7 @@ export default async function DashboardPage({
       personnelPayeParProprietaireNoms: villas.personnelPayeParProprietaireNoms,
       numeroImmeuble: villas.numeroImmeuble,
       proprietaireTelephone: villas.proprietaireTelephone,
+      proprietaireNom: villas.proprietaireNom,
       domaineNom: domaines.nom,
       domaineMapsUrl: domaines.mapsUrl,
       domaineWazeUrl: domaines.wazeUrl,

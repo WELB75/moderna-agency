@@ -73,6 +73,7 @@ export type ReservationRow = {
   personnelPayeParProprietaireNoms: string[];
   numeroImmeuble: string | null;
   proprietaireTelephone: string | null;
+  proprietaireNom?: string | null;
   domaineNom: string | null;
   domaineMapsUrl: string | null;
   domaineWazeUrl: string | null;
