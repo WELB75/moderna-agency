@@ -44,6 +44,9 @@ const CHIP =
   "inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-9 max-md:px-2.5";
 const CHIP_OFF = "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground";
 const CHIP_ON = "border-foreground bg-foreground text-background hover:bg-foreground";
+// Réglages secondaires encore vides (« Noter », « Remarque ») : sans cadre, pour que le nombre de
+// jours et la formule — ce qu'on règle à chaque fois — ressortent (2026-12-09).
+const CHIP_DISCRET = "border-transparent bg-transparent px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground";
 // 2026-12-04 (Kamel : « pas du tout ergonomique et pas facile d'utilisation, facilite tout des deux
 // côtés check-in et check-out ») : l'action principale d'une personne est un bouton qui DIT ce qu'il
 // fait — « Marquer fait » / « Marquer payée » — et devient vert « Fait » / « Payée » une fois cliqué.
@@ -524,7 +527,7 @@ function QualiteNoteControl({
           type="button"
           disabled={disabled}
           title={title}
-          className={cn(CHIP, qualiteNote ? CHIP_ON : CHIP_OFF)}
+          className={cn(CHIP, qualiteNote ? CHIP_ON : CHIP_DISCRET)}
         >
           <Star className="h-3 w-3" />
           {qualiteNote ? `${qualiteNote}/5` : "Noter"}
@@ -577,7 +580,7 @@ function CommentaireControl({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} title={commentaire ?? title} className={cn(CHIP, commentaire ? CHIP_ON : CHIP_OFF, "max-w-40")}>
+        <button type="button" disabled={disabled} title={commentaire ?? title} className={cn(CHIP, commentaire ? CHIP_ON : CHIP_DISCRET, "max-w-40")}>
           <StickyNote className="h-3 w-3 shrink-0" />
           <span className="truncate">{commentaire ?? "Remarque"}</span>
         </button>

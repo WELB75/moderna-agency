@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { updateGuestPhone } from "@/lib/actions/reservations";
+import { cn } from "@/lib/utils";
 import { pastilleOutilClass } from "@/components/app/dashboard-ui";
 
 // Seul moyen de corriger le téléphone d'une réservation déjà synchronisée : le sync iCal
@@ -51,12 +52,16 @@ export function EditGuestPhoneButton({ reservationId, guestPhone, variant = "ico
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className={variant === "pastille" ? pastilleOutilClass : "shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"}
+          className={
+            variant === "pastille"
+              ? cn(pastilleOutilClass, !guestPhone && "border-red-500/40 bg-red-500/10 font-semibold text-red-700 hover:bg-red-500/15 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400")
+              : "shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          }
           aria-label="Corriger le numéro de téléphone"
           title="Corriger le numéro WhatsApp du voyageur"
         >
           <Pencil className="h-3 w-3" />
-          {variant === "pastille" ? (guestPhone ? "Numéro" : "Ajouter le numéro") : null}
+          {variant === "pastille" ? (guestPhone ? "Numéro" : "Ajouter le numéro WhatsApp") : null}
         </button>
       </PopoverTrigger>
       <PopoverContent

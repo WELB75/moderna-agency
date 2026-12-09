@@ -57,7 +57,7 @@ export function JourneeCompteurs({ arrivees, departs, surPlace }: { arrivees: nu
 
 const TONES = {
   emerald: "text-emerald-600 dark:text-emerald-400",
-  rose: "text-red-600 dark:text-red-400",
+  rose: "text-muted-foreground",
   primary: "text-primary",
 } as const;
 

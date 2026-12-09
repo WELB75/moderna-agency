@@ -48,7 +48,8 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
       return { ...a, cautionStatut, echeance: calculerEcheance({ checkIn: a.checkIn, ficheStatut: a.ficheStatut, contratStatut: a.contratStatut, cautionStatut }, now) };
     })
     // Une caution encore à recevoir garde la ligne affichée (notée, sans chrono ni rouge).
-    .filter((a) => a.echeance.etat !== "ok" || a.cautionStatut === "a_recevoir")
+    // Un numéro WhatsApp manquant aussi (Kamel, 2026-12-09) : c'est par lui que part le premier message.
+    .filter((a) => a.echeance.etat !== "ok" || a.cautionStatut === "a_recevoir" || a.numeroManquant)
     // Les 5 premières lignes sont les arrivées les plus proches (Kamel, 2026-11-01) ; les retards
     // sont de toute façon les plus proches, puisque la limite J-1 précède l'arrivée.
     .sort((a, b) => a.checkIn.getTime() - b.checkIn.getTime());
@@ -79,6 +80,7 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
           nomsRecus: a.fiche && a.ficheStatut !== "complete" ? a.fiche.noms : [],
           ficheId: a.fiche?.id ?? null,
           ficheEnvoyee: a.ficheEnvoyee,
+          numeroManquant: a.numeroManquant,
           contratRequis: a.contratRequis,
           cautionStatut: a.cautionStatut,
           cautionMontant: Number(a.caution) > 0 ? Number(a.caution) : null,

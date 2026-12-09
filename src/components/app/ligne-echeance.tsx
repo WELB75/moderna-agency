@@ -89,6 +89,7 @@ export type LigneEcheanceProps = {
   nomsRecus?: string[];
   ficheId: string | null;
   ficheEnvoyee: boolean;
+  numeroManquant?: boolean;
   // Faux pour un séjour Famille : le contrat n'est pas demandé.
   contratRequis?: boolean;
   cautionStatut?: "recue" | "a_recevoir" | "aucune";
@@ -107,6 +108,7 @@ export function LigneEcheance({
   progressionFiche,
   nomsRecus = [],
   ficheEnvoyee,
+  numeroManquant = false,
   contratRequis = true,
   cautionStatut = "aucune",
   cautionMontant = null,
@@ -278,6 +280,10 @@ export function LigneEcheance({
         <span className="text-right">{delai}</span>
       </span>
 
+      {/* Rappel : sans numéro WhatsApp, pas de premier message (Kamel, 2026-12-09). */}
+      {numeroManquant ? (
+        <span className="text-[11px] font-medium leading-snug text-red-600 dark:text-red-400 sm:col-start-2 sm:col-end-[-1]">Numéro WhatsApp à ajouter</span>
+      ) : null}
       {/* Qui a déjà scanné : les autres sont ceux à relancer. */}
       {nomsRecus.length > 0 ? (
         <span className="text-[11px] leading-snug text-muted-foreground sm:col-start-2 sm:col-end-[-1]">
