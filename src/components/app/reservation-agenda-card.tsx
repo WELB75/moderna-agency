@@ -49,7 +49,7 @@ import { CopierLienServices } from "@/components/app/copier-lien-services";
 import { AEncaisserChip } from "@/components/app/a-encaisser-chip";
 import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
 import { CanalDot } from "@/components/app/canal-badge";
-import { SectionLabel } from "@/components/app/dashboard-ui";
+import { SectionLabel, pastilleOutilClass } from "@/components/app/dashboard-ui";
 import {
   InlineAlert,
   LienPlateforme,
@@ -231,12 +231,14 @@ export function ReservationAgendaCard({
         {/* Repères : logement, client, dates à gauche ; voyageurs, codes, plateforme à droite ;
             alertes (client connu, cash, note, récap) en dessous. */}
         <div className="space-y-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-            {/* 2026-12-04 (Kamel : « minimaliste, économiser le plus d'espace possible ») : une
-                seule ligne — dates, fiche du logement, outils. Le nom du logement et du voyageur
-                ne sont plus répétés ici : ils sont déjà dans le résumé, juste au-dessus. */}
-            <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-              <span>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+            {/* 2026-12-04 (Kamel : « minimaliste, économiser le plus d'espace possible ») : le nom du
+                logement et du voyageur ne sont plus répétés ici (déjà dans le résumé).
+                2026-12-09 (Kamel : « les boutons d'actions, les notes : tout clair et fluide ») : les
+                dates sur une ligne, puis les outils en pastilles AVEC leur libellé — avant, le
+                crayon (numéro) et le post-it (note) étaient deux icônes seules, à deviner. */}
+            <div className="min-w-0 space-y-2">
+              <p className="text-sm text-muted-foreground">
                 {isIn ? (
                   <>
                     Du {format(new Date(r.checkIn), "d MMM 'à' HH:mm", { locale: fr })} au {format(new Date(r.checkOut), "d MMM 'à' HH:mm", { locale: fr })}
@@ -245,22 +247,20 @@ export function ReservationAgendaCard({
                 ) : (
                   <>Arrivé le {format(new Date(r.checkIn), "d MMM", { locale: fr })} · départ le {format(target, "d MMM 'à' HH:mm", { locale: fr })}</>
                 )}
-              </span>
-              <span className="inline-flex items-center gap-0.5">
-                <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} />
-                <EditNotesButton reservationId={r.id} notes={r.notes} />
-              </span>
-              {r.villaId ? (
-                <Link
-                  href={`/villas/${r.villaId}`}
-                  className="inline-flex h-6 items-center gap-1 rounded-full border border-border px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                >
-                  <Home className="h-3 w-3" />
-                  Fiche du logement
-                </Link>
-              ) : null}
-              {!isBloque && !isProprietaire ? <CopierLienServices reservationId={r.id} /> : null}
-            </p>
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* La note existante s'affiche (et se modifie) juste dessous : ici seulement pour en créer une. */}
+                {r.notes ? null : <EditNotesButton reservationId={r.id} notes={r.notes} variant="pastille" />}
+                <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} variant="pastille" />
+                {r.villaId ? (
+                  <Link href={`/villas/${r.villaId}`} className={pastilleOutilClass}>
+                    <Home className="h-3 w-3" />
+                    Fiche du logement
+                  </Link>
+                ) : null}
+                {!isBloque && !isProprietaire ? <CopierLienServices reservationId={r.id} /> : null}
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
               {r.nbAdultes !== null || r.nbEnfants !== null ? (
                 <Badge variant="outline" className="gap-1 text-xs font-medium">
@@ -290,11 +290,8 @@ export function ReservationAgendaCard({
                   Cash à prévoir : {r.cashAPrevoir} MAD
                 </InlineAlert>
               ) : null}
-              {r.notes ? (
-                <InlineAlert tone="amber" icon={Info}>
-                  {r.notes}
-                </InlineAlert>
-              ) : null}
+              {/* La note se modifie d'un clic sur elle-même. */}
+              {r.notes ? <EditNotesButton reservationId={r.id} notes={r.notes} variant="note" /> : null}
               {r.recap ? <RecapInline recap={r.recap} /> : null}
             </div>
           ) : null}
@@ -353,11 +350,12 @@ export function ReservationAgendaCard({
               </>
             )}
             {/* Sur place : arrivée et départ côte à côte, pas deux barres pleine largeur empilées. */}
-            <div className={cn("grid gap-2 pt-1", surPlace && "sm:grid-cols-2")}>
+            {/* Deux boutons à valider : côte à côte. Check-in déjà validé : sa pastille sur une ligne,
+                le bouton du check-out dessous en pleine largeur (côte à côte, ils se chevauchaient). */}
+            <div className={cn("grid gap-2 pt-1", surPlace && !r.checkinValideAt && "sm:grid-cols-2")}>
               <ValidateCheckinCheckoutButton reservationId={r.id} kind={kind} valideAt={valideAt} validePar={validePar} />
               {surPlace ? <ValidateCheckinCheckoutButton reservationId={r.id} kind="out" valideAt={r.checkoutValideAt} validePar={r.checkoutValidePar} /> : null}
             </div>
-            {r.villaId ? <BoutonMaintenance villaId={r.villaId} /> : null}
           </div>
 
           {/* Documents + paiement (un départ n'a ni fiche police ni contrat à montrer) */}
@@ -446,7 +444,8 @@ export function ReservationAgendaCard({
               </>
             ) : null}
 
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+              {r.villaId ? <BoutonMaintenance villaId={r.villaId} /> : null}
               <ProlongerSejourDialog reservationId={r.id} checkOut={new Date(r.checkOut)} />
               <EditReservationTimeDialog reservationId={r.id} checkIn={new Date(r.checkIn)} checkOut={new Date(r.checkOut)} />
               <ConfirmDeleteButton

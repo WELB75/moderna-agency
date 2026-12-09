@@ -58,6 +58,11 @@ export function RowTitle({ children, sub }: { children: React.ReactNode; sub?: R
   );
 }
 
+// Petite pastille d'outil dans le détail d'une carte (Note, Numéro, Fiche du logement, Lien
+// services) : une seule forme, avec un libellé — plus d'icônes seules à deviner (2026-12-09).
+export const pastilleOutilClass =
+  "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:h-6 sm:px-2 sm:text-[11px]";
+
 // Sous-titre de section (dans le corps d'une carte) : petites capitales grises.
 export function SectionLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Link2 } from "lucide-react";
 import { originApp } from "@/lib/app-origin";
+import { pastilleOutilClass } from "@/components/app/dashboard-ui";
 
 // Copie le lien de l'espace voyageur (/sejour/[id]) pour l'envoyer au client sur WhatsApp.
 export function CopierLienServices({ reservationId }: { reservationId: string }) {
@@ -22,7 +23,7 @@ export function CopierLienServices({ reservationId }: { reservationId: string })
     <button
       type="button"
       onClick={copier}
-      className="inline-flex h-6 items-center gap-1 rounded-full border border-border px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+      className={pastilleOutilClass}
       title="Copier le lien services et activités à envoyer au voyageur"
     >
       {copie ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}

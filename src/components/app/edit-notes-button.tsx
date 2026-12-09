@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { StickyNote } from "lucide-react";
+import { Pencil, StickyNote } from "lucide-react";
+import { pastilleOutilClass } from "@/components/app/dashboard-ui";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +23,8 @@ export function EditNotesButton({
 }: {
   reservationId: string;
   notes: string | null;
-  variant?: "icon" | "add";
+  // "pastille" : pastille « Ajouter une note » ; "note" : la note elle-même, cliquable pour la modifier.
+  variant?: "icon" | "add" | "pastille" | "note";
   // Pour un affichage entièrement côté client (ex. le récapitulatif de l'onglet Tarification,
   // qui garde son propre état et ne se relit pas juste avec revalidatePath) : permet de refléter
   // la note tout de suite, sans attendre un rechargement complet de la page.
@@ -80,7 +82,40 @@ export function EditNotesButton({
 
   return (
     <>
-      {variant === "add" ? (
+      {variant === "note" && notes ? (
+        <button
+          type="button"
+          onPointerDown={stop}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleOpenChange(true);
+          }}
+          title="Modifier la note"
+          className="group/note flex w-full items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-2.5 py-2 text-left text-sm transition-colors hover:bg-amber-500/10"
+        >
+          <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="min-w-0 flex-1 whitespace-pre-line break-words">{notes}</span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground group-hover/note:text-foreground">
+            <Pencil className="h-3 w-3" />
+            Modifier
+          </span>
+        </button>
+      ) : variant === "pastille" || variant === "note" ? (
+        <button
+          type="button"
+          onPointerDown={stop}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleOpenChange(true);
+          }}
+          className={pastilleOutilClass}
+        >
+          <StickyNote className="h-3 w-3" />
+          {notes ? "Note" : "Ajouter une note"}
+        </button>
+      ) : variant === "add" ? (
         <button
           type="button"
           onPointerDown={stop}
