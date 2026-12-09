@@ -47,7 +47,8 @@ import {
 import { nowInMorocco } from "@/lib/now";
 import { normaliseCanal } from "@/lib/canal";
 import { cn } from "@/lib/utils";
-import { phonesMatch } from "@/lib/phone";
+import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
+import { SejourProprietaireButton } from "@/components/app/sejour-proprietaire-button";
 
 export type ReservationRow = {
   id: string;
@@ -239,14 +240,16 @@ export function descriptionSuppression(r: { source: string; canal: string | null
 export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" | "out" }) {
   const target = kind === "in" ? new Date(r.checkIn) : new Date(r.checkOut);
   const isIn = kind === "in";
-  const isProprietaire = phonesMatch(r.guestPhone, r.proprietaireTelephone);
+  const isProprietaire = estProprietaireDuLogement(r);
+  const estBlocage = Boolean(r.canal && normaliseCanal(r.canal) === "bloque");
   const isDone = Boolean(isIn ? r.checkinValideAt : r.checkoutValideAt);
 
   return (
     <div
       className={cn(
         "flex h-full min-w-0 flex-col rounded-2xl border border-border border-l-4 bg-card shadow-[0_1px_2px_rgba(15,26,23,0.05),0_10px_28px_-14px_rgba(15,26,23,0.16)] transition-opacity",
-        r.canal && normaliseCanal(r.canal) === "bloque" ? "border-l-yellow-400" : isIn ? "border-l-emerald-500" : "border-l-red-500",
+        // Départ en gris, comme sur l'accueil (2026-12-09) : le rouge est réservé à ce qui demande une action.
+        estBlocage ? "border-l-yellow-400" : isIn ? "border-l-emerald-500" : "border-l-foreground/30",
         isDone && "opacity-60"
       )}
     >
@@ -263,15 +266,26 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           {isIn ? (
             <LogIn className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <LogOut className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+            <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" />
           )}
           <p className="min-w-0 break-words font-medium md:truncate">{r.guestName}</p>
           {/* Icône WhatsApp juste à côté du nom (Kamel, 2026-08-16), pas seulement en bas de
               carte. Composant client à part : ReservationRowCard est rendu côté serveur, qui
               ne peut pas passer de onClick directement à un élément. */}
           {r.guestPhone ? <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} /> : null}
-          <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} />
-          <EditNotesButton reservationId={r.id} notes={r.notes} />
+          {/* Mêmes pastilles avec libellé que sur l'accueil (2026-12-09), au lieu du crayon et du post-it seuls.
+              Numéro manquant : pastille rouge, sauf blocage ou séjour du propriétaire. */}
+          {estBlocage || isProprietaire ? (
+            <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} />
+          ) : (
+            <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} variant="pastille" />
+          )}
+          <EditNotesButton reservationId={r.id} notes={r.notes} variant="pastille" />
+          {isIn && r.canal === "Blocage · Propriétaire" ? (
+            <SejourProprietaireButton reservationId={r.id} estProprietaire />
+          ) : isIn && !estBlocage && !isProprietaire && normaliseCanal(r.canal) === "direct" ? (
+            <SejourProprietaireButton reservationId={r.id} estProprietaire={false} />
+          ) : null}
           {r.lienPlateforme ? <LienPlateforme lien={r.lienPlateforme} /> : null}
           {isProprietaire ? <Badge variant="outline">Propriétaire</Badge> : null}
           {r.aRelancer ? <Badge variant="destructive">À relancer</Badge> : null}
@@ -281,7 +295,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
 
       <Link href={r.villaId ? `/villas/${r.villaId}` : "#"} className="block space-y-2 px-3 pt-2 pb-3 hover:bg-muted/50">
         <div>
-          <p className={cn("text-sm font-semibold", isIn ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400")}>
+          <p className={cn("text-sm font-semibold", isIn ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>
             {isIn ? "Check-in" : "Check-out"} · {format(target, "d MMM", { locale: fr })} à {format(target, "HH:mm", { locale: fr })}
             {isIn ? (
               <span className="ml-1.5 text-xs font-normal text-muted-foreground">
