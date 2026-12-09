@@ -697,7 +697,9 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
   if (resas.length === 0) return null;
   return (
     <section className="space-y-2" aria-label="Clients sur place">
-      <div className="flex items-baseline gap-2 px-1">
+      {/* Même titre de section partout sur l'accueil (2026-12-09) : 15 px gras + nombre en gris,
+          calé sur le bord des cartes (plus de retrait de 4 px d'un bloc à l'autre). */}
+      <div className="flex items-baseline gap-2">
         <h2 className="text-[15px] font-semibold">Sur place maintenant</h2>
         <span className="text-sm text-muted-foreground">· {resas.length}</span>
       </div>
@@ -857,7 +859,7 @@ function Agenda({
           const libelles = bloc.days.map((d) => libelleJour(d, semaineCourante, true).toLowerCase());
           const texte = libelles.length === 1 ? libelles[0] : `${libelles.slice(0, -1).join(", ")} et ${libelles[libelles.length - 1]}`;
           return (
-            <p key={format(bloc.days[0], "yyyy-MM-dd")} className="px-1 py-1 text-sm text-muted-foreground">
+            <p key={format(bloc.days[0], "yyyy-MM-dd")} className="py-1 text-sm text-muted-foreground">
 {texte.charAt(0).toUpperCase() + texte.slice(1)} : rien de prévu.
             </p>
           );

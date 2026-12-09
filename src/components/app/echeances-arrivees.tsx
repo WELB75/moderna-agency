@@ -60,9 +60,12 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
       {/* 2026-12-04 (Kamel) : une seule ligne discrète, titre + nombre. La phrase d'explication et
           la légende « Villa / Appartement » sont retirées (« c'est bon, on a compris ») : la
           couleur du liseré suffit. */}
-      <h2 className="px-1 text-[13px] font-medium text-muted-foreground">
-        À régler avant l&apos;arrivée <span className="tabular-nums">· {aSurveiller.length}</span>
-      </h2>
+      {/* 2026-12-09 : même gabarit que « Sur place maintenant » et les jours de l'agenda (15 px
+          gras, nombre en gris, calé à gauche) — avant, ce titre était plus petit, gris et décalé. */}
+      <div className="flex items-baseline gap-2">
+        <h2 className="text-[15px] font-semibold">À régler avant l&apos;arrivée</h2>
+        <span className="text-sm tabular-nums text-muted-foreground">· {aSurveiller.length}</span>
+      </div>
       <ListeEcheances
         lignes={aSurveiller.map((a) => ({
           reservationId: a.id,

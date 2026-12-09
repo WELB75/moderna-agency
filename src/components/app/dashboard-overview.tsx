@@ -56,7 +56,7 @@ function premiereMajuscule(texte: string): string {
 // empilés sur téléphone, côte à côte sur PC, soit deux dessins à entretenir).
 export function JourneeBandeau({ now, arrivees, departs, surPlace }: { now: Date; arrivees: number; departs: number; surPlace: number }) {
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
       {/* 2026-12-04 (Kamel) : plus de « Bonjour Kamel », puis plus de prénom du tout (« retire le
           prénom, ça ne sert à rien ») — pour toute l'équipe. La date est le titre. */}
       <h1 className="min-w-0 text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem] lg:shrink-0">

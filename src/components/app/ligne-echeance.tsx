@@ -134,10 +134,10 @@ export function LigneEcheance({
     titre = "documents prêts";
     valeur = "✓";
   } else if (e.etat === "arrive") {
-    titre = "sans papiers depuis";
+    titre = "arrivé sans papiers";
     valeur = `+${chrono(now.getTime() - checkIn.getTime())}`;
   } else if (e.etat === "retard") {
-    titre = "J-1 dépassée de";
+    titre = "de retard sur J-1";
     valeur = `+${chrono(reste)}`;
   } else if (enDirect) {
     titre = "avant la limite J-1";
