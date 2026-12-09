@@ -195,7 +195,7 @@ export function ReservationAgendaCard({
                   avant l'arrivée), au lieu de deux mentions "Fiche police" / "Contrat" sans
                   notion d'urgence. */}
               {suivreDocuments ? (
-                <EcheanceDocuments checkIn={new Date(r.checkIn)} ficheStatut={r.ficheStatut} contratStatut={r.contratStatut} />
+                <EcheanceDocuments checkIn={new Date(r.checkIn)} ficheStatut={r.ficheStatut} contratStatut={r.contratStatut} progression={r.ficheProgression} />
               ) : null}
               {statuts.map((s) => (
                 <StatutMini key={s.label} {...s} />
@@ -366,7 +366,7 @@ export function ReservationAgendaCard({
               <SectionLabel>{isIn ? "Documents et paiement" : "Paiement"}</SectionLabel>
               {isIn ? (
                 <div className="flex flex-wrap gap-1.5">
-                  <FichePoliceStatusChip reservationId={r.id} villaId={r.villaId} ficheId={r.ficheId} ficheStatut={r.ficheStatut} />
+                  <FichePoliceStatusChip reservationId={r.id} villaId={r.villaId} ficheId={r.ficheId} ficheStatut={r.ficheStatut} progression={r.ficheProgression} />
                   <ContratStatusChip contratId={r.contratId} contratStatut={r.contratStatut} reservationId={r.id} ficheId={r.ficheId} />
                   {/* Appartements en résidence : déclaration sur l'honneur pour le syndic. */}
                   {r.villaType === "appartement" ? <DeclarationSyndicChip reservationId={r.id} ficheStatut={r.ficheStatut} /> : null}

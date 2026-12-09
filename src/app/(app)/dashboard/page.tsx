@@ -35,7 +35,8 @@ import { LinkBeds24Button } from "@/components/app/link-beds24-button";
 import { ImportSuperhoteCsvDialog } from "@/components/app/import-superhote-csv-dialog";
 import { type PlanVilla } from "@/components/app/domaine-plan-moderna-ii";
 import { DomainePlanTrigger } from "@/components/app/domaine-plan-trigger";
-import { DashboardOverview } from "@/components/app/dashboard-overview";
+import { JourneeCompteurs, JourneeTitre } from "@/components/app/dashboard-overview";
+import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-documents";
 import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
@@ -404,6 +405,18 @@ export default async function DashboardPage({
     );
   };
 
+  // Avancement des passeports (« 5/6 passeports »), le même que dans « À régler avant l'arrivée » :
+  // même lecture (mise en cache pour la requête, voir chargerArriveesDocuments), donc aucune
+  // requête de plus. Une erreur de lecture n'empêche pas l'accueil de s'afficher.
+  const progressionParResa = new Map<string, string | null>();
+  if (offsetSemaines === 0) {
+    const docs = await chargerArriveesDocuments(now, 30).catch((err) => {
+      console.error("Accueil : avancement des fiches police illisible", err);
+      return [];
+    });
+    for (const a of docs) progressionParResa.set(a.id, progressionFiche(a.fiche));
+  }
+
   const upcomingWithDocs = upcoming.map((r) => {
     const ficheStatut = ficheStatutByReservation.get(r.id) ?? null;
     const ficheId = ficheIdByReservation.get(r.id) ?? null;
@@ -436,6 +449,7 @@ export default async function DashboardPage({
       personnelPayeParProprietaireNoms: r.personnelPayeParProprietaireNoms ?? [],
       repasInclusDansLoyer: r.repasInclusDansLoyer ?? false,
       ficheStatut,
+      ficheProgression: progressionParResa.get(r.id) ?? null,
       ficheId,
       contratStatut,
       contratId,
@@ -599,18 +613,34 @@ export default async function DashboardPage({
   }
 
   return (
-    <div className="w-full max-w-full space-y-6">
-      {/* Bloc "aujourd'hui" (salutation, compteurs du jour, échéances) — seulement
+    // Les onglets englobent aussi l'en-tête (2026-12-09) : les compteurs Arrivées / Départs / Sur
+    // place suivent l'onglet ouvert, comme la liste dessous.
+    <Tabs defaultValue="Domaine Moderna II" className="w-full max-w-full gap-6">
+      {/* Bloc "aujourd'hui" (date, compteurs du jour, échéances) — seulement
           sur la semaine en cours : il parle d'aujourd'hui, pas de la semaine affichée. */}
       {offsetSemaines === 0 ? (
         <section className="space-y-4" aria-label="Aujourd'hui">
-          <DashboardOverview now={now} />
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+            <JourneeTitre now={now} />
+            {DASHBOARD_DOMAINES.map((d) => {
+              const resas = upcomingByDomaine.get(d)!;
+              return (
+                <TabsContent key={d} value={d} tabIndex={-1} aria-label="Votre journée" className="min-w-0 flex-none lg:w-full lg:max-w-[28rem]">
+                  <JourneeCompteurs
+                    arrivees={resas.filter((r) => isSameDay(new Date(r.checkIn), now)).length}
+                    departs={resas.filter((r) => isSameDay(new Date(r.checkOut), now)).length}
+                    surPlace={surPlaceByDomaine.get(d)!.length}
+                  />
+                </TabsContent>
+              );
+            })}
+          </div>
           {/* Compteurs permanents fiche police + contrat (Fouad, 2026-10-31). */}
           <EcheancesArrivees now={now} />
         </section>
       ) : null}
 
-      <Tabs defaultValue="Domaine Moderna II" className="gap-4">
+      <div className="flex flex-col gap-4">
         {/* 2026-10-30 (Fouad, « disposition plus compréhensible ») : la ligne du haut ne porte plus
             que le filtre par domaine (pleine largeur, libellés courts sur téléphone pour ne plus
             voir « Villa Modern… ») et le bouton d'options ; la navigation de semaine descend juste
@@ -679,8 +709,8 @@ export default async function DashboardPage({
             <MaintenanceCard maintenance={maintenanceByDomaine.get(d)!} />
           </TabsContent>
         ))}
-      </Tabs>
-    </div>
+      </div>
+    </Tabs>
   );
 }
 
