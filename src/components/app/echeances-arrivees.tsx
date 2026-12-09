@@ -42,6 +42,8 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
   const [arrivees, seulementVillas] = await Promise.all([chargerArriveesDocuments(now, NB_JOURS), villasSeulement()]);
   // Kamel, 2026-11-05 : pour lui et Mohamed, seulement les villas de Moderna 1 (Zaraba) et Moderna 2 (lib/vue-villas.ts).
   const aSurveiller = arrivees
+    // Séjour du propriétaire du logement : rien à lui réclamer (Kamel, 2026-12-09).
+    .filter((a) => !a.sejourProprietaire)
     .filter((a) => !seulementVillas || (a.villaType !== "appartement" && a.domaineNom !== null && DOMAINES_SUIVIS.includes(a.domaineNom)))
     .map((a) => {
       const cautionStatut = statutCautionLigne(a);

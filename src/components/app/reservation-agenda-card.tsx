@@ -63,7 +63,7 @@ import {
 import { deleteReservation } from "@/lib/actions/reservations";
 import { nowInMorocco, formatUtcTime } from "@/lib/now";
 import { normaliseCanal } from "@/lib/canal";
-import { phonesMatch } from "@/lib/phone";
+import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
 import { cn } from "@/lib/utils";
 
 // Carte d'agenda du tableau de bord (2026-10-21, refonte épurée) : une ligne de résumé toujours
@@ -96,7 +96,7 @@ export function ReservationAgendaCard({
   const isIn = kind === "in";
   const enteteDepart = !isIn || surPlace;
   const target = enteteDepart ? new Date(r.checkOut) : new Date(r.checkIn);
-  const isProprietaire = phonesMatch(r.guestPhone, r.proprietaireTelephone);
+  const isProprietaire = estProprietaireDuLogement(r);
   const valideAt = isIn ? r.checkinValideAt : r.checkoutValideAt;
   const validePar = isIn ? r.checkinValidePar : r.checkoutValidePar;
   const isDone = surPlace ? Boolean(r.checkoutValideAt) : Boolean(valideAt);
@@ -114,7 +114,7 @@ export function ReservationAgendaCard({
   // Rappel « numéro WhatsApp » (Kamel, 2026-12-09 : « il faut toujours récupérer le numéro WhatsApp
   // afin d'envoyer le premier message via WhatsApp ») : affiché tant qu'il manque, sur l'arrivée
   // et pendant le séjour ; pas répété sur la carte de départ, ni pour un blocage.
-  const numeroManquant = !r.guestPhone?.trim() && !isBloque && (isIn || surPlace);
+  const numeroManquant = !r.guestPhone?.trim() && !isBloque && !isProprietaire && (isIn || surPlace);
 
   return (
     <CarteRepliable

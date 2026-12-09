@@ -6,6 +6,7 @@ import { contratsLocation, domaines, gendarmerieForms, gendarmerieOccupants, res
 import { villaEstGeree } from "@/lib/domaines-actifs";
 import { sejourSansVoyageur } from "@/lib/conditions-sejour";
 import { nomCourt, voyageursDistincts } from "@/lib/fiche-police-progression";
+import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
 
 // Arrivées à venir et état de leurs documents (fiche police, contrat, caution) — source commune
 // des tuiles « Prochaines échéances » de l'accueil et du bloc « Fiche police, contrat et caution »
@@ -54,6 +55,8 @@ export type ArriveeDocuments = {
   ficheEnvoyee: boolean;
   // Pas de numéro WhatsApp sur la réservation : à récupérer pour envoyer le premier message.
   numeroManquant: boolean;
+  // La réservation porte le nom ou le numéro du propriétaire du logement : ni documents ni numéro à réclamer.
+  sejourProprietaire: boolean;
   villaId: string | null;
   villaNom: string | null;
   villaType: "villa" | "appartement" | null;
@@ -88,6 +91,8 @@ export const chargerArriveesDocuments = cache(async function chargerArriveesDocu
         nbEnfants: reservations.nbEnfants,
         messageArriveeEnvoyeAt: reservations.messageArriveeEnvoyeAt,
         guestPhone: reservations.guestPhone,
+        proprietaireNom: villas.proprietaireNom,
+        proprietaireTelephone: villas.proprietaireTelephone,
         villaId: villas.id,
         villaNom: villas.nom,
         villaType: villas.type,
@@ -194,9 +199,10 @@ export const chargerArriveesDocuments = cache(async function chargerArriveesDocu
       : null;
     const cle = r.villaId ? `${r.villaId}|${format(r.checkIn, "yyyy-MM-dd")}` : null;
     const contrat = cle ? (contratParVillaEtDate.get(cle) ?? null) : null;
-    const { messageArriveeEnvoyeAt, guestPhone, ...resa } = r;
+    const { messageArriveeEnvoyeAt, guestPhone, proprietaireNom, proprietaireTelephone, ...resa } = r;
     return {
       ...resa,
+      sejourProprietaire: estProprietaireDuLogement({ guestName: r.guestName, guestPhone, proprietaireNom, proprietaireTelephone }),
       ficheEnvoyee: Boolean(messageArriveeEnvoyeAt),
       numeroManquant: !guestPhone?.trim(),
       fiche,
