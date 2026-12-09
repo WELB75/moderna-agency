@@ -5,6 +5,7 @@ import { FileClock, FileCheck2, FileWarning } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { nowInMorocco } from "@/lib/now";
 import { calculerEcheance, type Echeance } from "@/lib/echeance-documents";
+import { libelleProgression } from "@/lib/libelle-progression";
 
 // Compte à rebours « fiche police + contrat à régler 24 h avant l'arrivée » (voir
 // lib/echeance-documents.ts). Client pour que le temps restant avance tout seul sans recharger
@@ -19,12 +20,16 @@ export function EcheanceDocuments({
   checkIn,
   ficheStatut,
   contratStatut,
+  progression = null,
   variant = "ligne",
   className,
 }: {
   checkIn: Date;
   ficheStatut: "complete" | "en_attente" | null;
   contratStatut: "signe" | "en_attente" | null;
+  // « 5/6 passeports » : remplace alors « Fiche police » dans ce qui manque, comme dans la liste
+  // « À régler avant l'arrivée » (une seule façon de le dire sur l'accueil).
+  progression?: string | null;
   variant?: "ligne" | "pastille";
   className?: string;
 }) {
@@ -35,6 +40,7 @@ export function EcheanceDocuments({
   }, []);
 
   const e = calculerEcheance({ checkIn, ficheStatut, contratStatut }, now);
+  const manquants = progression ? e.manquants.map((m) => (m === "Fiche police" ? libelleProgression(progression) : m)) : e.manquants;
 
   if (variant === "pastille") {
     return (
@@ -52,7 +58,7 @@ export function EcheanceDocuments({
       >
         {icone(e, "h-3.5 w-3.5 shrink-0")}
         <span className="truncate" suppressHydrationWarning>
-          {e.manquants.length > 0 ? `${e.manquants.join(" + ")} · ` : ""}
+          {manquants.length > 0 ? `${manquants.join(" + ")} · ` : ""}
           {e.label}
         </span>
       </span>
@@ -74,7 +80,7 @@ export function EcheanceDocuments({
     >
       {icone(e, "h-3 w-3 shrink-0")}
       <span className="truncate" suppressHydrationWarning>
-        {e.manquants.length > 0 ? `${e.manquants.join(" + ")} · ` : ""}
+        {manquants.length > 0 ? `${manquants.join(" + ")} · ` : ""}
         {e.label}
       </span>
     </span>

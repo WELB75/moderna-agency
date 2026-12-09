@@ -10,6 +10,7 @@ import {
   ChevronDown,
   CircleCheck,
   DoorClosedLocked,
+  Home,
   Info,
   KeyRound,
   LogIn,
@@ -194,7 +195,7 @@ export function ReservationAgendaCard({
                   avant l'arrivée), au lieu de deux mentions "Fiche police" / "Contrat" sans
                   notion d'urgence. */}
               {suivreDocuments ? (
-                <EcheanceDocuments checkIn={new Date(r.checkIn)} ficheStatut={r.ficheStatut} contratStatut={r.contratStatut} />
+                <EcheanceDocuments checkIn={new Date(r.checkIn)} ficheStatut={r.ficheStatut} contratStatut={r.contratStatut} progression={r.ficheProgression} />
               ) : null}
               {statuts.map((s) => (
                 <StatutMini key={s.label} {...s} />
@@ -250,7 +251,11 @@ export function ReservationAgendaCard({
                 <EditNotesButton reservationId={r.id} notes={r.notes} />
               </span>
               {r.villaId ? (
-                <Link href={`/villas/${r.villaId}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                <Link
+                  href={`/villas/${r.villaId}`}
+                  className="inline-flex h-6 items-center gap-1 rounded-full border border-border px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                >
+                  <Home className="h-3 w-3" />
                   Fiche du logement
                 </Link>
               ) : null}
@@ -295,7 +300,7 @@ export function ReservationAgendaCard({
           ) : null}
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
+        <div className="grid gap-5 lg:grid-cols-2 lg:gap-8">
           {/* Équipe + validation */}
           <div className="space-y-3">
             <SectionLabel>Équipe</SectionLabel>
@@ -361,7 +366,7 @@ export function ReservationAgendaCard({
               <SectionLabel>{isIn ? "Documents et paiement" : "Paiement"}</SectionLabel>
               {isIn ? (
                 <div className="flex flex-wrap gap-1.5">
-                  <FichePoliceStatusChip reservationId={r.id} villaId={r.villaId} ficheId={r.ficheId} ficheStatut={r.ficheStatut} />
+                  <FichePoliceStatusChip reservationId={r.id} villaId={r.villaId} ficheId={r.ficheId} ficheStatut={r.ficheStatut} progression={r.ficheProgression} />
                   <ContratStatusChip contratId={r.contratId} contratStatut={r.contratStatut} reservationId={r.id} ficheId={r.ficheId} />
                   {/* Appartements en résidence : déclaration sur l'honneur pour le syndic. */}
                   {r.villaType === "appartement" ? <DeclarationSyndicChip reservationId={r.id} ficheStatut={r.ficheStatut} /> : null}

@@ -1,10 +1,7 @@
 import Link from "next/link";
-import { and, gte, lt, ne } from "drizzle-orm";
-import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
+import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BedDouble, LogIn, LogOut, type LucideIcon } from "lucide-react";
-import { getDb } from "@/db";
-import { reservations } from "@/db/schema";
 import { cn } from "@/lib/utils";
 
 // Bandeau de tête de l'accueil : salutation + "Votre journée" (arrivées, départs, voyageurs sur
@@ -21,29 +18,12 @@ import { cn } from "@/lib/utils";
 // empilent icône + chiffre au-dessus du libellé complet (« Arrivées », « Départs », « Sur
 // place ») — avant, le libellé était à côté de l'icône et finissait tronqué en « Arri… / Dé… /
 // Sur… » dès 400px de large.
-export async function DashboardOverview({ now }: { now: Date }) {
-  const db = getDb();
-  const todayStart = startOfDay(now);
-  const todayEnd = endOfDay(now);
-
-  const resa = await db
-    .select({ id: reservations.id, checkIn: reservations.checkIn, checkOut: reservations.checkOut })
-    .from(reservations)
-    .where(
-      and(
-        ne(reservations.status, "annulee"),
-        lt(reservations.checkIn, addDays(todayEnd, 1)),
-        gte(reservations.checkOut, todayStart)
-      )
-    );
-
-  const arrivees = resa.filter((r) => isSameDay(new Date(r.checkIn), now));
-  const departs = resa.filter((r) => isSameDay(new Date(r.checkOut), now));
-  const surPlace = resa.filter((r) => new Date(r.checkIn) < todayStart && new Date(r.checkOut) > todayEnd);
-
-  return <JourneeBandeau now={now} arrivees={arrivees.length} departs={departs.length} surPlace={surPlace.length} />;
-}
-
+//
+// 2026-12-09 (Kamel : « je note quelques incohérences ») : les compteurs comptaient tous les
+// logements de l'agence (4 arrivées, 7 sur place) alors que la liste juste dessous ne montre que
+// le domaine de l'onglet ouvert (1 arrivée, 1 sur place). Ils sont désormais calculés par la page
+// à partir des mêmes réservations que l'agenda et « Sur place maintenant », un jeu par onglet :
+// ce composant ne lit plus la base.
 // Majuscule sur la première lettre seulement : « Vendredi 4 décembre 2026 », pas « Vendredi 4
 // Décembre 2026 » (la classe `capitalize` mettait une majuscule à chaque mot).
 function premiereMajuscule(texte: string): string {
@@ -54,23 +34,23 @@ function premiereMajuscule(texte: string): string {
 // un seul bandeau à trois cases, séparées par un filet — un seul objet à lire, le chiffre en
 // grand, le libellé dessous, la même forme sur téléphone et sur ordinateur (avant : icône + chiffre
 // empilés sur téléphone, côte à côte sur PC, soit deux dessins à entretenir).
-export function JourneeBandeau({ now, arrivees, departs, surPlace }: { now: Date; arrivees: number; departs: number; surPlace: number }) {
+export function JourneeTitre({ now }: { now: Date }) {
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-      {/* 2026-12-04 (Kamel) : plus de « Bonjour Kamel », puis plus de prénom du tout (« retire le
-          prénom, ça ne sert à rien ») — pour toute l'équipe. La date est le titre. */}
-      <h1 className="min-w-0 text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem] lg:shrink-0">
-        {premiereMajuscule(format(now, "EEEE d MMMM", { locale: fr }))}
-        <span className="ml-1.5 font-normal text-muted-foreground">{format(now, "yyyy")}</span>
-      </h1>
+    // 2026-12-04 (Kamel) : plus de « Bonjour Kamel », puis plus de prénom du tout (« retire le
+    // prénom, ça ne sert à rien ») — pour toute l'équipe. La date est le titre.
+    <h1 className="min-w-0 text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem] lg:shrink-0">
+      {premiereMajuscule(format(now, "EEEE d MMMM", { locale: fr }))}
+      <span className="ml-1.5 font-normal text-muted-foreground">{format(now, "yyyy")}</span>
+    </h1>
+  );
+}
 
-      <section className="min-w-0 lg:w-full lg:max-w-[28rem]" aria-label="Votre journée">
-        <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-2xl border border-border bg-card">
-          <DayStat icon={LogIn} label="Arrivées" count={arrivees} tone="emerald" />
-          <DayStat icon={LogOut} label="Départs" count={departs} tone="rose" />
-          <DayStat icon={BedDouble} label="Sur place" count={surPlace} tone="primary" />
-        </div>
-      </section>
+export function JourneeCompteurs({ arrivees, departs, surPlace }: { arrivees: number; departs: number; surPlace: number }) {
+  return (
+    <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-2xl border border-border bg-card">
+      <DayStat icon={LogIn} label="Arrivées" count={arrivees} tone="emerald" />
+      <DayStat icon={LogOut} label="Départs" count={departs} tone="rose" />
+      <DayStat icon={BedDouble} label="Sur place" count={surPlace} tone="primary" />
     </div>
   );
 }

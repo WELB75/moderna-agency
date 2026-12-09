@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { addDays, endOfDay, format, startOfDay } from "date-fns";
 import { getDb } from "@/db";
@@ -64,7 +65,9 @@ export type ArriveeDocuments = {
   contratStatut: "signe" | "en_attente" | null;
 };
 
-export async function chargerArriveesDocuments(now: Date, nbJours: number): Promise<ArriveeDocuments[]> {
+// cache() : l'accueil la lit deux fois dans le même rendu (échéances + cartes de l'agenda), avec le
+// même `now` et le même nombre de jours — une seule série de requêtes.
+export const chargerArriveesDocuments = cache(async function chargerArriveesDocuments(now: Date, nbJours: number): Promise<ArriveeDocuments[]> {
   const db = getDb();
   const debut = startOfDay(now);
   const fin = endOfDay(addDays(now, nbJours - 1));
@@ -201,7 +204,7 @@ export async function chargerArriveesDocuments(now: Date, nbJours: number): Prom
       contratStatut: estSejourFamille(r.canal) ? "signe" : (contrat?.statut ?? null),
     };
   });
-}
+});
 
 // Nombre d'adultes attendus sur la fiche : le nombre que le voyageur a confirmé sur la fiche
 // (nbAdultesPrevu, modifiable par lui), sinon celui de la réservation.

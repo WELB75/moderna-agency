@@ -97,6 +97,8 @@ export type ReservationRow = {
   messageSecuriteEnvoyeAt: Date | null;
   messageCuisineEnvoyeAt: Date | null;
   ficheStatut: "complete" | "en_attente" | null;
+  // « 5/6 passeports » tant que la fiche n'est pas terminée (accueil seulement) ; absent ailleurs.
+  ficheProgression?: string | null;
   ficheId: string | null;
   contratStatut: "signe" | "en_attente" | null;
   contratId: string | null;
