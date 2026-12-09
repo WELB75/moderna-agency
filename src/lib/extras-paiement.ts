@@ -14,7 +14,7 @@ import { eurDepuisMad } from "@/lib/services-catalogue";
 // (même compte Stripe que la caution) -> webhook / retour sur la page -> demandes marquées payées.
 //
 // Stripe encaisse en euros (compte déjà réglé ainsi pour les cautions) : le montant est converti au
-// taux fixe de l'app (10 MAD = 1 €, voir services-catalogue.ts) ; le montant en dirhams reste la
+// taux fixe de l'app (11 MAD = 1 €, voir devises.ts) ; le montant en dirhams reste la
 // référence affichée au voyageur et à l'équipe.
 
 let colonnesPretes: Promise<void> | null = null;
