@@ -11,7 +11,8 @@ import { LigneEcheance, type LigneEcheanceProps } from "@/components/app/ligne-e
 // énumérer les villas ; sur téléphone toutes les bulles dans la bande qui défile au doigt, les
 // retards en tête donc visibles sans balayer.
 
-const VISIBLES_PC = 5;
+// Kamel, 2026-12-09 : « mets-en que 3 principaux, ensuite on descend pour les autres ».
+const VISIBLES_PC = 3;
 
 export function ListeEcheances({ lignes }: { lignes: LigneEcheanceProps[] }) {
   const [tout, setTout] = useState(false);
