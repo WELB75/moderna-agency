@@ -15,7 +15,7 @@ import {
   retirerOptionLibre,
 } from "@/lib/actions/compta-reservation";
 import type { EtatOptions } from "@/lib/compta-reservation";
-import { DEVISES_RESERVATION, codeDevise } from "@/lib/devises";
+import { DEVISES_RESERVATION, MAD_PAR_EUR_FIXE, codeDevise } from "@/lib/devises";
 import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, resteAEncaisserTexte } from "@/lib/compta-reservation-format";
 import { annoncerAEncaisser } from "@/components/app/a-encaisser-chip";
 import { encaisserExtra, retirerPaiementExtra } from "@/lib/actions/encaissements";
@@ -475,7 +475,7 @@ function Reglement({
                 <Check className="h-3.5 w-3.5" />
                 Reçu
               </button>
-              {!memeDevise ? <span className="basis-full text-muted-foreground">Écris le montant reçu dans cette devise ; il est converti pour solder l&apos;extra (10 MAD = 1 €).</span> : null}
+              {!memeDevise ? <span className="basis-full text-muted-foreground">Écris le montant reçu dans cette devise ; il est converti pour solder l&apos;extra ({MAD_PAR_EUR_FIXE} MAD = 1 €).</span> : null}
             </form>
           ) : null}
         </>
