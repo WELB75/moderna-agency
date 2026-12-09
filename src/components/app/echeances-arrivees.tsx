@@ -49,9 +49,11 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
       const cautionStatut = statutCautionLigne(a);
       return { ...a, cautionStatut, echeance: calculerEcheance({ checkIn: a.checkIn, ficheStatut: a.ficheStatut, contratStatut: a.contratStatut, cautionStatut }, now) };
     })
-    // Une caution encore à recevoir garde la ligne affichée (notée, sans chrono ni rouge).
-    // Un numéro WhatsApp manquant aussi (Kamel, 2026-12-09) : c'est par lui que part le premier message.
-    .filter((a) => a.echeance.etat !== "ok" || a.cautionStatut === "a_recevoir" || a.numeroManquant)
+    // Kamel, 2026-12-09, devant une ligne « documents prêts » restée pour sa caution : « tant que
+    // fiche police et contrat sont ok, on doit plus les voir ». Seuls les documents décident : ni
+    // une caution à recevoir, ni un numéro WhatsApp manquant ne gardent une arrivée dans la liste
+    // (le rappel du numéro reste sur les lignes affichées et sur les cartes de l'agenda).
+    .filter((a) => a.echeance.etat !== "ok")
     // Les 5 premières lignes sont les arrivées les plus proches (Kamel, 2026-11-01) ; les retards
     // sont de toute façon les plus proches, puisque la limite J-1 précède l'arrivée.
     .sort((a, b) => a.checkIn.getTime() - b.checkIn.getTime());

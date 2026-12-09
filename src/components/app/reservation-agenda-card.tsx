@@ -132,7 +132,7 @@ export function ReservationAgendaCard({
         surPlace ? (
           // L'essentiel seulement (Kamel, 2026-12-09) : « Wimiliim 16 », le voyageur, son WhatsApp,
           // quand il part, dans combien de temps, ce qu'il reste à encaisser.
-          <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 marker:content-none select-none sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] sm:gap-x-4 [&::-webkit-details-marker]:hidden">
+          <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 marker:content-none select-none sm:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] sm:gap-x-4 [&::-webkit-details-marker]:hidden">
             <span className="col-start-1 row-start-1 flex h-11 min-w-11 items-center justify-center rounded-2xl bg-primary px-2 text-lg font-bold tabular-nums text-primary-foreground shadow-sm">
               {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
             </span>
@@ -162,11 +162,11 @@ export function ReservationAgendaCard({
                 <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-sm font-normal text-muted-foreground" />
               </span>
             </div>
-            {montrerAEncaisser ? (
-              <div className="col-start-1 col-end-4 row-start-3 sm:col-start-4 sm:col-end-5 sm:row-start-1">
-                <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal sm:whitespace-nowrap" />
-              </div>
-            ) : null}
+            {/* Colonne de largeur fixe, toujours là sur PC (vide s'il n'y a rien à encaisser) : le
+                départ tombe au même endroit sur toutes les lignes. Sur téléphone, vide = masquée. */}
+            <div className="col-start-1 col-end-4 row-start-3 flex empty:hidden sm:col-start-4 sm:col-end-5 sm:row-start-1 sm:justify-end sm:empty:flex">
+              {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal sm:whitespace-nowrap" /> : null}
+            </div>
             <ChevronDown className="col-start-3 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5" aria-hidden />
           </summary>
         ) : (
