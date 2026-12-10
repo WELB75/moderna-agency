@@ -351,3 +351,34 @@
 svg.lucide[stroke-width="2"] {
   stroke-width: 1.5;
 }
+
+/* Piste de vol des arrivées (components/app/piste-vol.tsx). */
+.piste-vol-tirets {
+  background-image: repeating-linear-gradient(to right, color-mix(in oklab, currentColor 45%, transparent) 0 5px, transparent 5px 11px);
+  background-size: 11px 1px;
+  color: var(--muted-foreground);
+  animation: piste-vol-defile 1.2s linear infinite;
+}
+.piste-vol-avion {
+  animation: piste-vol-tangage 3.2s ease-in-out infinite;
+}
+@keyframes piste-vol-defile {
+  to {
+    background-position-x: 11px;
+  }
+}
+@keyframes piste-vol-tangage {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1.5px) rotate(-5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .piste-vol-tirets,
+  .piste-vol-avion {
+    animation: none;
+  }
+}
