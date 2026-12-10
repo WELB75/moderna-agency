@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Countdown } from "@/components/app/countdown";
+import { PisteVol } from "@/components/app/piste-vol";
 import { ArrivalMessageButton } from "@/components/app/arrival-message-button";
 import { CautionMessageButton } from "@/components/app/caution-message-button";
 import { CopierLienSejourButton } from "@/components/app/espace-voyageur-button";
@@ -280,6 +281,8 @@ export function ReservationAgendaCard({
           )}
         </div>
         <ChevronDown className="col-start-4 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5 sm:row-end-3" aria-hidden />
+        {/* Piste de vol : l'avion s'approche de Marrakech à mesure que l'arrivée approche. */}
+        {isIn && !surPlace && !isBloque && !isProprietaire ? <PisteVol arrivee={new Date(r.checkIn)} className="col-span-full row-start-3 mt-1.5" /> : null}
       </summary>
         </>
         )

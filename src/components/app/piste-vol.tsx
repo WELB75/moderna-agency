@@ -1,0 +1,46 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Plane, PlaneLanding } from "lucide-react";
+import { nowInMorocco } from "@/lib/now";
+import { cn } from "@/lib/utils";
+
+// Piste de vol d'une arrivée (Kamel, 2026-12-10) : « la petite ligne d'avion quand il vole » —
+// l'avion avance vers Marrakech à mesure que l'arrivée approche : celui qui arrive demain est
+// presque posé, celui de dans six jours vient de décoller. L'échelle est la semaine affichée
+// (7 jours) ; au-delà, l'avion reste au départ. Une fois l'heure d'arrivée passée, il est posé.
+// Animations dans globals.css (tirets qui défilent, léger tangage), coupées si l'appareil
+// demande moins de mouvement.
+const FENETRE_MS = 7 * 24 * 3600 * 1000;
+
+export function PisteVol({ arrivee, className }: { arrivee: Date; className?: string }) {
+  const [now, setNow] = useState(() => nowInMorocco());
+  useEffect(() => {
+    const i = setInterval(() => setNow(nowInMorocco()), 60_000);
+    return () => clearInterval(i);
+  }, []);
+
+  const reste = arrivee.getTime() - now.getTime();
+  const pose = reste <= 0;
+  // 4 % au départ pour que l'avion reste entier dans la carte, 100 % une fois posé.
+  const avancement = pose ? 1 : Math.min(0.96, Math.max(0.04, 1 - reste / FENETRE_MS));
+
+  return (
+    <div className={cn("flex items-center gap-2", className)} aria-hidden suppressHydrationWarning>
+      <div className="relative h-5 min-w-0 flex-1">
+        {/* Le chemin déjà fait : trait plein. */}
+        <div className={cn("absolute left-0 top-1/2 h-px -translate-y-1/2", pose ? "bg-emerald-500/70" : "bg-primary/60 dark:bg-pink-300/60")} style={{ width: `${avancement * 100}%` }} />
+        {/* Le chemin restant : tirets qui avancent vers Marrakech. */}
+        {!pose ? <div className="piste-vol-tirets absolute right-0 top-1/2 h-px -translate-y-1/2" style={{ left: `${avancement * 100}%` }} /> : null}
+        {/* L'avion, collé à l'avancement : sa pointe regarde vers la droite. */}
+        <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${avancement * 100}%` }}>
+          <Plane className={cn("h-4 w-4 rotate-45 fill-current", pose ? "text-emerald-600 dark:text-emerald-400" : "piste-vol-avion text-primary dark:text-pink-300")} />
+        </span>
+      </div>
+      <span className={cn("inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold tracking-[0.12em]", pose ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
+        <PlaneLanding className="h-3.5 w-3.5" />
+        RAK
+      </span>
+    </div>
+  );
+}
