@@ -29,7 +29,7 @@ import { calculerEcheance, dureeCourte, echeanceDocuments } from "@/lib/echeance
 // - téléphone (< sm) : la bulle inchangée ;
 // - PC étroit (sm → xl) : deux lignes par arrivée — « Villa · Voyageur » puis « type · arrivée »
 //   et les trois pastilles — le délai à droite ;
-// - PC large (xl+) : la grille à 7 colonnes alignées, comme avant.
+// - PC large (xl+) : la grille à 8 colonnes alignées (point, villa, voyageur, fiche, contrat, caution, WhatsApp, délai).
 // Et les pastilles distinguent enfin « à faire » (contour, texte net) de « sans objet » (grisé, sans
 // contour) : avant, « Fiche à envoyer » et « Sans caution » avaient exactement le même aspect.
 //
@@ -202,7 +202,10 @@ export function LigneEcheance({
         <span className="flex min-w-0" title="Numéro WhatsApp à ajouter">
           <MessageCircleWarning className="h-4 w-4 text-red-600 dark:text-red-400" aria-label="Numéro WhatsApp à ajouter" />
         </span>
-      ) : null}
+      ) : (
+        // Colonne vide : sur PC large le délai doit rester dans sa colonne, WhatsApp ou non.
+        <span className="hidden xl:block" aria-hidden />
+      )}
     </>
   );
   const delai = (
@@ -227,9 +230,9 @@ export function LigneEcheance({
         // l'autre (Fouad, 2026-10-31 : « tout doit être droit, bien propre et aligné »). Les deux
         // badges ont chacun leur colonne de largeur fixe, calés à gauche : les « P » de Passeports
         // et les « C » de Contrat tombent au même endroit sur toutes les lignes.
-        // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 7 colonnes.
+        // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 8 colonnes.
         "sm:grid sm:w-auto sm:grid-cols-[14px_minmax(0,1fr)_7rem] sm:items-center sm:gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:border-l-[3px] sm:border-b-border sm:bg-transparent sm:px-3 sm:py-2",
-        "xl:min-h-[46px] xl:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_8.75rem_6.5rem_7.5rem_8rem] xl:py-0",
+        "xl:min-h-[46px] xl:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_8rem] xl:py-0",
         lisere,
         // En dernier : tailwind-merge garde la dernière classe `display`, donc placé avant « sm:grid »
         // le masquage était silencieusement écarté et toutes les lignes s'affichaient sur PC.
