@@ -475,6 +475,10 @@ export type PaiementExtra = {
   deviseCompte: string;
   par: string | null;
   le: string;
+  // Reversement au propriétaire (double traçabilité, Kamel 2026-12-10) : null tant que rien n'est reversé.
+  reverseMode?: "virement" | "especes" | null;
+  reverseLe?: string | null;
+  reversePar?: string | null;
 };
 
 export function cleLigneExtra(l: Pick<LigneFacture, "categorie" | "libelle">): string {
