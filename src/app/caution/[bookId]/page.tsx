@@ -114,7 +114,10 @@ const TEXTES = {
   pt: CAUTION_PT,
 } as const;
 
-const WHATSAPP = "https://wa.me/212668730909";
+// Kamel, 2026-12-10 : « pour les villas c'est que le numéro de Mohamed » (+33 7 68 90 79 66, villa
+// manager) — le même que dans l'espace voyageur et les demandes de services. Avant : la ligne
+// générale de l'agence (+212 6 68 73 09 09).
+const WHATSAPP = "https://wa.me/33768907966";
 
 export default async function PageCaution({
   params,
