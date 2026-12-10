@@ -17,6 +17,7 @@ import {
   LogIn,
   LogOut,
   MessageCircleWarning,
+  PlaneLanding,
   PlaneTakeoff,
   UserCheck,
   Users,
@@ -193,7 +194,8 @@ export function ReservationAgendaCard({
                     "bg-muted text-foreground/80"
             )}
           >
-            {isIn && !surPlace ? <LogIn className="h-3 w-3" /> : <LogOut className="h-3 w-3" />}
+            {/* Kamel, 2026-12-10 : l'avion qui atterrit pour les arrivées (celui qui décolle sert aux départs). */}
+            {isIn && !surPlace ? <PlaneLanding className="h-3.5 w-3.5" /> : <PlaneTakeoff className="h-3.5 w-3.5" />}
             {isIn && !surPlace ? "Arrivée" : "Départ"}
           </span>
         </div>
