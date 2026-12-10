@@ -3,7 +3,7 @@
 import { cleLigneExtra, extrasRecusParDevise, paiementsDeLaLigne, recuSurLigne, type PaiementExtra } from "@/lib/compta-reservation-format";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ArrowRight, Check, Plus, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, Pencil, Plus, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   ajouterOptionLibre,
@@ -12,6 +12,7 @@ import {
   definirSoldeReservation,
   modifierOptionFacturee,
   modifierOptionLibre,
+  noterLigneExtra,
   retirerOptionLibre,
 } from "@/lib/actions/compta-reservation";
 import type { EtatOptions } from "@/lib/compta-reservation";
@@ -97,6 +98,8 @@ export function OptionsFacturees({
     toutSolde: soldeManuel,
     desactive: enCours,
     onEncaisser: (saisie: { montant: number; devise: string; moyen: string; par?: string }) => agir(`reglement-${cleLigneExtra(l)}`, () => encaisserExtra(reservationId, cleLigneExtra(l), saisie, deviseExtras)),
+    note: l.note ?? "",
+    onNoter: (note: string) => agir(`reglement-${cleLigneExtra(l)}`, () => noterLigneExtra(reservationId, cleLigneExtra(l), note, deviseExtras)),
     onReverser: (id: string, mode: "virement" | "especes" | null) => agir(`reglement-${cleLigneExtra(l)}`, () => marquerReverseProprietaire(reservationId, id, mode, deviseExtras)),
     onRetirer: (id: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPaiementExtra(reservationId, id, deviseExtras)),
   });
@@ -378,6 +381,65 @@ const ENCAISSEURS = ["Kamel", "Mohamed", "Imane"];
 
 const CHAMP_REGLEMENT = "h-8 rounded-md border border-border bg-background px-1.5 text-[13px] text-foreground disabled:opacity-60";
 
+// Petit crayon : une note libre par prestation (Kamel, 2026-12-10 : « piscine chauffée à encaisser,
+// mais pas encore fait parce que la piscine n'est pas chaude »). La note s'affiche en permanence
+// sous la ligne ; le crayon l'ouvre en édition, Entrée enregistre, Échap annule.
+function NoteLigne({ note, desactive, libelle, onNoter }: { note: string; desactive: boolean; libelle: string; onNoter: (note: string) => void }) {
+  const [edition, setEdition] = useState(false);
+  const [texte, setTexte] = useState(note);
+  if (edition) {
+    return (
+      <form
+        className="flex items-center gap-1.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setEdition(false);
+          if (texte.trim() !== note.trim()) onNoter(texte);
+        }}
+      >
+        <input
+          autoFocus
+          value={texte}
+          onChange={(e) => setTexte(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setTexte(note);
+              setEdition(false);
+            }
+          }}
+          maxLength={300}
+          placeholder="Note sur cette prestation…"
+          aria-label={`Note : ${libelle}`}
+          disabled={desactive}
+          className={`${CHAMP_REGLEMENT} min-w-0 flex-1`}
+        />
+        <button type="submit" disabled={desactive} className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-background px-2 font-medium text-foreground hover:bg-muted disabled:opacity-50">
+          <Check className="h-3.5 w-3.5" />
+          OK
+        </button>
+      </form>
+    );
+  }
+  return (
+    <div className="flex items-start gap-1.5">
+      <button
+        type="button"
+        disabled={desactive}
+        onClick={() => {
+          setTexte(note);
+          setEdition(true);
+        }}
+        aria-label={note ? `Modifier la note : ${libelle}` : `Ajouter une note : ${libelle}`}
+        title={note ? "Modifier la note" : "Ajouter une note"}
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+      >
+        <Pencil className={`h-3 w-3 ${note ? "text-amber-600 dark:text-amber-400" : ""}`} />
+      </button>
+      {note ? <p className="min-w-0 flex-1 whitespace-pre-wrap pt-0.5 italic text-muted-foreground">{note}</p> : null}
+    </div>
+  );
+}
+
 function Reglement({
   ligne,
   deviseLigne,
@@ -388,6 +450,8 @@ function Reglement({
   onEncaisser,
   onRetirer,
   onReverser,
+  note,
+  onNoter,
 }: {
   ligne: LigneFacture;
   deviseLigne: string;
@@ -398,6 +462,8 @@ function Reglement({
   onEncaisser: (saisie: { montant: number; devise: string; moyen: string; par?: string }) => void;
   onRetirer: (id: string) => void;
   onReverser: (id: string, mode: "virement" | "especes" | null) => void;
+  note: string;
+  onNoter: (note: string) => void;
 }) {
   const du = montantLigne(ligne);
   const reste = Math.max(0, Math.round((du - recu) * 100) / 100);
@@ -410,8 +476,9 @@ function Reglement({
   const [encaisseurLibre, setEncaisseurLibre] = useState("");
   const [reverserId, setReverserId] = useState<string | null>(null);
   if (du <= 0) return null;
-  // « Tout encaissé » a été coché pour la réservation et rien n'est détaillé : rien à ajouter ici.
-  if (toutSolde && paiements.length === 0) return null;
+  // « Tout encaissé » a été coché pour la réservation et rien n'est détaillé : rien à ajouter ici
+  // (la note, elle, reste modifiable).
+  if (toutSolde && paiements.length === 0) return <NoteLigne note={note} desactive={desactive} libelle={ligne.libelle} onNoter={onNoter} />;
 
   const saisi = montant.trim() === "" ? reste : Number(montant.replace(",", "."));
   const valide = Number.isFinite(saisi) && saisi > 0;
@@ -419,6 +486,7 @@ function Reglement({
 
   return (
     <div className="basis-full space-y-1.5 text-xs">
+      <NoteLigne note={note} desactive={desactive} libelle={ligne.libelle} onNoter={onNoter} />
       {paiements.length > 0 ? (
         <ul className="space-y-0.5">
           {paiements.map((p) => (

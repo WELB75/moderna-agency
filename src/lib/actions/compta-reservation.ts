@@ -20,6 +20,7 @@ import {
   totalFacture,
   type ModificationLigne,
   deviseDeLigne,
+  cleLigneExtra,
   estExtra,
   FORMULES_CUISINE,
   libelleCuisine,
@@ -64,13 +65,16 @@ export async function enregistrerLignesReservation(reservationId: string, lignes
 
   await assurerTableLignes();
   const db = getDb();
+  // Les notes par prestation ne passent pas par ce formulaire : on les reporte d'après la clé.
+  const anciennes = await lignesDeLaReservation(reservationId);
+  const notes = new Map(anciennes.filter((a) => a.note).map((a) => [cleLigneExtra(a), a.note as string]));
   await db.execute(sql`DELETE FROM reservation_lignes WHERE reservation_id = ${reservationId}`);
   let ordre = 0;
   for (const l of propres) {
     const libelle = l.libelle || CATEGORIES_LIGNES.find((c) => c.id === l.categorie)?.label || "Ligne";
     await db.execute(sql`
-      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise)
-      VALUES (${reservationId}, ${l.categorie}, ${libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise})
+      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise, note)
+      VALUES (${reservationId}, ${l.categorie}, ${libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise}, ${notes.get(cleLigneExtra({ categorie: l.categorie, libelle })) ?? null})
     `);
   }
 
@@ -111,15 +115,15 @@ export async function enregistrerNotePaiement(reservationId: string, note: strin
 
 // ---- Cases à cocher du tableau de bord ----
 
-async function remplacerLignes(reservationId: string, lignes: { categorie: CategorieLigne; libelle: string; quantite: number; prixUnitaire: number; devise?: string | null }[]) {
+async function remplacerLignes(reservationId: string, lignes: { categorie: CategorieLigne; libelle: string; quantite: number; prixUnitaire: number; devise?: string | null; note?: string | null }[]) {
   await assurerTableLignes();
   const db = getDb();
   await db.execute(sql`DELETE FROM reservation_lignes WHERE reservation_id = ${reservationId}`);
   let ordre = 0;
   for (const l of lignes) {
     await db.execute(sql`
-      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise)
-      VALUES (${reservationId}, ${l.categorie}, ${l.libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise ?? null})
+      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise, note)
+      VALUES (${reservationId}, ${l.categorie}, ${l.libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise ?? null}, ${l.note ?? null})
     `);
   }
   // Pas de revalidatePath ici : il recharge la page en cours (le tableau de bord) et referme la
@@ -316,4 +320,23 @@ export async function definirSoldeReservation(reservationId: string, solde: bool
   revalidatePath("/caisse/rapport/reservations");
   revalidatePath("/comptabilite");
   return etatOptions(reservationId);
+}
+
+// Note libre sur une prestation (petit crayon) : « piscine pas encore chauffée, à encaisser plus
+// tard ». `cle` désigne la ligne (voir cleLigneExtra). Note vide = la retirer. Kamel, 2026-12-10.
+export async function noterLigneExtra(reservationId: string, cle: string, note: string, deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  const actuelles = await lignesDeLaReservation(reservationId);
+  const index = actuelles.findIndex((l) => cleLigneExtra(l) === cle);
+  if (index < 0) throw new Error("Cet extra n'est plus sur la réservation. Recharge la page.");
+  const texte = String(note ?? "").trim().slice(0, 300);
+  await remplacerLignes(reservationId, actuelles.map((l, i) => (i === index ? { ...l, note: texte || null } : l)));
+  await tracer({
+    categorie: "reservation",
+    action: "extra_note",
+    libelle: texte ? "Note sur une prestation" : "Note retirée d'une prestation",
+    resume: `${actuelles[index].libelle}${texte ? ` : ${texte}` : ""}`,
+    reservationId,
+  });
+  return etatOptions(reservationId, deviseExtras);
 }

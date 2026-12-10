@@ -39,6 +39,8 @@ export type LigneFacture = {
   // Devise propre à la ligne (EUR, MAD...). Absente = devise de la réservation : toutes les lignes
   // existantes gardent donc leur comportement d'origine (une seule devise par réservation).
   devise?: string | null;
+  // Note libre sur la prestation (ex. « piscine pas encore chauffée, à encaisser plus tard »).
+  note?: string | null;
 };
 
 // Code de devise normalisé ("DH", "dhs" => "MAD").
