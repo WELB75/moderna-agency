@@ -14,7 +14,7 @@ function libelle(type: string, cible: string): string {
   if (type === "volet") return VOLETS[cible] ?? cible;
   if (type === "lien") return LIENS[cible] ?? cible;
   if (type === "langue") return LANGUES[cible] ?? cible;
-  return SERVICE_PAR_CLE.get(cible)?.label ?? cible;
+  return SERVICE_PAR_CLE.get(cible)?.fr ?? cible;
 }
 
 function Bloc({ titre, aide, lignes, base }: { titre: string; aide: string; lignes: LigneStat[]; base: number }) {
