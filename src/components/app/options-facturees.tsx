@@ -18,7 +18,7 @@ import type { EtatOptions } from "@/lib/compta-reservation";
 import { DEVISES_RESERVATION, MAD_PAR_EUR_FIXE, codeDevise } from "@/lib/devises";
 import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, resteAEncaisserTexte } from "@/lib/compta-reservation-format";
 import { annoncerAEncaisser } from "@/components/app/a-encaisser-chip";
-import { encaisserExtra, retirerPaiementExtra } from "@/lib/actions/encaissements";
+import { encaisserExtra, marquerReverseProprietaire, retirerPaiementExtra } from "@/lib/actions/encaissements";
 import { libelleMoyen, MOYENS_ENCAISSEMENT } from "@/lib/encaissements";
 import type { LigneFacture } from "@/lib/compta-reservation-format";
 
@@ -96,7 +96,8 @@ export function OptionsFacturees({
     recu: recuSurLigne(l, paiementsExtras, devise),
     toutSolde: soldeManuel,
     desactive: enCours,
-    onEncaisser: (saisie: { montant: number; devise: string; moyen: string }) => agir(`reglement-${cleLigneExtra(l)}`, () => encaisserExtra(reservationId, cleLigneExtra(l), saisie, deviseExtras)),
+    onEncaisser: (saisie: { montant: number; devise: string; moyen: string; par?: string }) => agir(`reglement-${cleLigneExtra(l)}`, () => encaisserExtra(reservationId, cleLigneExtra(l), saisie, deviseExtras)),
+    onReverser: (id: string, mode: "virement" | "especes" | null) => agir(`reglement-${cleLigneExtra(l)}`, () => marquerReverseProprietaire(reservationId, id, mode, deviseExtras)),
     onRetirer: (id: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPaiementExtra(reservationId, id, deviseExtras)),
   });
   const peutSolder = lignes.length > 0 || (loyerTotal ?? 0) > 0;
@@ -372,6 +373,9 @@ function parEtQuand(paiements: PaiementExtra[]): string {
   return [noms.length > 0 ? `par ${noms.join(" et ")}` : "", dernier ? `le ${jourCourt(dernier)}` : ""].filter(Boolean).join(" ");
 }
 
+// Équipe qui peut avoir l'argent en main (Kamel, 2026-12-10) ; « autre » pour le reste.
+const ENCAISSEURS = ["Kamel", "Mohamed", "Imane"];
+
 const CHAMP_REGLEMENT = "h-8 rounded-md border border-border bg-background px-1.5 text-[13px] text-foreground disabled:opacity-60";
 
 function Reglement({
@@ -383,6 +387,7 @@ function Reglement({
   desactive,
   onEncaisser,
   onRetirer,
+  onReverser,
 }: {
   ligne: LigneFacture;
   deviseLigne: string;
@@ -390,8 +395,9 @@ function Reglement({
   recu: number;
   toutSolde: boolean;
   desactive: boolean;
-  onEncaisser: (saisie: { montant: number; devise: string; moyen: string }) => void;
+  onEncaisser: (saisie: { montant: number; devise: string; moyen: string; par?: string }) => void;
   onRetirer: (id: string) => void;
+  onReverser: (id: string, mode: "virement" | "especes" | null) => void;
 }) {
   const du = montantLigne(ligne);
   const reste = Math.max(0, Math.round((du - recu) * 100) / 100);
@@ -400,6 +406,9 @@ function Reglement({
   const [montant, setMontant] = useState("");
   const [devise, setDevise] = useState(codeDevise(deviseLigne));
   const [moyen, setMoyen] = useState("especes");
+  const [encaisseur, setEncaisseur] = useState(""); // "" = le compte connecté
+  const [encaisseurLibre, setEncaisseurLibre] = useState("");
+  const [reverserId, setReverserId] = useState<string | null>(null);
   if (du <= 0) return null;
   // « Tout encaissé » a été coché pour la réservation et rien n'est détaillé : rien à ajouter ici.
   if (toutSolde && paiements.length === 0) return null;
@@ -430,6 +439,29 @@ function Reglement({
               >
                 <X className="h-3 w-3" />
               </button>
+              {p.moyen !== "proprietaire" ? (
+                p.reverseMode ? (
+                  <button
+                    type="button"
+                    disabled={desactive}
+                    onClick={() => onReverser(p.id, null)}
+                    title="Annuler ce reversement"
+                    className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
+                  >
+                    Reversé au proprio · {p.reverseMode === "virement" ? "virement" : "espèces"}{p.reverseLe ? ` le ${jourCourt(p.reverseLe)}` : ""}
+                  </button>
+                ) : reverserId === p.id ? (
+                  <span className="flex shrink-0 items-center gap-1">
+                    <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "virement"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Virement</button>
+                    <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "especes"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Espèces</button>
+                    <button type="button" onClick={() => setReverserId(null)} aria-label="Fermer" className="text-[11px] text-muted-foreground hover:text-foreground">Annuler</button>
+                  </span>
+                ) : (
+                  <button type="button" disabled={desactive} onClick={() => setReverserId(p.id)} className="shrink-0 text-[11px] font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-400">
+                    Reverser au proprio
+                  </button>
+                )
+              ) : null}
             </li>
           ))}
         </ul>
@@ -452,7 +484,7 @@ function Reglement({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!valide) return;
-                onEncaisser({ montant: saisi, devise, moyen });
+                onEncaisser({ montant: saisi, devise, moyen, par: (encaisseur === "__autre" ? encaisseurLibre : encaisseur) || undefined });
                 setMontant("");
                 setOuvert(false);
               }}
@@ -479,6 +511,18 @@ function Reglement({
                   </option>
                 ))}
               </select>
+              <select value={encaisseur} onChange={(e) => setEncaisseur(e.target.value)} aria-label="Encaissé par" disabled={desactive} className={CHAMP_REGLEMENT}>
+                <option value="">Encaissé par : moi</option>
+                {ENCAISSEURS.map((n) => (
+                  <option key={n} value={n}>
+                    Encaissé par : {n}
+                  </option>
+                ))}
+                <option value="__autre">Encaissé par : autre…</option>
+              </select>
+              {encaisseur === "__autre" ? (
+                <input value={encaisseurLibre} onChange={(e) => setEncaisseurLibre(e.target.value)} placeholder="Nom" aria-label="Nom de la personne" disabled={desactive} className={`${CHAMP_REGLEMENT} w-24`} />
+              ) : null}
               <button
                 type="submit"
                 disabled={desactive || !valide || (!memeDevise && montant.trim() === "")}

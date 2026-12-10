@@ -156,7 +156,7 @@ export async function supprimerEncaissement(reservationId: string, encaissementI
 
 // Encaisse (tout ou partie d')un extra : `cle` désigne la ligne (voir cleLigneExtra). Le montant
 // peut être dans une autre devise que la ligne ; il est converti pour savoir ce qu'il solde.
-export async function encaisserExtra(reservationId: string, cle: string, entree: { montant: number; devise: string; moyen: string }, deviseExtras?: string | null): Promise<EtatOptions> {
+export async function encaisserExtra(reservationId: string, cle: string, entree: { montant: number; devise: string; moyen: string; par?: string }, deviseExtras?: string | null): Promise<EtatOptions> {
   await auth.protect();
   await assurerTable();
   const montant = Math.round(Number(entree.montant) * 100) / 100;
@@ -171,10 +171,12 @@ export async function encaisserExtra(reservationId: string, cle: string, entree:
   const deviseLigne = deviseDeLigne(ligne, codeDevise(r.devise));
   const compte = await convertirMontant(montant, devise, deviseLigne);
   const auteur = await auteurConnecte().catch(() => null);
+  // Qui a eu l'argent en main : choisi dans le formulaire, sinon le compte connecté.
+  const encaisseur = entree.par?.trim().slice(0, 60) || auteur?.nom || null;
 
   await getDb().execute(sql`
     INSERT INTO reservation_encaissements (reservation_id, montant, devise, moyen, montant_devise_resa, devise_comptee, objet, cle_ligne, par)
-    VALUES (${reservationId}, ${montant}, ${devise}, ${moyen}, ${compte}, ${deviseLigne}, 'extra', ${cle}, ${auteur?.nom ?? null})
+    VALUES (${reservationId}, ${montant}, ${devise}, ${moyen}, ${compte}, ${deviseLigne}, 'extra', ${cle}, ${encaisseur})
   `);
   await tracer({
     categorie: "paiement",
@@ -204,6 +206,36 @@ export async function retirerPaiementExtra(reservationId: string, paiementId: st
       action: "extra_paiement_retire",
       libelle: "Paiement d'extra retiré",
       resume: `${r.guestName ?? ""} · ${supprime.cle_ligne ?? ""} · ${resumeEncaissements([{ montant: Number(supprime.montant), devise: supprime.devise, moyen: supprime.moyen as MoyenEncaissement }])}`,
+      reservationId,
+      villaId: r.villaId,
+      villaNom: r.villaNom,
+    });
+  }
+  rafraichir(reservationId);
+  return etatOptionsReservation(reservationId, deviseExtras);
+}
+
+// Reversement au propriétaire d'un extra encaissé par l'équipe : virement ou espèces (mode null =
+// annuler). Garde qui l'a noté et quand, pour la double traçabilité (Kamel, 2026-12-10).
+export async function marquerReverseProprietaire(reservationId: string, paiementId: string, mode: "virement" | "especes" | null, deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  await assurerTable();
+  if (mode !== null && mode !== "virement" && mode !== "especes") throw new Error("Mode de reversement inconnu.");
+  const r = await chargerResa(reservationId);
+  const auteur = await auteurConnecte().catch(() => null);
+  const res = await getDb().execute(sql`
+    UPDATE reservation_encaissements
+    SET reverse_mode = ${mode}, reverse_le = ${mode ? sql`now()` : null}, reverse_par = ${mode ? (auteur?.nom ?? null) : null}
+    WHERE id = ${paiementId} AND reservation_id = ${reservationId} AND objet = 'extra'
+    RETURNING montant, devise, moyen, par, cle_ligne
+  `);
+  const ligne = res.rows[0] as { montant: string; devise: string; moyen: string; par: string | null; cle_ligne: string | null } | undefined;
+  if (ligne) {
+    await tracer({
+      categorie: "paiement",
+      action: mode ? "extra_reverse_proprietaire" : "extra_reverse_annule",
+      libelle: mode ? "Extra reversé au propriétaire" : "Reversement annulé",
+      resume: `${r.guestName ?? ""} · ${ligne.cle_ligne ?? ""} · ${resumeEncaissements([{ montant: Number(ligne.montant), devise: ligne.devise, moyen: ligne.moyen as MoyenEncaissement }])}${mode ? ` · ${mode === "virement" ? "virement" : "espèces"}` : ""}${ligne.par ? ` · encaissé par ${ligne.par}` : ""}`,
       reservationId,
       villaId: r.villaId,
       villaNom: r.villaNom,

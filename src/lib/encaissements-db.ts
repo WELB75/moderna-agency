@@ -30,6 +30,10 @@ export function assurerTableEncaissements(): Promise<void> {
       await db.execute(sql`ALTER TABLE reservation_encaissements ADD COLUMN IF NOT EXISTS objet text NOT NULL DEFAULT 'loyer'`);
       await db.execute(sql`ALTER TABLE reservation_encaissements ADD COLUMN IF NOT EXISTS cle_ligne text`);
       await db.execute(sql`ALTER TABLE reservation_encaissements ADD COLUMN IF NOT EXISTS devise_comptee text`);
+      // Reversement au propriétaire d'un paiement encaissé par l'équipe : virement ou espèces.
+      await db.execute(sql`ALTER TABLE reservation_encaissements ADD COLUMN IF NOT EXISTS reverse_mode text`);
+      await db.execute(sql`ALTER TABLE reservation_encaissements ADD COLUMN IF NOT EXISTS reverse_le timestamptz`);
+      await db.execute(sql`ALTER TABLE reservation_encaissements ADD COLUMN IF NOT EXISTS reverse_par text`);
     })().catch((err) => {
       tablePrete = null;
       throw err;
@@ -38,7 +42,7 @@ export function assurerTableEncaissements(): Promise<void> {
   return tablePrete;
 }
 
-type Brute = { id: string; reservation_id: string; montant: string; devise: string; moyen: string; montant_devise_resa: string; devise_comptee: string | null; cle_ligne: string | null; par: string | null; created_at: string | Date };
+type Brute = { id: string; reservation_id: string; montant: string; devise: string; moyen: string; montant_devise_resa: string; devise_comptee: string | null; cle_ligne: string | null; par: string | null; created_at: string | Date; reverse_mode: string | null; reverse_le: string | Date | null; reverse_par: string | null };
 
 function versPaiement(r: Brute): PaiementExtra {
   return {
@@ -51,13 +55,16 @@ function versPaiement(r: Brute): PaiementExtra {
     deviseCompte: codeDevise(r.devise_comptee || r.devise),
     par: r.par,
     le: new Date(r.created_at).toISOString(),
+    reverseMode: r.reverse_mode === "virement" || r.reverse_mode === "especes" ? r.reverse_mode : null,
+    reverseLe: r.reverse_le ? new Date(r.reverse_le).toISOString() : null,
+    reversePar: r.reverse_par,
   };
 }
 
 export async function paiementsExtrasDeLaReservation(reservationId: string): Promise<PaiementExtra[]> {
   await assurerTableEncaissements();
   const res = await getDb().execute(sql`
-    SELECT id, reservation_id, montant, devise, moyen, montant_devise_resa, devise_comptee, cle_ligne, par, created_at
+    SELECT id, reservation_id, montant, devise, moyen, montant_devise_resa, devise_comptee, cle_ligne, par, created_at, reverse_mode, reverse_le, reverse_par
     FROM reservation_encaissements WHERE reservation_id = ${reservationId} AND objet = 'extra' ORDER BY created_at
   `);
   return (res.rows as Brute[]).map(versPaiement);
@@ -68,7 +75,7 @@ export async function paiementsExtrasDesReservations(ids: string[]): Promise<Map
   if (ids.length === 0) return par;
   await assurerTableEncaissements();
   const res = await getDb().execute(sql`
-    SELECT id, reservation_id, montant, devise, moyen, montant_devise_resa, devise_comptee, cle_ligne, par, created_at
+    SELECT id, reservation_id, montant, devise, moyen, montant_devise_resa, devise_comptee, cle_ligne, par, created_at, reverse_mode, reverse_le, reverse_par
     FROM reservation_encaissements
     WHERE objet = 'extra' AND reservation_id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)}) ORDER BY created_at
   `);
