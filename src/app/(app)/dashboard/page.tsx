@@ -536,11 +536,20 @@ export default async function DashboardPage({
     <Tabs defaultValue="Domaine Moderna II" className="w-full max-w-full gap-6">
       {/* Bloc "aujourd'hui" (date, compteurs du jour, échéances) — seulement
           sur la semaine en cours : il parle d'aujourd'hui, pas de la semaine affichée. */}
-      {offsetSemaines === 0 ? (
-        <section className="space-y-4" aria-label="Aujourd'hui">
+      {/* 2026-12-10 (Kamel : « la navigation de semaine en dessous du grand titre ») : le titre et
+          les flèches « semaine précédente / suivante » sont toujours là, même en dehors de la
+          semaine en cours ; compteurs et échéances restent propres à aujourd'hui. */}
+      <section className="space-y-4" aria-label="Aujourd'hui">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-            <JourneeTitre now={now} />
-            {DASHBOARD_DOMAINES.map((d) => {
+            <div className="min-w-0 space-y-3">
+              <JourneeTitre now={now} />
+              {DASHBOARD_DOMAINES.map((d) => (
+                <TabsContent key={d} value={d} tabIndex={-1} className="min-w-0">
+                  <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} reservations={upcomingByDomaine.get(d)!} />
+                </TabsContent>
+              ))}
+            </div>
+            {offsetSemaines === 0 ? DASHBOARD_DOMAINES.map((d) => {
               const resas = upcomingByDomaine.get(d)!;
               return (
                 <TabsContent key={d} value={d} tabIndex={-1} aria-label="Votre journée" className="min-w-0 lg:max-w-[28rem]">
@@ -551,12 +560,11 @@ export default async function DashboardPage({
                   />
                 </TabsContent>
               );
-            })}
+            }) : null}
           </div>
           {/* Compteurs permanents fiche police + contrat (Fouad, 2026-10-31). */}
-          <EcheancesArrivees now={now} />
+          {offsetSemaines === 0 ? <EcheancesArrivees now={now} /> : null}
         </section>
-      ) : null}
 
       <div className="flex flex-col gap-4">
         {/* 2026-10-30 (Fouad, « disposition plus compréhensible ») : la ligne du haut ne porte plus
@@ -619,7 +627,6 @@ export default async function DashboardPage({
             <SurPlaceMaintenant reservations={surPlaceByDomaine.get(d)!} />
 
             <div className="space-y-3">
-              <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} reservations={upcomingByDomaine.get(d)!} />
               <Agenda reservations={upcomingByDomaine.get(d)!} days={days} now={now} semaineCourante={offsetSemaines === 0} surPlaceIds={new Set(surPlaceByDomaine.get(d)!.map((r) => r.id))} />
             </div>
 
