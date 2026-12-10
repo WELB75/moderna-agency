@@ -33,6 +33,7 @@ import { estLangue, LOCALE, tr, type Langue } from "@/lib/sejour/langue";
 import { ESPACE_DE, ESPACE_ES, ESPACE_IT, ESPACE_PT } from "@/lib/sejour/textes-espace";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { toWhatsAppUrl } from "@/lib/phone";
+import { cibleDuLien, suivre } from "@/lib/sejour/suivi";
 import { cn } from "@/lib/utils";
 
 // Espace voyageur unifié (2026-12-05) — une seule adresse /sejour/[id] pour tout le séjour, sur le
@@ -275,7 +276,14 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
     setLangue(estLangue(navigateur) ? navigateur : "en");
   }, []);
 
+  // Statistiques d'usage : quel onglet le voyageur regarde (voir lib/sejour-evenements.ts).
+  useEffect(() => {
+    suivre(donnees.reservationId, "onglet", onglet, langue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onglet, donnees.reservationId]);
+
   function changerLangue(l: Langue) {
+    suivre(donnees.reservationId, "langue", l, l);
     setLangue(l);
     try {
       localStorage.setItem("sejour-langue", l);
@@ -301,7 +309,13 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
   const avecLangue = caution ? { ...donnees, documents: { ...donnees.documents, caution: { ...caution, lien: `${caution.lien}?lang=${langue}` } } } : donnees;
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-xl bg-white pb-24 font-sans text-neutral-900">
+    <div
+      className="mx-auto min-h-screen w-full max-w-xl bg-white pb-24 font-sans text-neutral-900"
+      onClickCapture={(e) => {
+        const a = (e.target as HTMLElement).closest?.("a[href]");
+        if (a) suivre(donnees.reservationId, "lien", cibleDuLien(a.getAttribute("href") ?? ""), langue);
+      }}
+    >
       <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
         <div className="flex items-center justify-between px-5 pt-4 pb-2 text-[11px] font-medium uppercase tracking-[0.2em]">
           <span className="text-neutral-500">Superhosts</span>

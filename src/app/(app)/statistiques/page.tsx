@@ -25,13 +25,16 @@ import { calculerRevenusPlateforme, prixBeds24DeRawData } from "@/lib/revenus-pl
 import { demandesServices } from "@/db/schema-services";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
 import { inArray } from "drizzle-orm";
+import { statsEspaceVoyageur } from "@/lib/sejour-evenements";
+import { StatistiquesEspaceVoyageur } from "@/components/app/statistiques-espace-voyageur";
 
 export default async function StatistiquesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ annee?: string; type?: string }>;
+  searchParams: Promise<{ annee?: string; type?: string; jours?: string }>;
 }) {
-  const { annee, type } = await searchParams;
+  const { annee, type, jours } = await searchParams;
+  const joursEspace = [30, 90, 365].includes(Number(jours)) ? Number(jours) : 90;
   const perimetre = parseTypeStats(type);
   const unreadChatCount = await getUnreadChatCount();
   const year = Number.isFinite(Number(annee)) && annee ? Math.trunc(Number(annee)) : new Date().getFullYear();
@@ -290,6 +293,8 @@ export default async function StatistiquesPage({
     madParEur
   );
 
+  const statsEspace = await statsEspaceVoyageur(joursEspace).catch(() => null);
+
   return (
     <div className="space-y-6">
       <div>
@@ -308,6 +313,8 @@ export default async function StatistiquesPage({
       <StatistiquesCanauxLogements year={year} parCanal={parCanal} logements={[...anneeParVilla.values()]} />
 
       <StatistiquesTable rows={rows} year={year} perimetre={perimetre} />
+
+      {statsEspace ? <StatistiquesEspaceVoyageur stats={statsEspace} annee={year} type={perimetre} /> : null}
     </div>
   );
 }

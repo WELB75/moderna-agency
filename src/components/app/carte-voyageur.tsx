@@ -6,6 +6,7 @@ import { ChevronDown,
   Minus, Mountain, Music, Palette, PartyPopper, Plane, Plus, Scissors, ShieldCheck, ShoppingBasket, Sparkles, Sunrise, Tent, Utensils, Waves, Wind, Wine, X, Car,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { suivre } from "@/lib/sejour/suivi";
 import { annulerDemandeVoyageur, envoyerDemandesServices, modifierDemandeVoyageur } from "@/lib/actions/services-voyageur";
 import { CATEGORIES_SERVICES, CRENEAUX, DESCRIPTIONS, HEURE_FLEXIBLE, MARQUEUR_CONDITIONS_BAGAGES, BAGAGES_INCLUS, SUPPLEMENT_BAGAGE_MAD, prixBagagesMad, PRIX_AFFICHES, SERVICES, SERVICES_BAGAGES, SERVICES_BAGAGES_DEPART, SERVICES_CONSIGNE, codeRetrait, BUREAU_BAGAGES_MAPS, SERVICE_PAR_CLE, TARIFS, TARIF_CUISINIERE_JOUR_MAD, eurDepuisMad } from "@/lib/services-catalogue";
 import type { TypeVillaCuisine } from "@/lib/services-catalogue";
@@ -272,6 +273,7 @@ export function CarteVoyageur({
   const [enCours, startTransition] = useTransition();
 
   function ouvrir(key: string) {
+    if (ouvert !== key) suivre(reservationId, "service", key, langue);
     setOuvert((o) => (o === key ? null : key));
     // Bagages au départ : le dernier jour à 11h (heure du check-out), modifiable.
     const depart = SERVICES_BAGAGES_DEPART.has(key);
@@ -328,6 +330,7 @@ export function CarteVoyageur({
           setErreur(res.erreur);
           return;
         }
+        for (const l of lignes) suivre(reservationId, "demande", l.serviceKey, langue);
         setEnvoye(true);
         setChoix({});
         setCuisine(null);
@@ -405,7 +408,7 @@ export function CarteVoyageur({
       {appartement ? null : (
         <div role="tablist" className="mx-5 grid grid-cols-2 gap-1 rounded-2xl bg-neutral-100 p-1">
           {([["bagages", tt.bagagerie, Luggage, nbSelection - (cuisine ? 1 : 0)], ["cuisine", tt.cuisine, ChefHat, cuisine ? 1 : 0]] as const).map(([cle, libelle, Icone, nb]) => (
-            <button key={cle} type="button" role="tab" aria-selected={volet === cle} onClick={() => setVolet(cle)} className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold", volet === cle ? "bg-white shadow-sm" : "text-neutral-500")}>
+            <button key={cle} type="button" role="tab" aria-selected={volet === cle} onClick={() => { suivre(reservationId, "volet", cle, langue); setVolet(cle); }} className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold", volet === cle ? "bg-white shadow-sm" : "text-neutral-500")}>
               <Icone className="h-4 w-4" />
               {libelle}
               {nb > 0 ? <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1 text-[11px] font-bold text-white">{nb}</span> : null}
