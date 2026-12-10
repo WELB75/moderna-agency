@@ -14,8 +14,6 @@ import {
   Home,
   Info,
   KeyRound,
-  LogIn,
-  LogOut,
   MessageCircleWarning,
   PlaneLanding,
   PlaneTakeoff,
