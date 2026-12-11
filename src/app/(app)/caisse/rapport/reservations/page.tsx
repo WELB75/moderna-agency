@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
 import Link from "next/link";
 import { addMonths, format, subMonths } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -174,6 +176,8 @@ function BlocFrais({ lignes, totaux }: { lignes: LigneRapport[]; totaux: { coutM
 const SOURCE_LIBELLE: Record<CanalKey, string> = { airbnb: "Airbnb", booking: "Booking.com", direct: "Direct", autre: "Autre", bloque: "Blocage" };
 
 export default async function RapportReservationsPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
+  // Rapports comptables : réservés à l'équipe complète, pas aux comptes limités à leur caisse.
+  if (await caisseSeuleDuCompte()) notFound();
   const { mois } = await searchParams;
   const ancre = periodeAncre(mois);
   const { debut, finAffichee } = periodeBounds(ancre);

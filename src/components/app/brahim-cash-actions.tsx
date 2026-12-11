@@ -24,7 +24,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { createCashEntry, donnerArgentBrahim, analyzeCashReceiptPhotos } from "@/lib/actions/caisse";
+import { createCashEntry, donnerArgentPersonne, analyzeCashReceiptPhotos } from "@/lib/actions/caisse";
 
 // Version simplifiée du formulaire de caisse, réservée à l'onglet Brahim — Kamel, 2026-09-07 :
 // "là je galère depuis tout à l'heure [...] y a trop de choses". Le formulaire générique
@@ -35,20 +35,29 @@ import { createCashEntry, donnerArgentBrahim, analyzeCashReceiptPhotos } from "@
 //   besoin d'un bouton "Analyser" séparé) et remplit montant/villa/description, modifiables si le
 //   chiffre est faux.
 // - "Argent donné" : juste un montant (+ photo optionnelle en preuve), rien d'autre à choisir.
+// 2026-12-11 : le même formulaire sert désormais aux quatre caisses personnelles (Mohamed, Imane,
+// Kamel, Brahim) ; `peutConfier` est faux pour un compte limité à sa caisse (l'avance vient de la
+// société, on ne se la remet pas soi-même).
 export function BrahimCashActions({
+  personne,
+  nom,
+  peutConfier,
   villas,
 }: {
+  personne: string;
+  nom: string;
+  peutConfier: boolean;
   villas: { id: string; nom: string; numero: string }[];
 }) {
   return (
     <div className="flex items-center gap-2">
-      <BrahimRemiseDialog />
-      <BrahimDepenseDialog villas={villas} />
+      {peutConfier ? <BrahimRemiseDialog personne={personne} nom={nom} /> : null}
+      <BrahimDepenseDialog personne={personne} nom={nom} villas={villas} />
     </div>
   );
 }
 
-function BrahimRemiseDialog() {
+function BrahimRemiseDialog({ personne, nom }: { personne: string; nom: string }) {
   const [open, setOpen] = useState(false);
   const [montant, setMontant] = useState("");
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
@@ -83,8 +92,8 @@ function BrahimRemiseDialog() {
     }
     startTransition(async () => {
       try {
-        await donnerArgentBrahim(montantNum, photoUrls);
-        toast.success("Argent donné à Brahim enregistré.");
+        await donnerArgentPersonne(personne, montantNum, photoUrls);
+        toast.success(`Argent donné à ${nom} enregistré.`);
         setOpen(false);
         setMontant("");
         setPhotoUrls([]);
@@ -104,7 +113,7 @@ function BrahimRemiseDialog() {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Argent donné à Brahim</DialogTitle>
+          <DialogTitle>Argent donné à {nom}</DialogTitle>
           <DialogDescription>Juste de quoi prouver que tu lui as remis cette somme.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -155,7 +164,7 @@ function BrahimRemiseDialog() {
   );
 }
 
-function BrahimDepenseDialog({ villas }: { villas: { id: string; nom: string; numero: string }[] }) {
+function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom: string; villas: { id: string; nom: string; numero: string }[] }) {
   const [open, setOpen] = useState(false);
   const [montant, setMontant] = useState("");
   const [description, setDescription] = useState("");
@@ -212,13 +221,13 @@ function BrahimDepenseDialog({ villas }: { villas: { id: string; nom: string; nu
     const formData = new FormData();
     formData.set("type", "depense");
     formData.set("categorie", "coursier");
-    formData.set("caisse", "brahim");
+    formData.set("caisse", personne);
     formData.set("financePar", "societe");
     formData.set("moyenPaiement", "especes");
     formData.set("montant", montant);
     formData.set("devise", "MAD");
     formData.set("description", description);
-    formData.set("responsable", "Brahim");
+    formData.set("responsable", nom);
     formData.set("villaId", villaId);
     formData.set("photoUrls", JSON.stringify(photoUrls));
     startTransition(async () => {
@@ -246,7 +255,7 @@ function BrahimDepenseDialog({ villas }: { villas: { id: string; nom: string; nu
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Dépense de Brahim</DialogTitle>
+          <DialogTitle>Dépense de {nom}</DialogTitle>
           <DialogDescription>Prends le reçu en photo — le montant et la villa se remplissent tout seuls.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

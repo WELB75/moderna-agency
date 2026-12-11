@@ -7,6 +7,8 @@ import { getDb } from "@/db";
 import { cashEntries, caisseReconciliations, villas } from "@/db/schema";
 import { analyzeCashReceipt } from "@/lib/caisse-receipt-ai";
 import { tracer } from "@/lib/journal";
+import { estCaissePerso, nomCaissePerso, type CaissePerso } from "@/lib/caisses-perso";
+import { caisseSeuleDuCompte, exigerAccesCaisse } from "@/lib/caisses-perso-acces";
 
 export async function createCashEntry(formData: FormData) {
   await auth.protect();
@@ -29,9 +31,12 @@ export async function createCashEntry(formData: FormData) {
   if (!["remise", "loyer", "extra", "depense", "restitution"].includes(type)) {
     throw new Error("Type de mouvement invalide.");
   }
-  if (!["societe", "brahim"].includes(caisse)) {
+  if (caisse !== "societe" && !estCaissePerso(caisse)) {
     throw new Error("Caisse invalide.");
   }
+  await exigerAccesCaisse(caisse);
+  // Un compte limité à sa caisse ne se remet pas d'argent lui-même : la remise vient de la société.
+  if (type === "remise" && (await caisseSeuleDuCompte())) throw new Error("Seul un administrateur peut confier de l'argent.");
   if (!["societe", "loyers_perso"].includes(financePar)) {
     throw new Error("Source de financement invalide.");
   }
@@ -64,7 +69,7 @@ export async function createCashEntry(formData: FormData) {
       type === "depense"
         ? (categorie as "femmes_menage" | "cuisinieres" | "jardinier" | "coursier" | "hebergement" | "autre")
         : null,
-    caisse: ["remise", "depense", "restitution"].includes(type) ? (caisse as "societe" | "brahim") : "societe",
+    caisse: ["remise", "depense", "restitution"].includes(type) ? (caisse as "societe" | CaissePerso) : "societe",
     financePar: type === "depense" ? (financePar as "societe" | "loyers_perso") : "societe",
     moyenPaiement: moyenPaiement as "especes" | "virement" | "carte",
     montant: montantNum.toFixed(2),
@@ -95,8 +100,11 @@ export async function createCashEntry(formData: FormData) {
 // chaque remise doit AUSSI apparaître comme une dépense société du même montant, sinon le solde
 // société reste faussement gonflé de tout ce qui a été donné à Brahim. Les deux écritures sont
 // liées (linkedEntryId) pour pouvoir les supprimer ensemble depuis la corbeille.
-export async function donnerArgentBrahim(montant: number, photoUrls: string[]) {
+export async function donnerArgentPersonne(personne: string, montant: number, photoUrls: string[]) {
   await auth.protect();
+  if (!estCaissePerso(personne)) throw new Error("Caisse invalide.");
+  if (await caisseSeuleDuCompte()) throw new Error("Seul un administrateur peut confier de l'argent.");
+  const nom = nomCaissePerso(personne);
   const user = await currentUser();
   if (!montant || montant <= 0) {
     throw new Error("Le montant doit être un nombre positif.");
@@ -111,12 +119,12 @@ export async function donnerArgentBrahim(montant: number, photoUrls: string[]) {
     .insert(cashEntries)
     .values({
       type: "remise",
-      caisse: "brahim",
+      caisse: personne,
       financePar: "societe",
       moyenPaiement: "especes",
       montant: montantStr,
       devise: "MAD",
-      responsable: "Brahim",
+      responsable: nom,
       photoUrls,
       createdByUserId,
       createdByName,
@@ -133,8 +141,8 @@ export async function donnerArgentBrahim(montant: number, photoUrls: string[]) {
       moyenPaiement: "especes",
       montant: montantStr,
       devise: "MAD",
-      description: "Avance donnée à Brahim",
-      responsable: "Brahim",
+      description: `Avance donnée à ${nom}`,
+      responsable: nom,
       photoUrls,
       linkedEntryId: remise.id,
       createdByUserId,
@@ -144,9 +152,14 @@ export async function donnerArgentBrahim(montant: number, photoUrls: string[]) {
 
   await db.update(cashEntries).set({ linkedEntryId: depenseSociete.id }).where(eq(cashEntries.id, remise.id));
 
-  await tracer({ categorie: "caisse", action: "argent_donne_brahim", libelle: "Argent donné à Brahim", resume: `${montantStr} MAD (remise + dépense société liée)` });
+  await tracer({ categorie: "caisse", action: "argent_donne_personne", libelle: `Argent donné à ${nom}`, resume: `${montantStr} MAD (remise + dépense société liée)` });
 
   revalidatePath("/caisse");
+}
+
+// Ancien nom, gardé pour les appels existants.
+export async function donnerArgentBrahim(montant: number, photoUrls: string[]) {
+  return donnerArgentPersonne("brahim", montant, photoUrls);
 }
 
 export async function addCashEntryPhotos(entryId: string, photoUrls: string[]) {
@@ -154,6 +167,7 @@ export async function addCashEntryPhotos(entryId: string, photoUrls: string[]) {
   const db = getDb();
   const [entry] = await db.select().from(cashEntries).where(eq(cashEntries.id, entryId)).limit(1);
   if (!entry) throw new Error("Mouvement introuvable.");
+  await exigerAccesCaisse(entry.caisse);
 
   await db
     .update(cashEntries)
@@ -200,6 +214,7 @@ export async function analyzeCashReceiptPhotos(photoUrls: string[]) {
 // avec le boss, le solde société ne doit plus compter les mouvements antérieurs.
 export async function reconcilierCaisseSociete(moyenPaiement: string) {
   await auth.protect();
+  await exigerAccesCaisse("societe");
   if (!["especes", "virement", "carte"].includes(moyenPaiement)) {
     throw new Error("Moyen de paiement invalide.");
   }
@@ -226,10 +241,12 @@ export async function deleteCashEntry(entryId: string) {
       devise: cashEntries.devise,
       description: cashEntries.description,
       villaId: cashEntries.villaId,
+      caisse: cashEntries.caisse,
     })
     .from(cashEntries)
     .where(eq(cashEntries.id, entryId))
     .limit(1);
+  if (entry) await exigerAccesCaisse(entry.caisse);
   await db.delete(cashEntries).where(eq(cashEntries.id, entryId));
   if (entry?.linkedEntryId) {
     await db.delete(cashEntries).where(eq(cashEntries.id, entry.linkedEntryId));

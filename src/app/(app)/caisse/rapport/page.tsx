@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
 import { desc, eq, and, gte, lt } from "drizzle-orm";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -21,6 +23,8 @@ export default async function CaisseRapportPage({
 }: {
   searchParams: Promise<{ mois?: string }>;
 }) {
+  // Rapports comptables : réservés à l'équipe complète, pas aux comptes limités à leur caisse.
+  if (await caisseSeuleDuCompte()) notFound();
   const db = getDb();
 
   const { mois } = await searchParams;

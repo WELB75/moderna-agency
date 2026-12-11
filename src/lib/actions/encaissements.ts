@@ -244,3 +244,41 @@ export async function marquerReverseProprietaire(reservationId: string, paiement
   rafraichir(reservationId);
   return etatOptionsReservation(reservationId, deviseExtras);
 }
+
+// Pièces jointes d'un paiement d'extra (reçu, photo de l'argent, preuve de virement) : les fichiers
+// sont déjà envoyés par le navigateur, on garde leurs adresses. Kamel, 2026-12-11.
+export async function ajouterPiecesPaiement(reservationId: string, paiementId: string, urls: string[], deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  await assurerTable();
+  const propres = urls.filter((u) => typeof u === "string" && /^https?:\/\//.test(u)).slice(0, 10);
+  if (propres.length === 0) throw new Error("Aucun fichier à ajouter.");
+  const r = await chargerResa(reservationId);
+  await getDb().execute(sql`
+    UPDATE reservation_encaissements
+    SET pieces_jointes = COALESCE(pieces_jointes, '[]'::jsonb) || ${JSON.stringify(propres)}::jsonb
+    WHERE id = ${paiementId} AND reservation_id = ${reservationId} AND objet = 'extra'
+  `);
+  await tracer({
+    categorie: "paiement",
+    action: "extra_piece_jointe",
+    libelle: "Pièce jointe ajoutée à un paiement",
+    resume: `${r.guestName ?? ""} · ${propres.length} fichier${propres.length > 1 ? "s" : ""}`,
+    reservationId,
+    villaId: r.villaId,
+    villaNom: r.villaNom,
+  });
+  rafraichir(reservationId);
+  return etatOptionsReservation(reservationId, deviseExtras);
+}
+
+export async function retirerPiecePaiement(reservationId: string, paiementId: string, url: string, deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  await assurerTable();
+  await getDb().execute(sql`
+    UPDATE reservation_encaissements
+    SET pieces_jointes = COALESCE(pieces_jointes, '[]'::jsonb) - ${url}::text
+    WHERE id = ${paiementId} AND reservation_id = ${reservationId} AND objet = 'extra'
+  `);
+  rafraichir(reservationId);
+  return etatOptionsReservation(reservationId, deviseExtras);
+}

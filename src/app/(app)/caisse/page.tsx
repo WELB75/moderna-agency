@@ -16,6 +16,10 @@ import { CaisseStats } from "@/components/app/caisse-stats";
 import { CaisseReconciliationButton } from "@/components/app/caisse-reconciliation-button";
 import { domaineEstActif, logementEstIntegre } from "@/lib/domaines-actifs";
 import { moisHref, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
+import { CAISSES_PERSO, type CaissePerso } from "@/lib/caisses-perso";
+import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
+import { encaisseAReverser, type EncaisseARerverser } from "@/lib/caisses-perso-db";
+import { inArray } from "drizzle-orm";
 import type { Entry } from "@/lib/caisse-labels";
 
 export default async function CaissePage({
@@ -24,6 +28,8 @@ export default async function CaissePage({
   searchParams: Promise<{ mois?: string }>;
 }) {
   const db = getDb();
+  // Mohamed et Imane ne voient que leur propre caisse (Kamel, 2026-12-11).
+  const caisseSeule = await caisseSeuleDuCompte();
 
   const { mois } = await searchParams;
   const moisAncre = periodeAncre(mois);
@@ -99,7 +105,8 @@ export default async function CaissePage({
   // La caisse Brahim est un onglet à part entière (avance perso, pas mêlée à la caisse
   // société) — elle ne doit apparaître nulle part ailleurs, y compris dans les Statistiques.
   const entriesSociete = entries.filter((e) => e.caisse === "societe");
-  const entriesBrahim = entries.filter((e) => e.caisse === "brahim");
+  const personnesVisibles = caisseSeule ? CAISSES_PERSO.filter((c) => c.code === caisseSeule) : CAISSES_PERSO;
+  const entriesParPersonne = (code: CaissePerso) => entries.filter((e) => e.caisse === code);
 
   // Contrairement à la caisse société (qui se lit mois par mois), l'avance de Brahim est un
   // solde qui court sans jamais se remettre à zéro au changement de mois — Kamel, 2026-09-09 :
@@ -107,17 +114,17 @@ export default async function CaissePage({
   // parce que les totaux étaient calculés uniquement sur les mouvements du mois sélectionné.
   // Les cartes de résumé portent donc sur tout l'historique ; seule la liste "Mouvements"
   // reste filtrée par mois pour rester lisible.
-  const entriesBrahimTout = (
-    await db
-      .select({
-        id: cashEntries.id,
-        type: cashEntries.type,
-        montant: cashEntries.montant,
-        devise: cashEntries.devise,
-      })
-      .from(cashEntries)
-      .where(eq(cashEntries.caisse, "brahim"))
-  );
+  const entriesPersonnesTout = await db
+    .select({
+      id: cashEntries.id,
+      caisse: cashEntries.caisse,
+      type: cashEntries.type,
+      montant: cashEntries.montant,
+      devise: cashEntries.devise,
+    })
+    .from(cashEntries)
+    .where(inArray(cashEntries.caisse, personnesVisibles.map((c) => c.code)));
+  const aReverserTout = (await encaisseAReverser()).filter((e) => personnesVisibles.some((c) => c.code === e.caisse));
 
   // Même logique que ci-dessus, mais pour la caisse société : le solde ("Solde société", "Total
   // confié", "Total restitué") doit courir depuis la dernière réconciliation ("on repart de
@@ -143,6 +150,32 @@ export default async function CaissePage({
   const resetAtParMoyen: Record<string, Date> = {};
   for (const r of dernieresReconciliations) {
     if (!resetAtParMoyen[r.moyenPaiement]) resetAtParMoyen[r.moyenPaiement] = r.resetAt;
+  }
+
+  const panneauPersonne = (code: CaissePerso, nom: string) => (
+    <PersonnePanel
+      personne={code}
+      nom={nom}
+      peutConfier={!caisseSeule}
+      entries={entriesParPersonne(code)}
+      allEntries={entriesPersonnesTout.filter((e) => e.caisse === code)}
+      aReverser={aReverserTout.filter((e) => e.caisse === code)}
+      villas={allVillas}
+    />
+  );
+
+  // Compte limité à sa caisse : une seule page, la sienne, sans société ni rapports.
+  if (caisseSeule) {
+    const moi = CAISSES_PERSO.find((c) => c.code === caisseSeule)!;
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Ma caisse</h1>
+          <p className="text-sm text-muted-foreground">Espèces en main, dépenses et argent encaissé chez les clients</p>
+        </div>
+        {panneauPersonne(moi.code, moi.nom)}
+      </div>
+    );
   }
 
   const especes = entriesSociete.filter((e) => e.moyenPaiement === "especes");
@@ -203,7 +236,11 @@ export default async function CaissePage({
           <TabsTrigger value="especes" className="shrink-0">Espèces</TabsTrigger>
           <TabsTrigger value="virement" className="shrink-0">Virement bancaire</TabsTrigger>
           <TabsTrigger value="carte" className="shrink-0">Carte bleue</TabsTrigger>
-          <TabsTrigger value="brahim" className="shrink-0">Brahim</TabsTrigger>
+          {CAISSES_PERSO.map((c) => (
+            <TabsTrigger key={c.code} value={c.code} className="shrink-0">
+              {c.nom}
+            </TabsTrigger>
+          ))}
           <TabsTrigger value="stats" className="shrink-0">Statistiques</TabsTrigger>
         </TabsList>
         <TabsContent value="especes" className="pt-2">
@@ -236,9 +273,11 @@ export default async function CaissePage({
             moyenPaiement="carte"
           />
         </TabsContent>
-        <TabsContent value="brahim" className="pt-2">
-          <BrahimPanel entries={entriesBrahim} allEntries={entriesBrahimTout} villas={allVillas} />
-        </TabsContent>
+        {CAISSES_PERSO.map((c) => (
+          <TabsContent key={c.code} value={c.code} className="pt-2">
+            {panneauPersonne(c.code, c.nom)}
+          </TabsContent>
+        ))}
         <TabsContent value="stats" className="pt-2">
           <CaisseStats entries={entriesSociete} />
         </TabsContent>
@@ -347,49 +386,80 @@ function CaissePanel({
   );
 }
 
-// Caisse séparée de Brahim (jardinier / coursier) : sa propre avance, jamais mélangée à la
-// caisse société — demande explicite du patron, un onglet à part entière (2026-08-12).
-function BrahimPanel({
+// Caisse personnelle (Mohamed, Imane, Kamel, Brahim) : sa propre avance, jamais mêlée à la caisse
+// société — demande du patron pour Brahim (2026-08-12), étendue à toute l'équipe (2026-12-11).
+// Trois chiffres : l'avance (confié − dépensé − restitué), ce qui est encaissé chez les clients et
+// pas encore reversé, et le total réellement en main.
+function PersonnePanel({
+  personne,
+  nom,
+  peutConfier,
   entries,
   allEntries,
+  aReverser,
   villas,
 }: {
+  personne: CaissePerso;
+  nom: string;
+  peutConfier: boolean;
   entries: Entry[];
   allEntries: { id: string; type: string; montant: string; devise: string }[];
+  aReverser: EncaisseARerverser[];
   villas: { id: string; nom: string; numero: string }[];
 }) {
-  // Toujours afficher au moins les cartes en MAD, même sans mouvement sur la période —
-  // pareil que CaissePanel, pour ne pas donner l'impression d'un onglet vide/cassé.
-  const devises = allEntries.length > 0 ? Array.from(new Set(allEntries.map((e) => e.devise))).sort() : ["MAD"];
+  // Toujours au moins les cartes en MAD, même sans mouvement — pour ne pas ressembler à un onglet cassé.
+  const devises = Array.from(new Set([...allEntries.map((e) => e.devise), ...aReverser.map((e) => e.devise)])).sort();
+  if (devises.length === 0) devises.push("MAD");
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-end">
-        <BrahimCashActions villas={villas} />
+        <BrahimCashActions personne={personne} nom={nom} peutConfier={peutConfier} villas={villas} />
       </div>
 
       {devises.map((devise) => {
-        // Solde calculé sur tout l'historique (voir commentaire plus haut) : le mois affiché
-        // ne doit servir qu'à filtrer la liste des mouvements, jamais le solde lui-même.
+        // Solde calculé sur tout l'historique : le mois affiché ne filtre que la liste des mouvements.
         const enDeviseTout = allEntries.filter((e) => e.devise === devise);
         const totalRemise = enDeviseTout.filter((e) => e.type === "remise").reduce((s, e) => s + Number(e.montant), 0);
         const totalDepense = enDeviseTout.filter((e) => e.type === "depense").reduce((s, e) => s + Number(e.montant), 0);
-        const totalRestitution = enDeviseTout
-          .filter((e) => e.type === "restitution")
-          .reduce((s, e) => s + Number(e.montant), 0);
-        const solde = totalRemise - totalDepense - totalRestitution;
+        const totalRestitution = enDeviseTout.filter((e) => e.type === "restitution").reduce((s, e) => s + Number(e.montant), 0);
+        const avance = totalRemise - totalDepense - totalRestitution;
+        const clients = aReverser.filter((e) => e.devise === devise).reduce((s, e) => s + e.montant, 0);
 
         return (
           <div key={devise} className="space-y-2">
             {devises.length > 1 ? <p className="text-sm font-medium text-muted-foreground">{devise}</p> : null}
             <div className={BANDEAU}>
-              <SummaryCard label="Solde Brahim" value={solde} devise={devise} highlight />
-              <SummaryCard label="Confié" value={totalRemise} devise={devise} />
-              <SummaryCard label="Restitué" value={totalRestitution} devise={devise} />
+              <SummaryCard label={`En main chez ${nom}`} value={avance + clients} devise={devise} highlight />
+              <SummaryCard label="Avance confiée" value={avance} devise={devise} />
+              <SummaryCard label="Encaissé chez les clients" value={clients} devise={devise} />
             </div>
           </div>
         );
       })}
+
+      {aReverser.length > 0 ? (
+        <div className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Encaissé chez les clients, pas encore reversé</p>
+          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card text-sm">
+            {aReverser.map((e) => (
+              <li key={e.id}>
+                <Link href={`/reservations/${e.reservationId}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40">
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-medium">{e.client ?? "Client"}</span>
+                    <span className="text-muted-foreground">
+                      {e.logement ? ` · ${e.logement}` : ""}
+                      {e.prestation ? ` · ${e.prestation}` : ""}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{format(new Date(e.le), "d MMM", { locale: fr })}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{formaterMontant(e.montant, e.devise)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <CaisseMouvementsList entries={entries} />
     </div>
