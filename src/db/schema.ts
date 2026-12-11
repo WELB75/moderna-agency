@@ -294,7 +294,7 @@ export const cashEntryCategorieEnum = pgEnum("cash_entry_categorie", [
 // À qui appartient ce mouvement de caisse : la caisse société (par défaut) ou une caisse
 // dédiée à une personne — demande du patron, 2026-08-12 : Brahim (jardinier + coursier) a sa
 // propre avance à suivre séparément, avec son propre solde (remise - dépense - restitution).
-export const cashCaisseEnum = pgEnum("cash_caisse", ["societe", "brahim"]);
+export const cashCaisseEnum = pgEnum("cash_caisse", ["societe", "brahim", "mohamed", "imane", "kamel"]);
 
 export const cashEntries = pgTable("cash_entries", {
   id: uuid("id").defaultRandom().primaryKey(),

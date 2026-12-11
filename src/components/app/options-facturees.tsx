@@ -3,7 +3,9 @@
 import { cleLigneExtra, extrasRecusParDevise, paiementsDeLaLigne, recuSurLigne, type PaiementExtra } from "@/lib/compta-reservation-format";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ArrowRight, Check, Pencil, Plus, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, Loader2, Paperclip, Pencil, Plus, Undo2, X } from "lucide-react";
+import { upload } from "@/lib/storage/client";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   ajouterOptionLibre,
@@ -19,7 +21,7 @@ import type { EtatOptions } from "@/lib/compta-reservation";
 import { DEVISES_RESERVATION, MAD_PAR_EUR_FIXE, codeDevise } from "@/lib/devises";
 import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, resteAEncaisserTexte } from "@/lib/compta-reservation-format";
 import { annoncerAEncaisser } from "@/components/app/a-encaisser-chip";
-import { encaisserExtra, marquerReverseProprietaire, retirerPaiementExtra } from "@/lib/actions/encaissements";
+import { ajouterPiecesPaiement, encaisserExtra, marquerReverseProprietaire, retirerPaiementExtra, retirerPiecePaiement } from "@/lib/actions/encaissements";
 import { libelleMoyen, MOYENS_ENCAISSEMENT } from "@/lib/encaissements";
 import type { LigneFacture } from "@/lib/compta-reservation-format";
 
@@ -100,6 +102,8 @@ export function OptionsFacturees({
     onEncaisser: (saisie: { montant: number; devise: string; moyen: string; par?: string }) => agir(`reglement-${cleLigneExtra(l)}`, () => encaisserExtra(reservationId, cleLigneExtra(l), saisie, deviseExtras)),
     onReverser: (id: string, mode: "virement" | "especes" | null) => agir(`reglement-${cleLigneExtra(l)}`, () => marquerReverseProprietaire(reservationId, id, mode, deviseExtras)),
     onRetirer: (id: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPaiementExtra(reservationId, id, deviseExtras)),
+    onAjouterPieces: (id: string, urls: string[]) => agir(`reglement-${cleLigneExtra(l)}`, () => ajouterPiecesPaiement(reservationId, id, urls, deviseExtras)),
+    onRetirerPiece: (id: string, url: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPiecePaiement(reservationId, id, url, deviseExtras)),
   });
   // Note de la prestation (voir <NoteLigne>) : le crayon se place sur la ligne du calcul.
   const noteDe = (l: LigneFacture) => ({
@@ -456,6 +460,8 @@ function Reglement({
   onEncaisser,
   onRetirer,
   onReverser,
+  onAjouterPieces,
+  onRetirerPiece,
 }: {
   ligne: LigneFacture;
   deviseLigne: string;
@@ -466,6 +472,8 @@ function Reglement({
   onEncaisser: (saisie: { montant: number; devise: string; moyen: string; par?: string }) => void;
   onRetirer: (id: string) => void;
   onReverser: (id: string, mode: "virement" | "especes" | null) => void;
+  onAjouterPieces: (id: string, urls: string[]) => void;
+  onRetirerPiece: (id: string, url: string) => void;
 }) {
   const du = montantLigne(ligne);
   const reste = Math.max(0, Math.round((du - recu) * 100) / 100);
@@ -490,7 +498,7 @@ function Reglement({
       {paiements.length > 0 ? (
         <ul className="space-y-0.5">
           {paiements.map((p) => (
-            <li key={p.id} className="flex items-center gap-1.5 text-muted-foreground">
+            <li key={p.id} className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
               <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
               <span className="min-w-0">
                 <span className="font-medium tabular-nums text-foreground">{formaterMontant(p.montant, p.devise)}</span> · {libelleMoyen(p.moyen)}
@@ -507,6 +515,7 @@ function Reglement({
               >
                 <X className="h-3 w-3" />
               </button>
+              <PiecesJointes paiement={p} desactive={desactive} onAjouter={(urls) => onAjouterPieces(p.id, urls)} onRetirer={(url) => onRetirerPiece(p.id, url)} />
               {p.moyen !== "proprietaire" ? (
                 p.reverseMode ? (
                   <button
@@ -605,6 +614,55 @@ function Reglement({
         </>
       )}
     </div>
+  );
+}
+
+// Pièces jointes d'un paiement (Kamel, 2026-12-11 : « il faut avoir la possibilité d'ajouter une
+// pièce jointe ») : un trombone qui envoie photo ou PDF (reçu, argent remis, preuve de virement) ;
+// chaque fichier reste ouvrable d'un clic et retirable d'une croix.
+function PiecesJointes({ paiement, desactive, onAjouter, onRetirer }: { paiement: PaiementExtra; desactive: boolean; onAjouter: (urls: string[]) => void; onRetirer: (url: string) => void }) {
+  const [envoi, setEnvoi] = useState(false);
+  const pieces = paiement.piecesJointes ?? [];
+  async function choisir(e: React.ChangeEvent<HTMLInputElement>) {
+    const fichiers = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (fichiers.length === 0) return;
+    setEnvoi(true);
+    try {
+      const urls: string[] = [];
+      for (const f of fichiers) {
+        const blob = await upload(`paiements/${Date.now()}-${f.name}`, f, { access: "public", handleUploadUrl: "/api/blob/upload" });
+        urls.push(blob.url);
+      }
+      onAjouter(urls);
+    } catch {
+      toast.error("Échec de l'envoi du fichier.");
+    } finally {
+      setEnvoi(false);
+    }
+  }
+  return (
+    <>
+      <label title="Ajouter une pièce jointe (reçu, photo, preuve de virement)" className={cn("flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1 hover:bg-muted hover:text-foreground", (desactive || envoi) && "pointer-events-none opacity-40")}>
+        {envoi ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />}
+        {pieces.length > 0 ? <span className="text-[11px] tabular-nums">{pieces.length}</span> : null}
+        <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={choisir} disabled={desactive || envoi} aria-label="Ajouter une pièce jointe" />
+      </label>
+      {pieces.length > 0 ? (
+        <span className="flex basis-full flex-wrap items-center gap-1.5 pl-[18px]">
+          {pieces.map((url, i) => (
+            <span key={url} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px]">
+              <a href={url} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-2 hover:underline">
+                Pièce {i + 1}
+              </a>
+              <button type="button" disabled={desactive} onClick={() => onRetirer(url)} aria-label={`Retirer la pièce ${i + 1}`} className="text-muted-foreground hover:text-foreground">
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </>
   );
 }
 

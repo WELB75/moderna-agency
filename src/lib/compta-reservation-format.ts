@@ -481,6 +481,8 @@ export type PaiementExtra = {
   reverseMode?: "virement" | "especes" | null;
   reverseLe?: string | null;
   reversePar?: string | null;
+  // Reçus, photos, preuves de virement joints au paiement.
+  piecesJointes?: string[];
 };
 
 export function cleLigneExtra(l: Pick<LigneFacture, "categorie" | "libelle">): string {
