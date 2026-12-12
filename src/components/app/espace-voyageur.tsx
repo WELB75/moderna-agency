@@ -147,6 +147,7 @@ const T = {
     dejaPayees: "Déjà réglées",
     documentsTitre: "Vos documents",
     documentsTexte: "Tout ce qui est signé reste accessible ici pendant votre séjour.",
+    numeroAgence: "Numéro de l'agence",
     contactTitre: "Nous joindre",
     contactTexte: "Votre villa manager répond sur WhatsApp, 7 jours sur 7.",
     ecrireWhatsapp: "Écrire sur WhatsApp",
@@ -219,6 +220,7 @@ const T = {
     dejaPayees: "Already paid",
     documentsTitre: "Your documents",
     documentsTexte: "Everything you sign stays available here during your stay.",
+    numeroAgence: "Agency number",
     contactTitre: "Get in touch",
     contactTexte: "Your villa manager answers on WhatsApp, 7 days a week.",
     ecrireWhatsapp: "Write on WhatsApp",
@@ -765,6 +767,9 @@ function OngletDocuments({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
   );
 }
 
+// Ligne générale de l'agence (la même que sur la page d'accueil du site).
+const NUMERO_AGENCE = { whatsapp: "+212668730909", affiche: "+212 6 68 73 09 09" };
+
 function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
   return (
     <div>
@@ -773,6 +778,13 @@ function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
         <p className="text-xl font-semibold tracking-tight leading-tight">{d.contact.nom}</p>
         <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{d.villaType === "appartement" ? "Conciergerie" : d.contact.role}</p>
       </div>
+      {/* Ligne générale de l'agence (Kamel, 2026-12-12 : « le numéro du 0909 dans toutes les villas,
+          sous le contact de Mohamed »). Affichée en texte, ouverte dans WhatsApp : jamais de lien
+          tel: (appel hors forfait, voir plus bas). */}
+      <a href={toWhatsAppUrl(NUMERO_AGENCE.whatsapp, "")} target="_blank" rel="noreferrer" className="mx-6 mb-4 block border border-neutral-900 px-5 py-3 text-center">
+        <span className="block text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.numeroAgence}</span>
+        <span className="mt-0.5 block text-lg font-semibold tracking-tight tabular-nums">{NUMERO_AGENCE.affiche}</span>
+      </a>
       <div className="mx-6 divide-y divide-neutral-900 border border-neutral-900">
         <a href={toWhatsAppUrl(d.contact.whatsapp, t.messageWhatsapp(d.villaNom))} target="_blank" rel="noreferrer" className="flex items-center gap-4 px-5 py-4">
           <MessageCircle className="h-5 w-5 text-neutral-500" />

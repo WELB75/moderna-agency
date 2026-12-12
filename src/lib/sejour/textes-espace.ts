@@ -21,7 +21,7 @@ export const ESPACE_ES = {
   aRegler: "Pendiente de pago", aReglerTexte: "Servicios confirmados por nuestro equipo. Pago seguro con Stripe.", payer: "Pagar en línea", paiementEnCours: "Redirigiendo…", paye: "Pagado",
   merciPaiement: "Gracias, hemos recibido su pago.", paiementAnnule: "Pago cancelado. Puede volver a intentarlo cuando quiera.", dejaPayees: "Ya pagados",
   documentsTitre: "Sus documentos", documentsTexte: "Todo lo que firme seguirá disponible aquí durante su estancia.",
-  contactTitre: "Contáctenos", contactTexte: "Mohamed responde por WhatsApp los 7 días de la semana.", ecrireWhatsapp: "Escribir por WhatsApp", appeler: "Llamar por WhatsApp", appelerTexte: "Gratis: abre la conversación y pulse el icono del teléfono.",
+  numeroAgence: "Número de la agencia", contactTitre: "Contáctenos", contactTexte: "Mohamed responde por WhatsApp los 7 días de la semana.", ecrireWhatsapp: "Escribir por WhatsApp", appeler: "Llamar por WhatsApp", appelerTexte: "Gratis: abre la conversación y pulse el icono del teléfono.",
   messageAppel: (v: string) => `Hola, me alojo en ${v} y quisiera llamarles por WhatsApp.`, messageWhatsapp: (v: string) => `Hola, me alojo en ${v}.`,
   urgence: "Llamadas y mensajes solo por WhatsApp, los 7 días.", equivalent: "≈",
 };
@@ -48,7 +48,7 @@ export const ESPACE_DE: typeof ESPACE_ES = {
   aRegler: "Zu bezahlen", aReglerTexte: "Von unserem Team bestätigte Leistungen. Sichere Zahlung über Stripe.", payer: "Online bezahlen", paiementEnCours: "Weiterleitung…", paye: "Bezahlt",
   merciPaiement: "Danke, Ihre Zahlung ist eingegangen.", paiementAnnule: "Zahlung abgebrochen. Sie können es jederzeit erneut versuchen.", dejaPayees: "Bereits bezahlt",
   documentsTitre: "Ihre Dokumente", documentsTexte: "Alles Unterschriebene bleibt während Ihres Aufenthalts hier abrufbar.",
-  contactTitre: "Kontakt", contactTexte: "Mohamed antwortet auf WhatsApp, 7 Tage die Woche.", ecrireWhatsapp: "Per WhatsApp schreiben", appeler: "Per WhatsApp anrufen", appelerTexte: "Kostenlos: Chat öffnen und auf das Telefonsymbol tippen.",
+  numeroAgence: "Nummer der Agentur", contactTitre: "Kontakt", contactTexte: "Mohamed antwortet auf WhatsApp, 7 Tage die Woche.", ecrireWhatsapp: "Per WhatsApp schreiben", appeler: "Per WhatsApp anrufen", appelerTexte: "Kostenlos: Chat öffnen und auf das Telefonsymbol tippen.",
   messageAppel: (v: string) => `Hallo, ich wohne in ${v} und möchte Sie per WhatsApp anrufen.`, messageWhatsapp: (v: string) => `Hallo, ich wohne in ${v}.`,
   urgence: "Anrufe und Nachrichten nur über WhatsApp, 7 Tage die Woche.", equivalent: "≈",
 };
@@ -75,7 +75,7 @@ export const ESPACE_IT: typeof ESPACE_ES = {
   aRegler: "Da pagare", aReglerTexte: "Servizi confermati dal nostro team. Pagamento sicuro con Stripe.", payer: "Paga online", paiementEnCours: "Reindirizzamento…", paye: "Pagato",
   merciPaiement: "Grazie, abbiamo ricevuto il pagamento.", paiementAnnule: "Pagamento annullato. Potete riprovare quando volete.", dejaPayees: "Già pagati",
   documentsTitre: "I vostri documenti", documentsTexte: "Tutto ciò che firmate resta disponibile qui durante il soggiorno.",
-  contactTitre: "Contattateci", contactTexte: "Mohamed risponde su WhatsApp, 7 giorni su 7.", ecrireWhatsapp: "Scrivi su WhatsApp", appeler: "Chiama su WhatsApp", appelerTexte: "Gratis: si apre la chat, poi toccate l'icona del telefono.",
+  numeroAgence: "Numero dell'agenzia", contactTitre: "Contattateci", contactTexte: "Mohamed risponde su WhatsApp, 7 giorni su 7.", ecrireWhatsapp: "Scrivi su WhatsApp", appeler: "Chiama su WhatsApp", appelerTexte: "Gratis: si apre la chat, poi toccate l'icona del telefono.",
   messageAppel: (v: string) => `Buongiorno, soggiorno a ${v} e vorrei chiamarvi su WhatsApp.`, messageWhatsapp: (v: string) => `Buongiorno, soggiorno a ${v}.`,
   urgence: "Chiamate e messaggi solo su WhatsApp, 7 giorni su 7.", equivalent: "≈",
 };
@@ -102,7 +102,7 @@ export const ESPACE_PT: typeof ESPACE_ES = {
   aRegler: "A pagar", aReglerTexte: "Serviços confirmados pela nossa equipa. Pagamento seguro por Stripe.", payer: "Pagar online", paiementEnCours: "A redirecionar…", paye: "Pago",
   merciPaiement: "Obrigado, recebemos o seu pagamento.", paiementAnnule: "Pagamento cancelado. Pode tentar novamente quando quiser.", dejaPayees: "Já pagos",
   documentsTitre: "Os seus documentos", documentsTexte: "Tudo o que assinar fica disponível aqui durante a estadia.",
-  contactTitre: "Contacte-nos", contactTexte: "O Mohamed responde no WhatsApp, 7 dias por semana.", ecrireWhatsapp: "Escrever no WhatsApp", appeler: "Ligar no WhatsApp", appelerTexte: "Grátis: abre a conversa e toque no ícone do telefone.",
+  numeroAgence: "Número da agência", contactTitre: "Contacte-nos", contactTexte: "O Mohamed responde no WhatsApp, 7 dias por semana.", ecrireWhatsapp: "Escrever no WhatsApp", appeler: "Ligar no WhatsApp", appelerTexte: "Grátis: abre a conversa e toque no ícone do telefone.",
   messageAppel: (v: string) => `Olá, estou alojado em ${v} e gostaria de ligar pelo WhatsApp.`, messageWhatsapp: (v: string) => `Olá, estou alojado em ${v}.`,
   urgence: "Chamadas e mensagens apenas por WhatsApp, 7 dias por semana.", equivalent: "≈",
 };
