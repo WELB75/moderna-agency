@@ -39,6 +39,7 @@ import {
 import { ajouterAgentSecurite, envoyerSecuriteManuel, repondreAgentSecurite, retirerAgentSecurite } from "@/lib/actions/securite";
 import type { AgentSecurite, DossierSecurite, EnvoiSecurite, MessageConversation } from "@/lib/securite-agents";
 import { cn } from "@/lib/utils";
+import { copierTexte } from "@/lib/copier";
 
 // Suivi sécurité (Kamel, 2026-11-06) : pour chaque arrivée, à quel agent le message est parti,
 // où il en est (barre : envoyé → délivré → lu), et la conversation complète avec chaque agent.
@@ -339,7 +340,7 @@ export function CarteArrivee({ dossier, agents }: { dossier: DossierSecurite; ag
 
 export function LienSecurite({ lien }: { lien: string }) {
   function copier() {
-    navigator.clipboard.writeText(lien).then(() => toast.success("Lien copié."));
+    copierTexte(lien).then(() => toast.success("Lien copié."));
   }
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

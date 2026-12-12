@@ -12,6 +12,7 @@ import { toWhatsAppUrl } from "@/lib/phone";
 import type { MessageLang } from "@/lib/message-templates";
 import { aTraduire, LANGUES_ENVOI, langueModele, nomLangueEnvoi, type LangueEnvoi } from "@/lib/langues-envoi";
 import { cn } from "@/lib/utils";
+import { copierTexte } from "@/lib/copier";
 
 // Bouton d'envoi d'un modèle de message WhatsApp avec langue automatique (Fouad, 2026-10-31 :
 // « que le système sache direct, au vu des messages précédents avec la cliente, sa langue »).
@@ -75,7 +76,7 @@ export function MessageLangueButton({
           if (win) win.location.href = url;
           else window.open(url, "_blank");
         } else {
-          await navigator.clipboard.writeText(message);
+          await copierTexte(message);
           toast.success(copieToast);
         }
         setEnvoye(true);

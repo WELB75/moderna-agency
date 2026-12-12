@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { originApp } from "@/lib/app-origin";
 import { cn } from "@/lib/utils";
+import { copierTexte } from "@/lib/copier";
 
 // Adresse de l'espace voyageur : l'identifiant de la réservation, rien à créer au préalable
 // (contrairement au lien fiche police, voir lien-client-button.tsx).
@@ -30,7 +31,7 @@ export function CopierLienSejourButton({
   async function copier() {
     const url = lienEspaceVoyageur(reservationId);
     try {
-      await navigator.clipboard.writeText(url);
+      await copierTexte(url);
       setCopie(true);
       setTimeout(() => setCopie(false), 2500);
       toast.success("Lien de l'espace voyageur copié.");

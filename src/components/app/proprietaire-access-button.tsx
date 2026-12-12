@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { regenerateProprietaireToken } from "@/lib/actions/proprietaire-access";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 export function ProprietaireAccessButton({
   villaId,
@@ -29,8 +30,12 @@ export function ProprietaireAccessButton({
   const [isPending, startTransition] = useTransition();
 
   async function copyLink() {
-    await navigator.clipboard.writeText(`${originApp()}/p/${currentToken}`);
-    toast.success("Lien copié — envoie-le au propriétaire.");
+    try {
+      await copierTexte(`${originApp()}/p/${currentToken}`);
+      toast.success("Lien copié — envoie-le au propriétaire.");
+    } catch {
+      toast.error("Impossible de copier le lien.");
+    }
   }
 
   function handleRegenerate() {

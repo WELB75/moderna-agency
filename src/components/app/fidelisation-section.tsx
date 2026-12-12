@@ -14,6 +14,7 @@ import { etatCode, messageCodePromo, POURCENTAGE_FIDELITE } from "@/lib/fidelisa
 import type { CodePromo } from "@/lib/fidelisation";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { copierTexte } from "@/lib/copier";
 
 // Fidélisation (2026-12-05) : « Offrir -10 % » sur un séjour terminé génère un code personnel et
 // ouvre WhatsApp avec le message (langue déduite des messages du voyageur, comme les autres
@@ -63,7 +64,7 @@ export function FidelisationSection({ sejours, codes }: { sejours: SejourTermine
           else window.open(url, "_blank");
           await noterCodePromoEnvoye(code.id);
         } else {
-          await navigator.clipboard.writeText(message);
+          await copierTexte(message);
           toast.success("Pas de numéro : message copié, colle-le dans la conversation de la plateforme.");
           await noterCodePromoEnvoye(code.id);
         }
@@ -78,7 +79,7 @@ export function FidelisationSection({ sejours, codes }: { sejours: SejourTermine
   function renvoyer(c: CodeSerialise, lang: "fr" | "en") {
     const message = messageCodePromo({ prenom: c.guestName.trim().split(/\s+/)[0] ?? "", villaNom: c.villaNom, code: c.code, pourcentage: c.pourcentage, expireAt: new Date(c.expireAt) }, lang);
     if (c.guestPhone) window.open(toWhatsAppUrl(c.guestPhone, message), "_blank");
-    else navigator.clipboard.writeText(message).then(() => toast.success("Message copié."));
+    else copierTexte(message).then(() => toast.success("Message copié."));
     noterCodePromoEnvoye(c.id).then(() => router.refresh()).catch(() => {});
   }
 
@@ -159,7 +160,7 @@ export function FidelisationSection({ sejours, codes }: { sejours: SejourTermine
                       type="button"
                       className="inline-flex items-center gap-1 font-mono tracking-wider"
                       title="Copier le code"
-                      onClick={() => navigator.clipboard.writeText(c.code).then(() => toast.success("Code copié."))}
+                      onClick={() => copierTexte(c.code).then(() => toast.success("Code copié."))}
                     >
                       {c.code}
                       <Copy className="h-3 w-3 text-muted-foreground" />

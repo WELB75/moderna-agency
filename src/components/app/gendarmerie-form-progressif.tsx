@@ -32,6 +32,7 @@ import {
 import { PROGRESSIF_TEXT } from "@/lib/gendarmerie-progressif-i18n";
 import { cn } from "@/lib/utils";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 // Fiche police « voyageur par voyageur » (/g/[id]) — Fouad, 2026-10-31. Voir
 // lib/actions/gendarmerie-progressif.ts pour la règle. Ici :
@@ -282,7 +283,7 @@ export function GendarmerieFormProgressif({
   async function copierLien() {
     const url = `${originApp()}${window.location.pathname}${window.location.search}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copierTexte(url);
       setCopie(true);
       toast.success(p.copied);
       setTimeout(() => setCopie(false), 2000);

@@ -35,6 +35,7 @@ import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cibleDuLien, suivre } from "@/lib/sejour/suivi";
 import { cn } from "@/lib/utils";
+import { copierTexte } from "@/lib/copier";
 
 // Espace voyageur unifié (2026-12-05) — une seule adresse /sejour/[id] pour tout le séjour, sur le
 // modèle de la Guest Page SuperHote : réservation, arrivée (adresse, codes d'accès et WiFi affichés
@@ -590,7 +591,7 @@ function Code({ label, valeur, icone: Icone, t, grand }: { label: string; valeur
   const [copie, setCopie] = useState(false);
   async function copier() {
     try {
-      await navigator.clipboard.writeText(valeur);
+      await copierTexte(valeur);
       setCopie(true);
       setTimeout(() => setCopie(false), 1800);
     } catch {}

@@ -18,14 +18,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { regenerateGuestToken } from "@/lib/actions/guest-access";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 export function GuestAccessButton({ villaId, token }: { villaId: string; token: string }) {
   const [currentToken, setCurrentToken] = useState(token);
   const [isPending, startTransition] = useTransition();
 
   async function copyLink() {
-    await navigator.clipboard.writeText(`${originApp()}/bienvenue/${currentToken}`);
-    toast.success("Lien copié — à afficher/imprimer dans la villa.");
+    try {
+      await copierTexte(`${originApp()}/bienvenue/${currentToken}`);
+      toast.success("Lien copié — à afficher/imprimer dans la villa.");
+    } catch {
+      toast.error("Impossible de copier le lien.");
+    }
   }
 
   function handleRegenerate() {

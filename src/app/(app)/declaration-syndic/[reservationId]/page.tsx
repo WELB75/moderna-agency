@@ -97,7 +97,13 @@ export default async function DeclarationSyndicPage({ params }: { params: Promis
             du={d.du}
             au={d.au}
           />
-        ) : null}
+        ) : (
+          <p className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
+            {!d.fichePoliceComplete
+              ? "Le bouton d'envoi au syndic apparaît dès que le client a rempli sa fiche police : le document reprend ses noms et numéros de pièce. En attendant, renvoyez-lui le lien de la fiche."
+              : "Enregistrez d'abord l'en-tête et le numéro WhatsApp du syndic ci-dessus : le bouton d'envoi apparaît ensuite."}
+          </p>
+        )}
       </div>
 
       {/* Le document lui-même : à l'écran dans un cadre blanc (aperçu), seul élément imprimé. */}

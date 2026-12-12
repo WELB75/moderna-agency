@@ -25,6 +25,7 @@ import { PersonnelAffectationEditor, type PersonnelAssigne } from "@/components/
 import type { PersonnelOption } from "@/lib/personnel-options";
 import { cn } from "@/lib/utils";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 // Assistant en plusieurs étapes plutôt qu'un formulaire géant façon Superhote — Kamel,
 // 2026-09-14 : "je veux un truc simple avec les infos principal et surtout un système pas avec
@@ -879,8 +880,7 @@ function ShareRecapCard({ token, guestName }: { token: string; guestName: string
           variant="outline"
           className="h-11 md:h-7"
           onClick={() => {
-            navigator.clipboard
-              .writeText(url)
+            copierTexte(url)
               .then(() => toast.success("Lien copié."))
               .catch(() => toast.error("Copie impossible, sélectionne le lien."));
           }}
