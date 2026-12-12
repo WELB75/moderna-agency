@@ -63,6 +63,7 @@ import {
 import { phonesMatch } from "@/lib/phone";
 import { buildPersonnelOptions, getQualiteMoyenneById } from "@/lib/personnel-options";
 import { reservationRecaps } from "@/db/schema-recaps";
+import { filtreTypeLogement, perimetreDuCompte } from "@/lib/vue-villas";
 
 const DAYS_AHEAD = 7;
 
@@ -88,6 +89,10 @@ export default async function DashboardPage({
   const viewAnchor = addDays(now, offsetSemaines * DAYS_AHEAD);
   const rangeStart = startOfDay(viewAnchor);
   const rangeEnd = endOfDay(addDays(viewAnchor, DAYS_AHEAD - 1));
+
+  // Périmètre du compte (lib/perimetre-logements.ts) : Imane = appartements, Mohamed = villas.
+  const perimetre = await perimetreDuCompte();
+  const filtreType = filtreTypeLogement(perimetre);
 
   // Toutes les lectures indépendantes partent en même temps (une seule attente réseau vers Neon au
   // lieu d'une dizaine à la file) : la page s'affichait en ~750 ms côté serveur, surtout du temps
@@ -150,6 +155,7 @@ export default async function DashboardPage({
     .leftJoin(domaines, eq(villas.domaineId, domaines.id))
     .where(
       and(
+        filtreType,
         ne(reservations.status, "annulee"),
         or(
           and(gte(reservations.checkIn, rangeStart), lte(reservations.checkIn, rangeEnd)),
@@ -184,7 +190,7 @@ export default async function DashboardPage({
       .leftJoin(villas, eq(maintenanceRecords.villaId, villas.id))
       .leftJoin(domaines, eq(villas.domaineId, domaines.id))
       .where(
-        and(isNotNull(maintenanceRecords.prochaineDatePrevue), lte(maintenanceRecords.prochaineDatePrevue, endOfDay(addDays(now, 30))))
+        and(filtreType, isNotNull(maintenanceRecords.prochaineDatePrevue), lte(maintenanceRecords.prochaineDatePrevue, endOfDay(addDays(now, 30))))
       )
       .orderBy(asc(maintenanceRecords.prochaineDatePrevue)),
     db
@@ -197,6 +203,7 @@ export default async function DashboardPage({
       })
       .from(villas)
       .leftJoin(domaines, eq(villas.domaineId, domaines.id))
+      .where(filtreType)
       .orderBy(asc(villas.nom)),
     db
       .select({

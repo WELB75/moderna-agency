@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import Image from "next/image";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -11,6 +12,7 @@ import { Building2 } from "lucide-react";
 
 export default async function VillasPage() {
   const db = getDb();
+  const perimetre = await perimetreDuCompte();
   const allDomaines = filtrerDomainesActifs(await db.select().from(domaines).orderBy(domaines.nom));
   const allVillas = (
     await db
@@ -41,7 +43,7 @@ export default async function VillasPage() {
     // Fouad, 2026-10-14 : "prestigia on le met pas" — l'appartement du domaine Prestigia ne
     // figure pas dans Hébergements (il reste accessible depuis /appartements). Règle partagée
     // avec la page Sécurité : voir logementEstIntegre (domaines-actifs.ts).
-    .filter((v) => logementEstIntegre(v))
+    .filter((v) => logementEstIntegre(v) && typeVisible(perimetre, v.type))
     // Villas d'abord, puis appartements.
     .sort((a, b) => Number(a.type === "appartement") - Number(b.type === "appartement"));
 

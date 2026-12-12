@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { domaines, villas } from "@/db/schema";
 import { villaNotes } from "@/db/schema-notes";
 import { logementEstIntegre } from "@/lib/domaines-actifs";
-import { villasSeulement } from "@/lib/vue-villas";
+import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import { CATEGORIES_NOTES, categorieNoteValide, libelleCategorieNote } from "@/lib/notes-villa";
 import { NotesFormulaire } from "@/components/app/notes-formulaire";
 import { NoteActions } from "@/components/app/note-actions";
@@ -30,7 +30,7 @@ const dateFr = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short"
 export default async function NotesPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const db = getDb();
-  const villasUniquement = await villasSeulement();
+  const perimetre = await perimetreDuCompte();
 
   const logements = (
     await db
@@ -38,7 +38,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       .from(villas)
       .leftJoin(domaines, eq(villas.domaineId, domaines.id))
       .orderBy(asc(villas.type), asc(villas.nom))
-  ).filter((v) => logementEstIntegre(v) && (!villasUniquement || v.type === "villa"));
+  ).filter((v) => logementEstIntegre(v) && typeVisible(perimetre, v.type));
 
   const villaChoisie = logements.some((l) => l.id === params.villa) ? params.villa! : "";
   const categorieChoisie = params.cat ? categorieNoteValide(params.cat) : "";

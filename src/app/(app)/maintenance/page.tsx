@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { filtreTypeLogement, perimetreDuCompte } from "@/lib/vue-villas";
 import { desc, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { villas, technicians, interventions, domaines, proprieteContacts } from "@/db/schema";
@@ -28,6 +29,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
     await db
       .select({ id: villas.id, nom: villas.nom, numero: villas.numero, domaineId: villas.domaineId })
       .from(villas)
+      .where(filtreTypeLogement(await perimetreDuCompte()))
   ).filter((v) => v.domaineId && domaineIdsActifs.has(v.domaineId) && villaEstGeree(v.nom));
   const villaIdsActifs = idsVillasActives(allVillas, domaineIdsActifs);
 

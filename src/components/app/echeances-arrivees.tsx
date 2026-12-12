@@ -1,6 +1,6 @@
 import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-documents";
 import { calculerEcheance } from "@/lib/echeance-documents";
-import { villasSeulement } from "@/lib/vue-villas";
+import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import { ListeEcheances } from "@/components/app/liste-echeances";
 
 // « Prochaines échéances » — Fouad, 2026-10-31 : « je voulais un vrai compteur qu'on voit tout le
@@ -39,12 +39,14 @@ function statutCautionLigne(a: { caution: string | null; cautionPayee: boolean }
 }
 
 export async function EcheancesArrivees({ now }: { now: Date }) {
-  const [arrivees, seulementVillas] = await Promise.all([chargerArriveesDocuments(now, NB_JOURS), villasSeulement()]);
+  const [arrivees, perimetre] = await Promise.all([chargerArriveesDocuments(now, NB_JOURS), perimetreDuCompte()]);
   // Kamel, 2026-11-05 : pour lui et Mohamed, seulement les villas de Moderna 1 (Zaraba) et Moderna 2 (lib/vue-villas.ts).
   const aSurveiller = arrivees
     // Séjour du propriétaire du logement : rien à lui réclamer (Kamel, 2026-12-09).
     .filter((a) => !a.sejourProprietaire)
-    .filter((a) => !seulementVillas || (a.villaType !== "appartement" && a.domaineNom !== null && DOMAINES_SUIVIS.includes(a.domaineNom)))
+    .filter((a) => typeVisible(perimetre, a.villaType))
+    // Mohamed : seulement les villas de Moderna 1 (Zaraba) et Moderna 2 (lib/perimetre-logements.ts).
+    .filter((a) => perimetre !== "villas" || (a.domaineNom !== null && DOMAINES_SUIVIS.includes(a.domaineNom)))
     .map((a) => {
       const cautionStatut = statutCautionLigne(a);
       return { ...a, cautionStatut, echeance: calculerEcheance({ checkIn: a.checkIn, ficheStatut: a.ficheStatut, contratStatut: a.contratStatut, cautionStatut }, now) };

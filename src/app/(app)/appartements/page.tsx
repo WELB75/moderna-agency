@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import Image from "next/image";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -12,6 +14,8 @@ import { logementEstIntegre } from "@/lib/domaines-actifs";
 import { Home, ChevronRight } from "lucide-react";
 
 export default async function AppartementsPage() {
+  // Mohamed (villas seulement, lib/perimetre-logements.ts) : pas d'appartements.
+  if (!typeVisible(await perimetreDuCompte(), "appartement")) redirect("/dashboard");
   const db = getDb();
   const allDomaines = await db.select().from(domaines).orderBy(domaines.nom);
   // 2026-10-21 : "on a 16 hébergements au total" — mêmes appartements que dans Hébergements
