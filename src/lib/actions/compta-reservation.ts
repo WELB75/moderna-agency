@@ -68,13 +68,14 @@ export async function enregistrerLignesReservation(reservationId: string, lignes
   // Les notes par prestation ne passent pas par ce formulaire : on les reporte d'après la clé.
   const anciennes = await lignesDeLaReservation(reservationId);
   const notes = new Map(anciennes.filter((a) => a.note).map((a) => [cleLigneExtra(a), a.note as string]));
+  const pieces = new Map(anciennes.filter((a) => (a.piecesJointes ?? []).length > 0).map((a) => [cleLigneExtra(a), a.piecesJointes as string[]]));
   await db.execute(sql`DELETE FROM reservation_lignes WHERE reservation_id = ${reservationId}`);
   let ordre = 0;
   for (const l of propres) {
     const libelle = l.libelle || CATEGORIES_LIGNES.find((c) => c.id === l.categorie)?.label || "Ligne";
     await db.execute(sql`
-      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise, note)
-      VALUES (${reservationId}, ${l.categorie}, ${libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise}, ${notes.get(cleLigneExtra({ categorie: l.categorie, libelle })) ?? null})
+      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise, note, pieces_jointes)
+      VALUES (${reservationId}, ${l.categorie}, ${libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise}, ${notes.get(cleLigneExtra({ categorie: l.categorie, libelle })) ?? null}, ${JSON.stringify(pieces.get(cleLigneExtra({ categorie: l.categorie, libelle })) ?? [])}::jsonb)
     `);
   }
 
@@ -115,15 +116,15 @@ export async function enregistrerNotePaiement(reservationId: string, note: strin
 
 // ---- Cases à cocher du tableau de bord ----
 
-async function remplacerLignes(reservationId: string, lignes: { categorie: CategorieLigne; libelle: string; quantite: number; prixUnitaire: number; devise?: string | null; note?: string | null }[]) {
+async function remplacerLignes(reservationId: string, lignes: { categorie: CategorieLigne; libelle: string; quantite: number; prixUnitaire: number; devise?: string | null; note?: string | null; piecesJointes?: string[] }[]) {
   await assurerTableLignes();
   const db = getDb();
   await db.execute(sql`DELETE FROM reservation_lignes WHERE reservation_id = ${reservationId}`);
   let ordre = 0;
   for (const l of lignes) {
     await db.execute(sql`
-      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise, note)
-      VALUES (${reservationId}, ${l.categorie}, ${l.libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise ?? null}, ${l.note ?? null})
+      INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise, note, pieces_jointes)
+      VALUES (${reservationId}, ${l.categorie}, ${l.libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise ?? null}, ${l.note ?? null}, ${JSON.stringify(l.piecesJointes ?? [])}::jsonb)
     `);
   }
   // Pas de revalidatePath ici : il recharge la page en cours (le tableau de bord) et referme la
@@ -338,5 +339,31 @@ export async function noterLigneExtra(reservationId: string, cle: string, note: 
     resume: `${actuelles[index].libelle}${texte ? ` : ${texte}` : ""}`,
     reservationId,
   });
+  return etatOptions(reservationId, deviseExtras);
+}
+
+// Pièces jointes d'une prestation (Kamel, 2026-12-12 : « il faut pouvoir mettre les photos et
+// fichiers avant d'encaisser ») : rattachées à la ligne d'extra elle-même, pas à un paiement.
+export async function ajouterPiecesLigneExtra(reservationId: string, cle: string, urls: string[], deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  const actuelles = await lignesDeLaReservation(reservationId);
+  const index = actuelles.findIndex((l) => cleLigneExtra(l) === cle);
+  if (index < 0) throw new Error("Cet extra n'est plus sur la réservation. Recharge la page.");
+  const nouvelles = urls.filter((u) => typeof u === "string" && /^https:\/\//.test(u)).slice(0, 10);
+  if (nouvelles.length === 0) return etatOptions(reservationId, deviseExtras);
+  const fusion = [...new Set([...(actuelles[index].piecesJointes ?? []), ...nouvelles])].slice(0, 20);
+  await remplacerLignes(reservationId, actuelles.map((l, i) => (i === index ? { ...l, piecesJointes: fusion } : l)));
+  await tracer({ categorie: "reservation", action: "extra_piece_jointe", libelle: "Pièce jointe ajoutée à une prestation", resume: `${actuelles[index].libelle} · ${nouvelles.length} fichier(s)`, reservationId });
+  return etatOptions(reservationId, deviseExtras);
+}
+
+export async function retirerPieceLigneExtra(reservationId: string, cle: string, url: string, deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  const actuelles = await lignesDeLaReservation(reservationId);
+  const index = actuelles.findIndex((l) => cleLigneExtra(l) === cle);
+  if (index < 0) throw new Error("Cet extra n'est plus sur la réservation. Recharge la page.");
+  const restantes = (actuelles[index].piecesJointes ?? []).filter((u) => u !== url);
+  await remplacerLignes(reservationId, actuelles.map((l, i) => (i === index ? { ...l, piecesJointes: restantes } : l)));
+  await tracer({ categorie: "reservation", action: "extra_piece_retiree", libelle: "Pièce jointe retirée d'une prestation", resume: actuelles[index].libelle, reservationId });
   return etatOptions(reservationId, deviseExtras);
 }

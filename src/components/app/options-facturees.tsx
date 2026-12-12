@@ -15,6 +15,8 @@ import {
   modifierOptionFacturee,
   modifierOptionLibre,
   noterLigneExtra,
+  ajouterPiecesLigneExtra,
+  retirerPieceLigneExtra,
   retirerOptionLibre,
 } from "@/lib/actions/compta-reservation";
 import type { EtatOptions } from "@/lib/compta-reservation";
@@ -112,6 +114,13 @@ export function OptionsFacturees({
     libelle: l.libelle,
     onNoter: (note: string) => agir(`reglement-${cleLigneExtra(l)}`, () => noterLigneExtra(reservationId, cleLigneExtra(l), note, deviseExtras)),
   });
+  // Pièces jointes de la prestation : le trombone est toujours là, avant comme après l'encaissement.
+  const piecesDe = (l: LigneFacture) => ({
+    pieces: l.piecesJointes ?? [],
+    desactive: enCours,
+    onAjouter: (urls: string[]) => agir(`reglement-${cleLigneExtra(l)}`, () => ajouterPiecesLigneExtra(reservationId, cleLigneExtra(l), urls, deviseExtras)),
+    onRetirer: (url: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPieceLigneExtra(reservationId, cleLigneExtra(l), url, deviseExtras)),
+  });
   const peutSolder = lignes.length > 0 || (loyerTotal ?? 0) > 0;
   const incluses = OPTIONS_RAPIDES.filter((o) => optionIncluse(o.categorie, tarifs) && !lignes.some((l) => l.categorie === o.categorie));
 
@@ -205,6 +214,7 @@ export function OptionsFacturees({
                     </span>
                   ) : null}
                   <NoteLigne {...noteDe(ligne)} />
+                  <PiecesJointes {...piecesDe(ligne)} />
                   <Reglement {...reglement(ligne)} />
                 </div>
               ) : null}
@@ -246,6 +256,7 @@ export function OptionsFacturees({
                   onPrix={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { prixUnitaire: v }))}
                 />
                 <NoteLigne {...noteDe(l)} />
+                <PiecesJointes {...piecesDe(l)} />
                 <Reglement {...reglement(l)} />
               </div>
             </li>
@@ -515,7 +526,7 @@ function Reglement({
               >
                 <X className="h-3 w-3" />
               </button>
-              <PiecesJointes paiement={p} desactive={desactive} onAjouter={(urls) => onAjouterPieces(p.id, urls)} onRetirer={(url) => onRetirerPiece(p.id, url)} />
+              <PiecesJointes pieces={p.piecesJointes ?? []} desactive={desactive} onAjouter={(urls) => onAjouterPieces(p.id, urls)} onRetirer={(url) => onRetirerPiece(p.id, url)} />
               {p.moyen !== "proprietaire" ? (
                 p.reverseMode ? (
                   <button
@@ -617,12 +628,11 @@ function Reglement({
   );
 }
 
-// Pièces jointes d'un paiement (Kamel, 2026-12-11 : « il faut avoir la possibilité d'ajouter une
+// Pièces jointes d'une prestation (Kamel, 2026-12-12 : visibles avant tout encaissement) et d'un paiement (Kamel, 2026-12-11 : « il faut avoir la possibilité d'ajouter une
 // pièce jointe ») : un trombone qui envoie photo ou PDF (reçu, argent remis, preuve de virement) ;
 // chaque fichier reste ouvrable d'un clic et retirable d'une croix.
-function PiecesJointes({ paiement, desactive, onAjouter, onRetirer }: { paiement: PaiementExtra; desactive: boolean; onAjouter: (urls: string[]) => void; onRetirer: (url: string) => void }) {
+function PiecesJointes({ pieces, desactive, onAjouter, onRetirer }: { pieces: string[]; desactive: boolean; onAjouter: (urls: string[]) => void; onRetirer: (url: string) => void }) {
   const [envoi, setEnvoi] = useState(false);
-  const pieces = paiement.piecesJointes ?? [];
   async function choisir(e: React.ChangeEvent<HTMLInputElement>) {
     const fichiers = Array.from(e.target.files ?? []);
     e.target.value = "";

@@ -41,6 +41,8 @@ export type LigneFacture = {
   devise?: string | null;
   // Note libre sur la prestation (ex. « piscine pas encore chauffée, à encaisser plus tard »).
   note?: string | null;
+  // Fichiers joints à la prestation (reçu, photo, facture) : visibles avant et après l'encaissement.
+  piecesJointes?: string[];
 };
 
 // Code de devise normalisé ("DH", "dhs" => "MAD").
