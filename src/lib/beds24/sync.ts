@@ -270,6 +270,10 @@ export async function runBeds24Sync(): Promise<
         const bookingId = String(booking.id);
         const isCancelled = CANCELLED_STATUSES.has(booking.status);
         if (!isCancelled && !ACTIVE_STATUSES.has(booking.status)) continue; // demande/blocage, pas un vrai séjour
+        // Blocages de dates importés par Beds24 depuis un calendrier iCal (« Booking 9462… - Ical - … »,
+        // commentaire « Non disponible » ou « Construction ») : aucun voyageur, aucun prix. Ils
+        // s'affichaient comme des réservations directes (Kamel, 2026-12-12 : « supprime tout ça »).
+        if (/ical/i.test(booking.apiSource ?? "") && /^booking\s*\d+\s*-\s*ical/i.test(`${booking.firstName ?? ""} ${booking.lastName ?? ""}`.trim())) continue;
 
         seenIds.push(bookingId);
         const guestName = toTitleCase(`${booking.firstName ?? ""} ${booking.lastName ?? ""}`.trim() || "Réservation Beds24");
