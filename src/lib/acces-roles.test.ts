@@ -2,17 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { accueilDuRole, cheminAutorise, libelleRole, menuVisible, normaliserRole } from "./acces-roles.ts";
 
-test("admin : tout, y compris Accès", () => {
+test("admin : tout, y compris Accès, Journal et Statistiques", () => {
   assert.equal(cheminAutorise("admin", "/acces"), true);
+  assert.equal(cheminAutorise("admin", "/journal"), true);
+  assert.equal(cheminAutorise("admin", "/statistiques"), true);
   assert.equal(cheminAutorise("admin", "/caisse"), true);
   assert.equal(cheminAutorise("admin", "/api/recherche"), true);
 });
 
-test("manager et membre : tout sauf Accès", () => {
+test("manager et membre : tout sauf les pages réservées aux admins", () => {
   for (const r of ["manager", "membre"] as const) {
     assert.equal(cheminAutorise(r, "/acces"), false);
     assert.equal(cheminAutorise(r, "/acces/whatsapp"), false);
-    assert.equal(cheminAutorise(r, "/comptabilite"), true);
+    for (const p of ["/comptabilite", "/journal", "/statistiques", "/proprietaires", "/proprietaires/villas", "/memoire-agent"]) assert.equal(cheminAutorise(r, p), false, p);
+    for (const p of ["/dashboard", "/caisse", "/calendrier", "/chat", "/villas"]) assert.equal(cheminAutorise(r, p), true, p);
     assert.equal(cheminAutorise(r, "/reservations/abc"), true);
   }
 });

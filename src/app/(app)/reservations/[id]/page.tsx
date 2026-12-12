@@ -1,4 +1,5 @@
 import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
+import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import Link from "next/link";
 import { reservationRecaps } from "@/db/schema-recaps";
 import { notFound } from "next/navigation";
@@ -92,7 +93,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     .where(eq(reservations.id, id))
     .limit(1);
 
-  if (!r) notFound();
+  if (!r || !typeVisible(await perimetreDuCompte(), r.villaType)) notFound();
 
   const [fiche] = await db
     .select({ id: gendarmerieForms.id, statut: gendarmerieForms.statut })

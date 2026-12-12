@@ -2,23 +2,24 @@ import { currentUser } from "@clerk/nextjs/server";
 import { sql, type SQL } from "drizzle-orm";
 import { villas } from "@/db/schema";
 import { normaliserEmail } from "@/lib/acces";
+import { perimetreDesEmails, typeVisible, type Perimetre } from "@/lib/perimetre-logements";
 
-// Kamel, 2026-11-05 : « les appartements, moi je les veux pas, pour espace Kamel et espace Mohamed
-// tu gardes que les villas ». Pour ces deux comptes, accueil (échéances), calendrier et messages ne
-// montrent que les villas ; les autres comptes (Fouad, Imad, Imane, Sanaa...) voient tout comme avant.
-const COMPTES_VILLAS_SEULEMENT = ["tmshparis@gmail.com", "grandeclasse89@gmail.com"];
+export { typeVisible, type Perimetre };
 
-export async function villasSeulement(): Promise<boolean> {
+// Périmètre du compte connecté (voir perimetre-logements.ts) : « tout » pour les administrateurs.
+export async function perimetreDuCompte(): Promise<Perimetre> {
   try {
     const user = await currentUser();
-    const emails = (user?.emailAddresses ?? []).map((e) => normaliserEmail(e.emailAddress));
-    return emails.some((e) => COMPTES_VILLAS_SEULEMENT.includes(e));
+    return perimetreDesEmails((user?.emailAddresses ?? []).map((e) => normaliserEmail(e.emailAddress)));
   } catch {
-    return false;
+    return "tout";
   }
 }
 
-// Condition SQL « ce n'est pas un appartement » (les lignes sans logement restent, d'où IS DISTINCT FROM).
-export function sansAppartements(actif: boolean): SQL | undefined {
-  return actif ? sql`${villas.type} is distinct from 'appartement'` : undefined;
+// Condition SQL sur le type du logement (villas.type) selon le périmètre ; undefined = pas de filtre.
+// Cohérente avec typeVisible : les lignes sans logement restent pour les villas.
+export function filtreTypeLogement(p: Perimetre): SQL | undefined {
+  if (p === "tout") return undefined;
+  if (p === "appartements") return sql`${villas.type} = 'appartement'`;
+  return sql`${villas.type} is distinct from 'appartement'`;
 }

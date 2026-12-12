@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { domaines, villas } from "@/db/schema";
 import { logementEstIntegre } from "@/lib/domaines-actifs";
 import { logementDansPerimetre, parseTypeStats, type TypeStats } from "@/lib/logement-stats";
-import { villasSeulement } from "@/lib/vue-villas";
+import { perimetreDuCompte } from "@/lib/vue-villas";
 import { chargerAvis, type AvisLigne } from "@/lib/avis/db";
 import { aTraiter, moyennesParCategorie, parLogement, parMois, repartition, resumer, SEUIL_AVIS_BAS } from "@/lib/avis/stats";
 import { LIBELLE_CATEGORIE, type CategorieAvis } from "@/lib/avis/normaliser";
@@ -29,8 +29,9 @@ const lien = (p: Params) => {
 // sur 10 (Airbnb × 2) pour comparer les plateformes ; les notes d'origine restent affichées.
 export default async function AvisPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
-  const villasUniquement = await villasSeulement();
-  const perimetre: TypeStats = villasUniquement ? "villa" : parseTypeStats(params.type);
+  const compte = await perimetreDuCompte();
+  const villasUniquement = compte !== "tout";
+  const perimetre: TypeStats = compte === "villas" ? "villa" : compte === "appartements" ? "appartement" : parseTypeStats(params.type);
   const now = new Date();
 
   const logements = (

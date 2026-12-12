@@ -1,4 +1,8 @@
 import { cn } from "@/lib/utils";
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
+import { statutAcces } from "@/lib/acces";
+import { estAdmin, normaliserRole } from "@/lib/acces-roles";
 import { formaterMontant } from "@/lib/compta-reservation-format";
 import { desc, eq, ne, gte, lt, and } from "drizzle-orm";
 import { subDays, subMonths, addMonths, format } from "date-fns";
@@ -30,6 +34,13 @@ export default async function CaissePage({
   const db = getDb();
   // Mohamed et Imane ne voient que leur propre caisse (Kamel, 2026-12-11).
   const caisseSeule = await caisseSeuleDuCompte();
+  // Caisse de la société et rapports : administrateurs seulement (Kamel, 2026-12-12). Un autre compte
+  // sans caisse personnelle n'a rien à y faire.
+  if (!caisseSeule) {
+    const { userId } = await auth();
+    const acces = userId ? await statutAcces(userId).catch(() => null) : null;
+    if (!acces || !estAdmin(normaliserRole(acces.role))) redirect("/dashboard");
+  }
 
   const { mois } = await searchParams;
   const moisAncre = periodeAncre(mois);
