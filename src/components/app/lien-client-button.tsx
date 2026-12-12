@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { lienClientSejour } from "@/lib/actions/contrats";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 // Copie le lien unique du client pour un séjour (/g/[fiche]) : fiche police si elle n'est pas
 // faite, puis signature des conditions déjà pré-remplies. Sans fiche connue, l'action la crée.
@@ -13,7 +14,7 @@ export async function copierLienClient(reservationId: string, ficheId: string | 
   const chemin = ficheId ? `/g/${ficheId}` : await lienClientSejour(reservationId);
   const url = `${originApp()}${chemin}`;
   try {
-    await navigator.clipboard.writeText(url);
+    await copierTexte(url);
     toast.success("Lien client copié : il n'a plus qu'à signer.");
   } catch {
     toast.message("Copie impossible, voici le lien :", { description: url, duration: 15000 });

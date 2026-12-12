@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LieuVillaSelect, type LieuDomaine, type LieuVilla } from "@/components/app/lieu-villa-select";
 import { generateGendarmerieForms, createGroupGendarmerieForm } from "@/lib/actions/gendarmerie";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 export function GenerateFichePoliceForm({
   domaines,
@@ -66,13 +67,21 @@ export function GenerateFichePoliceForm({
   }
 
   async function copyLink(link: string) {
-    await navigator.clipboard.writeText(link);
-    toast.success("Lien copié.");
+    try {
+      await copierTexte(link);
+      toast.success("Lien copié.");
+    } catch {
+      toast.error("Impossible de copier le lien.");
+    }
   }
 
   async function copyAll() {
-    await navigator.clipboard.writeText(generatedLinks.join("\n"));
-    toast.success("Tous les liens copiés.");
+    try {
+      await copierTexte(generatedLinks.join("\n"));
+      toast.success("Tous les liens copiés.");
+    } catch {
+      toast.error("Impossible de copier les liens.");
+    }
   }
 
   return (

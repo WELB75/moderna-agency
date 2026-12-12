@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Link2 } from "lucide-react";
 import { originApp } from "@/lib/app-origin";
 import { pastilleOutilClass } from "@/components/app/dashboard-ui";
+import { copierTexte } from "@/lib/copier";
 
 // Copie le lien de l'espace voyageur (/sejour/[id]) pour l'envoyer au client sur WhatsApp.
 export function CopierLienServices({ reservationId }: { reservationId: string }) {
@@ -12,7 +13,7 @@ export function CopierLienServices({ reservationId }: { reservationId: string })
     e.preventDefault();
     const lien = `${originApp()}/sejour/${reservationId}`;
     try {
-      await navigator.clipboard.writeText(lien);
+      await copierTexte(lien);
     } catch {
       window.prompt("Copiez le lien :", lien);
     }

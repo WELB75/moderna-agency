@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supprimerDemandeService, traduireEnDarija, type EcritureDarija } from "@/lib/actions/demandes-message";
 import { toWhatsAppUrl } from "@/lib/phone";
+import { copierTexte } from "@/lib/copier";
 
 // Sous chaque demande : le message prêt pour la cuisinière (et pour Brahim si les courses passent
 // par le coursier), en français ou en darija, à copier ou à ouvrir directement dans WhatsApp.
@@ -20,7 +21,7 @@ function BoutonMessage({ libelle, texte, phone, onDarija }: { libelle: string; t
 
   async function copier(t: string, quoi: "fr" | "arabe" | "latin") {
     try {
-      await navigator.clipboard.writeText(t);
+      await copierTexte(t);
       setCopie(quoi);
       setTimeout(() => setCopie(null), 1800);
     } catch {
