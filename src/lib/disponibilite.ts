@@ -1,7 +1,7 @@
 import { and, eq, gt, lt, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { reservations, villas, pricelabsPriceCache } from "@/db/schema";
-import { beds24GetCalendar } from "@/lib/beds24/client";
+import { beds24GetCalendar, beds24GetBookings } from "@/lib/beds24/client";
 
 const TRANCHE_JOURS = 180; // limite de l'API calendrier de Beds24 par appel
 
@@ -124,6 +124,11 @@ export async function indisponibilites(
           bloquees.add(j.date);
           parSource.beds24.push(j.date);
         }
+      }
+      if (villaId === "bce855b7-acca-4a4a-a181-fcbb7b5953ee") {
+        beds24GetBookings({ roomId: Number(villa.roomId), departureFrom: "2027-07-01", arrivalTo: "2027-08-12" })
+          .then((bs) => console.log("[disponibilite] DIAG beds24 bookings:", JSON.stringify(bs.map((b) => [b.id, b.status, b.arrival, b.departure, b.channel, b.referer, b.firstName, b.lastName, b.bookingTime]))))
+          .catch((e) => console.log("[disponibilite] DIAG erreur", String(e)));
       }
       console.log("[disponibilite] beds24 jours lus:", jours.length, "premier:", jours[0]?.date, "dernier:", jours[jours.length - 1]?.date, "exemple 10/07/2027:", JSON.stringify(jours.find((j) => j.date === "2027-07-10")));
       tempsReel = true;
