@@ -3,6 +3,12 @@ import { getDb } from "@/db";
 import { reservations, villas, pricelabsPriceCache } from "@/db/schema";
 import { beds24GetCalendar } from "@/lib/beds24/client";
 
+const TRANCHE_JOURS = 180; // limite de l'API calendrier de Beds24 par appel
+
+function ajouterJours(date: string, n: number): string {
+  return jourISO(new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000));
+}
+
 // Disponibilité d'un logement, en temps réel : une nuit est indisponible si une réservation de
 // l'app la couvre, si Beds24 (calendrier envoyé à Airbnb/Booking.com) la ferme (numAvail = 0), ou
 // si PriceLabs la marque non réservable. Kamel, 2026-10-14 : "il doit être connecté en temps réel
@@ -97,7 +103,15 @@ export async function indisponibilites(
     try {
       const veille = new Date(fin);
       veille.setUTCDate(veille.getUTCDate() - 1);
-      const jours = await avecTimeout(beds24GetCalendar(Number(villa.roomId), from, jourISO(veille)), 9000);
+      // Par tranches de 180 jours (une plage plus longue en un seul appel donne des résultats
+      // faux : nuits barrées à tort dès le 10/07/2027 sur Villa Azur, 2026-12-13).
+      const dernier = jourISO(veille);
+      const appels: Promise<Awaited<ReturnType<typeof beds24GetCalendar>>>[] = [];
+      for (let d = from; d <= dernier; d = ajouterJours(d, TRANCHE_JOURS)) {
+        const finT = ajouterJours(d, TRANCHE_JOURS - 1);
+        appels.push(beds24GetCalendar(Number(villa.roomId), d, finT < dernier ? finT : dernier));
+      }
+      const jours = (await avecTimeout(Promise.all(appels), 9000)).flat();
       for (const j of jours) if (j.numAvail === 0) bloquees.add(j.date);
       tempsReel = true;
     } catch (err) {
