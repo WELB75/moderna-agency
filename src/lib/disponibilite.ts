@@ -68,6 +68,7 @@ export async function indisponibilites(
 ): Promise<Indisponibilites> {
   const db = getDb();
   const bloquees = new Set<string>();
+  const parSource: Record<string, string[]> = { resas: [], pricelabs: [], beds24: [] };
 
   const debut = new Date(`${from}T00:00:00Z`);
   const fin = new Date(`${to}T00:00:00Z`);
@@ -79,7 +80,10 @@ export async function indisponibilites(
     .where(and(eq(reservations.villaId, villaId), ne(reservations.status, "annulee"), lt(reservations.checkIn, fin), gt(reservations.checkOut, debut)));
   for (const r of resas) {
     if (r.id === ignorerReservationId) continue;
-    for (const n of nuitsDeSejour(new Date(r.checkIn), new Date(r.checkOut))) bloquees.add(n);
+    for (const n of nuitsDeSejour(new Date(r.checkIn), new Date(r.checkOut))) {
+      bloquees.add(n);
+      parSource.resas.push(n);
+    }
   }
 
   if (options.seulementReservations) {
@@ -93,7 +97,10 @@ export async function indisponibilites(
     .where(eq(pricelabsPriceCache.villaId, villaId))
     .limit(1);
   for (const d of (cache?.days as { date: string; unbookable: boolean }[] | undefined) ?? []) {
-    if (d.unbookable) bloquees.add(d.date);
+    if (d.unbookable) {
+      bloquees.add(d.date);
+      parSource.pricelabs.push(d.date);
+    }
   }
 
   // 3. Calendrier Beds24 en direct (reflète Airbnb/Booking.com et nos blocages).
@@ -112,13 +119,21 @@ export async function indisponibilites(
         appels.push(beds24GetCalendar(Number(villa.roomId), d, finT < dernier ? finT : dernier));
       }
       const jours = (await avecTimeout(Promise.all(appels), 9000)).flat();
-      for (const j of jours) if (j.numAvail === 0) bloquees.add(j.date);
+      for (const j of jours) {
+        if (j.numAvail === 0) {
+          bloquees.add(j.date);
+          parSource.beds24.push(j.date);
+        }
+      }
+      console.log("[disponibilite] beds24 jours lus:", jours.length, "premier:", jours[0]?.date, "dernier:", jours[jours.length - 1]?.date, "exemple 10/07/2027:", JSON.stringify(jours.find((j) => j.date === "2027-07-10")));
       tempsReel = true;
     } catch (err) {
       console.error("[disponibilite] calendrier Beds24 indisponible:", err instanceof Error ? err.message : err);
     }
   }
 
+  const resume = Object.fromEntries(Object.entries(parSource).map(([k, v]) => [k, { n: v.length, premiere: v.sort()[0], derniere: v[v.length - 1] }]));
+  console.log("[disponibilite] villa", villaId, from, to, JSON.stringify(resume));
   return { nuits: [...bloquees].filter((n) => n >= from && n < to).sort(), tempsReel };
 }
 
