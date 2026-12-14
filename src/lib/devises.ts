@@ -10,6 +10,11 @@
 
 export const MAD_PAR_EUR_FIXE = 11;
 
+// Tarifs des services (ménage, cuisinière, piscine chauffée...) : fixés en euros mais annoncés en
+// dirhams au taux rond de 10 (30 € = 300 MAD, 80 € = 800 MAD), pas 330 / 880 (Kamel, 2026-12-14).
+// Les conversions de paiements et de comptabilité restent au taux fixe de 11.
+export const MAD_PAR_EUR_TARIFS = 10;
+
 const URL_TAUX = "https://open.er-api.com/v6/latest/EUR";
 export function estDirham(devise: string | null | undefined): boolean {
   const code = (devise ?? "").trim().toUpperCase();
@@ -75,6 +80,7 @@ export async function convertirMontant(montant: number, de: string | null | unde
 export async function tarifEnDevise(montantEur: number, devise: string | null | undefined): Promise<number> {
   const code = codeDevise(devise);
   if (code === "EUR") return montantEur;
+  if (code === "MAD") return Math.round((montantEur * MAD_PAR_EUR_TARIFS) / 5) * 5;
   const taux = await tauxPourUnEuro(code);
   if (!taux) return montantEur;
   const brut = montantEur * taux;

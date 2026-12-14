@@ -1,6 +1,6 @@
 "use client";
 
-import { MAD_PAR_EUR_FIXE } from "@/lib/devises";
+import { MAD_PAR_EUR_TARIFS } from "@/lib/devises";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { differenceInCalendarDays } from "date-fns";
@@ -154,13 +154,13 @@ export function AddReservationWizard({
   const [fraisMenage, setFraisMenage] = useState(() => (initialVillaId ? String(villaPriceDefaults?.[initialVillaId]?.menage ?? "") : ""));
   const [notes, setNotes] = useState("");
   // Le ménage proposé vient de la fiche de la villa, en euros : en passant le loyer en dirhams il
-  // devient 660 (60 €) ou 880 (80 €), au taux fixe de 11, et inversement. Seulement tant qu'il est
+  // devient 600 (60 €) ou 800 (80 €), au taux de 10 des tarifs, et inversement. Seulement tant qu'il est
   // resté à la valeur proposée : un montant saisi à la main n'est jamais touché.
   function changerDevise(next: (typeof DEVISES)[number]) {
     const defaut = villaPriceDefaults?.[villaId]?.menage;
     if (defaut != null && next !== devisePaiement) {
-      if (devisePaiement === "EUR" && next === "MAD") setFraisMenage((cur) => (Number(cur) === defaut ? String(defaut * MAD_PAR_EUR_FIXE) : cur));
-      else if (devisePaiement === "MAD" && next === "EUR") setFraisMenage((cur) => (Number(cur) === defaut * MAD_PAR_EUR_FIXE ? String(defaut) : cur));
+      if (devisePaiement === "EUR" && next === "MAD") setFraisMenage((cur) => (Number(cur) === defaut ? String(defaut * MAD_PAR_EUR_TARIFS) : cur));
+      else if (devisePaiement === "MAD" && next === "EUR") setFraisMenage((cur) => (Number(cur) === defaut * MAD_PAR_EUR_TARIFS ? String(defaut) : cur));
     }
     setDevisePaiement(next);
   }
