@@ -50,7 +50,7 @@ export async function declarerRemise(personne: string, devise: string): Promise<
   // Seulement les lignes encore libres : si deux appuis se croisent, une ligne n'est prise qu'une fois.
   await db.execute(sql`
     UPDATE reservation_encaissements SET remise_id = ${remiseId}::uuid
-    WHERE remise_id IS NULL AND id = ANY(${lignes.map((l) => l.id)}::uuid[])
+    WHERE remise_id IS NULL AND id IN (${sql.join(lignes.map((l) => sql`${l.id}::uuid`), sql`, `)})
   `);
 
   await tracer({ categorie: "caisse", action: "remise_declaree", libelle: `Remise déclarée par ${nomCaissePerso(personne)}`, resume: `${total.toFixed(2)} ${devise} · ${lignes.length} extra(s) · en attente de confirmation` });
