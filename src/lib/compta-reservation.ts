@@ -419,7 +419,10 @@ export async function tarifsEnDevise(t: TarifsOptions, devise: string): Promise<
   ]);
   // Femme de ménage pendant le séjour : 20 € ou 200 MAD (Kamel, 2026-12-09), pas 220 au taux de 11.
   const menageJour = menageJournalier !== null && codeDevise(devise) === "MAD" ? 200 : menageJournalier;
-  return { ...t, menage: menage ?? t.menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier: menageJour };
+  // Ménage de fin de séjour d'un appartement : 20 € = 200 MAD aussi (Kamel, 2026-12-14), pas 220. Les villas
+  // (60 €, 80 €) restent au taux de 11.
+  const menageFin = menage !== null && codeDevise(devise) === "MAD" && t.menage === 20 ? 200 : menage;
+  return { ...t, menage: menageFin ?? t.menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier: menageJour };
 }
 
 export type ContexteOptionsReservation = ContexteOptions & { montantPaye: number | null; devise: string; canal: string | null; plateforme: boolean };
