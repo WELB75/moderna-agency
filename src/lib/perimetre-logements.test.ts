@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { perimetreDesEmails, typeVisible } from "./perimetre-logements.ts";
 
-test("Mohamed ne voit que les villas, Imane que les appartements, les autres tout", () => {
-  assert.equal(perimetreDesEmails(["grandeclasse89@gmail.com"]), "villas");
+test("Imane ne voit que les appartements, Mohamed et les autres tout", () => {
+  assert.equal(perimetreDesEmails(["grandeclasse89@gmail.com"]), "tout");
   assert.equal(perimetreDesEmails(["ModernaAgency04@gmail.com"]), "appartements");
   assert.equal(perimetreDesEmails(["tmshparis@gmail.com"]), "tout");
   assert.equal(perimetreDesEmails(["jaielfouad@gmail.com"]), "tout");

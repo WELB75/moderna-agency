@@ -6,7 +6,7 @@
 export type Perimetre = "tout" | "villas" | "appartements";
 
 const PERIMETRE_PAR_EMAIL: Record<string, Exclude<Perimetre, "tout">> = {
-  "grandeclasse89@gmail.com": "villas", // Mohamed
+  // Mohamed (grandeclasse89@gmail.com) : villas ET appartements depuis le 2026-12-14, donc plus de restriction.
   "modernaagency04@gmail.com": "appartements", // Imane
 };
 
