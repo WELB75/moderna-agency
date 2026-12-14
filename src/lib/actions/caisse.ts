@@ -2,11 +2,12 @@
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, caisseReconciliations, villas } from "@/db/schema";
 import { analyzeCashReceipt } from "@/lib/caisse-receipt-ai";
 import { tracer } from "@/lib/journal";
+import { assurerTablesControle } from "@/lib/caisses-controle-db";
 import { estCaissePerso, nomCaissePerso, type CaissePerso } from "@/lib/caisses-perso";
 import { caisseSeuleDuCompte, exigerAccesCaisse } from "@/lib/caisses-perso-acces";
 
@@ -231,32 +232,35 @@ export async function reconcilierCaisseSociete(moyenPaiement: string) {
 export async function deleteCashEntry(entryId: string) {
   await auth.protect();
   const db = getDb();
+  const user = await currentUser();
   // Une remise à Brahim et sa dépense société liée (voir donnerArgentBrahim) doivent disparaître
   // ensemble — sinon supprimer l'une des deux fausse de nouveau le solde société.
-  const [entry] = await db
-    .select({
-      linkedEntryId: cashEntries.linkedEntryId,
-      type: cashEntries.type,
-      montant: cashEntries.montant,
-      devise: cashEntries.devise,
-      description: cashEntries.description,
-      villaId: cashEntries.villaId,
-      caisse: cashEntries.caisse,
-    })
-    .from(cashEntries)
-    .where(eq(cashEntries.id, entryId))
-    .limit(1);
-  if (entry) await exigerAccesCaisse(entry.caisse);
-  await db.delete(cashEntries).where(eq(cashEntries.id, entryId));
-  if (entry?.linkedEntryId) {
-    await db.delete(cashEntries).where(eq(cashEntries.id, entry.linkedEntryId));
+  const [entry] = await db.select().from(cashEntries).where(eq(cashEntries.id, entryId)).limit(1);
+  if (!entry) return;
+  await exigerAccesCaisse(entry.caisse);
+  // Un compte limité à sa caisse ne corrige que SA saisie, dans les 10 minutes : au-delà, un
+  // administrateur (Kamel, 2026-12-14 : plus de suppression silencieuse, avis des comptables).
+  if (await caisseSeuleDuCompte()) {
+    const recent = Date.now() - new Date(entry.createdAt).getTime() < 10 * 60_000;
+    if (entry.createdByUserId !== (user?.id ?? "inconnu") || !recent) throw new Error("Seul un administrateur peut supprimer ce mouvement (tu ne peux corriger que ta saisie des 10 dernières minutes).");
   }
+  let liee: typeof entry | undefined;
+  if (entry.linkedEntryId) [liee] = await db.select().from(cashEntries).where(eq(cashEntries.id, entry.linkedEntryId)).limit(1);
+
+  // Copie dans la corbeille avant de supprimer : rien ne disparaît sans trace, un administrateur peut restaurer.
+  await assurerTablesControle();
+  await db.execute(sql`
+    INSERT INTO caisse_corbeille (caisse, entree, liee, supprime_par)
+    VALUES (${entry.caisse}, ${JSON.stringify(entry)}::jsonb, ${liee ? JSON.stringify(liee) : null}::jsonb, ${user?.fullName ?? user?.username ?? "Équipe"})
+  `);
+  await db.delete(cashEntries).where(eq(cashEntries.id, entryId));
+  if (entry.linkedEntryId) await db.delete(cashEntries).where(eq(cashEntries.id, entry.linkedEntryId));
   await tracer({
     categorie: "caisse",
     action: "mouvement_caisse_supprime",
-    libelle: "Mouvement de caisse supprimé",
-    resume: entry ? `${entry.montant} ${entry.devise} · ${entry.type}${entry.description ? ` · ${entry.description}` : ""}${entry.linkedEntryId ? " (+ écriture liée)" : ""}` : null,
-    villaId: entry?.villaId ?? null,
+    libelle: "Mouvement de caisse supprimé (corbeille)",
+    resume: `${entry.montant} ${entry.devise} · ${entry.type}${entry.description ? ` · ${entry.description}` : ""}${entry.linkedEntryId ? " (+ écriture liée)" : ""}`,
+    villaId: entry.villaId ?? null,
   });
   revalidatePath("/caisse");
 }

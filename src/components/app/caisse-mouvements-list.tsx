@@ -75,6 +75,11 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                       {CATEGORIE_LABELS[e.categorie] ?? e.categorie}
                     </Badge>
                   ) : null}
+                  {e.type === "depense" && (!e.photoUrls || e.photoUrls.length === 0) ? (
+                    <Badge variant="outline" className="border-destructive/40 bg-destructive/10 text-destructive">
+                      Sans justificatif
+                    </Badge>
+                  ) : null}
                   {e.type === "depense" && e.financePar === "loyers_perso" ? (
                     <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400">
                       Payé avec mes loyers
@@ -119,7 +124,7 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
               <ConfirmDeleteButton
                 action={deleteCashEntry.bind(null, e.id)}
                 title="Supprimer ce mouvement ?"
-                description="Cette action est irréversible."
+                description="Le mouvement ira dans la corbeille : un administrateur pourra le restaurer."
               />
             </div>
           ))
