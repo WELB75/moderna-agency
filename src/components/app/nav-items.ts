@@ -22,6 +22,7 @@ import {
   Star,
   ConciergeBell,
   NotebookPen,
+  Trophy,
   type LucideIcon,
 } from "lucide-react";
 import { menuVisible, type RoleAcces } from "@/lib/acces-roles";
@@ -44,6 +45,7 @@ export const navGroups: NavGroup[] = [
       { href: "/villas", label: "Hébergements", icon: Building2 },
       { href: "/personnel", label: "Ménages et équipe", icon: ChefHat },
       { href: "/caisse", label: "Caisse", icon: Wallet },
+      { href: "/extras", label: "Défi extras", icon: Trophy },
       { href: "/comptabilite", label: "Comptabilité", icon: Receipt },
     ],
   },
