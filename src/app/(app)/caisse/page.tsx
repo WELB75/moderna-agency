@@ -22,7 +22,6 @@ import { domaineEstActif, logementEstIntegre } from "@/lib/domaines-actifs";
 import { moisHref, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
 import { CAISSES_PERSO, type CaissePerso } from "@/lib/caisses-perso";
 import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
-import { encaisseAReverser, type EncaisseARerverser } from "@/lib/caisses-perso-db";
 import { inArray } from "drizzle-orm";
 import type { Entry } from "@/lib/caisse-labels";
 
@@ -142,7 +141,6 @@ export default async function CaissePage({
     })
     .from(cashEntries)
     .where(inArray(cashEntries.caisse, personnesVisibles.map((c) => c.code)));
-  const aReverserTout = (await encaisseAReverser()).filter((e) => personnesVisibles.some((c) => c.code === e.caisse));
 
   // Même logique que ci-dessus, mais pour la caisse société : le solde ("Solde société", "Total
   // confié", "Total restitué") doit courir depuis la dernière réconciliation ("on repart de
@@ -177,7 +175,6 @@ export default async function CaissePage({
       peutConfier={!caisseSeule}
       entries={entriesParPersonne(code)}
       allEntries={entriesPersonnesTout.filter((e) => e.caisse === code)}
-      aReverser={aReverserTout.filter((e) => e.caisse === code)}
       villas={allVillas}
     />
   );
@@ -189,7 +186,7 @@ export default async function CaissePage({
       <div className="space-y-6">
         <div>
           <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Ma caisse</h1>
-          <p className="text-sm text-muted-foreground">Espèces en main, dépenses et argent encaissé chez les clients</p>
+          <p className="text-sm text-muted-foreground">Argent confié, dépenses et restitutions</p>
         </div>
         {panneauPersonne(moi.code, moi.nom)}
       </div>
@@ -404,15 +401,13 @@ function CaissePanel({
 
 // Caisse personnelle (Mohamed, Imane, Kamel, Brahim) : sa propre avance, jamais mêlée à la caisse
 // société — demande du patron pour Brahim (2026-08-12), étendue à toute l'équipe (2026-12-11).
-// Trois chiffres : l'avance (confié − dépensé − restitué), ce qui est encaissé chez les clients et
-// pas encore reversé, et le total réellement en main.
+// Un seul chiffre : l'avance en main (confié − dépensé − restitué).
 function PersonnePanel({
   personne,
   nom,
   peutConfier,
   entries,
   allEntries,
-  aReverser,
   villas,
 }: {
   personne: CaissePerso;
@@ -420,11 +415,10 @@ function PersonnePanel({
   peutConfier: boolean;
   entries: Entry[];
   allEntries: { id: string; type: string; montant: string; devise: string }[];
-  aReverser: EncaisseARerverser[];
   villas: { id: string; nom: string; numero: string }[];
 }) {
   // Toujours au moins les cartes en MAD, même sans mouvement — pour ne pas ressembler à un onglet cassé.
-  const devises = Array.from(new Set([...allEntries.map((e) => e.devise), ...aReverser.map((e) => e.devise)])).sort();
+  const devises = Array.from(new Set(allEntries.map((e) => e.devise))).sort();
   if (devises.length === 0) devises.push("MAD");
 
   return (
@@ -440,42 +434,18 @@ function PersonnePanel({
         const totalDepense = enDeviseTout.filter((e) => e.type === "depense").reduce((s, e) => s + Number(e.montant), 0);
         const totalRestitution = enDeviseTout.filter((e) => e.type === "restitution").reduce((s, e) => s + Number(e.montant), 0);
         const avance = totalRemise - totalDepense - totalRestitution;
-        const clients = aReverser.filter((e) => e.devise === devise).reduce((s, e) => s + e.montant, 0);
 
         return (
           <div key={devise} className="space-y-2">
             {devises.length > 1 ? <p className="text-sm font-medium text-muted-foreground">{devise}</p> : null}
-            <div className={BANDEAU}>
-              <SummaryCard label={`En main chez ${nom}`} value={avance + clients} devise={devise} highlight />
-              <SummaryCard label="Avance confiée" value={avance} devise={devise} />
-              <SummaryCard label="Encaissé chez les clients" value={clients} devise={devise} />
+            {/* Kamel, 2026-12-14 : plus de « Encaissé chez les clients » — les extras encaissés
+                s'ajoutaient tout seuls à la caisse. Seule l'avance confiée compte. */}
+            <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border bg-card">
+              <SummaryCard label={`En main chez ${nom}`} value={avance} devise={devise} highlight />
             </div>
           </div>
         );
       })}
-
-      {aReverser.length > 0 ? (
-        <div className="space-y-2">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Encaissé chez les clients, pas encore reversé</p>
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card text-sm">
-            {aReverser.map((e) => (
-              <li key={e.id}>
-                <Link href={`/reservations/${e.reservationId}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40">
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-medium">{e.client ?? "Client"}</span>
-                    <span className="text-muted-foreground">
-                      {e.logement ? ` · ${e.logement}` : ""}
-                      {e.prestation ? ` · ${e.prestation}` : ""}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{format(new Date(e.le), "d MMM", { locale: fr })}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{formaterMontant(e.montant, e.devise)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
 
       <CaisseMouvementsList entries={entries} />
     </div>
