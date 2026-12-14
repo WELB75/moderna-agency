@@ -98,7 +98,7 @@ const T = {
     heureArrivee: "Heure d'arrivée",
     heureDepart: "Heure de départ",
     enregistrer: "Enregistrer",
-    horairesOk: "Merci, vos horaires sont notés. Mohamed vous contactera pour organiser l'arrivée.",
+    horairesOk: "Merci, vos horaires sont notés. Notre équipe vous contactera pour organiser l'arrivée.",
     volTard: "Votre vol est plus tard ?",
     volTardTexte: "Nous prenons vos bagages à la villa et les gardons à 2 minutes de l'aéroport. Profitez de votre dernier jour les mains libres.",
     volTardBtn: "Voir l'option départ",
@@ -149,7 +149,7 @@ const T = {
     documentsTexte: "Tout ce qui est signé reste accessible ici pendant votre séjour.",
     numeroAgence: "Numéro de l'agence",
     contactTitre: "Nous joindre",
-    contactTexte: "Votre villa manager répond sur WhatsApp, 7 jours sur 7.",
+    contactTexte: "Notre équipe répond sur WhatsApp, 7 jours sur 7.",
     ecrireWhatsapp: "Écrire sur WhatsApp",
     appeler: "Appeler sur WhatsApp",
     appelerTexte: "Gratuit — ouvre la conversation, puis appuyez sur l'icône téléphone.",
@@ -171,7 +171,7 @@ const T = {
     heureArrivee: "Arrival time",
     heureDepart: "Departure time",
     enregistrer: "Save",
-    horairesOk: "Thank you, your times are noted. Mohamed will contact you to organise your arrival.",
+    horairesOk: "Thank you, your times are noted. Our team will contact you to organise your arrival.",
     volTard: "Flying later in the day?",
     volTardTexte: "We collect your luggage at the villa and keep it 2 minutes from the airport. Enjoy your last day hands-free.",
     volTardBtn: "See the departure option",
@@ -222,7 +222,7 @@ const T = {
     documentsTexte: "Everything you sign stays available here during your stay.",
     numeroAgence: "Agency number",
     contactTitre: "Get in touch",
-    contactTexte: "Your villa manager answers on WhatsApp, 7 days a week.",
+    contactTexte: "Our team answers on WhatsApp, 7 days a week.",
     ecrireWhatsapp: "Write on WhatsApp",
     appeler: "Call on WhatsApp",
     appelerTexte: "Free — opens the chat, then tap the phone icon.",
@@ -775,8 +775,7 @@ function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
     <div>
       <Titre sur={t.onglets.contact} titre={t.contactTitre} texte={t.contactTexte} />
       <div className="mx-6 mb-4 border border-neutral-900 px-5 py-4 text-center">
-        <p className="text-xl font-semibold tracking-tight leading-tight">{d.contact.nom}</p>
-        <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{d.villaType === "appartement" ? "Conciergerie" : d.contact.role}</p>
+        <p className="text-xl font-semibold tracking-tight leading-tight">Moderna Agency</p>
       </div>
       {/* Ligne générale de l'agence (Kamel, 2026-12-12 : « le numéro du 0909 dans toutes les villas,
           sous le contact de Mohamed »). Affichée en texte, ouverte dans WhatsApp : jamais de lien

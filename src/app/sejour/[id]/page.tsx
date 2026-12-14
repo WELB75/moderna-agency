@@ -25,9 +25,11 @@ export const metadata: Metadata = {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ONGLETS = new Set<Onglet>(["sejour", "arrivee", "extras", "documents", "contact"]);
 
-// Contact du voyageur : le villa manager, Mohamed, « appel et message, c'est lui de A à Z »
-// (Kamel, 2026-12-05).
-const CONTACT = { whatsapp: "+33768907966", telephone: "+33 7 68 90 79 66", nom: "Mohamed", role: "Villa manager" };
+// Contact du voyageur (Kamel, 2026-12-14) : aucun prénom, seulement « Moderna Agency ». Villas : les
+// boutons WhatsApp vont au villa manager (+33 7 68 90 79 66) ; appartements : à la ligne de
+// l'agence (+212 6 68 73 09 09). La ligne de l'agence est de toute façon affichée partout.
+const CONTACT_VILLA = { whatsapp: "+33768907966", telephone: "+33 7 68 90 79 66", nom: "Moderna Agency", role: "" };
+const CONTACT_APPARTEMENT = { whatsapp: "+212668730909", telephone: "+212 6 68 73 09 09", nom: "Moderna Agency", role: "" };
 
 // Codes d'accès et WiFi : visibles dans l'espace à partir de la veille de l'arrivée, 8h00 (heure
 // marocaine), jusqu'au départ — jamais envoyés au navigateur avant (filtrés ici, côté serveur).
@@ -231,7 +233,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       now.toISOString().slice(0, 10) >= new Date(Date.parse(`${depart}T00:00:00Z`) - 2 * 86400000).toISOString().slice(0, 10) &&
       now.toISOString().slice(0, 10) <= depart &&
       !demandes.some((d) => SERVICES_BAGAGES_DEPART.has(d.serviceKey) && d.statut !== "refusee"),
-    contact: CONTACT,
+    contact: resa.villaType === "appartement" ? CONTACT_APPARTEMENT : CONTACT_VILLA,
     ongletInitial: ongletDemande,
   };
 
