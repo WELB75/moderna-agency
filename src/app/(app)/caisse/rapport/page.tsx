@@ -50,6 +50,8 @@ export default async function CaisseRapportPage({
         villaNom: villas.nom,
         villaNumero: villas.numero,
         domaineNom: domaines.nom,
+        villaType: villas.type,
+        villaBeds24RoomId: villas.beds24RoomId,
         guestName: reservations.guestName,
       })
       .from(cashEntries)
@@ -58,7 +60,12 @@ export default async function CaisseRapportPage({
       .leftJoin(reservations, eq(cashEntries.reservationId, reservations.id))
       .where(and(gte(cashEntries.createdAt, debutMois), lt(cashEntries.createdAt, finMoisExclusive)))
       .orderBy(desc(cashEntries.createdAt))
-  ).filter((e) => domaineEstActif(e.domaineNom));
+  ).filter(
+    // Un appartement relié à Beds24 reste visible même dans un domaine masqué (Noria) : sinon une
+    // dépense d'Imane sur Nina cosy disparaissait de la liste tout en comptant dans le solde
+    // (Fouad, 2026-12-14 : « Imane a ajouté la facture mais on ne la voit pas »).
+    (e) => (e.villaType === "appartement" && e.villaBeds24RoomId ? true : domaineEstActif(e.domaineNom))
+  );
 
   const entriesSociete = entries.filter((e) => e.caisse === "societe");
   const entriesBrahim = entries.filter((e) => e.caisse === "brahim");
