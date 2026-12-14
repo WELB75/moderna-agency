@@ -160,6 +160,8 @@ export type DefiExtras = {
   // Cumul du chiffre d'affaires jour par jour (index 0 = jour 1), null après aujourd'hui.
   courbes: Record<PersonneDefi, (number | null)[]>;
   stats: Record<PersonneDefi, { ca: number; nb: number; marge: number | null; caMoisPrecedent: number; nbMoisPrecedent: number }>;
+  // Par type de prestation : nombre de ventes et chiffre d'affaires de chacun.
+  parType: { type: string; mohamed: { nb: number; ca: number }; imane: { nb: number; ca: number } }[];
   recentes: { vendeur: string; libelle: string; prixMad: number; le: string; caisse: string | null }[];
 };
 
@@ -213,6 +215,22 @@ export async function defiExtras(mois: string, maintenantMaroc: Date): Promise<D
     })
   ) as DefiExtras["courbes"];
 
+  const types = await db.execute(sql`
+    SELECT CASE categorie WHEN 'cuisine' THEN 'Cuisinière' WHEN 'piscine' THEN 'Piscine chauffée'
+                          WHEN 'menage' THEN 'Ménage' WHEN 'menage_journalier' THEN 'Ménage' ELSE 'Autres prestations' END AS type,
+           vendeur_caisse AS caisse, sum(prix_mad) AS ca, count(*) AS nb
+    FROM extras_ventes
+    WHERE to_char(cree_le AT TIME ZONE 'Africa/Casablanca', 'YYYY-MM') = ${mois} AND vendeur_caisse IN ('mohamed', 'imane')
+    GROUP BY 1, 2
+  `);
+  const parTypeMap = new Map<string, DefiExtras["parType"][number]>();
+  for (const r of types.rows as { type: string; caisse: string; ca: string; nb: string }[]) {
+    const ligne = parTypeMap.get(r.type) ?? { type: r.type, mohamed: { nb: 0, ca: 0 }, imane: { nb: 0, ca: 0 } };
+    const cible = r.caisse === "mohamed" ? ligne.mohamed : ligne.imane;
+    cible.nb += Number(r.nb);
+    cible.ca += Number(r.ca);
+    parTypeMap.set(r.type, ligne);
+  }
   const recentes = await db.execute(sql`
     SELECT coalesce(vendeur_nom, 'Non attribué') AS vendeur, vendeur_caisse, libelle, prix_mad, cree_le
     FROM extras_ventes WHERE cree_le >= ${debut}::date - interval '1 day' ORDER BY cree_le DESC LIMIT 12
@@ -223,6 +241,7 @@ export async function defiExtras(mois: string, maintenantMaroc: Date): Promise<D
     jourCourant,
     courbes,
     stats,
+    parType: [...parTypeMap.values()].sort((a, b) => b.mohamed.ca + b.imane.ca - (a.mohamed.ca + a.imane.ca)),
     recentes: (recentes.rows as { vendeur: string; vendeur_caisse: string | null; libelle: string; prix_mad: string; cree_le: string | Date }[]).map((r) => ({
       vendeur: r.vendeur,
       caisse: r.vendeur_caisse,

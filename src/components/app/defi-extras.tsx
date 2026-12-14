@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { Trophy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,7 +66,15 @@ export function DefiExtrasVue({ data, estAdmin }: { data: DefiExtras; estAdmin: 
           const part = objectif > 0 ? Math.min(100, Math.round((s.ca / objectif) * 100)) : null;
           return (
             <div key={p} className="space-y-2 rounded-2xl border border-border bg-card px-4 py-3" style={{ borderTopColor: COULEURS[p], borderTopWidth: 3 }}>
-              <p className="text-sm font-semibold">{NOMS[p]}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold">{NOMS[p]}</p>
+                {enTete === p ? (
+                  <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-white" style={{ backgroundColor: COULEURS[p] }}>
+                    <Trophy className="h-3 w-3" />
+                    {data.jourCourant === 0 ? "Meilleur vendeur du mois" : "En tête"}
+                  </span>
+                ) : null}
+              </div>
               <p className="text-2xl font-semibold tabular-nums">{mad(s.ca)}</p>
               <p className="text-xs text-muted-foreground">
                 {s.nb} prestation{s.nb > 1 ? "s" : ""} · panier moyen {mad(panier)}
@@ -108,6 +117,29 @@ export function DefiExtrasVue({ data, estAdmin }: { data: DefiExtras; estAdmin: 
           </ChartContainer>
         </CardContent>
       </Card>
+
+      {data.parType.length > 0 ? (
+        <div className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Par type de prestation</p>
+          <div className="overflow-hidden rounded-2xl border border-border bg-card text-sm">
+            <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground">
+              <span />
+              <span className="w-24 text-right" style={{ color: COULEURS.mohamed }}>Mohamed</span>
+              <span className="w-24 text-right" style={{ color: COULEURS.imane }}>Imane</span>
+            </div>
+            {data.parType.map((t) => {
+              const meilleur = t.mohamed.ca === t.imane.ca ? null : t.mohamed.ca > t.imane.ca ? "mohamed" : "imane";
+              return (
+                <div key={t.type} className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-b border-border px-4 py-2 last:border-b-0">
+                  <span className="font-medium">{t.type}</span>
+                  <span className={`w-24 text-right tabular-nums ${meilleur === "mohamed" ? "font-semibold" : "text-muted-foreground"}`}>{t.mohamed.nb} · {mad(t.mohamed.ca)}</span>
+                  <span className={`w-24 text-right tabular-nums ${meilleur === "imane" ? "font-semibold" : "text-muted-foreground"}`}>{t.imane.nb} · {mad(t.imane.ca)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       {data.recentes.length > 0 ? (
         <div className="space-y-2">
