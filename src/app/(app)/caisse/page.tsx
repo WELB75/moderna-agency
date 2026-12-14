@@ -341,7 +341,6 @@ function CaissePanel({
         // de l'autre. Les extras (petit-déj, options...) sont des recettes clients aussi,
         // mais distinctes du loyer pur — donc jamais additionnées dans "Total loyers reçus".
         const totalLoyer = enDevise.filter((e) => e.type === "loyer").reduce((s, e) => s + Number(e.montant), 0);
-        const totalExtra = enDevise.filter((e) => e.type === "extra").reduce((s, e) => s + Number(e.montant), 0);
         const totalDepenseLoyers = enDevise
           .filter((e) => e.type === "depense" && e.financePar === "loyers_perso")
           .reduce((s, e) => s + Number(e.montant), 0);
@@ -370,9 +369,8 @@ function CaissePanel({
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Loyers perçus (clients)
               </p>
-              <div className={BANDEAU}>
+              <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-2xl border border-border bg-card">
                 <SummaryCard label="Loyers reçus" value={totalLoyer} devise={devise} highlight />
-                <SummaryCard label="Extras" value={totalExtra} devise={devise} />
                 <SummaryCard label="Dépenses sur mes loyers" value={totalDepenseLoyers} devise={devise} />
               </div>
             </div>
