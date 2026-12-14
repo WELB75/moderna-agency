@@ -2,7 +2,7 @@
 
 import { cleLigneExtra, extrasRecusParDevise, paiementsDeLaLigne, recuSurLigne, type PaiementExtra } from "@/lib/compta-reservation-format";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ArrowRight, Check, Loader2, Paperclip, Pencil, Plus, Undo2, X } from "lucide-react";
 import { upload } from "@/lib/storage/client";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,9 @@ import { annoncerAEncaisser } from "@/components/app/a-encaisser-chip";
 import { ajouterPiecesPaiement, encaisserExtra, marquerReverseProprietaire, retirerPaiementExtra, retirerPiecePaiement } from "@/lib/actions/encaissements";
 import { libelleMoyen, MOYENS_ENCAISSEMENT } from "@/lib/encaissements";
 import type { LigneFacture } from "@/lib/compta-reservation-format";
+import { lireMargesExtras, definirCoutExtra } from "@/lib/actions/compta-reservation";
+import { margeMad, tauxMarge } from "@/lib/extras-ventes";
+import type { MargeLigne } from "@/lib/extras-ventes-db";
 
 // Cases à cocher des options facturées, sur la carte du tableau de bord : un clic ajoute la ligne
 // avec son prix et sa quantité par défaut (voir OPTIONS_RAPIDES), un second la retire. Le détail
@@ -58,6 +61,20 @@ export function OptionsFacturees({
   const [libelleLibre, setLibelleLibre] = useState("");
   const [prixLibre, setPrixLibre] = useState("");
   const [quantiteLibre, setQuantiteLibre] = useState("1");
+  // Marge réelle de chaque prestation : renvoyée seulement aux administrateurs (vide pour les autres).
+  const [marges, setMarges] = useState<Record<string, MargeLigne>>({});
+  const signatureLignes = JSON.stringify(lignes.map((l) => [l.categorie, l.libelle, l.quantite, l.prixUnitaire, l.devise ?? null]));
+  useEffect(() => {
+    let annule = false;
+    lireMargesExtras(reservationId)
+      .then((m) => {
+        if (!annule) setMarges(m);
+      })
+      .catch(() => undefined);
+    return () => {
+      annule = true;
+    };
+  }, [reservationId, signatureLignes]);
 
   function agir(cle: string, action: () => Promise<EtatOptions>) {
     setActif(cle);
@@ -113,6 +130,19 @@ export function OptionsFacturees({
     desactive: enCours,
     libelle: l.libelle,
     onNoter: (note: string) => agir(`reglement-${cleLigneExtra(l)}`, () => noterLigneExtra(reservationId, cleLigneExtra(l), note, deviseExtras)),
+  });
+  // Coût et marge de la prestation (administrateurs seulement).
+  const margeDe = (l: LigneFacture) => ({
+    marge: marges[cleLigneExtra(l)],
+    desactive: enCours,
+    onCout: (cout: number | null) =>
+      startTransition(async () => {
+        try {
+          setMarges(await definirCoutExtra(reservationId, cleLigneExtra(l), cout));
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Erreur.");
+        }
+      }),
   });
   // Pièces jointes de la prestation : le trombone est toujours là, avant comme après l'encaissement.
   const piecesDe = (l: LigneFacture) => ({
@@ -214,6 +244,7 @@ export function OptionsFacturees({
                     </span>
                   ) : null}
                   <NoteLigne {...noteDe(ligne)} />
+                  <MargeExtra {...margeDe(ligne)} />
                   <PiecesJointes {...piecesDe(ligne)} />
                   <Reglement {...reglement(ligne)} />
                 </div>
@@ -256,6 +287,7 @@ export function OptionsFacturees({
                   onPrix={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { prixUnitaire: v }))}
                 />
                 <NoteLigne {...noteDe(l)} />
+                <MargeExtra {...margeDe(l)} />
                 <PiecesJointes {...piecesDe(l)} />
                 <Reglement {...reglement(l)} />
               </div>
@@ -741,5 +773,63 @@ function Calcul({
       />
       <span>{symbole}</span>
     </span>
+  );
+}
+
+
+// Coût de revient et marge réelle d'une prestation, en dirhams — visible des administrateurs
+// seulement (Kamel, 2026-12-14 : « si on la facture 500 MAD et que la marge est de 100 MAD, à la fin on
+// voit la marge en réel »). Le coût par défaut vient des tarifs du personnel ; un clic le corrige.
+function MargeExtra({ marge, desactive, onCout }: { marge: MargeLigne | undefined; desactive: boolean; onCout: (cout: number | null) => void }) {
+  const [edition, setEdition] = useState(false);
+  const [saisie, setSaisie] = useState("");
+  if (!marge) return null;
+  const m = margeMad(marge.prixMad, marge.coutMad);
+  const taux = tauxMarge(marge.prixMad, marge.coutMad);
+  if (edition) {
+    return (
+      <form
+        className="flex items-center gap-1.5 text-[11px]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = saisie.trim() === "" ? null : Number(saisie.replace(",", "."));
+          if (v !== null && !Number.isFinite(v)) return;
+          onCout(v);
+          setEdition(false);
+        }}
+      >
+        <span className="text-muted-foreground">Coût (MAD)</span>
+        <input
+          autoFocus
+          inputMode="decimal"
+          value={saisie}
+          onChange={(e) => setSaisie(e.target.value)}
+          placeholder={marge.coutMad == null ? "ex. 200" : String(marge.coutMad)}
+          className="h-6 w-20 rounded-md border border-border bg-background px-1.5 text-xs"
+        />
+        <button type="submit" className="rounded-md bg-primary px-2 py-0.5 text-primary-foreground">OK</button>
+        <button type="button" onClick={() => setEdition(false)} className="text-muted-foreground">Annuler</button>
+      </form>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={desactive}
+      onClick={() => {
+        setSaisie(marge.coutMad == null ? "" : String(marge.coutMad));
+        setEdition(true);
+      }}
+      title="Corriger le coût de cette prestation"
+      className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground hover:text-foreground disabled:opacity-50"
+    >
+      {marge.coutMad == null ? (
+        "Coût à saisir"
+      ) : (
+        <>
+          Coût {Math.round(marge.coutMad)} MAD · <span className={m != null && m < 0 ? "font-medium text-destructive" : "font-medium text-emerald-700 dark:text-emerald-400"}>marge {Math.round(m ?? 0)} MAD{taux != null ? ` (${Math.round(taux)} %)` : ""}</span>
+        </>
+      )}
+    </button>
   );
 }

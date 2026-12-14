@@ -29,6 +29,9 @@ import {
   type CategorieLigne,
 } from "@/lib/compta-reservation-format";
 import { tracer } from "@/lib/journal";
+import { margesDeLaReservation, synchroniserVentesExtras, type MargeLigne } from "@/lib/extras-ventes-db";
+import { statutAcces } from "@/lib/acces";
+import { estAdmin, normaliserRole } from "@/lib/acces-roles";
 import { DEVISES_RESERVATION, convertirMontant } from "@/lib/devises";
 
 export type LigneSaisie = { categorie: string; libelle: string; quantite: string | number; prixUnitaire: string | number; devise?: string | null };
@@ -79,6 +82,8 @@ export async function enregistrerLignesReservation(reservationId: string, lignes
     `);
   }
 
+  await synchroniserVentesExtras(reservationId);
+
   const total = totalFacture(propres);
   // « Aligner » met le loyer au total des lignes : impossible (et faux) quand les devises sont
   // mélangées, on n'additionne jamais des euros et des dirhams.
@@ -127,6 +132,7 @@ async function remplacerLignes(reservationId: string, lignes: { categorie: Categ
       VALUES (${reservationId}, ${l.categorie}, ${l.libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise ?? null}, ${l.note ?? null}, ${JSON.stringify(l.piecesJointes ?? [])}::jsonb)
     `);
   }
+  await synchroniserVentesExtras(reservationId);
   // Pas de revalidatePath ici : il recharge la page en cours (le tableau de bord) et referme la
   // fenêtre de note à chaque clic. L'appelant l'appelle une fois à la fermeture (rafraichirApresOptions).
 }
@@ -366,4 +372,44 @@ export async function retirerPieceLigneExtra(reservationId: string, cle: string,
   await remplacerLignes(reservationId, actuelles.map((l, i) => (i === index ? { ...l, piecesJointes: restantes } : l)));
   await tracer({ categorie: "reservation", action: "extra_piece_retiree", libelle: "Pièce jointe retirée d'une prestation", resume: actuelles[index].libelle, reservationId });
   return etatOptions(reservationId, deviseExtras);
+}
+
+
+// ---- Marge réelle des extras (administrateurs seulement) ----
+
+async function estAdminCourant(): Promise<{ admin: boolean; nom: string }> {
+  const { userId } = await auth();
+  if (!userId) return { admin: false, nom: "" };
+  try {
+    const acces = await statutAcces(userId);
+    return { admin: estAdmin(normaliserRole(acces.role)), nom: "" };
+  } catch {
+    return { admin: false, nom: "" };
+  }
+}
+
+// Prix, coût et marge par prestation de la réservation. Vide pour un compte non administrateur :
+// les marges ne sont jamais envoyées au navigateur de l'équipe.
+export async function lireMargesExtras(reservationId: string): Promise<Record<string, MargeLigne>> {
+  await auth.protect();
+  if (!(await estAdminCourant()).admin) return {};
+  return margesDeLaReservation(reservationId);
+}
+
+// Corrige à la main le coût d'une prestation (en dirhams, pour toute la ligne). Vide = revenir au coût
+// par défaut calculé d'après les tarifs du personnel.
+export async function definirCoutExtra(reservationId: string, cle: string, coutMad: number | null): Promise<Record<string, MargeLigne>> {
+  await auth.protect();
+  if (!(await estAdminCourant()).admin) throw new Error("Réservé aux administrateurs.");
+  await assurerTableLignes();
+  const db = getDb();
+  if (coutMad == null) {
+    await db.execute(sql`UPDATE extras_ventes SET cout_manuel = false, maj_le = now() WHERE reservation_id = ${reservationId}::uuid AND cle_ligne = ${cle}`);
+    await synchroniserVentesExtras(reservationId);
+  } else {
+    if (!Number.isFinite(coutMad) || coutMad < 0 || coutMad > 1_000_000) throw new Error("Coût invalide.");
+    await db.execute(sql`UPDATE extras_ventes SET cout_mad = ${coutMad.toFixed(2)}, cout_manuel = true, maj_le = now() WHERE reservation_id = ${reservationId}::uuid AND cle_ligne = ${cle}`);
+  }
+  await tracer({ categorie: "reservation", action: "extra_cout_modifie", libelle: "Coût d'une prestation modifié", resume: `${cle} : ${coutMad == null ? "coût par défaut" : `${coutMad} MAD`}`, reservationId });
+  return margesDeLaReservation(reservationId);
 }
