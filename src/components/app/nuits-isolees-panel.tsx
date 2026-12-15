@@ -16,8 +16,8 @@ import type { NuitIsolee, RapportNuitsIsolees, StatutNuitIsolee } from "@/lib/be
 // "Débloquer maintenant" ne sert qu'à le forcer tout de suite.
 
 const STATUTS: Record<StatutNuitIsolee, { label: string; classe: string }> = {
-  reservable: { label: "Réservable", classe: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  debloquee: { label: "Débloquée", classe: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
+  reservable: { label: "Réservable", classe: "bg-green-500/15 text-green-700 dark:text-green-400" },
+  debloquee: { label: "Débloquée", classe: "bg-green-500/15 text-green-700 dark:text-green-400" },
   a_debloquer: { label: "Bloquée par les nuits min.", classe: "bg-amber-500/15 text-amber-700 dark:text-amber-400" },
   arrivee_bloquee: { label: "Arrivée/départ bloqué", classe: "bg-muted text-muted-foreground" },
   echec: { label: "Échec Beds24", classe: "bg-destructive/15 text-destructive" },
@@ -98,7 +98,7 @@ export function NuitsIsoleesPanel({ onRapport, rechargement }: { onRapport: (r: 
   if (rapport && !rapport.erreur && !rapport.plancherBloquant && total === 0 && !chargement) {
     return (
       <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-        <CalendarCheck2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
+        <CalendarCheck2 className="h-3.5 w-3.5 shrink-0 text-green-600" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{resume}</span>
         <button
           type="button"
@@ -117,7 +117,7 @@ export function NuitsIsoleesPanel({ onRapport, rechargement }: { onRapport: (r: 
   return (
     <Card className="gap-0 py-0">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <CalendarCheck2 className={`h-5 w-5 shrink-0 ${aDebloquer > 0 ? "text-amber-500" : "text-emerald-600"}`} />
+        <CalendarCheck2 className={`h-5 w-5 shrink-0 ${aDebloquer > 0 ? "text-amber-500" : "text-green-600"}`} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Nuits isolées</p>
           <p className="text-xs text-muted-foreground" title={rapport?.erreur ?? undefined}>{resume}</p>

@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <RoleProvider role={acces.role}>
     <TirerPourRecharger />
-    <div className="relative flex min-h-screen flex-1 bg-muted/40">
+    <div className="espace-admin relative flex min-h-screen flex-1 bg-muted/40">
       <SidebarNav />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <AppHeader />

@@ -9,7 +9,7 @@ export function Prix({ mad, eur = eurDepuisMad(mad), unite, droite = false, clai
   return (
     <span className={cn("block leading-tight tabular-nums", droite && "text-right")}>
       <span className="block whitespace-nowrap text-[22px] font-semibold tracking-tight">{fmt(eur)} €</span>
-      <span className={cn("block whitespace-nowrap text-xs", clair ? "text-neutral-400" : "text-neutral-500")}>
+      <span className={cn("block whitespace-nowrap text-[12px]", clair ? "text-neutral-400" : "text-neutral-500")}>
         {fmt(mad)} MAD{unite ? ` ${unite}` : ""}
       </span>
     </span>

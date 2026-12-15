@@ -38,7 +38,8 @@ export function AlertesCaisse({ alertes, repliable = false }: { alertes: AlerteC
   if (!repliable || alertes.length < 2) return liste;
   const nbRouges = alertes.filter((a) => a.niveau === "rouge").length;
   return (
-    <details className="group">
+    // Un écart de caisse (rouge) ne se cache pas : la liste est alors dépliée d'office.
+    <details className="group" open={nbRouges > 0}>
       <summary
         className={cn(
           "flex cursor-pointer list-none items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-sm font-medium marker:content-none select-none [&::-webkit-details-marker]:hidden",

@@ -231,7 +231,7 @@ function ListeQuantites({ articles, valeurs, onChange, langue, maxTotal }: { art
 function Etiquette({ children, sous }: { children: React.ReactNode; sous?: string }) {
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">{children}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{children}</p>
       {sous ? <p className="mt-0.5 text-xs text-neutral-500">{sous}</p> : null}
     </div>
   );
@@ -270,7 +270,7 @@ function BlocRepas({ titre, repas, jours, heures, langue, t, onChange, children 
           <div>
             <div className="flex items-center justify-between">
               <Etiquette>{t.jours}</Etiquette>
-              <button type="button" onClick={() => onChange({ ...repas, jours: [...jours] })} className="text-xs font-medium underline underline-offset-4">
+              <button type="button" onClick={() => onChange({ ...repas, jours: [...jours] })} className="text-[11px] font-medium underline underline-offset-4">
                 {t.tousLesJours}
               </button>
             </div>
@@ -336,9 +336,9 @@ export function CarteCuisiniere({
       <header className="p-5">
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-[19px] font-semibold tracking-tight">{t.titre}</h2>
-          {inclus ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800">{tt.inclus}</span> : <Prix mad={TARIF_CUISINIERE_JOUR_MAD} unite={tt.parJour} droite />}
+          {inclus ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-[13px] font-semibold text-emerald-800">{tt.inclus}</span> : <Prix mad={TARIF_CUISINIERE_JOUR_MAD} unite={tt.parJour} droite />}
         </div>
-        <ul className="mt-4 space-y-2 text-sm leading-snug">
+        <ul className="mt-4 space-y-2 text-[13px] leading-snug">
           <li className="flex items-start gap-2">
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
             {tt.repas}
@@ -355,10 +355,10 @@ export function CarteCuisiniere({
         <div className="flex items-center gap-3 bg-neutral-900 px-5 py-3.5 text-white">
           <Check className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold uppercase tracking-wide">{t.ajoute}</span>
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.14em]">{t.ajoute}</span>
             <span className="block truncate text-xs text-neutral-300">{t.resume(commande)}</span>
           </span>
-          <button type="button" onClick={() => setOuvert(true)} className="text-xs font-medium uppercase tracking-wide underline underline-offset-4">
+          <button type="button" onClick={() => setOuvert(true)} className="text-[11px] font-medium uppercase tracking-[0.14em] underline underline-offset-4">
             {t.modifier}
           </button>
           <button type="button" onClick={() => onChange(null)} className="text-neutral-400" aria-label={t.retirer}>
@@ -368,7 +368,7 @@ export function CarteCuisiniere({
       ) : null}
 
       {!commande && !ouvert ? (
-        <button type="button" onClick={() => setOuvert(true)} className="mx-5 mb-5 flex h-12 w-[calc(100%-2.5rem)] items-center justify-center gap-2 rounded-full bg-neutral-900 text-sm font-semibold text-white">
+        <button type="button" onClick={() => setOuvert(true)} className="mx-5 mb-5 flex h-12 w-[calc(100%-2.5rem)] items-center justify-center gap-2 rounded-full bg-neutral-900 text-[14px] font-semibold text-white">
           <Plus className="h-4 w-4" />
           {t.composerBtn}
         </button>
@@ -377,21 +377,21 @@ export function CarteCuisiniere({
       {ouvert ? (
         <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-5">
           <div className="rounded-2xl bg-amber-50 p-4">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-900">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-900">
               <ShoppingBasket className="h-4 w-4" />
               {t.coursesTitre}
             </p>
-            <p className="mt-1 text-sm text-amber-900/80">{t.coursesTexte}</p>
+            <p className="mt-1 text-[13px] text-amber-900/80">{t.coursesTexte}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {(["moi", "coursier"] as Courses[]).map((c) => {
                 const sel = b.courses === c;
                 return (
                   <button key={c} type="button" onClick={() => maj({ courses: c })} className={cn("rounded-xl border px-3 py-2.5 text-left", sel ? "border-neutral-900 bg-white" : "border-amber-200 bg-white/60")}>
-                    <span className="flex items-center gap-1.5 text-xs font-semibold">
+                    <span className="flex items-center gap-1.5 text-[12px] font-semibold">
                       <span className={cn("inline-flex h-4 w-4 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-400")}>{sel ? <Check className="h-3 w-3" /> : null}</span>
                       {c === "moi" ? t.coursesMoi : t.coursesCoursier}
                     </span>
-                    <span className="mt-1 block text-xs leading-snug text-neutral-600">{c === "moi" ? t.coursesMoiTexte : t.coursesCoursierTexte}</span>
+                    <span className="mt-1 block text-[11px] leading-snug text-neutral-600">{c === "moi" ? t.coursesMoiTexte : t.coursesCoursierTexte}</span>
                   </button>
                 );
               })}
@@ -474,14 +474,14 @@ export function CarteCuisiniere({
           {erreur ? <p className="text-sm text-red-700">{erreur}</p> : null}
           {!inclus && joursFactures(b) > 0 ? (
             <div className="flex items-center justify-between rounded-2xl border border-neutral-900 bg-white px-4 py-3">
-              <span className="text-sm font-semibold">
+              <span className="text-[14px] font-semibold">
                 {tt.total}
-                <span className="block text-xs font-normal text-neutral-500">{joursFactures(b)} × {eurDepuisMad(TARIF_CUISINIERE_JOUR_MAD)} €</span>
+                <span className="block text-[12px] font-normal text-neutral-500">{joursFactures(b)} × {eurDepuisMad(TARIF_CUISINIERE_JOUR_MAD)} €</span>
               </span>
               <Prix mad={joursFactures(b) * TARIF_CUISINIERE_JOUR_MAD} eur={joursFactures(b) * eurDepuisMad(TARIF_CUISINIERE_JOUR_MAD)} droite />
             </div>
           ) : null}
-          <button type="button" onClick={valider} className="h-12 w-full rounded-full bg-neutral-900 text-sm font-semibold text-white">
+          <button type="button" onClick={valider} className="h-12 w-full rounded-full bg-neutral-900 text-[14px] font-semibold text-white">
             {t.ajouter}
           </button>
         </div>

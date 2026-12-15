@@ -9,9 +9,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // Bouton principal : bordeaux uni, légèrement éclairci au survol. 2026-12-15 : dégradé et
-        // ombre bordeaux (.btn-brand) retirés (Kamel : « plus minimaliste et épuré »).
-        default: "bg-primary font-semibold text-primary-foreground hover:bg-primary/90",
+        // Bouton principal façon superhosts.ma (.btn-primary) : rayon 12px, texte semi-gras,
+        // dégradé bordeaux qui glisse au survol avec une ombre bordeaux (classe .btn-brand dans
+        // globals.css). bg-primary reste en couleur de repli. Charte Superhosts, 2026-10-20.
+        default: "btn-brand bg-primary font-semibold text-primary-foreground",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:

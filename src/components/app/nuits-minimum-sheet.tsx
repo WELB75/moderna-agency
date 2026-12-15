@@ -313,7 +313,7 @@ function FormulaireNuitsMin({
 function LigneResultat({ ok, titre, detail }: { ok: boolean; titre: string; detail: string }) {
   return (
     <div className="flex items-start gap-2">
-      {ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />}
+      {ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />}
       <div>
         <p className="font-medium">{titre}</p>
         <p className="text-xs text-muted-foreground">{detail}</p>

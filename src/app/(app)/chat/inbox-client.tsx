@@ -266,7 +266,7 @@ const LigneConversation = memo(function LigneConversation({
         <Avatar name={c.name} channel={c.channel} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <p className={cn("truncate text-sm", nonLue ? "font-semibold" : "font-semibold")}>{c.name}</p>
+            <p className={cn("truncate text-sm", nonLue ? "font-bold" : "font-semibold")}>{c.name}</p>
             <span className={cn("shrink-0 text-xs tabular-nums", nonLue ? "font-semibold text-primary" : "text-muted-foreground")}>
               {formatTime(c.lastAt)}
             </span>
