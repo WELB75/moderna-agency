@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { getTarification } from "@/lib/pricelabs/sync";
 import { appliquerPrixDirect } from "@/lib/pricelabs/direct";
 import { DevisRapide } from "@/components/app/devis-rapide";
@@ -12,10 +14,18 @@ export default async function DevisPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Devis rapide</h1>
+        <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Devis</h1>
         <p className="text-sm text-muted-foreground">
-          Choisis un logement et des dates : disponibilité et prix total calculés depuis PriceLabs.
+          Choisis un logement et des dates : disponibilité et prix total calculés depuis PriceLabs. Pour un devis complet avec extras, passe par « Nouveau devis ».
         </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild size="sm">
+            <Link href="/devis/nouveau">Nouveau devis</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/devis/liste">Suivi des devis</Link>
+          </Button>
+        </div>
       </div>
       <DevisRapide villas={villas} />
     </div>
