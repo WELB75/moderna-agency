@@ -74,7 +74,7 @@ export function CompterCaisse({ personne, nom, devises, dernier }: { personne: s
       </div>
       {ouvert ? (
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Compte les espèces que tu as vraiment en main (avance et argent des clients), puis saisis le total.</p>
+          <p className="text-xs text-muted-foreground">Compte les espèces de ton avance que tu as vraiment en main, puis saisis le total.</p>
           <div className="flex flex-wrap items-center gap-2">
             {devises.length > 1 ? (
               <select value={devise} onChange={(e) => setDevise(e.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-sm">

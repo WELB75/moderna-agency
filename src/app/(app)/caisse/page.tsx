@@ -23,8 +23,6 @@ import { moisHref, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
 import { CAISSES_PERSO, type CaissePerso } from "@/lib/caisses-perso";
 import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
 import { inArray } from "drizzle-orm";
-import { extrasEnMain, extrasSansCaisse, remisesRecentes } from "@/lib/caisses-remises-db";
-import { ExtrasARemettre } from "@/components/app/extras-a-remettre";
 import { AlertesCaisse, CompterCaisse, CorbeilleCaisse } from "@/components/app/caisse-controle";
 import { alertesCaisse, corbeilleCaisse, derniersComptages } from "@/lib/caisses-controle-db";
 import type { Entry } from "@/lib/caisse-labels";
@@ -172,9 +170,6 @@ export default async function CaissePage({
     if (!resetAtParMoyen[r.moyenPaiement]) resetAtParMoyen[r.moyenPaiement] = r.resetAt;
   }
 
-  const extrasTous = (await extrasEnMain()).filter((e) => personnesVisibles.some((c) => c.code === e.caisse));
-  const remisesAttente = (await remisesRecentes({ limite: 100 })).filter((r) => r.statut === "en_attente");
-  const sansCaisse = caisseSeule ? [] : await extrasSansCaisse();
   const toutesAlertes = await alertesCaisse();
   const comptages = await derniersComptages();
   const corbeille = caisseSeule ? [] : await corbeilleCaisse();
@@ -186,9 +181,6 @@ export default async function CaissePage({
       peutConfier={!caisseSeule}
       entries={entriesParPersonne(code)}
       allEntries={entriesPersonnesTout.filter((e) => e.caisse === code)}
-      extras={extrasTous.filter((e) => e.caisse === code)}
-      remisesEnAttente={remisesAttente.filter((r) => r.personne === code)}
-      estAdmin={!caisseSeule}
       alertes={toutesAlertes.filter((a) => a.personne === code)}
       comptages={comptages.filter((c) => c.personne === code)}
       villas={allVillas}
@@ -268,14 +260,6 @@ export default async function CaissePage({
         <CorbeilleCaisse items={corbeille} />
       </div>
 
-      {sansCaisse.length > 0 ? (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-sm">
-          <p className="font-medium">Espèces encaissées par quelqu&apos;un sans caisse</p>
-          <p className="text-muted-foreground">
-            {sansCaisse.map((x) => `${x.par} : ${formaterMontant(x.montant, x.devise)} (${x.nb} extra${x.nb > 1 ? "s" : ""})`).join(" · ")}. Ces montants n&apos;apparaissent dans aucune caisse tant que l&apos;encaisseur n&apos;est pas rattaché à une personne.
-          </p>
-        </div>
-      ) : null}
 
       <Tabs defaultValue="especes">
         <TabsList className="w-full flex-nowrap justify-start overflow-x-auto">
@@ -439,9 +423,6 @@ function PersonnePanel({
   peutConfier,
   entries,
   allEntries,
-  extras,
-  remisesEnAttente,
-  estAdmin,
   alertes,
   comptages,
   villas,
@@ -451,15 +432,12 @@ function PersonnePanel({
   peutConfier: boolean;
   entries: Entry[];
   allEntries: { id: string; type: string; montant: string; devise: string }[];
-  extras: Awaited<ReturnType<typeof extrasEnMain>>;
-  remisesEnAttente: Awaited<ReturnType<typeof remisesRecentes>>;
-  estAdmin: boolean;
   alertes: Awaited<ReturnType<typeof alertesCaisse>>;
   comptages: Awaited<ReturnType<typeof derniersComptages>>;
   villas: { id: string; nom: string; numero: string }[];
 }) {
   // Toujours au moins les cartes en MAD, même sans mouvement — pour ne pas ressembler à un onglet cassé.
-  const devises = Array.from(new Set([...allEntries.map((e) => e.devise), ...extras.map((e) => e.devise)])).sort();
+  const devises = Array.from(new Set(allEntries.map((e) => e.devise))).sort();
   if (devises.length === 0) devises.push("MAD");
 
   return (
@@ -476,25 +454,15 @@ function PersonnePanel({
         const totalRestitution = enDeviseTout.filter((e) => e.type === "restitution").reduce((s, e) => s + Number(e.montant), 0);
         const avance = totalRemise - totalDepense - totalRestitution;
 
-        // Espèces des clients : déjà encaissées pour l'agence, à remettre (ou en transit).
-        const aRemettre = extras.filter((e) => e.devise === devise).reduce((s, e) => s + e.montant, 0);
-
         return (
           <div key={devise} className="space-y-2">
             {devises.length > 1 ? <p className="text-sm font-medium text-muted-foreground">{devise}</p> : null}
-            {/* Kamel, 2026-12-14 : deux soldes séparés, jamais additionnés — l'avance confiée par
-                Fouad (pour dépenser) et les espèces encaissées chez les clients (à remettre). */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl border border-sky-500/40 bg-sky-500/5 px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-700 dark:text-sky-400">Mon avance</p>
-                <p className={cn("mt-1 text-xl font-semibold tabular-nums", avance < 0 && "text-destructive")}>{formaterMontant(avance, devise)}</p>
-                <p className="text-xs text-muted-foreground">confié pour dépenser</p>
-              </div>
-              <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-700 dark:text-amber-400">À remettre</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums">{formaterMontant(aRemettre, devise)}</p>
-                <p className="text-xs text-muted-foreground">encaissé chez les clients</p>
-              </div>
+            {/* Les extras ne passent plus par la caisse (Kamel, 2026-12-15) : leur suivi (qui a encaissé,
+                reversé au propriétaire ou non) est dans la fiche de la réservation et la compta. */}
+            <div className="rounded-2xl border border-sky-500/40 bg-sky-500/5 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-700 dark:text-sky-400">Mon avance</p>
+              <p className={cn("mt-1 text-xl font-semibold tabular-nums", avance < 0 && "text-destructive")}>{formaterMontant(avance, devise)}</p>
+              <p className="text-xs text-muted-foreground">confié pour dépenser</p>
             </div>
           </div>
         );
@@ -502,14 +470,6 @@ function PersonnePanel({
 
       <AlertesCaisse alertes={alertes} />
       <CompterCaisse personne={personne} nom={nom} devises={devises} dernier={comptages} />
-
-      <ExtrasARemettre
-        personne={personne}
-        nom={nom}
-        extras={extras}
-        remisesEnAttente={remisesEnAttente}
-        estAdmin={estAdmin}
-      />
 
       <CaisseMouvementsList entries={entries} />
     </div>
