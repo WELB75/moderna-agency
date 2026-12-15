@@ -466,10 +466,24 @@ function PersonnePanel({
             {devises.length > 1 ? <p className="text-sm font-medium text-muted-foreground">{devise}</p> : null}
             {/* Les extras ne passent plus par la caisse (Kamel, 2026-12-15) : leur suivi (qui a encaissé,
                 reversé au propriétaire ou non) est dans la fiche de la réservation et la compta. */}
-            <div className="rounded-2xl border border-sky-500/40 bg-sky-500/5 px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-700 dark:text-sky-400">Mon avance</p>
-              <p className={cn("mt-1 text-xl font-semibold tabular-nums", avance < 0 && "text-destructive")}>{formaterMontant(avance, devise)}</p>
-              <p className="text-xs text-muted-foreground">confié pour dépenser</p>
+            {/* Argent confié, dépensé, puis ce qu'il reste en main : le montant confié reste visible
+                même une fois dépensé (Kamel, 2026-12-15 : « on ne voit plus les 3000 MAD d'Imane »). */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="rounded-2xl border border-border bg-card px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Confié</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums">{formaterMontant(totalRemise, devise)}</p>
+                <p className="text-xs text-muted-foreground">reçu pour dépenser</p>
+              </div>
+              <div className="rounded-2xl border border-border bg-card px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Dépensé</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums">{formaterMontant(totalDepense + totalRestitution, devise)}</p>
+                <p className="text-xs text-muted-foreground">{totalRestitution > 0 ? "dépenses + restitué" : "dépenses"}</p>
+              </div>
+              <div className="rounded-2xl border border-sky-500/40 bg-sky-500/5 px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-700 dark:text-sky-400">Mon avance</p>
+                <p className={cn("mt-1 text-xl font-semibold tabular-nums", avance < 0 && "text-destructive")}>{formaterMontant(avance, devise)}</p>
+                <p className="text-xs text-muted-foreground">encore en main</p>
+              </div>
             </div>
           </div>
         );
