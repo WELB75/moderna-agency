@@ -10,7 +10,8 @@ import { defiExtras } from "@/lib/extras-ventes-db";
 import { extrasParPersonne } from "@/lib/extras-personne-db";
 import { CAISSES_PERSO } from "@/lib/caisses-perso";
 import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
-import { moisHref, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
+import { moisHref, optionsPeriodes, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
+import { SelecteurPeriode } from "@/components/app/selecteur-periode";
 import { DefiExtrasVue } from "@/components/app/defi-extras";
 import { ExtrasPersonnePanel } from "@/components/app/extras-personne-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -50,7 +51,7 @@ export default async function DefiExtrasPage({ searchParams }: { searchParams: P
             <Link href={moisHref("/extras", subMonths(moisAncre, 1))} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Période précédente" title="Période précédente">
               <ChevronLeft className="h-4 w-4" />
             </Link>
-            <p className="min-w-32 px-1.5 text-center text-sm font-medium capitalize">{format(moisAncre, "MMMM yyyy", { locale: fr })}</p>
+            <SelecteurPeriode base="/extras" courant={format(moisAncre, "yyyy-MM")} options={optionsPeriodes(moisAncre, (d) => format(d, "MMMM yyyy", { locale: fr }))} />
             <Link href={moisHref("/extras", addMonths(moisAncre, 1))} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Période suivante" title="Période suivante">
               <ChevronRight className="h-4 w-4" />
             </Link>

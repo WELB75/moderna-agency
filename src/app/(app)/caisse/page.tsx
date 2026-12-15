@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { statutAcces } from "@/lib/acces";
 import { estAdmin, normaliserRole } from "@/lib/acces-roles";
 import { formaterMontant } from "@/lib/compta-reservation-format";
-import { desc, eq, ne, gte, lt, and, or } from "drizzle-orm";
+import { desc, eq, ne, gte, lt, and } from "drizzle-orm";
 import { subDays, subMonths, addMonths, format } from "date-fns";
 import { fr } from "date-fns/locale";
 import Link from "next/link";
@@ -21,7 +21,8 @@ import { CaisseMouvementsList } from "@/components/app/caisse-mouvements-list";
 import { CaisseStats } from "@/components/app/caisse-stats";
 import { CaisseReconciliationButton } from "@/components/app/caisse-reconciliation-button";
 import { domaineEstActif, logementEstIntegre } from "@/lib/domaines-actifs";
-import { moisHref, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
+import { moisHref, optionsPeriodes, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
+import { SelecteurPeriode } from "@/components/app/selecteur-periode";
 import { CAISSES_PERSO, type CaissePerso } from "@/lib/caisses-perso";
 import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
 import { inArray } from "drizzle-orm";
@@ -76,10 +77,7 @@ export default async function CaissePage({
       .leftJoin(villas, eq(cashEntries.villaId, villas.id))
       .leftJoin(domaines, eq(villas.domaineId, domaines.id))
       .leftJoin(reservations, eq(cashEntries.reservationId, reservations.id))
-      // Caisses personnelles : tout l'historique (leur solde court sans jamais se remettre à zéro, la
-      // liste doit donc montrer ce qui le compose, sinon « Aucun mouvement » à côté de cartes
-      // non nulles). Caisse société : seulement la période affichée.
-      .where(or(ne(cashEntries.caisse, "societe"), and(gte(cashEntries.createdAt, debutMois), lt(cashEntries.createdAt, finMoisExclusive))))
+      .where(and(gte(cashEntries.createdAt, debutMois), lt(cashEntries.createdAt, finMoisExclusive)))
       .orderBy(desc(cashEntries.createdAt))
   ).filter(
     // Un appartement relié à Beds24 reste visible même dans un domaine masqué (Noria) : sinon une
@@ -145,6 +143,7 @@ export default async function CaissePage({
       type: cashEntries.type,
       montant: cashEntries.montant,
       devise: cashEntries.devise,
+      createdAt: cashEntries.createdAt,
     })
     .from(cashEntries)
     .where(inArray(cashEntries.caisse, personnesVisibles.map((c) => c.code)));
@@ -186,6 +185,8 @@ export default async function CaissePage({
       peutConfier={!caisseSeule}
       entries={entriesParPersonne(code)}
       allEntries={entriesPersonnesTout.filter((e) => e.caisse === code)}
+      debut={debutMois}
+      finExclusive={finMoisExclusive}
       alertes={toutesAlertes.filter((a) => a.personne === code)}
       comptages={comptages.filter((c) => c.personne === code)}
       villas={allVillas}
@@ -229,9 +230,7 @@ export default async function CaissePage({
               >
                 <ChevronLeft className="h-4 w-4" />
               </Link>
-              <p className="min-w-32 px-1.5 text-center text-sm font-medium capitalize">
-                {format(moisAncre, "MMMM yyyy", { locale: fr })}
-              </p>
+<SelecteurPeriode base="/caisse" courant={format(moisAncre, "yyyy-MM")} options={optionsPeriodes(moisAncre, (d) => format(d, "MMMM yyyy", { locale: fr }))} />
               <Link
                 href={moisHref("/caisse", addMonths(moisAncre, 1))}
                 className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -400,6 +399,8 @@ function PersonnePanel({
   peutConfier,
   entries,
   allEntries,
+  debut,
+  finExclusive,
   alertes,
   comptages,
   villas,
@@ -408,7 +409,9 @@ function PersonnePanel({
   nom: string;
   peutConfier: boolean;
   entries: Entry[];
-  allEntries: { id: string; type: string; montant: string; devise: string }[];
+  allEntries: { id: string; type: string; montant: string; devise: string; createdAt: Date }[];
+  debut: Date;
+  finExclusive: Date;
   alertes: Awaited<ReturnType<typeof alertesCaisse>>;
   comptages: Awaited<ReturnType<typeof derniersComptages>>;
   villas: { id: string; nom: string; numero: string }[];
@@ -424,12 +427,17 @@ function PersonnePanel({
       </div>
 
       {devises.map((devise) => {
-        // Solde calculé sur tout l'historique : le mois affiché ne filtre que la liste des mouvements.
+        // Caisse et Dépense = ce qui s'est passé pendant la période affichée ; Reste = solde cumulé à
+        // la fin de cette période (report des périodes précédentes compris), car l'avance court sans
+        // jamais se remettre à zéro (Kamel, 2026-09-09). Pour la période en cours, c'est le solde actuel.
         const enDeviseTout = allEntries.filter((e) => e.devise === devise);
-        const totalRemise = enDeviseTout.filter((e) => e.type === "remise").reduce((s, e) => s + Number(e.montant), 0);
-        const totalDepense = enDeviseTout.filter((e) => e.type === "depense").reduce((s, e) => s + Number(e.montant), 0);
-        const totalRestitution = enDeviseTout.filter((e) => e.type === "restitution").reduce((s, e) => s + Number(e.montant), 0);
-        const avance = totalRemise - totalDepense - totalRestitution;
+        const dansPeriode = enDeviseTout.filter((e) => e.createdAt >= debut && e.createdAt < finExclusive);
+        const jusquaFin = enDeviseTout.filter((e) => e.createdAt < finExclusive);
+        const somme = (l: typeof enDeviseTout, t: string) => l.filter((e) => e.type === t).reduce((s, e) => s + Number(e.montant), 0);
+        const totalRemise = somme(dansPeriode, "remise");
+        const totalDepense = somme(dansPeriode, "depense");
+        const totalRestitution = somme(dansPeriode, "restitution");
+        const avance = somme(jusquaFin, "remise") - somme(jusquaFin, "depense") - somme(jusquaFin, "restitution");
 
         return (
           <div key={devise} className="space-y-2">
@@ -452,7 +460,7 @@ function PersonnePanel({
               <div className="rounded-2xl border border-sky-500/40 bg-sky-500/5 px-4 py-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-700 dark:text-sky-400">Reste</p>
                 <p className={cn("mt-1 text-xl font-semibold tabular-nums", avance < 0 && "text-destructive")}>{formaterMontant(avance, devise)}</p>
-                <p className="text-xs text-muted-foreground">encore en main</p>
+                <p className="text-xs text-muted-foreground">en main à la fin de la période</p>
               </div>
             </div>
           </div>
