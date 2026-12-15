@@ -34,9 +34,12 @@ export function BottomNav() {
   const overflowHasUnread = overflowBadge > 0;
 
   // Bouton flottant « + » : nouvelle réservation en un geste, centré au-dessus de l'icône Messages
-  // (Kamel, 2026-12-04). Masqué là où il gênerait : sur la page de création elle-même, et dans
-  // les Messages, où il recouvrirait le champ de réponse posé juste au-dessus de la barre.
-  const montrerNouvelleResa = role !== "proprietaire" && role !== "prestataire" && (!pathname.startsWith("/reservations/nouvelle") && !pathname.startsWith("/chat"));
+  // (Kamel, 2026-12-04).
+  // 2026-12-15 (Kamel : « plus minimaliste et épuré ») : seulement sur l'accueil et le calendrier —
+  // ailleurs il recouvrait le contenu (chiffres de la Caisse, listes…).
+  // « Nouvelle réservation » reste dans la grille « Plus » ci-dessous (navItemsPourRole la garde).
+  const surAccueilOuCalendrier = ["/dashboard", "/calendrier"].some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const montrerNouvelleResa = role !== "proprietaire" && role !== "prestataire" && surAccueilOuCalendrier;
 
   return (
     <>

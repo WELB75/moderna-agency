@@ -2,17 +2,19 @@
 
 import { ProlongerSejourDialog } from "@/components/app/prolonger-sejour-dialog";
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useEstMobile } from "@/lib/use-est-mobile";
 import Image from "next/image";
 import Link from "@/components/app/link";
 import { addDays, differenceInCalendarDays, format, formatDistanceToNow, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertTriangle, ArrowLeft, ArrowRight, Building2, ChevronDown, ChevronsUpDown, ChevronUp, ExternalLink, Ban, Info, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Building2, ChevronDown, ChevronsUpDown, ChevronUp, ExternalLink, Ban, Info, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import { PhoneLink } from "@/components/app/phone-link";
 import { EditNotesButton } from "@/components/app/edit-notes-button";
 import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
@@ -70,6 +72,21 @@ export function TarificationView({
     return parType.filter((v) => v.nom.toLowerCase().includes(q) || v.numero.toLowerCase().includes(q));
   }, [villasTarifs, search, typeFiltre]);
 
+  // 2026-12-15 (Kamel : « plus minimaliste et épuré ») : sur téléphone, recherche, type de logement,
+  // prix et nuits isolées se rangent derrière un bouton « Filtres » posé sur la ligne
+  // « Aujourd'hui + mois » (la grille y glisse ses deux boutons, voir emplacementBarreMobile).
+  // Rien n'est retiré, et l'ordinateur (768px et plus) garde sa mise en page.
+  const [filtresOuverts, setFiltresOuverts] = useState(false);
+  const [emplacementBarre, setEmplacementBarre] = useState<HTMLDivElement | null>(null);
+  const filtreActif = search.trim() !== "" || typeFiltre !== "tous";
+  // Grille vidée par un filtre : le panneau reste ouvert, sinon impossible de comprendre pourquoi.
+  const filtresVisibles = filtresOuverts || (villasTarifs.length > 0 && villasFiltrees.length === 0);
+  // Des nuits encore bloquées demandent une action : ce bandeau-là ne se cache pas.
+  const nuitsEncoreBloquees = useMemo(
+    () => (rapportNuits?.logements ?? []).some((l) => l.nuitsIsolees.some((n) => n.statut === "a_debloquer" || n.statut === "echec")),
+    [rapportNuits]
+  );
+
   const plusAncienneSynchro = useMemo(() => {
     const dates = villasTarifs.map((v) => v.syncedAt).filter((d): d is string => Boolean(d));
     if (dates.length === 0) return null;
@@ -121,7 +138,29 @@ export function TarificationView({
           </p>
         ) : null
       ) : (
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <>
+      {/* Téléphone seulement : « Aujourd'hui » et le mois arrivent ici depuis la grille (portail),
+          à côté du bouton « Filtres ». Une pastille signale un filtre actif quand c'est replié.
+          Seuil écrit en pixels (768px) et non « md » : il doit tomber exactement comme useEstMobile,
+          qui décide où la grille pose ses boutons. */}
+      <div className="flex items-center gap-2 min-[768px]:hidden">
+        <div ref={setEmplacementBarre} className="flex min-w-0 flex-1 items-center gap-2" />
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setFiltresOuverts((o) => !o)}
+          aria-expanded={filtresVisibles}
+          aria-controls="calendrier-filtres"
+          title="Recherche, type de logement, prix et nuits isolées"
+          className="relative"
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          <span className="max-[380px]:sr-only">Filtres</span>
+          {filtreActif ? <span aria-hidden className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" /> : null}
+          {filtreActif ? <span className="sr-only">(filtre actif)</span> : null}
+        </Button>
+      </div>
+      <div id="calendrier-filtres" className={cn("flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between", !filtresVisibles && "max-[768px]:hidden")}>
         <div className="relative w-full sm:max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Rechercher un logement..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
@@ -158,6 +197,7 @@ export function TarificationView({
           </Button>
         </div>
       </div>
+      </>
       )}
 
       {loadError ? (
@@ -167,7 +207,10 @@ export function TarificationView({
       ) : null}
 
       {lectureSeule || villasTarifs.length === 0 ? null : (
-        <NuitsIsoleesPanel onRapport={setRapportNuits} rechargement={rechargementNuits} />
+        // Masqué par CSS (pas démonté) sur téléphone : son rapport alimente toujours la grille.
+        <div className={cn(!filtresVisibles && !nuitsEncoreBloquees && "max-[768px]:hidden")}>
+          <NuitsIsoleesPanel onRapport={setRapportNuits} rechargement={rechargementNuits} />
+        </div>
       )}
 
       {villasTarifs.length === 0 ? (
@@ -186,6 +229,7 @@ export function TarificationView({
           villas={villasFiltrees}
           tousLogements={villasTarifs}
           lectureSeule={lectureSeule}
+          emplacementBarreMobile={lectureSeule ? null : emplacementBarre}
           nuitsIsolees={nuitsIsoleesParVilla}
           onNuitsMinModifiees={() => setRechargementNuits((n) => n + 1)}
           onNotesUpdated={handleNotesUpdated}
@@ -272,6 +316,7 @@ function TarificationCalendrier({
   villas,
   tousLogements,
   lectureSeule,
+  emplacementBarreMobile,
   nuitsIsolees,
   onNuitsMinModifiees,
   onNotesUpdated,
@@ -282,6 +327,7 @@ function TarificationCalendrier({
   villas: TarificationVilla[];
   tousLogements: TarificationVilla[];
   lectureSeule: boolean;
+  emplacementBarreMobile: HTMLElement | null;
   nuitsIsolees: Map<string, Map<string, NuitIsolee>>;
   onNuitsMinModifiees: () => void;
   onNotesUpdated: (villaId: string, reservationId: string, notes: string) => void;
@@ -311,6 +357,7 @@ function TarificationCalendrier({
           tousLogements={tousLogements}
           dims={estMobile ? DIMS_MOBILE : DIMS_BUREAU}
           lectureSeule={lectureSeule}
+          emplacementBarreMobile={emplacementBarreMobile}
           nuitsIsolees={nuitsIsolees}
           onNuitsMinModifiees={onNuitsMinModifiees}
           onSelectReservation={setResaSelectionnee}
@@ -396,6 +443,7 @@ function TarificationGrid({
   tousLogements,
   dims,
   lectureSeule,
+  emplacementBarreMobile,
   nuitsIsolees,
   onNuitsMinModifiees,
   onSelectReservation,
@@ -404,6 +452,9 @@ function TarificationGrid({
   tousLogements: TarificationVilla[];
   dims: Dims;
   lectureSeule: boolean;
+  // 2026-12-15 : sur téléphone (/calendrier), « Aujourd'hui » + mois sont rendus dans cette ligne
+  // du parent, à côté de « Filtres », et la légende passe sous la grille. null = barre sur place.
+  emplacementBarreMobile: HTMLElement | null;
   nuitsIsolees: Map<string, Map<string, NuitIsolee>>;
   onNuitsMinModifiees: () => void;
   onSelectReservation: (r: ReservationSelectionnee) => void;
@@ -523,33 +574,45 @@ function TarificationGrid({
     return out;
   }, [fenetre]);
 
+  // 2026-12-15 (Kamel : « plus minimaliste et épuré ») : mêmes boutons et même légende qu'avant ;
+  // seul leur emplacement change sur téléphone (ligne « Filtres » du parent, légende sous la grille).
+  const barreDeportee = compact && emplacementBarreMobile !== null;
+  const navigation = (
+    <>
+      <Button variant="outline" onClick={() => scrollRef.current?.scrollTo({ left: debutVue, behavior: "smooth" })}>
+        Aujourd&apos;hui
+      </Button>
+      <Select value={format(dateEnTete, "yyyy-MM")} onValueChange={allerAuMois}>
+        <SelectTrigger aria-label="Aller au mois" className={compact ? "w-40 min-w-0 flex-1 capitalize" : "w-44 capitalize"}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {moisGroupes.map((m) => (
+            <SelectItem key={m.key} value={m.key} className="capitalize">
+              {m.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
+  );
+  const legende = (["airbnb", "booking", "direct"] as const).map((key) => (
+    <span key={key} className="inline-flex items-center gap-1.5">
+      <CanalDot source={key} size="xs" />
+      {SOURCE_META[key].label}
+    </span>
+  ));
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={() => scrollRef.current?.scrollTo({ left: debutVue, behavior: "smooth" })}>
-          Aujourd&apos;hui
-        </Button>
-        <Select value={format(dateEnTete, "yyyy-MM")} onValueChange={allerAuMois}>
-          <SelectTrigger aria-label="Aller au mois" className={compact ? "w-40 flex-1 capitalize" : "w-44 capitalize"}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {moisGroupes.map((m) => (
-              <SelectItem key={m.key} value={m.key} className="capitalize">
-                {m.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="flex w-full flex-wrap items-center gap-3 px-1 text-xs text-muted-foreground sm:ml-auto sm:w-auto sm:px-0">
-          {(["airbnb", "booking", "direct"] as const).map((key) => (
-            <span key={key} className="inline-flex items-center gap-1.5">
-              <CanalDot source={key} size="xs" />
-              {SOURCE_META[key].label}
-            </span>
-          ))}
+      {barreDeportee ? (
+        createPortal(navigation, emplacementBarreMobile)
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {navigation}
+          <div className="flex w-full flex-wrap items-center gap-3 px-1 text-xs text-muted-foreground sm:ml-auto sm:w-auto sm:px-0">{legende}</div>
         </div>
-      </div>
+      )}
 
       <Card className="gap-0 overflow-hidden rounded-xl py-0">
         <div className="flex">
@@ -728,6 +791,7 @@ function TarificationGrid({
           </div>
         </div>
       </Card>
+      {barreDeportee ? <div className="flex flex-wrap items-center gap-3 px-1 text-xs text-muted-foreground">{legende}</div> : null}
       {lectureSeule ? null : (
         <NuitsMinimumSheet
           cible={cibleNuitsMin}
