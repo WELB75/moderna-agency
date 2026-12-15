@@ -47,6 +47,9 @@ export function DefiExtrasVue({ data, estAdmin }: { data: DefiExtras; estAdmin: 
 
   return (
     <div className="space-y-5">
+      <p className="text-xs text-muted-foreground">
+        Le défi se calcule sur le mois calendaire ({data.mois.slice(5)}/{data.mois.slice(0, 4)}), pas sur la période du 11 au 10.
+      </p>
       <div className="rounded-2xl border border-border bg-card px-4 py-3">
         {enTete ? (
           <p className="text-base font-semibold">
