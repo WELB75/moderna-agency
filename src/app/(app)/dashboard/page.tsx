@@ -33,7 +33,6 @@ import { SyncBeds24Button } from "@/components/app/sync-beds24-button";
 import { LinkBeds24Button } from "@/components/app/link-beds24-button";
 import { ImportSuperhoteCsvDialog } from "@/components/app/import-superhote-csv-dialog";
 import { type PlanVilla } from "@/components/app/domaine-plan-moderna-ii";
-import { DomainePlanTrigger } from "@/components/app/domaine-plan-trigger";
 import { JourneeCompteurs, JourneeTitre } from "@/components/app/dashboard-overview";
 import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-documents";
 import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
@@ -500,34 +499,6 @@ export default async function DashboardPage({
   const occupiedVillaIds = new Set(activeNow.map((r) => r.villaId));
   const occupantByVillaId = new Map(activeNow.filter((r) => r.villaId).map((r) => [r.villaId as string, r]));
   const villasLibres = allVillasGerees.filter((v) => !occupiedVillaIds.has(v.id));
-  const villasLibresByDomaine = new Map(
-    DASHBOARD_DOMAINES.map((d) => [d, villasLibres.filter((v) => v.domaineNom === d)])
-  );
-
-  // Plan du domaine confirmé par Kamel : le champ "numero" correspond à la position 1-17 sur le
-  // terrain — uniquement fiable pour Moderna II (Zaraba/Noria/Prestigia ont des numéros dupliqués
-  // ou inconnus côté données, donc pas de plan pour ces domaines, juste la liste des villas libres).
-  const modernaIIPlanVillas: PlanVilla[] = allVillasGerees
-    .filter((v) => v.domaineNom === "Domaine Moderna II")
-    .map((v) => {
-      const occupant = occupantByVillaId.get(v.id);
-      return {
-        id: v.id,
-        nom: v.nom,
-        position: parseInt(v.numero, 10),
-        libre: !occupiedVillaIds.has(v.id),
-        guestName: occupant?.guestName ?? null,
-        checkIn: occupant?.checkIn ?? null,
-        checkOut: occupant?.checkOut ?? null,
-      };
-    })
-    .filter((v) => !Number.isNaN(v.position));
-  const planVillasByDomaine = new Map<string, PlanVilla[]>([
-    ["Domaine Moderna II", modernaIIPlanVillas],
-    ["Domaine Zaraba", []],
-    ["Noria", []],
-  ]);
-
   const maintenanceByDomaine = new Map(
     DASHBOARD_DOMAINES.map((d) => [d, upcomingMaintenance.filter((m) => m.domaineNom === d)])
   );
@@ -540,7 +511,6 @@ export default async function DashboardPage({
   const toutesSurPlace = DASHBOARD_DOMAINES.flatMap((d) => surPlaceByDomaine.get(d)!).sort(
     (a, b) => new Date(a.checkOut).getTime() - new Date(b.checkOut).getTime()
   );
-  const toutesVillasLibres = DASHBOARD_DOMAINES.flatMap((d) => villasLibresByDomaine.get(d)!);
   const toutesMaintenances = DASHBOARD_DOMAINES.flatMap((d) => maintenanceByDomaine.get(d)!);
 
   // « Tâches du jour » retiré de l'accueil (Kamel, 2026-12-09 : « on l'utilise pas, supprime-la ») :
@@ -614,10 +584,6 @@ export default async function DashboardPage({
         </div>
 
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card">
-            <VillasLibresRow villas={toutesVillasLibres} planVillas={planVillasByDomaine.get("Domaine Moderna II")!} />
-          </div>
-
           <SurPlaceMaintenant reservations={toutesSurPlace} />
 
           <div className="space-y-3">
@@ -714,49 +680,6 @@ function SemaineNav({
               .filter(Boolean)
               .join(" · ")}
       </span>
-    </div>
-  );
-}
-
-// Ligne "Villas libres" : juste le numéro, pas le nom (Kamel, 2026-08-17 : plus rapide à
-// scanner), et le plan du domaine en icône à droite (uniquement Moderna II, planVillas vide
-// sinon).
-function VillasLibresRow({
-  villas,
-  planVillas,
-}: {
-  villas: { id: string; nom: string; numero: string }[];
-  planVillas: PlanVilla[];
-}) {
-  return (
-    <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">
-      <RowIcon icon={Home} tone={villas.length > 0 ? "ok" : "neutre"} />
-      <RowTitle
-        sub={
-          villas.length === 0 ? (
-            "Tout est occupé en ce moment"
-          ) : (
-            <span className="flex flex-wrap gap-1.5 pt-1">
-              {villas.map((v) => (
-                <Link
-                  key={v.id}
-                  href={`/villas/${v.id}`}
-                  title={v.nom}
-                  // Le chiffre seul, dans un rond (Kamel, 2026-12-09 : « juste des beaux chiffres, sans n° »).
-                  // Pas de numéro en base (Noria) : le nom, dans la même pastille.
-                  className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-emerald-500/15 px-2 text-sm font-semibold tabular-nums text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-400"
-                >
-                  {v.numero && v.numero.trim() !== "" && v.numero.trim() !== "?" ? v.numero.trim() : v.nom}
-                </Link>
-              ))}
-            </span>
-          )
-        }
-      >
-        Villas libres
-        <span className="ml-1.5 font-normal text-muted-foreground">· {villas.length}</span>
-      </RowTitle>
-      {planVillas.length > 0 ? <DomainePlanTrigger villas={planVillas} /> : null}
     </div>
   );
 }
