@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { statutAcces } from "@/lib/acces";
 import { estAdmin, normaliserRole } from "@/lib/acces-roles";
 import { formaterMontant } from "@/lib/compta-reservation-format";
-import { desc, eq, ne, gte, lt, and } from "drizzle-orm";
+import { desc, eq, ne, gte, lt, and, or } from "drizzle-orm";
 import { subDays, subMonths, addMonths, format } from "date-fns";
 import { fr } from "date-fns/locale";
 import Link from "next/link";
@@ -76,7 +76,10 @@ export default async function CaissePage({
       .leftJoin(villas, eq(cashEntries.villaId, villas.id))
       .leftJoin(domaines, eq(villas.domaineId, domaines.id))
       .leftJoin(reservations, eq(cashEntries.reservationId, reservations.id))
-      .where(and(gte(cashEntries.createdAt, debutMois), lt(cashEntries.createdAt, finMoisExclusive)))
+      // Caisses personnelles : tout l'historique (leur solde court sans jamais se remettre à zéro, la
+      // liste doit donc montrer ce qui le compose, sinon « Aucun mouvement » à côté de cartes
+      // non nulles). Caisse société : seulement la période affichée.
+      .where(or(ne(cashEntries.caisse, "societe"), and(gte(cashEntries.createdAt, debutMois), lt(cashEntries.createdAt, finMoisExclusive))))
       .orderBy(desc(cashEntries.createdAt))
   ).filter(
     // Un appartement relié à Beds24 reste visible même dans un domaine masqué (Noria) : sinon une
