@@ -261,7 +261,9 @@ export default async function CaissePage({
 
       <div className="space-y-2">
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Contrôle de l&apos;équipe</p>
-        <AlertesCaisse alertes={toutesAlertes} />
+        {/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : dès deux alertes, une seule ligne
+            dépliable au lieu d'une pastille par alerte. */}
+        <AlertesCaisse alertes={toutesAlertes} repliable />
         <CorbeilleCaisse items={corbeille} />
       </div>
 

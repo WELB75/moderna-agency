@@ -132,42 +132,49 @@ export function ReservationAgendaCard({
         surPlace ? (
           // L'essentiel seulement (Kamel, 2026-12-09) : « Wimiliim 16 », le voyageur, son WhatsApp,
           // quand il part, dans combien de temps, ce qu'il reste à encaisser.
-          <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 marker:content-none select-none sm:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] sm:gap-x-4 [&::-webkit-details-marker]:hidden">
-            <span className="col-start-1 row-start-1 flex h-11 min-w-11 items-center justify-center rounded-2xl bg-primary px-2 text-lg font-bold tabular-nums text-primary-foreground shadow-sm">
-              {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
-            </span>
-            <div className="col-start-2 row-start-1 min-w-0">
-              <p className="truncate text-[15px] font-semibold leading-tight">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
-              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-                <span className="truncate">{r.guestName}</span>
-                {r.guestPhone ? (
-                  <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />
-                ) : numeroManquant ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
-                    <MessageCircleWarning className="h-3.5 w-3.5" />
-                    Numéro à ajouter
-                  </span>
-                ) : null}
-              </p>
-            </div>
-            {/* Départ : jour et heure, puis le temps qu'il reste. */}
-            <div className="col-start-1 col-end-3 row-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:col-start-3 sm:col-end-4 sm:row-start-1">
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <PlaneTakeoff className="h-4 w-4 text-primary dark:text-pink-300" />
-                <span className="font-medium first-letter:uppercase">{format(target, "EEE d MMM", { locale: fr })}</span>
-                <span className="tabular-nums text-muted-foreground">{format(target, "HH:mm")}</span>
+          // 2026-12-15 (Kamel : « plus minimaliste et épuré ») : la rangée unique dépend de la largeur
+          // de la ligne elle-même (le <summary> est le conteneur, variantes @4xl: = 56rem) et plus de
+          // l'écran (sm:) — avec le menu latéral ouvert, la colonne du nom tombait à « M… ». En
+          // dessous, disposition empilée du téléphone. La grille passe sur un <div> intérieur : un
+          // conteneur ne peut pas se mesurer lui-même.
+          <summary className="@container block cursor-pointer list-none marker:content-none select-none [&::-webkit-details-marker]:hidden">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 @4xl:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @4xl:gap-x-4">
+              <span className="col-start-1 row-start-1 flex h-11 min-w-11 items-center justify-center rounded-2xl bg-primary px-2 text-lg font-bold tabular-nums text-primary-foreground shadow-sm">
+                {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
               </span>
-              <span className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
-                <Hourglass className="h-3.5 w-3.5" />
-                <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-sm font-normal text-muted-foreground" />
-              </span>
+              <div className="col-start-2 row-start-1 min-w-0">
+                <p className="truncate text-[15px] font-semibold leading-tight">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
+                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                  <span className="truncate">{r.guestName}</span>
+                  {r.guestPhone ? (
+                    <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />
+                  ) : numeroManquant ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
+                      <MessageCircleWarning className="h-3.5 w-3.5" />
+                      Numéro à ajouter
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+              {/* Départ : jour et heure, puis le temps qu'il reste. */}
+              <div className="col-start-1 col-end-3 row-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm @4xl:col-start-3 @4xl:col-end-4 @4xl:row-start-1">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <PlaneTakeoff className="h-4 w-4 text-primary dark:text-pink-300" />
+                  <span className="font-medium first-letter:uppercase">{format(target, "EEE d MMM", { locale: fr })}</span>
+                  <span className="tabular-nums text-muted-foreground">{format(target, "HH:mm")}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
+                  <Hourglass className="h-3.5 w-3.5" />
+                  <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-sm font-normal text-muted-foreground" />
+                </span>
+              </div>
+              {/* Colonne de largeur fixe, toujours là sur une ligne large (vide s'il n'y a rien à encaisser) : le
+                  départ tombe au même endroit sur toutes les lignes. En disposition empilée, vide = masquée. */}
+              <div className="col-start-1 col-end-4 row-start-3 flex empty:hidden @4xl:col-start-4 @4xl:col-end-5 @4xl:row-start-1 @4xl:justify-end @4xl:empty:flex">
+                {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal @4xl:whitespace-nowrap" /> : null}
+              </div>
+              <ChevronDown className="col-start-3 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 @4xl:col-start-5" aria-hidden />
             </div>
-            {/* Colonne de largeur fixe, toujours là sur PC (vide s'il n'y a rien à encaisser) : le
-                départ tombe au même endroit sur toutes les lignes. Sur téléphone, vide = masquée. */}
-            <div className="col-start-1 col-end-4 row-start-3 flex empty:hidden sm:col-start-4 sm:col-end-5 sm:row-start-1 sm:justify-end sm:empty:flex">
-              {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal sm:whitespace-nowrap" /> : null}
-            </div>
-            <ChevronDown className="col-start-3 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5" aria-hidden />
           </summary>
         ) : (
         <>
