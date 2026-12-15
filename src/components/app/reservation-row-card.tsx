@@ -98,6 +98,8 @@ export type ReservationRow = {
   messageLocalisationEnvoyeAt: Date | null;
   messageSecuriteEnvoyeAt: Date | null;
   messageCuisineEnvoyeAt: Date | null;
+  messageCheckoutEnvoyeAt: Date | null;
+  messageDepartEnvoyeAt: Date | null;
   ficheStatut: "complete" | "en_attente" | null;
   // « 5/6 passeports » tant que la fiche n'est pas terminée (accueil seulement) ; absent ailleurs.
   ficheProgression?: string | null;
@@ -566,9 +568,9 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           {kind === "out" && !isProprietaire ? (
             <div className="flex flex-col gap-1.5">
               {r.guestPhone && r.villaNom ? (
-                <CheckoutMessageButton prominent phone={r.guestPhone} guestName={r.guestName} villaNom={r.villaNom} />
+                <CheckoutMessageButton prominent phone={r.guestPhone} guestName={r.guestName} villaNom={r.villaNom} reservationId={r.id} envoyeAt={r.messageCheckoutEnvoyeAt} />
               ) : null}
-              {r.guestPhone ? <DepartureMessageButton prominent phone={r.guestPhone} guestName={r.guestName} /> : null}
+              {r.guestPhone ? <DepartureMessageButton prominent phone={r.guestPhone} guestName={r.guestName} reservationId={r.id} envoyeAt={r.messageDepartEnvoyeAt} /> : null}
               <StayRatingButton prominent reservationId={r.id} />
             </div>
           ) : null}

@@ -258,6 +258,10 @@ export const reservations = pgTable(
     // Message courses/cuisinière (bouton distinct, affiché seulement une fois une cuisinière
     // affectée à la réservation) : mêmes règles que les 4 boutons ci-dessus.
     messageCuisineEnvoyeAt: timestamp("message_cuisine_envoye_at", { withTimezone: true }),
+    // Boutons de la carte départ (« Instructions départ » le matin, « Message de départ » après) :
+    // passent en vert une fois envoyés (Kamel, 2026-12-15).
+    messageCheckoutEnvoyeAt: timestamp("message_checkout_envoye_at", { withTimezone: true }),
+    messageDepartEnvoyeAt: timestamp("message_depart_envoye_at", { withTimezone: true }),
     formulaireCheckinRecu: boolean("formulaire_checkin_recu").default(false).notNull(),
     aRelancer: boolean("a_relancer").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

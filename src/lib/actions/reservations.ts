@@ -459,6 +459,8 @@ const CHAMP_PAR_TYPE_MESSAGE = {
   localisation: "messageLocalisationEnvoyeAt",
   securite: "messageSecuriteEnvoyeAt",
   cuisine: "messageCuisineEnvoyeAt",
+  checkout: "messageCheckoutEnvoyeAt",
+  depart: "messageDepartEnvoyeAt",
 } as const;
 export type TypeMessageCheckin = keyof typeof CHAMP_PAR_TYPE_MESSAGE;
 

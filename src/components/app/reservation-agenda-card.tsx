@@ -506,9 +506,9 @@ export function ReservationAgendaCard({
             ) : !isProprietaire ? (
               <>
                 {r.guestPhone && r.villaNom ? (
-                  <CheckoutMessageButton phone={r.guestPhone} guestName={r.guestName} villaNom={r.villaNom} />
+                  <CheckoutMessageButton phone={r.guestPhone} guestName={r.guestName} villaNom={r.villaNom} reservationId={r.id} envoyeAt={r.messageCheckoutEnvoyeAt} />
                 ) : null}
-                {r.guestPhone ? <DepartureMessageButton phone={r.guestPhone} guestName={r.guestName} /> : null}
+                {r.guestPhone ? <DepartureMessageButton phone={r.guestPhone} guestName={r.guestName} reservationId={r.id} envoyeAt={r.messageDepartEnvoyeAt} /> : null}
                 <StayRatingButton reservationId={r.id} />
               </>
             ) : null}

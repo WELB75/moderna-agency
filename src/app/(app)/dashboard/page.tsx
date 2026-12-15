@@ -147,6 +147,8 @@ export default async function DashboardPage({
       messageLocalisationEnvoyeAt: reservations.messageLocalisationEnvoyeAt,
       messageSecuriteEnvoyeAt: reservations.messageSecuriteEnvoyeAt,
       messageCuisineEnvoyeAt: reservations.messageCuisineEnvoyeAt,
+      messageCheckoutEnvoyeAt: reservations.messageCheckoutEnvoyeAt,
+      messageDepartEnvoyeAt: reservations.messageDepartEnvoyeAt,
       rawData: reservations.rawData,
       beds24RoomId: villas.beds24RoomId,
     })
