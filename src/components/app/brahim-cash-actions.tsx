@@ -25,6 +25,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { createCashEntry, donnerArgentPersonne, analyzeCashReceiptPhotos } from "@/lib/actions/caisse";
+import { CATEGORIE_LABELS } from "@/lib/caisse-labels";
 
 // Version simplifiée du formulaire de caisse, réservée à l'onglet Brahim — Kamel, 2026-09-07 :
 // "là je galère depuis tout à l'heure [...] y a trop de choses". Le formulaire générique
@@ -38,6 +39,10 @@ import { createCashEntry, donnerArgentPersonne, analyzeCashReceiptPhotos } from 
 // 2026-12-11 : le même formulaire sert désormais aux quatre caisses personnelles (Mohamed, Imane,
 // Kamel, Brahim) ; `peutConfier` est faux pour un compte limité à sa caisse (l'avance vient de la
 // société, on ne se la remet pas soi-même).
+// Catégories proposées pour une dépense d'une caisse personnelle (Imane, 2026-12-15 : « rajouter
+// Bureau dans les dépenses ») : avant, tout était rangé d'office en « Coursier / Brahim ».
+const CATEGORIES_DEPENSE = ["bureau", "coursier", "femmes_menage", "cuisinieres", "jardinier", "hebergement", "autre"] as const;
+
 export function BrahimCashActions({
   personne,
   nom,
@@ -169,6 +174,8 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
   const [montant, setMontant] = useState("");
   const [description, setDescription] = useState("");
   const [villaId, setVillaId] = useState("");
+  // Brahim est coursier ; pour les autres caisses, « Autre » tant que la personne n'a pas choisi.
+  const [categorie, setCategorie] = useState<string>(personne === "brahim" ? "coursier" : "autre");
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -218,9 +225,13 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
       toast.error("Indique le montant de la dépense.");
       return;
     }
+    if (categorie === "hebergement" && !villaId) {
+      toast.error("Choisis la villa concernée pour une dépense d'hébergement.");
+      return;
+    }
     const formData = new FormData();
     formData.set("type", "depense");
-    formData.set("categorie", "coursier");
+    formData.set("categorie", categorie);
     formData.set("caisse", personne);
     formData.set("financePar", "societe");
     formData.set("moyenPaiement", "especes");
@@ -300,6 +311,21 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
               onChange={(e) => setMontant(e.target.value)}
               placeholder="Se remplit après la photo, ou saisis-le toi-même"
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="depense-categorie">Catégorie</Label>
+            <Select value={categorie} onValueChange={setCategorie}>
+              <SelectTrigger className="w-full" id="depense-categorie">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CATEGORIES_DEPENSE.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {CATEGORIE_LABELS[c]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="depense-villa">Villa concernée</Label>
