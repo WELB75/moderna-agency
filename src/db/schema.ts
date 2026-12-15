@@ -291,6 +291,7 @@ export const cashEntryCategorieEnum = pgEnum("cash_entry_categorie", [
   "cuisinieres",
   "jardinier",
   "coursier", // courses/livraisons confiées à Brahim, distinct de son travail de jardinage
+  "bureau", // frais du bureau de l'agence (Imane, 2026-12-15) : jamais refacturé à un propriétaire
   "hebergement", // réparations/achats liés à un bien précis (store, coussins, mobilier...) — voir villaId
   "autre", // ne rentre dans aucune des 4 catégories ci-dessus (ex. part société, frais divers)
 ]);
