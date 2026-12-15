@@ -277,10 +277,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
         </p>
       </div>
 
-      <div className="space-y-4">
-        <ReservationRowCard r={row} kind="in" />
-        <ReservationRowCard r={row} kind="out" />
-      </div>
+      <ReservationRowCard r={row} kind="both" />
 
       {compta ? (
         <ComptaReservationCard
