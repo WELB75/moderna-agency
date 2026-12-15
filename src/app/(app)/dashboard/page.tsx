@@ -689,7 +689,7 @@ function SemaineNav({
 // (les check-out le matin, les check-in l'après-midi). Les jours sans rien sont regroupés en une
 // seule ligne discrète plutôt qu'une carte vide chacun.
 function Agenda({
-  reservations: resas,
+  reservations: toutesLesLignes,
   days,
   now,
   semaineCourante,
@@ -703,19 +703,33 @@ function Agenda({
   surPlaceIds: Set<string>;
 }) {
   type Item = { r: ReservationRow; kind: "in" | "out"; at: Date };
+  // Les blocages (travaux, vérifications internes…) ne sont pas des voyageurs : pas de carte
+  // Arrivée/Départ chacun (Gaspard apparaissait deux fois le même jour, 2026-12-15). Ils sont
+  // résumés en une seule ligne discrète par jour, sous les vraies arrivées/départs.
+  const estBloque = (r: ReservationRow) => Boolean(r.canal && normaliseCanal(r.canal) === "bloque");
+  const resas = toutesLesLignes.filter((r) => !estBloque(r));
+  const blocages = toutesLesLignes.filter(estBloque);
+  const villasBloqueesLe = (day: Date) =>
+    Array.from(
+      new Set(
+        blocages
+          .filter((r) => isSameDay(new Date(r.checkIn), day) || isSameDay(new Date(r.checkOut), day))
+          .map((r) => r.villaNom ?? "Logement"),
+      ),
+    );
   const parJour = days.map((day) => {
     const items: Item[] = [
       ...resas.filter((r) => isSameDay(new Date(r.checkIn), day)).map((r) => ({ r, kind: "in" as const, at: new Date(r.checkIn) })),
       ...resas.filter((r) => isSameDay(new Date(r.checkOut), day)).map((r) => ({ r, kind: "out" as const, at: new Date(r.checkOut) })),
     ].sort((a, b) => a.at.getTime() - b.at.getTime());
-    return { day, items };
+    return { day, items, bloquees: villasBloqueesLe(day) };
   });
 
   // Regroupe les jours vides consécutifs.
-  const blocs: ({ type: "jour"; day: Date; items: Item[] } | { type: "vides"; days: Date[] })[] = [];
-  for (const { day, items } of parJour) {
+  const blocs: ({ type: "jour"; day: Date; items: Item[]; bloquees: string[] } | { type: "vides"; days: Date[] })[] = [];
+  for (const { day, items, bloquees } of parJour) {
     if (items.length > 0) {
-      blocs.push({ type: "jour", day, items });
+      blocs.push({ type: "jour", day, items, bloquees });
     } else {
       const dernier = blocs[blocs.length - 1];
       if (dernier && dernier.type === "vides") dernier.days.push(day);
@@ -805,6 +819,9 @@ function Agenda({
                 }
                 return <ReservationAgendaCard key={`${kind}-${r.id}`} r={r} kind={kind} defaultOpen={aujourdhui && !fait} />;
               })}
+              {bloc.bloquees.length > 0 ? (
+                <p className="px-1 text-xs text-muted-foreground">Blocages (travaux, interne) : {bloc.bloquees.join(", ")}</p>
+              ) : null}
             </div>
           </div>
         );
