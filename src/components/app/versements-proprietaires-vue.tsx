@@ -27,15 +27,15 @@ export function VersementsProprietairesVue({ versements }: { versements: Verseme
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Total versé</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Total versé</p>
           <p className="mt-1 text-xl font-semibold tabular-nums">{totaux(versements)}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Par virement</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Par virement</p>
           <p className="mt-1 text-xl font-semibold tabular-nums">{totaux(versements.filter((v) => v.moyen === "virement"))}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">En espèces</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">En espèces</p>
           <p className="mt-1 text-xl font-semibold tabular-nums">{totaux(versements.filter((v) => v.moyen === "especes"))}</p>
         </div>
       </div>

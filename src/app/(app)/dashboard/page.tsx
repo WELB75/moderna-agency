@@ -528,7 +528,39 @@ export default async function DashboardPage({
       <section className="space-y-4" aria-label="Aujourd'hui">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
             <div className="min-w-0 space-y-3">
-              <JourneeTitre now={now} />
+              {/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : le bouton d'options (synchro,
+                  import) monte à droite de la date. Il occupait seul une rangée entière, d'où une
+                  bande vide au-dessus de « Sur place maintenant ». Marges négatives : la rangée garde
+                  la hauteur du titre. */}
+              <div className="flex items-center justify-between gap-2">
+                <JourneeTitre now={now} />
+                {/* Synchro/import : rarement utilisés au quotidien, repliés derrière un seul bouton. */}
+                <details className="group relative -my-2 -mr-2 shrink-0">
+                  <summary
+                    className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground marker:content-none hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
+                    aria-label="Options"
+                    title="Options"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </summary>
+                  <div className="absolute right-0 top-full z-30 mt-1.5 w-[min(18rem,calc(100vw-2rem))] space-y-2 rounded-xl border border-border bg-popover p-3 shadow-lg">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Synchronisation</p>
+                    <div className="flex flex-col gap-1.5">
+                      <SyncIcalButton className="w-full" />
+                      <SyncBeds24Button className="w-full" />
+                      <LinkBeds24Button className="w-full" />
+                      <ImportSuperhoteCsvDialog />
+                    </div>
+                    {/* Seulement si elle est récente : une « dernière synchro (échec) » vieille de plusieurs
+                        semaines (ancienne synchro Superhote) n'apprend rien et inquiète pour rien. */}
+                    {lastSync?.finishedAt && differenceInCalendarDays(now, lastSync.finishedAt) <= 7 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Dernière synchro {lastSync.success === false ? "(échec)" : ""} : {format(lastSync.finishedAt, "d MMM HH:mm", { locale: fr })}
+                      </p>
+                    ) : null}
+                  </div>
+                </details>
+              </div>
               <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} reservations={toutesResas} />
             </div>
             {offsetSemaines === 0 ? (
@@ -546,43 +578,6 @@ export default async function DashboardPage({
         </section>
 
       <div className="flex flex-col gap-4">
-        {/* 2026-10-30 (Fouad, « disposition plus compréhensible ») : la ligne du haut ne porte plus
-            que le filtre par domaine (pleine largeur, libellés courts sur téléphone pour ne plus
-            voir « Villa Modern… ») et le bouton d'options ; la navigation de semaine descend juste
-            au-dessus de l'agenda, qui est la seule chose qu'elle fait défiler. Avant, les deux
-            étaient côte à côte et on ne savait pas si « Cette semaine » filtrait les onglets ou
-            l'inverse. La loupe n'est plus répétée ici : la recherche est déjà dans l'en-tête. */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div className="min-w-0 flex-1" />
-
-          {/* Synchro/import : rarement utilisés au quotidien, repliés derrière un seul bouton. */}
-          <details className="group relative shrink-0">
-            <summary
-              className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground marker:content-none hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
-              aria-label="Options"
-              title="Options"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </summary>
-            <div className="absolute right-0 top-full z-30 mt-1.5 w-[min(18rem,calc(100vw-2rem))] space-y-2 rounded-xl border border-border bg-popover p-3 shadow-lg">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Synchronisation</p>
-              <div className="flex flex-col gap-1.5">
-                <SyncIcalButton className="w-full" />
-                <SyncBeds24Button className="w-full" />
-                <LinkBeds24Button className="w-full" />
-                <ImportSuperhoteCsvDialog />
-              </div>
-              {/* Seulement si elle est récente : une « dernière synchro (échec) » vieille de plusieurs
-                  semaines (ancienne synchro Superhote) n'apprend rien et inquiète pour rien. */}
-              {lastSync?.finishedAt && differenceInCalendarDays(now, lastSync.finishedAt) <= 7 ? (
-                <p className="text-xs text-muted-foreground">
-                  Dernière synchro {lastSync.success === false ? "(échec)" : ""} : {format(lastSync.finishedAt, "d MMM HH:mm", { locale: fr })}
-                </p>
-              ) : null}
-            </div>
-          </details>
-        </div>
-
         <div className="space-y-6">
           <SurPlaceMaintenant reservations={toutesSurPlace} />
 

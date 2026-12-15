@@ -67,7 +67,7 @@ export default async function DossierSecuritePage({ params }: { params: Promise<
               ? `Ouvert par la sécurité · première fois ${format(dossier.ouverture.premiere, "EEE d MMM 'à' HH:mm", { locale: fr })}${dossier.ouverture.nombre > 1 ? ` · dernière ${format(dossier.ouverture.derniere, "EEE d MMM 'à' HH:mm", { locale: fr })} · ${dossier.ouverture.nombre} ouvertures` : ""}`
               : "Pas encore ouvert par la sécurité"}
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Ouvre-le pour vérifier qu&apos;il affiche bien tous les passeports reçus — c&apos;est exactement ce que voit l&apos;agent.
           </p>
         </div>

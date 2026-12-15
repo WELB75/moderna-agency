@@ -606,7 +606,7 @@ function ReservationListItem({
             <p className="break-words font-medium">{r.guestName}</p>
             <EditGuestNameButton reservationId={r.id} guestName={r.guestName} />
             {isProprietaire ? (
-              <Badge variant="outline" className="border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400">
+              <Badge variant="outline" className="border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400">
                 Propriétaire
               </Badge>
             ) : null}

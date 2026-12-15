@@ -109,7 +109,7 @@ export default async function AvisPage({ searchParams }: { searchParams: Promise
 
           {bas.length + sansReponse.length > 0 ? (
             <section className="space-y-2">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">À traiter</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">À traiter</h2>
               <div className="grid gap-3 lg:grid-cols-2">
                 {bas.length > 0 ? (
                   <Link href={lien({ type: params.type, note: "bas" })} className="flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/5 p-4 hover:border-red-500/60">
@@ -134,7 +134,7 @@ export default async function AvisPage({ searchParams }: { searchParams: Promise
           ) : null}
 
           <section className="space-y-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Par logement</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Par logement</h2>
             <div className="overflow-x-auto rounded-xl border bg-card">
               <table className="w-full text-sm">
                 <thead className="border-b text-left text-xs text-muted-foreground">
@@ -181,7 +181,7 @@ export default async function AvisPage({ searchParams }: { searchParams: Promise
           <section className="grid gap-4 lg:grid-cols-2">
             {perimetre === "total" ? (
               <div className="space-y-2">
-                <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Villas contre appartements</h2>
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Villas contre appartements</h2>
                 <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border">
                   {[["Villas", villasR], ["Appartements", appartsR]].map(([nom, r]) => (
                     <div key={String(nom)} className="bg-card p-4">
@@ -194,7 +194,7 @@ export default async function AvisPage({ searchParams }: { searchParams: Promise
               </div>
             ) : null}
             <div className="space-y-2">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Répartition des notes</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Répartition des notes</h2>
               <div className="space-y-1.5 rounded-xl border bg-card p-4">
                 {etoiles.map((e) => (
                   <div key={e.etoiles} className="flex items-center gap-2 text-xs">
@@ -209,7 +209,7 @@ export default async function AvisPage({ searchParams }: { searchParams: Promise
 
           <section className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-2">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Par catégorie (points faibles d&apos;abord)</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Par catégorie (points faibles d&apos;abord)</h2>
               <div className="space-y-1.5 rounded-xl border bg-card p-4">
                 {categories.length === 0 ? <p className="text-sm text-muted-foreground">Pas de notes détaillées.</p> : categories.map((c) => (
                   <div key={c.cle} className="flex items-center gap-2 text-xs">
@@ -221,13 +221,13 @@ export default async function AvisPage({ searchParams }: { searchParams: Promise
               </div>
             </div>
             <div className="space-y-2">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Évolution sur 12 mois</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Évolution sur 12 mois</h2>
               <div className="flex h-40 items-end gap-1.5 rounded-xl border bg-card p-4">
                 {mois.map((m) => (
                   <div key={m.mois} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${m.mois} : ${m.n} avis, moyenne ${nombreFr(m.moyenne10)}/10`}>
-                    <span className={cn("text-[10px] tabular-nums", couleurNote10(m.moyenne10))}>{m.moyenne10 === null ? "" : nombreFr(m.moyenne10)}</span>
+                    <span className={cn("text-[11px] tabular-nums", couleurNote10(m.moyenne10))}>{m.moyenne10 === null ? "" : nombreFr(m.moyenne10)}</span>
                     <div className="w-full rounded-t bg-primary/70" style={{ height: `${(m.n / maxMois) * 70}%`, minHeight: m.n ? 3 : 0 }} />
-                    <span className="text-[10px] text-muted-foreground">{m.mois.slice(5)}</span>
+                    <span className="text-[11px] text-muted-foreground">{m.mois.slice(5)}</span>
                   </div>
                 ))}
               </div>
@@ -236,7 +236,7 @@ export default async function AvisPage({ searchParams }: { searchParams: Promise
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Fil des avis{villaChoisie ? ` · ${villaChoisie.nom}` : ""} ({filtres.length})
             </h2>
             <form method="get" className="flex flex-wrap items-center gap-2 text-sm">

@@ -261,7 +261,9 @@ export default async function CaissePage({
 
       <div className="space-y-2">
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Contrôle de l&apos;équipe</p>
-        <AlertesCaisse alertes={toutesAlertes} />
+        {/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : dès deux alertes, une seule ligne
+            dépliable au lieu d'une pastille par alerte. */}
+        <AlertesCaisse alertes={toutesAlertes} repliable />
         <CorbeilleCaisse items={corbeille} />
       </div>
 
@@ -448,17 +450,17 @@ function PersonnePanel({
                 même une fois dépensé (Kamel, 2026-12-15 : « on ne voit plus les 3000 MAD d'Imane »). */}
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-2xl border border-border bg-card px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Caisse</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Caisse</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums">{formaterMontant(totalRemise, devise)}</p>
                 <p className="text-xs text-muted-foreground">reçu pour dépenser</p>
               </div>
               <div className="rounded-2xl border border-border bg-card px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Dépense</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Dépense</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums">{formaterMontant(totalDepense + totalRestitution, devise)}</p>
                 <p className="text-xs text-muted-foreground">{totalRestitution > 0 ? "dépenses + restitué" : "dépenses"}</p>
               </div>
               <div className="rounded-2xl border border-sky-500/40 bg-sky-500/5 px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-700 dark:text-sky-400">Reste</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-400">Reste</p>
                 <p className={cn("mt-1 text-xl font-semibold tabular-nums", avance < 0 && "text-destructive")}>{formaterMontant(avance, devise)}</p>
                 <p className="text-xs text-muted-foreground">en main à la fin de la période</p>
               </div>
@@ -496,7 +498,7 @@ function SummaryCard({
       <p className={cn("text-base font-semibold leading-tight tabular-nums sm:text-xl", value === 0 ? "text-muted-foreground/50" : highlight ? "text-primary" : "")}>
         {formaterMontant(value, devise)}
       </p>
-      <p className="mt-0.5 text-xs leading-snug text-muted-foreground sm:text-[13px]">{label}</p>
+      <p className="mt-0.5 text-xs leading-snug text-muted-foreground sm:text-sm">{label}</p>
     </div>
   );
 }

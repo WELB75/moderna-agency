@@ -333,7 +333,7 @@ function Chiffre({ label, valeur, ton }: { label: string; valeur: string; ton?: 
   const couleur = ton === "vert" ? "text-emerald-700 dark:text-emerald-400" : ton === "ambre" ? "text-amber-700 dark:text-amber-400" : "";
   return (
     <div className="rounded-xl border border-border px-2 py-2.5">
-      <dt className="text-[11px] text-muted-foreground sm:text-xs">{label}</dt>
+      <dt className="text-xs text-muted-foreground sm:text-xs">{label}</dt>
       <dd className={`mt-0.5 text-sm font-semibold tabular-nums sm:text-base ${couleur}`}>{valeur}</dd>
     </div>
   );
@@ -475,7 +475,7 @@ function EditeurDetail({
                     {formaterMontant(montantLigne({ quantite: lireNombre(r.quantite), prixUnitaire: lireNombre(r.prixUnitaire) }), r.devise)}
                   </p>
                 </div>
-                <p className="text-[11px] text-muted-foreground">{libelleCategorie(r.categorie)}</p>
+                <p className="text-xs text-muted-foreground">{libelleCategorie(r.categorie)}</p>
               </li>
             ))}
           </ul>

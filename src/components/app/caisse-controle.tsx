@@ -3,18 +3,23 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { formaterMontant } from "@/lib/compta-reservation-format";
 import { enregistrerComptage, restaurerMouvement } from "@/lib/actions/caisse-controle";
 import type { AlerteCaisse, Comptage, MouvementSupprime } from "@/lib/caisses-controle-db";
 
-export function AlertesCaisse({ alertes }: { alertes: AlerteCaisse[] }) {
+// 2026-12-15 (Kamel : « plus minimaliste et épuré ») : avec `repliable`, à partir de deux alertes,
+// une seule ligne « 6 points à vérifier » qui se déplie sur la liste (fermée par défaut) : six
+// pastilles empilées prenaient la moitié d'un écran de téléphone. Une seule alerte : affichée telle
+// quelle. La ligne passe au rouge s'il y a une alerte rouge (écart de caisse) dans le lot.
+export function AlertesCaisse({ alertes, repliable = false }: { alertes: AlerteCaisse[]; repliable?: boolean }) {
   if (alertes.length === 0) {
     return <p className="rounded-2xl border border-emerald-500/40 bg-emerald-500/5 px-4 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">Tout est en ordre.</p>;
   }
-  return (
+  const liste = (
     <ul className="space-y-1.5">
       {alertes.map((a, i) => (
         <li
@@ -29,6 +34,26 @@ export function AlertesCaisse({ alertes }: { alertes: AlerteCaisse[] }) {
         </li>
       ))}
     </ul>
+  );
+  if (!repliable || alertes.length < 2) return liste;
+  const nbRouges = alertes.filter((a) => a.niveau === "rouge").length;
+  return (
+    // Un écart de caisse (rouge) ne se cache pas : la liste est alors dépliée d'office.
+    <details className="group" open={nbRouges > 0}>
+      <summary
+        className={cn(
+          "flex cursor-pointer list-none items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-sm font-medium marker:content-none select-none [&::-webkit-details-marker]:hidden",
+          nbRouges > 0 ? "border-destructive/40 bg-destructive/5 text-destructive" : "border-amber-500/40 bg-amber-500/5 text-amber-700 dark:text-amber-400"
+        )}
+      >
+        <span className="min-w-0">
+          {alertes.length} points à vérifier
+          {nbRouges > 0 ? `, dont ${nbRouges} urgent${nbRouges > 1 ? "s" : ""}` : ""}
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="mt-1.5">{liste}</div>
+    </details>
   );
 }
 

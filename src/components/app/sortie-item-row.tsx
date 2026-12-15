@@ -189,7 +189,7 @@ export function SortieItemRow({
       <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
         {entreePhotoUrls.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Entrée</p>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Entrée</p>
             <div className="flex flex-wrap gap-2">
               {entreePhotoUrls.map((url) => (
                 <div key={url} className="relative h-16 w-16 overflow-hidden rounded-md border opacity-80">
@@ -200,7 +200,7 @@ export function SortieItemRow({
           </div>
         )}
         <div className="space-y-1">
-          {entreePhotoUrls.length > 0 && <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Sortie</p>}
+          {entreePhotoUrls.length > 0 && <p className="text-xs uppercase tracking-wide text-muted-foreground">Sortie</p>}
           <div className="flex flex-wrap items-center gap-2">
             {photoUrls.map((url) => (
               <div key={url} className="group relative h-16 w-16 overflow-hidden rounded-md border">

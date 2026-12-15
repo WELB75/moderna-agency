@@ -68,7 +68,7 @@ function BoutonMessage({ libelle, texte, phone, onDarija }: { libelle: string; t
         {/* Téléphone d'abord : une ligne par langue, deux boutons pleine largeur, 40 px de haut. */}
         <div className="space-y-2">
           <div>
-            <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Français</p>
+            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Français</p>
             <div className="grid grid-cols-2 gap-1.5">
               <Button size="sm" variant="outline" className="h-10 sm:h-8" onClick={() => copier(texte, "fr")}>
                 {copie === "fr" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -83,7 +83,7 @@ function BoutonMessage({ libelle, texte, phone, onDarija }: { libelle: string; t
           {onDarija !== false
             ? (["latin", "arabe"] as EcritureDarija[]).map((e) => (
                 <div key={e}>
-                  <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{e === "latin" ? "Darija (phonétique)" : "Darija (arabe)"}</p>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{e === "latin" ? "Darija (phonétique)" : "Darija (arabe)"}</p>
                   <div className="grid grid-cols-2 gap-1.5">
                     <Button size="sm" variant="outline" className="h-10 sm:h-8" disabled={enCours} onClick={() => traduire(e, (t) => copier(t, e))}>
                       {copie === e ? <Check className="h-3.5 w-3.5" /> : <Languages className="h-3.5 w-3.5" />}

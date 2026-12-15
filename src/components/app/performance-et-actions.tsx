@@ -312,7 +312,7 @@ type ActionTile = { label: string; count: number; icon: LucideIcon; cta: string;
 function SectionHeader({ title, href, linkLabel }: { title: string; href?: string; linkLabel?: string }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{title}</h2>
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h2>
       {href && linkLabel ? (
         <Link href={href} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
           {linkLabel}

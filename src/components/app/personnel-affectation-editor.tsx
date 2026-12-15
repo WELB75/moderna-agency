@@ -53,7 +53,7 @@ const CHIP_DISCRET = "border-transparent bg-transparent px-1.5 text-muted-foregr
 // Avant : un petit cercle dans le nom (ménage) ou un montant à cocher (cuisine), qu'il fallait
 // deviner, d'où la consigne « cliquer sur un nom pour confirmer fait » au-dessus.
 const ETAT =
-  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-10 max-md:px-3 max-md:text-[13px]";
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-10 max-md:px-3 max-md:text-sm";
 const ETAT_A_FAIRE = "border-border bg-background text-foreground hover:bg-muted";
 const ETAT_FAIT = "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600/90";
 
@@ -390,7 +390,7 @@ export function PersonnelAffectationEditor({
         <div className="flex flex-wrap items-center gap-1.5">
           {availableOptions.length > 0 ? (
             <Select value="" onValueChange={handleAdd} disabled={isPending}>
-              <SelectTrigger className="h-8 w-44 rounded-lg text-[13px] max-md:h-10 max-md:w-full">
+              <SelectTrigger className="h-8 w-44 rounded-lg text-sm max-md:h-10 max-md:w-full">
                 <SelectValue placeholder="+ Ajouter" />
               </SelectTrigger>
               {/* Distance au domaine (à vol d'oiseau depuis la dernière position WhatsApp connue),
@@ -803,7 +803,7 @@ function CuisineBadge({
                   title={f.titre}
                   onClick={() => onToggleAvecDejeuner(a.affectationId, f.avec)}
                   className={cn(
-                    "h-6 rounded-md px-2 text-[11px] font-medium transition-colors max-md:h-8 max-md:text-xs",
+                    "h-6 rounded-md px-2 text-xs font-medium transition-colors max-md:h-8 max-md:text-xs",
                     choisi ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground disabled:opacity-50"
                   )}
                 >

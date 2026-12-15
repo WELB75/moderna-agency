@@ -141,6 +141,23 @@
   box-shadow: var(--brand-shadow);
 }
 
+/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : dans l'app d'administration seulement
+   (.espace-admin, posée par app/(app)/layout.tsx ; :has() pour couvrir aussi les fenêtres rendues
+   hors de ce conteneur), le bouton principal est bordeaux uni, sans dégradé qui glisse ni ombre au
+   survol. La vitrine et les pages voyageurs gardent la charte superhosts.ma. Même mécanique que
+   .btn-brand (image de fond) : un bouton qui pose bg-none! garde donc sa propre couleur. */
+html:has(.espace-admin) .btn-brand {
+  background-image: linear-gradient(var(--primary), var(--primary));
+  background-size: auto;
+}
+html:has(.espace-admin) .btn-brand:hover {
+  background-image: linear-gradient(
+    color-mix(in oklch, var(--primary), black 14%),
+    color-mix(in oklch, var(--primary), black 14%)
+  );
+  box-shadow: none;
+}
+
 /* Couleurs de canal (lib/canal.ts) pour les barres du calendrier et les pilules de canal, façon
    SuperHote v2 : Airbnb corail, Booking.com bleu nuit, Direct vert. Éclaircies en mode sombre
    pour rester lisibles sur fond foncé (les pastilles rondes, elles, gardent la couleur de marque). */
