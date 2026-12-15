@@ -43,9 +43,9 @@ export function assurerTablesControle(): Promise<void> {
   return tablesPretes;
 }
 
-// Espèces que la personne devrait avoir en main : avance (confié − dépensé − restitué) + espèces des
-// clients pas encore remises. Les remises déjà déclarées (en transit) ne comptent plus : l'argent a
-// quitté sa poche.
+// Espèces que la personne devrait avoir en main : son avance (confié − dépensé − restitué). Les
+// extras encaissés chez les clients n'entrent plus dans la caisse (Kamel, 2026-12-15) : leur suivi
+// est dans la fiche réservation et la compta.
 export async function theoriquePersonne(personne: CaissePerso, devise: string): Promise<{ avance: number; clients: number; total: number }> {
   await assurerTablesControle();
   const db = getDb();
@@ -53,14 +53,8 @@ export async function theoriquePersonne(personne: CaissePerso, devise: string): 
     SELECT coalesce(sum(CASE type WHEN 'remise' THEN montant WHEN 'depense' THEN -montant WHEN 'restitution' THEN -montant ELSE 0 END), 0) AS avance
     FROM cash_entries WHERE caisse = ${personne} AND devise = ${devise}
   `);
-  const c = await db.execute(sql`
-    SELECT coalesce(sum(e.montant), 0) AS clients FROM reservation_encaissements e
-    WHERE e.objet = 'extra' AND e.moyen = 'especes' AND e.reverse_mode IS NULL AND e.remise_id IS NULL
-      AND e.devise = ${devise} AND lower(split_part(trim(coalesce(e.par, '')), ' ', 1)) = ${personne}
-  `);
   const avance = Number((a.rows[0] as { avance: string }).avance);
-  const clients = Number((c.rows[0] as { clients: string }).clients);
-  return { avance, clients, total: Math.round((avance + clients) * 100) / 100 };
+  return { avance, clients: 0, total: Math.round(avance * 100) / 100 };
 }
 
 export type Comptage = { id: string; personne: CaissePerso; devise: string; compte: number; theorique: number; ecart: number; par: string | null; le: string };
@@ -93,28 +87,6 @@ export async function alertesCaisse(personne?: CaissePerso): Promise<AlerteCaiss
   const maintenant = Date.now();
   const alertes: AlerteCaisse[] = [];
   const cibles = personne ? CAISSES_PERSO.filter((c) => c.code === personne) : CAISSES_PERSO;
-
-  // Espèces clients gardées depuis plus de 7 jours.
-  const anciens = await db.execute(sql`
-    SELECT lower(split_part(trim(coalesce(e.par, '')), ' ', 1)) AS p, min(e.created_at) AS plus_ancien, e.devise, sum(e.montant) AS montant
-    FROM reservation_encaissements e
-    WHERE e.objet = 'extra' AND e.moyen = 'especes' AND e.reverse_mode IS NULL AND e.remise_id IS NULL
-    GROUP BY 1, 3
-  `);
-  for (const r of anciens.rows as { p: string; plus_ancien: string; devise: string; montant: string }[]) {
-    const c = cibles.find((x) => x.code === r.p);
-    if (!c) continue;
-    const jours = Math.floor((maintenant - new Date(r.plus_ancien).getTime()) / JOUR);
-    if (jours >= 7) alertes.push({ niveau: "rouge", personne: c.code, texte: `${c.nom} garde ${Math.round(Number(r.montant))} ${r.devise} d'espèces clients depuis ${jours} jours : à remettre.` });
-  }
-
-  // Remises déclarées mais pas confirmées depuis plus de 48 h.
-  const attente = await db.execute(sql`SELECT personne, montant, devise, cree_le FROM caisse_remises WHERE statut = 'en_attente'`);
-  for (const r of attente.rows as { personne: string; montant: string; devise: string; cree_le: string }[]) {
-    if (!cibles.some((c) => c.code === r.personne)) continue;
-    const heures = (maintenant - new Date(r.cree_le).getTime()) / 3_600_000;
-    if (heures >= 48) alertes.push({ niveau: "orange", personne: r.personne as CaissePerso, texte: `Remise de ${nomCaissePerso(r.personne)} (${Math.round(Number(r.montant))} ${r.devise}) en attente de confirmation depuis ${Math.floor(heures / 24)} jours.` });
-  }
 
   // Dépenses sans photo depuis plus de 24 h, et avance négative.
   const sansPhoto = await db.execute(sql`

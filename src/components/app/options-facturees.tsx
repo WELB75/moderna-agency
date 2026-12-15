@@ -430,6 +430,11 @@ function parEtQuand(paiements: PaiementExtra[]): string {
   return [noms.length > 0 ? `par ${noms.join(" et ")}` : "", dernier ? `le ${jourCourt(dernier)}` : ""].filter(Boolean).join(" ");
 }
 
+// Statut de reversement d'un extra, repris tel quel par la compta (lib/extras-compta).
+const libelleEnAttenteProprio = (p: PaiementExtra) => `Encaissé par ${prenomDe(p.par) ?? "?"} · pas encore reçu par le proprio`;
+const libelleReception = (p: PaiementExtra) =>
+  `Reçu par le proprio : ${p.reverseMode === "virement" ? "virement" : "espèces"}${p.reverseLe ? ` le ${jourCourt(p.reverseLe)}` : ""}${p.reversePar ? ` (saisi par ${prenomDe(p.reversePar)})` : ""}`;
+
 // Équipe qui peut avoir l'argent en main (Kamel, 2026-12-10) ; « autre » pour le reste.
 const ENCAISSEURS = ["Kamel", "Mohamed", "Imane"];
 
@@ -559,29 +564,36 @@ function Reglement({
                 <X className="h-3 w-3" />
               </button>
               <PiecesJointes pieces={p.piecesJointes ?? []} desactive={desactive} onAjouter={(urls) => onAjouterPieces(p.id, urls)} onRetirer={(url) => onRetirerPiece(p.id, url)} />
-              {p.moyen !== "proprietaire" ? (
-                p.reverseMode ? (
-                  <button
-                    type="button"
-                    disabled={desactive}
-                    onClick={() => onReverser(p.id, null)}
-                    title="Annuler ce reversement"
-                    className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
-                  >
-                    Reversé au proprio · {p.reverseMode === "virement" ? "virement" : "espèces"}{p.reverseLe ? ` le ${jourCourt(p.reverseLe)}` : ""}
+              {/* Deux états sans ambiguïté (Kamel, 2026-12-15) : « Encaissé par X, pas encore reçu par le
+                  proprio » puis « Reçu par le proprio : virement / espèces le … ». Un extra payé
+                  directement au propriétaire est déjà reçu. Même texte dans la compta (Sanaa). */}
+              {p.moyen === "proprietaire" ? (
+                <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Payé directement au proprio</span>
+              ) : p.reverseMode ? (
+                <button
+                  type="button"
+                  disabled={desactive}
+                  onClick={() => onReverser(p.id, null)}
+                  title="Annuler : le proprio n'a pas reçu"
+                  className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-left text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
+                >
+                  {libelleReception(p)}
+                </button>
+              ) : reverserId === p.id ? (
+                <span className="flex shrink-0 flex-wrap items-center gap-1">
+                  <span className="text-[11px] text-muted-foreground">Le proprio a reçu par :</span>
+                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "virement"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Virement</button>
+                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "especes"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Espèces</button>
+                  <button type="button" onClick={() => setReverserId(null)} aria-label="Fermer" className="text-[11px] text-muted-foreground hover:text-foreground">Annuler</button>
+                </span>
+              ) : (
+                <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">{libelleEnAttenteProprio(p)}</span>
+                  <button type="button" disabled={desactive} onClick={() => setReverserId(p.id)} className="text-[11px] font-medium text-foreground underline underline-offset-2 hover:no-underline">
+                    Proprio a reçu
                   </button>
-                ) : reverserId === p.id ? (
-                  <span className="flex shrink-0 items-center gap-1">
-                    <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "virement"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Virement</button>
-                    <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "especes"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Espèces</button>
-                    <button type="button" onClick={() => setReverserId(null)} aria-label="Fermer" className="text-[11px] text-muted-foreground hover:text-foreground">Annuler</button>
-                  </span>
-                ) : (
-                  <button type="button" disabled={desactive} onClick={() => setReverserId(p.id)} className="shrink-0 text-[11px] font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-400">
-                    Reverser au proprio
-                  </button>
-                )
-              ) : null}
+                </span>
+              )}
             </li>
           ))}
         </ul>

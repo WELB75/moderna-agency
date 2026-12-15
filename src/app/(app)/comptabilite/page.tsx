@@ -10,6 +10,7 @@ import { normaliseCanal, type CanalKey } from "@/lib/canal";
 import { chargerRapportCompta, recapParCanal, regleParTexte, typeLogementCompta, type LigneRapport } from "@/lib/compta-rapport";
 import { sommeDetails, totalDetail, type DetailComptable } from "@/lib/compta-detail";
 import { formaterMontant } from "@/lib/compta-reservation-format";
+import { extrasDuRapport, libelleStatutProprio, recapNonReverses } from "@/lib/extras-compta";
 
 // Espace Comptabilité de Sanaa (Kamel, 2026-11-04) : chaque mois elle redemande le détail de chaque
 // séjour — prix location sans extra, frais de ménage check-out, extra cuisinière, extra ménage,
@@ -68,6 +69,8 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
   const { debut, finAffichee } = periodeBounds(ancre);
   const rapport = await chargerRapportCompta(ancre, type);
   const lignes = rapport.lignes;
+  const extrasEncaisses = await extrasDuRapport(lignes);
+  const nonReverses = recapNonReverses(extrasEncaisses);
   const cle = format(ancre, "yyyy-MM");
   const total = sommeDetails(lignes.map((l) => l.detail));
   const avecAutres = total.autresExtras > 0;
@@ -107,6 +110,9 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
           </Button>
           <Button asChild variant="outline" size="sm">
             <a href={`/api/compta/detail-csv?mois=${cle}${suffixeType}`}><Download className="h-4 w-4" />Excel (CSV)</a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/compta/extras-csv?mois=${cle}${suffixeType}`}><Download className="h-4 w-4" />Extras (CSV)</a>
           </Button>
           <PrintButton />
         </div>
@@ -198,6 +204,67 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
             Airbnb et Booking.com encaissent le voyageur ; « Net » est le total moins leur commission, à rapprocher de leurs versements. « Direct » est encaissé par l&apos;agence.
             {canaux.some((c) => c.commissionIncomplete) ? " * Commission non transmise par la plateforme pour au moins un séjour : le net est surévalué d'autant." : ""}
           </p>
+        </section>
+      ) : null}
+
+      {/* Extras encaissés sur place (Kamel, 2026-12-15) : pour chaque paiement, qui a encaissé et si le
+          propriétaire a reçu l'argent (virement / espèces, avec la date). Imprimé avec le rapport. */}
+      {extrasEncaisses.length > 0 ? (
+        <section className="space-y-2" aria-label="Extras encaissés sur place">
+          <h2 className="text-sm font-semibold">Extras encaissés sur place · {extrasEncaisses.length}</h2>
+          {nonReverses.length > 0 ? (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm print:border-none print:bg-transparent print:p-0 print:text-[10px]">
+              <p className="font-medium text-amber-800 dark:text-amber-300 print:text-foreground">Encaissés mais pas encore reçus par le propriétaire</p>
+              <ul className="mt-1 space-y-0.5">
+                {nonReverses.map((r) => (
+                  <li key={`${r.personne}|${r.devise}`} className="tabular-nums">
+                    <span className="font-medium">{r.personne}</span> : {formaterMontant(r.montant, r.devise)} <span className="text-muted-foreground">({r.nb} extra{r.nb > 1 ? "s" : ""})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-800 print:border-none print:bg-transparent print:p-0 print:text-[10px] dark:text-emerald-300">
+              Tous les extras de la période ont été reçus par le propriétaire.
+            </p>
+          )}
+          <div className="overflow-x-auto rounded-xl border print:overflow-visible print:rounded-none">
+            <table className="w-full text-xs print:text-[9px]">
+              <thead>
+                <tr className="border-b bg-muted/50 text-left print:bg-transparent">
+                  <th className="p-2 font-medium print:p-1">Départ</th>
+                  <th className="p-2 font-medium print:p-1">Client · logement</th>
+                  <th className="p-2 font-medium print:p-1">Prestation</th>
+                  <th className="p-2 text-right font-medium print:p-1">Montant</th>
+                  <th className="p-2 font-medium print:p-1">Moyen · encaissé par</th>
+                  <th className="p-2 font-medium print:p-1">Propriétaire</th>
+                </tr>
+              </thead>
+              <tbody>
+                {extrasEncaisses.map((e, i) => (
+                  <tr key={`${e.reservationId}-${i}`} className="border-b align-top last:border-0">
+                    <td className="whitespace-nowrap p-2 print:p-1">{format(e.depart, "d MMM", { locale: fr })}</td>
+                    <td className="p-2 print:p-1">
+                      <Link href={`/reservations/${e.reservationId}`} className="font-medium hover:underline">{e.client}</Link>
+                      <span className="text-muted-foreground"> · {e.logement}</span>
+                    </td>
+                    <td className="p-2 print:p-1">
+                      {e.prestation}
+                      {e.note ? <span className="block italic text-muted-foreground">{e.note}</span> : null}
+                    </td>
+                    <td className="whitespace-nowrap p-2 text-right tabular-nums print:p-1">{formaterMontant(e.montant, e.devise)}</td>
+                    <td className="p-2 print:p-1">
+                      {e.moyen} · {e.encaissePar}
+                      <span className="block text-muted-foreground">{format(new Date(e.le), "d MMM", { locale: fr })}</span>
+                    </td>
+                    <td className={`p-2 print:p-1 ${e.statut === "chez_encaisseur" ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                      {libelleStatutProprio(e)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       ) : null}
 
