@@ -84,6 +84,8 @@ export default async function ReservationDetailPage({ params }: { params: Promis
       messageLocalisationEnvoyeAt: reservations.messageLocalisationEnvoyeAt,
       messageSecuriteEnvoyeAt: reservations.messageSecuriteEnvoyeAt,
       messageCuisineEnvoyeAt: reservations.messageCuisineEnvoyeAt,
+      messageCheckoutEnvoyeAt: reservations.messageCheckoutEnvoyeAt,
+      messageDepartEnvoyeAt: reservations.messageDepartEnvoyeAt,
       rawData: reservations.rawData,
       beds24RoomId: villas.beds24RoomId,
     })
