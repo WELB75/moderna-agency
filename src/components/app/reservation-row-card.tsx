@@ -606,7 +606,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
               {r.guestPhone && r.villaNom ? (
                 <CheckoutMessageButton prominent phone={r.guestPhone} guestName={r.guestName} villaNom={r.villaNom} reservationId={r.id} envoyeAt={r.messageCheckoutEnvoyeAt} />
               ) : null}
-              {r.guestPhone ? <DepartureMessageButton prominent phone={r.guestPhone} guestName={r.guestName} reservationId={r.id} envoyeAt={r.messageDepartEnvoyeAt} /> : null}
+              {r.guestPhone ? <DepartureMessageButton prominent phone={r.guestPhone} guestName={r.guestName} reservationId={r.id} envoyeAt={r.messageDepartEnvoyeAt} avecCodePromo={normaliseCanal(r.canal) === "direct"} /> : null}
               <StayRatingButton prominent reservationId={r.id} />
             </div>
           ) : null}
