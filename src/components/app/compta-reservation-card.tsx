@@ -125,7 +125,7 @@ export function ComptaReservationCard(props: Props) {
         </div>
       ) : null}
 
-      <VersementsProprietaire reservationId={props.reservationId} deviseResa={devise} />
+      <VersementsProprietaire reservationId={props.reservationId} deviseResa={devise} lignesFacture={lignes} plateforme={v.plateforme} />
 
       {lignes.length > 0 ? (
         <div className="space-y-1.5">
