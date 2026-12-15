@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
-import { Building2, CalendarDays } from "lucide-react";
+import Link from "next/link";
+import { Building2, CalendarDays, FilePlus2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -48,7 +49,7 @@ type StatutSejour = "disponible" | "indisponible" | "invalide";
 
 // Une nuit manquante dans le calendrier PriceLabs rend le séjour invalide ; une seule nuit prise
 // suffit à le rendre indisponible. Partagé par le devis et par la grille des logements.
-function evaluerSejour(villa: TarificationVilla, debut: string, fin: string): { statut: StatutSejour; nuits: number; total: number } {
+export function evaluerSejour(villa: TarificationVilla, debut: string, fin: string): { statut: StatutSejour; nuits: number; total: number } {
   const debutDate = parseISO(debut);
   const finDate = parseISO(fin);
   if (finDate <= debutDate) return { statut: "invalide", nuits: 0, total: 0 };
@@ -273,6 +274,12 @@ export function DevisRapide({ villas }: { villas: TarificationVilla[] }) {
                   <span className="text-base font-semibold text-emerald-700">{formatPrix(appliquerRemise(devis.total, verification.pourcentage).totalRemise, villa!.currency)}</span>
                 </div>
               ) : null}
+              <Button asChild variant="outline" size="sm" className="mt-1">
+                <Link href={`/devis/nouveau?villa=${villa!.id}&debut=${debut}&fin=${fin}${verification?.ok ? `&code=${encodeURIComponent(verification.code)}` : ""}`}>
+                  <FilePlus2 className="h-3.5 w-3.5" />
+                  Établir un devis complet pour ce séjour
+                </Link>
+              </Button>
             </div>
           )
         ) : null}
