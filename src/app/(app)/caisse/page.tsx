@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddCashEntryDialog } from "@/components/app/add-cash-entry-dialog";
 import { BrahimCashActions } from "@/components/app/brahim-cash-actions";
+import { VersementsProprietairesVue } from "@/components/app/versements-proprietaires-vue";
+import { versementsPeriode } from "@/lib/versements-proprietaire-db";
 import { CaisseMouvementsList } from "@/components/app/caisse-mouvements-list";
 import { CaisseStats } from "@/components/app/caisse-stats";
 import { CaisseReconciliationButton } from "@/components/app/caisse-reconciliation-button";
@@ -202,6 +204,7 @@ export default async function CaissePage({
   }
 
   const especes = entriesSociete.filter((e) => e.moyenPaiement === "especes");
+  const versementsProprio = await versementsPeriode(debutMois, finMoisExclusive).catch(() => []);
   const virement = entriesSociete.filter((e) => e.moyenPaiement === "virement");
   const carte = entriesSociete.filter((e) => e.moyenPaiement === "carte");
 
@@ -271,6 +274,7 @@ export default async function CaissePage({
               {c.nom}
             </TabsTrigger>
           ))}
+          <TabsTrigger value="proprios" className="shrink-0">Versements proprio</TabsTrigger>
           <TabsTrigger value="stats" className="shrink-0">Statistiques</TabsTrigger>
         </TabsList>
         <TabsContent value="especes" className="pt-2">
@@ -308,6 +312,9 @@ export default async function CaissePage({
             {panneauPersonne(c.code, c.nom)}
           </TabsContent>
         ))}
+        <TabsContent value="proprios" className="pt-2">
+          <VersementsProprietairesVue versements={versementsProprio} />
+        </TabsContent>
         <TabsContent value="stats" className="pt-2">
           <CaisseStats entries={entriesSociete} />
         </TabsContent>
