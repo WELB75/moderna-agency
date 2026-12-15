@@ -282,7 +282,7 @@ export function ReservationAgendaCard({
         </div>
         <ChevronDown className="col-start-4 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5 sm:row-end-3" aria-hidden />
         {/* Piste de vol : l'avion s'approche de Marrakech à mesure que l'arrivée approche. */}
-        {isIn && !surPlace && !isBloque && !isProprietaire ? <PisteVol arrivee={new Date(r.checkIn)} className="col-span-full row-start-3 mt-1.5" /> : null}
+        {isIn && !surPlace ? <PisteVol arrivee={new Date(r.checkIn)} jaune={isBloque || isProprietaire} className="col-span-full row-start-3 mt-1.5" /> : null}
       </summary>
         </>
         )
