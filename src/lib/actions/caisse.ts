@@ -43,7 +43,7 @@ export async function createCashEntry(formData: FormData) {
   }
   if (
     categorie &&
-    !["femmes_menage", "cuisinieres", "jardinier", "coursier", "hebergement", "autre"].includes(categorie)
+    !["femmes_menage", "cuisinieres", "jardinier", "coursier", "bureau", "hebergement", "autre"].includes(categorie)
   ) {
     throw new Error("Catégorie de dépense invalide.");
   }
@@ -68,7 +68,7 @@ export async function createCashEntry(formData: FormData) {
     type: type as "remise" | "loyer" | "extra" | "depense" | "restitution",
     categorie:
       type === "depense"
-        ? (categorie as "femmes_menage" | "cuisinieres" | "jardinier" | "coursier" | "hebergement" | "autre")
+        ? (categorie as "femmes_menage" | "cuisinieres" | "jardinier" | "coursier" | "bureau" | "hebergement" | "autre")
         : null,
     caisse: ["remise", "depense", "restitution"].includes(type) ? (caisse as "societe" | CaissePerso) : "societe",
     financePar: type === "depense" ? (financePar as "societe" | "loyers_perso") : "societe",

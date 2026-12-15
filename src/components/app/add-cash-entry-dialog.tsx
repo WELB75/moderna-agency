@@ -38,6 +38,7 @@ const CATEGORIE_LABELS: Record<string, string> = {
   cuisinieres: "Cuisinières",
   jardinier: "Jardinier / Brahim",
   coursier: "Coursier / Brahim",
+  bureau: "Bureau",
   hebergement: "Hébergement (réparation, achat, mobilier...)",
   autre: "Autre",
 };
