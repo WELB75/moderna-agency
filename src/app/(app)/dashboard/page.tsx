@@ -27,7 +27,6 @@ import {
   personnelAffectations,
   clients,
 } from "@/db/schema";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { SyncIcalButton } from "@/components/app/sync-ical-button";
 import { SyncBeds24Button } from "@/components/app/sync-beds24-button";
@@ -41,7 +40,6 @@ import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
 import { RowIcon, RowTitle } from "@/components/app/dashboard-ui";
-import { domaineLabel } from "@/lib/domaine-labels";
 import { type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import { BedDouble, Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
 import { nowInMorocco } from "@/lib/now";
@@ -536,13 +534,22 @@ export default async function DashboardPage({
 
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(viewAnchor, i));
 
+  // Plus d'onglets par domaine (Kamel, 2026-12-15 : « tout en une seule info ») : tous les domaines
+  // sont regroupés dans une même vue, triée par date comme avant.
+  const toutesResas = DASHBOARD_DOMAINES.flatMap((d) => upcomingByDomaine.get(d)!);
+  const toutesSurPlace = DASHBOARD_DOMAINES.flatMap((d) => surPlaceByDomaine.get(d)!).sort(
+    (a, b) => new Date(a.checkOut).getTime() - new Date(b.checkOut).getTime()
+  );
+  const toutesVillasLibres = DASHBOARD_DOMAINES.flatMap((d) => villasLibresByDomaine.get(d)!);
+  const toutesMaintenances = DASHBOARD_DOMAINES.flatMap((d) => maintenanceByDomaine.get(d)!);
+
   // « Tâches du jour » retiré de l'accueil (Kamel, 2026-12-09 : « on l'utilise pas, supprime-la ») :
   // le bloc et sa lecture des séjours voisins ne sont plus calculés.
 
   return (
     // Les onglets englobent aussi l'en-tête (2026-12-09) : les compteurs Arrivées / Départs / Sur
     // place suivent l'onglet ouvert, comme la liste dessous.
-    <Tabs defaultValue="Domaine Moderna II" className="w-full max-w-full gap-6">
+    <div className="flex w-full max-w-full flex-col gap-6">
       {/* Bloc "aujourd'hui" (date, compteurs du jour, échéances) — seulement
           sur la semaine en cours : il parle d'aujourd'hui, pas de la semaine affichée. */}
       {/* 2026-12-10 (Kamel : « la navigation de semaine en dessous du grand titre ») : le titre et
@@ -552,24 +559,17 @@ export default async function DashboardPage({
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
             <div className="min-w-0 space-y-3">
               <JourneeTitre now={now} />
-              {DASHBOARD_DOMAINES.map((d) => (
-                <TabsContent key={d} value={d} tabIndex={-1} className="min-w-0">
-                  <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} reservations={upcomingByDomaine.get(d)!} />
-                </TabsContent>
-              ))}
+              <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} reservations={toutesResas} />
             </div>
-            {offsetSemaines === 0 ? DASHBOARD_DOMAINES.map((d) => {
-              const resas = upcomingByDomaine.get(d)!;
-              return (
-                <TabsContent key={d} value={d} tabIndex={-1} aria-label="Votre journée" className="min-w-0 lg:max-w-[28rem]">
-                  <JourneeCompteurs
-                    arrivees={resas.filter((r) => isSameDay(new Date(r.checkIn), now)).length}
-                    departs={resas.filter((r) => isSameDay(new Date(r.checkOut), now)).length}
-                    surPlace={surPlaceByDomaine.get(d)!.length}
-                  />
-                </TabsContent>
-              );
-            }) : null}
+            {offsetSemaines === 0 ? (
+              <div aria-label="Votre journée" className="min-w-0 lg:max-w-[28rem]">
+                <JourneeCompteurs
+                  arrivees={toutesResas.filter((r) => isSameDay(new Date(r.checkIn), now)).length}
+                  departs={toutesResas.filter((r) => isSameDay(new Date(r.checkOut), now)).length}
+                  surPlace={toutesSurPlace.length}
+                />
+              </div>
+            ) : null}
           </div>
           {/* Compteurs permanents fiche police + contrat (Fouad, 2026-10-31). */}
           {offsetSemaines === 0 ? <EcheancesArrivees now={now} /> : null}
@@ -583,21 +583,7 @@ export default async function DashboardPage({
             étaient côte à côte et on ne savait pas si « Cette semaine » filtrait les onglets ou
             l'inverse. La loupe n'est plus répétée ici : la recherche est déjà dans l'en-tête. */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* 2026-12-04 (Kamel : « les petits onglets Moderna 1, Moderna 2, Noria, il faut les
-              retravailler, je n'aime pas ») : plus de bloc gris avec un bouton bordeaux plein.
-              De simples mots sur une ligne, l'onglet ouvert en noir avec un trait bordeaux dessous. */}
-          <TabsList className="min-w-0 flex-1 sm:gap-7">
-            {DASHBOARD_DOMAINES.map((d) => (
-              <TabsTrigger
-                key={d}
-                value={d}
-                className="px-0"
-              >
-                <span className="truncate sm:hidden">{domaineLabelCourt(d)}</span>
-                <span className="hidden truncate sm:inline">{domaineLabel(d)}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <div className="min-w-0 flex-1" />
 
           {/* Synchro/import : rarement utilisés au quotidien, repliés derrière un seul bouton. */}
           <details className="group relative shrink-0">
@@ -627,31 +613,22 @@ export default async function DashboardPage({
           </details>
         </div>
 
-        {DASHBOARD_DOMAINES.map((d) => (
-          <TabsContent key={d} value={d} className="space-y-6">
-            <div className="rounded-2xl border border-border bg-card">
-              <VillasLibresRow villas={villasLibresByDomaine.get(d)!} planVillas={planVillasByDomaine.get(d)!} />
-            </div>
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-border bg-card">
+            <VillasLibresRow villas={toutesVillasLibres} planVillas={planVillasByDomaine.get("Domaine Moderna II")!} />
+          </div>
 
-            <SurPlaceMaintenant reservations={surPlaceByDomaine.get(d)!} />
+          <SurPlaceMaintenant reservations={toutesSurPlace} />
 
-            <div className="space-y-3">
-              <Agenda reservations={upcomingByDomaine.get(d)!} days={days} now={now} semaineCourante={offsetSemaines === 0} surPlaceIds={new Set(surPlaceByDomaine.get(d)!.map((r) => r.id))} />
-            </div>
+          <div className="space-y-3">
+            <Agenda reservations={toutesResas} days={days} now={now} semaineCourante={offsetSemaines === 0} surPlaceIds={new Set(toutesSurPlace.map((r) => r.id))} />
+          </div>
 
-            <MaintenanceCard maintenance={maintenanceByDomaine.get(d)!} />
-          </TabsContent>
-        ))}
+          <MaintenanceCard maintenance={toutesMaintenances} />
+        </div>
       </div>
-    </Tabs>
+    </div>
   );
-}
-
-// Libellés courts des onglets sur téléphone (« Moderna 2 », « Moderna 1 », « Noria » — mêmes
-// noms d'usage que la carte du personnel) : à trois onglets sur 360px, « Villa Moderna 2 » était
-// coupé en « Villa Modern… ».
-function domaineLabelCourt(nom: string): string {
-  return domaineLabel(nom).replace(/^Villa /, "");
 }
 
 // Section épinglée : les clients actuellement dans les villas. Cartes repliées (même carte que
