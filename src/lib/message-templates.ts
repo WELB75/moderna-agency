@@ -188,11 +188,18 @@ export function buildCheckoutMessage(guestName: string, villaNom: string, lang: 
 // Message envoyé après le départ du client : remercie et souhaite un bon voyage. Il ne demande plus
 // de note sur le ménage/cuisine (Kamel, 2026-12-15 : « ouvre trop de porte à mettre une mauvaise
 // note ») ; la note du personnel se saisit à la main (bouton « Note client »).
-export function buildDepartureMessage(guestName: string, lang: MessageLang = "fr"): string {
+export type PromoDepart = { code: string; pourcentage: number; expireAt: Date };
+
+// Avec `promo`, le message offre le code personnel de fidélisation (lib/fidelisation.ts) pour le
+// prochain séjour en réservation directe (Kamel, 2026-12-15).
+export function buildDepartureMessage(guestName: string, lang: MessageLang = "fr", promo?: PromoDepart | null): string {
+  const date = promo?.expireAt.toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   if (lang === "en") {
-    return `Hello ${guestName},\n\nThank you very much for your stay with us. We hope you had a wonderful time and a safe trip back.\n\nIt was a pleasure hosting you, and we hope to welcome you again soon!\n\nMohamed, Moderna Agency`;
+    const bon = promo ? `As a thank-you, here is a personal code for your next stay with us: *${promo.code}* — *${promo.pourcentage}% off* any direct booking, valid until ${date}. Just send us your dates on this WhatsApp number with the code.\n\n` : "";
+    return `Hello ${guestName},\n\nThank you very much for your stay with us. We hope you had a wonderful time and a safe trip back.\n\n${bon}It was a pleasure hosting you, and we hope to welcome you again soon!\n\nMohamed, Moderna Agency`;
   }
-  return `Bonjour ${guestName},\n\nMerci beaucoup pour votre séjour parmi nous. Nous espérons que vous avez passé un excellent moment et que vous avez fait bon voyage.\n\nCe fut un plaisir de vous accueillir, et nous espérons vous revoir bientôt !\n\nMohamed, Moderna Agency`;
+  const bon = promo ? `Pour vous remercier, voici un code personnel pour votre prochain séjour chez nous : *${promo.code}* — *${promo.pourcentage} % de réduction* sur toute réservation en direct, valable jusqu'au ${date}. Il suffit de nous envoyer vos dates sur ce WhatsApp avec le code.\n\n` : "";
+  return `Bonjour ${guestName},\n\nMerci beaucoup pour votre séjour parmi nous. Nous espérons que vous avez passé un excellent moment et que vous avez fait bon voyage.\n\n${bon}Ce fut un plaisir de vous accueillir, et nous espérons vous revoir bientôt !\n\nMohamed, Moderna Agency`;
 }
 
 // Message envoyé au gardien/sécurité du domaine (en arabe, car ils ne lisent pas le français) :
