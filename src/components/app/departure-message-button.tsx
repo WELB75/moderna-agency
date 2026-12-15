@@ -12,7 +12,8 @@ import { useState } from "react";
 import { marquerMessageEnvoye } from "@/lib/actions/reservations";
 import { cn } from "@/lib/utils";
 import { toWhatsAppUrl } from "@/lib/phone";
-import { buildDepartureMessage, type MessageLang } from "@/lib/message-templates";
+import { offrirCodePromo, noterCodePromoEnvoye } from "@/lib/actions/fidelisation";
+import { buildDepartureMessage, type MessageLang, type PromoDepart } from "@/lib/message-templates";
 
 export function DepartureMessageButton({
   phone,
@@ -29,12 +30,25 @@ export function DepartureMessageButton({
 }) {
   const [envoye, setEnvoye] = useState(Boolean(envoyeAt));
 
-  function handleClick(lang: MessageLang) {
-    window.open(toWhatsAppUrl(phone, buildDepartureMessage(guestName, lang)), "_blank");
+  // Ouvre WhatsApp tout de suite (Safari bloque une fenêtre ouverte après un await), puis la redirige
+  // une fois le code promo personnel obtenu. Si le code échoue, le message part sans.
+  async function handleClick(lang: MessageLang) {
+    const win = window.open("", "_blank");
+    let promo: PromoDepart | null = null;
+    let codeId: string | null = null;
     if (reservationId) {
+      try {
+        const c = await offrirCodePromo(reservationId);
+        promo = { code: c.code, pourcentage: c.pourcentage, expireAt: new Date(c.expireAt) };
+        codeId = c.id;
+      } catch {}
       setEnvoye(true);
       marquerMessageEnvoye(reservationId, "depart").catch(() => {});
     }
+    const url = toWhatsAppUrl(phone, buildDepartureMessage(guestName, lang, promo));
+    if (win) win.location.href = url;
+    else window.open(url, "_blank");
+    if (codeId) noterCodePromoEnvoye(codeId).catch(() => {});
   }
 
   return (
