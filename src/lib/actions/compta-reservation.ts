@@ -18,6 +18,10 @@ import {
   lireNombre,
   modifierLigne,
   totalFacture,
+  formaterMontant,
+  formaterTotaux,
+  totauxParDevise,
+  type LigneFacture,
   type ModificationLigne,
   deviseDeLigne,
   cleLigneExtra,
@@ -32,7 +36,7 @@ import { tracer } from "@/lib/journal";
 import { margesDeLaReservation, synchroniserVentesExtras, type MargeLigne } from "@/lib/extras-ventes-db";
 import { statutAcces } from "@/lib/acces";
 import { estAdmin, normaliserRole } from "@/lib/acces-roles";
-import { DEVISES_RESERVATION, convertirMontant } from "@/lib/devises";
+import { DEVISES_RESERVATION } from "@/lib/devises";
 
 export type LigneSaisie = { categorie: string; libelle: string; quantite: string | number; prixUnitaire: string | number; devise?: string | null };
 
@@ -97,7 +101,7 @@ export async function enregistrerLignesReservation(reservationId: string, lignes
     categorie: "reservation",
     action: "detail_financier_modifie",
     libelle: "Détail financier de la réservation modifié",
-    resume: `${propres.length} ligne(s), total ${total.toFixed(2)}${aligner ? " · loyer aligné" : ""}`,
+    resume: `${propres.length} ligne(s), total ${await totauxTexte(reservationId, propres)}${aligner ? " · loyer aligné" : ""}`,
     reservationId,
   });
 
@@ -168,7 +172,7 @@ export async function basculerOptionFacturee(reservationId: string, categorie: s
   const devise = deviseExtrasValide(deviseExtras);
   const [contexte, actuelles] = await Promise.all([chargerContexteOptions(reservationId, devise), lignesDeLaReservation(reservationId)]);
   if (!contexte) throw new Error("Réservation introuvable.");
-  const apres = basculerOption(actuelles, categorie as CategorieLigne, contexte, devise ?? contexte.devise);
+  const apres = basculerOption(actuelles, categorie as CategorieLigne, contexte, contexte.deviseTarifs);
   if (apres === actuelles) throw new Error("Cette option n'est pas proposée pour ce logement.");
   await remplacerLignes(reservationId, apres);
   const coche = apres.some((l) => l.categorie === categorie);
@@ -176,7 +180,7 @@ export async function basculerOptionFacturee(reservationId: string, categorie: s
     categorie: "reservation",
     action: "option_facturee",
     libelle: `${coche ? "Option ajoutée" : "Option retirée"} : ${OPTIONS_RAPIDES.find((o) => o.categorie === categorie)?.label}`,
-    resume: `total facturé ${totalFacture(apres).toFixed(2)}`,
+    resume: `total facturé ${await totauxTexte(reservationId, apres)}`,
     reservationId,
   });
   return etatOptions(reservationId, devise);
@@ -204,10 +208,11 @@ export async function modifierOptionFacturee(reservationId: string, categorie: s
   if (!OPTIONS_RAPIDES.some((o) => o.categorie === categorie)) throw new Error("Option inconnue.");
   if (patch.quantite !== undefined && (!Number.isFinite(patch.quantite) || patch.quantite < 1 || patch.quantite > 90)) throw new Error("Nombre de jours invalide.");
   if (patch.prixUnitaire !== undefined && (!Number.isFinite(patch.prixUnitaire) || patch.prixUnitaire < 0 || patch.prixUnitaire > 100_000)) throw new Error("Prix invalide.");
+  if (patch.devise !== undefined && patch.devise !== "EUR" && patch.devise !== "MAD") throw new Error("Devise inconnue.");
   const actuelles = await lignesDeLaReservation(reservationId);
   const ligne = actuelles.find((l) => l.categorie === categorie);
   if (!ligne) throw new Error("Cochez d'abord l'option.");
-  let modification: ModificationLigne = { quantite: patch.quantite, prixUnitaire: patch.prixUnitaire, libelle: patch.libelle };
+  let modification: ModificationLigne = { quantite: patch.quantite, prixUnitaire: patch.prixUnitaire, libelle: patch.libelle, devise: patch.devise };
   if (patch.formule) {
     if (categorie !== "cuisine" || !FORMULES_CUISINE.includes(patch.formule)) throw new Error("Formule inconnue.");
     // Tarif de la formule dans la devise de la ligne (celle des extras), pas celle du loyer.
@@ -224,43 +229,27 @@ export async function modifierOptionFacturee(reservationId: string, categorie: s
     categorie: "reservation",
     action: "option_facturee",
     libelle: `Option modifiée : ${OPTIONS_RAPIDES.find((o) => o.categorie === categorie)?.label}`,
-    resume: `total facturé ${totalFacture(apres).toFixed(2)}`,
+    resume: `total facturé ${await totauxTexte(reservationId, apres)}`,
     reservationId,
   });
   return etatOptions(reservationId);
 }
 
-// Change la devise des EXTRAS (ce que l'équipe encaisse sur place : cuisinière, piscine, options
-// libres...) et convertit leurs prix une seule fois, en écrivant la devise sur chaque ligne. Le
-// loyer et la ligne « séjour » ne bougent jamais : une résa Airbnb en euros reste en euros, même
-// si les extras se paient en dirhams (Kamel, 2026-12-04). L'ancienne version convertissait toute la
-// réservation (loyer, encaissé, caution, lignes) à chaque changement, et comme les lignes sans
-// devise propre repartaient de zéro à chaque passage, un séjour de 1 537 € s'est retrouvé à
-// 153 700 MAD après deux allers-retours.
+// Choisit la devise des NOUVEAUX extras (euros ou dirhams) : renvoie les prix fixes de cette devise.
+// Aucune conversion (Kamel, 2026-12-15) : les lignes déjà saisies gardent leur devise et leur prix, et
+// la devise d'une ligne se change à la main (menu à côté de son prix), sans toucher au montant. Le
+// loyer et la ligne « séjour » ne bougent jamais.
 export async function changerDeviseExtras(reservationId: string, devise: string): Promise<EtatOptions> {
   await auth.protect();
-  const code = DEVISES_RESERVATION.find((d) => d.code === devise)?.code;
-  if (!code) throw new Error("Devise inconnue.");
-  const [contexte, actuelles] = await Promise.all([chargerContexteOptions(reservationId), lignesDeLaReservation(reservationId)]);
-  if (!contexte) throw new Error("Réservation introuvable.");
-  const converties = await Promise.all(
-    actuelles.map(async (l) => {
-      if (!estExtra(l, contexte.plateforme)) return l;
-      const de = deviseDeLigne(l, contexte.devise);
-      if (de === code) return { ...l, devise: code };
-      return { ...l, devise: code, prixUnitaire: arrondir(await convertirMontant(l.prixUnitaire, de, code)) };
-    })
-  );
-  const touchees = converties.filter((l, i) => l !== actuelles[i]).length;
-  if (touchees > 0) await remplacerLignes(reservationId, converties);
-  await tracer({
-    categorie: "paiement",
-    action: "devise_extras_modifiee",
-    libelle: `Devise des extras : ${code}`,
-    resume: touchees > 0 ? `${touchees} ligne${touchees > 1 ? "s" : ""} convertie${touchees > 1 ? "s" : ""} (loyer inchangé)` : "aucune ligne à convertir (loyer inchangé)",
-    reservationId,
-  });
-  return etatOptions(reservationId, code);
+  if (devise !== "EUR" && devise !== "MAD") throw new Error("Devise inconnue : les extras se facturent en euros ou en dirhams.");
+  return etatOptions(reservationId, devise);
+}
+
+// Texte « 1 555,00 € + 1 500,00 MAD » pour le journal : les devises ne sont jamais additionnées.
+async function totauxTexte(reservationId: string, lignes: LigneFacture[]): Promise<string> {
+  const [r] = await getDb().select({ devise: reservations.devisePaiement }).from(reservations).where(eq(reservations.id, reservationId)).limit(1);
+  const devise = r?.devise || "EUR";
+  return lignes.length > 0 ? formaterTotaux(totauxParDevise(lignes, devise), devise) : formaterMontant(0, devise);
 }
 
 // ---- Options libres (écrites à la main) ----
@@ -272,14 +261,14 @@ export async function ajouterOptionLibre(reservationId: string, saisie: { libell
   const [contexte, actuelles] = await Promise.all([chargerContexteOptions(reservationId), lignesDeLaReservation(reservationId)]);
   if (!contexte) throw new Error("Réservation introuvable.");
   if (actuelles.length >= 40) throw new Error("Trop de lignes (40 maximum).");
-  const apres = ajouterLigneLibre(actuelles, saisie, contexte, devise ?? contexte.devise);
+  const apres = ajouterLigneLibre(actuelles, saisie, contexte, devise ?? contexte.deviseTarifs);
   if (!apres) throw new Error("Écrivez le nom de l'option et un prix.");
   await remplacerLignes(reservationId, apres);
   await tracer({
     categorie: "reservation",
     action: "option_facturee",
     libelle: `Option ajoutée : ${saisie.libelle.trim().slice(0, 60)}`,
-    resume: `total facturé ${totalFacture(apres).toFixed(2)}`,
+    resume: `total facturé ${await totauxTexte(reservationId, apres)}`,
     reservationId,
   });
   return etatOptions(reservationId, devise);
@@ -297,6 +286,7 @@ export async function modifierOptionLibre(reservationId: string, index: number, 
   await auth.protect();
   if (patch.quantite !== undefined && (!Number.isFinite(patch.quantite) || patch.quantite < 1 || patch.quantite > 365)) throw new Error("Nombre invalide.");
   if (patch.prixUnitaire !== undefined && (!Number.isFinite(patch.prixUnitaire) || patch.prixUnitaire < 0 || patch.prixUnitaire > 100_000)) throw new Error("Prix invalide.");
+  if (patch.devise !== undefined && patch.devise !== "EUR" && patch.devise !== "MAD") throw new Error("Devise inconnue.");
   const actuelles = await lignesDeLaReservation(reservationId);
   if (!actuelles[index] || actuelles[index].categorie !== "autre") throw new Error("Option introuvable.");
   await remplacerLignes(reservationId, modifierLigneIndex(actuelles, index, patch));

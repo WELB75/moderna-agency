@@ -20,8 +20,14 @@ import {
   retirerOptionLibre,
 } from "@/lib/actions/compta-reservation";
 import type { EtatOptions } from "@/lib/compta-reservation";
-import { DEVISES_RESERVATION, MAD_PAR_EUR_FIXE, codeDevise } from "@/lib/devises";
-import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, resteAEncaisserTexte } from "@/lib/compta-reservation-format";
+import { codeDevise } from "@/lib/devises";
+
+// Les extras se facturent en euros ou en dirhams, sans conversion (Kamel, 2026-12-15).
+const DEVISES_EXTRAS = [
+  { code: "EUR", label: "Euros (€)" },
+  { code: "MAD", label: "Dirhams (MAD)" },
+] as const;
+import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, paiementsHorsDevise, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, resteAEncaisserTexte } from "@/lib/compta-reservation-format";
 import { annoncerAEncaisser } from "@/components/app/a-encaisser-chip";
 import { ajouterPiecesPaiement, encaisserExtra, marquerReverseProprietaire, retirerPaiementExtra, retirerPiecePaiement } from "@/lib/actions/encaissements";
 import { libelleMoyen, MOYENS_ENCAISSEMENT } from "@/lib/encaissements";
@@ -55,7 +61,7 @@ export function OptionsFacturees({
 }) {
   // État local mis à jour avec la réponse de chaque action : la carte reste dépliée, rien ne recharge.
   const [etat, setEtat] = useState<EtatOptions>(etatInitial);
-  const { lignes, devise, deviseExtras, plateforme, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel, paiementsExtras } = etat;
+  const { lignes, devise, deviseExtras, deviseTarifs, plateforme, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel, paiementsExtras } = etat;
   const [enCours, startTransition] = useTransition();
   const [actif, setActif] = useState<string | null>(null);
   const [libelleLibre, setLibelleLibre] = useState("");
@@ -107,7 +113,7 @@ export function OptionsFacturees({
   // Tout encaissé : marqué à la main, ou chaque extra réglé un par un.
   const extrasSoldes = soldeManuel || (ventilation.extras.length > 0 && reste === 0);
   // Prix affichés des options : dans la devise des extras (les tarifs de l'état le sont déjà).
-  const prixTexte = (montant: number) => formaterMontant(montant, deviseExtras);
+  const prixTexte = (montant: number) => formaterMontant(montant, deviseTarifs);
 
   const symbole = (d: string) => formaterMontant(0, d).replace(/^0\s*/, "");
   // Règlement d'un extra (voir <Reglement>) : mêmes props pour les options à cocher et les libres.
@@ -115,6 +121,7 @@ export function OptionsFacturees({
     ligne: l,
     deviseLigne: deviseDeLigne(l, devise),
     paiements: paiementsDeLaLigne(l, paiementsExtras),
+    horsDevise: paiementsHorsDevise(l, paiementsExtras, devise),
     recu: recuSurLigne(l, paiementsExtras, devise),
     toutSolde: soldeManuel,
     desactive: enCours,
@@ -168,13 +175,13 @@ export function OptionsFacturees({
         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{plateforme ? "Extras sur place" : "Options facturées"}</p>
         <select
           aria-label="Devise des extras"
-          title="Devise des extras"
+          title="Devise des nouveaux extras (les lignes déjà saisies gardent leur devise)"
           value={codeDevise(deviseExtras)}
           disabled={enCours}
           onChange={(e) => agir("devise", () => changerDeviseExtras(reservationId, e.target.value))}
           className="h-7 rounded-md border border-border bg-background px-1.5 text-xs text-foreground disabled:opacity-60"
         >
-          {DEVISES_RESERVATION.map((d) => (
+          {DEVISES_EXTRAS.map((d) => (
             <option key={d.code} value={d.code}>
               {d.label}
             </option>
@@ -215,6 +222,8 @@ export function OptionsFacturees({
                     prix={ligne.prixUnitaire}
                     unite={o.parJour ? "j" : null}
                     symbole={symbole(d)}
+                    devise={codeDevise(d)}
+                    onDevise={(v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { devise: v }))}
                     libelle={o.label}
                     desactive={enCours}
                     maxQuantite={90}
@@ -280,6 +289,8 @@ export function OptionsFacturees({
                   prix={l.prixUnitaire}
                   unite={null}
                   symbole={symbole(d)}
+                  devise={codeDevise(d)}
+                  onDevise={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { devise: v }))}
                   libelle={l.libelle}
                   desactive={enCours}
                   maxQuantite={365}
@@ -502,6 +513,7 @@ function Reglement({
   ligne,
   deviseLigne,
   paiements,
+  horsDevise,
   recu,
   toutSolde,
   desactive,
@@ -514,6 +526,7 @@ function Reglement({
   ligne: LigneFacture;
   deviseLigne: string;
   paiements: PaiementExtra[];
+  horsDevise: PaiementExtra[];
   recu: number;
   toutSolde: boolean;
   desactive: boolean;
@@ -528,7 +541,6 @@ function Reglement({
   const solde = du > 0 && reste <= 0.009;
   const [ouvert, setOuvert] = useState(false);
   const [montant, setMontant] = useState("");
-  const [devise, setDevise] = useState(codeDevise(deviseLigne));
   const [moyen, setMoyen] = useState("especes");
   const [encaisseur, setEncaisseur] = useState(""); // "" = le compte connecté
   const [encaisseurLibre, setEncaisseurLibre] = useState("");
@@ -539,7 +551,8 @@ function Reglement({
 
   const saisi = montant.trim() === "" ? reste : Number(montant.replace(",", "."));
   const valide = Number.isFinite(saisi) && saisi > 0;
-  const memeDevise = codeDevise(devise) === codeDevise(deviseLigne);
+  // Le paiement est toujours dans la devise de la ligne : aucune conversion.
+  const devise = codeDevise(deviseLigne);
 
   return (
     <div className="basis-full space-y-1.5 text-xs">
@@ -550,7 +563,7 @@ function Reglement({
               <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
               <span className="min-w-0">
                 <span className="font-medium tabular-nums text-foreground">{formaterMontant(p.montant, p.devise)}</span> · {libelleMoyen(p.moyen)}
-                {codeDevise(p.devise) !== codeDevise(deviseLigne) ? ` · compté ${formaterMontant(recuUn(p, deviseLigne), deviseLigne)}` : ""}
+                {codeDevise(p.devise) !== codeDevise(deviseLigne) ? " · autre devise que la ligne, non compté" : ""}
                 {!solde && parEtQuand([p]) ? ` · ${parEtQuand([p])}` : ""}
               </span>
               <button
@@ -598,6 +611,11 @@ function Reglement({
           ))}
         </ul>
       ) : null}
+      {horsDevise.length > 0 ? (
+        <p className="text-amber-700 dark:text-amber-400">
+          {horsDevise.map((p) => formaterMontant(p.montant, p.devise)).join(" + ")} reçu en {horsDevise.length > 1 ? "d'autres devises" : "une autre devise"} que la ligne ({deviseLigne}) : non compté. Change la devise de la ligne (menu à côté du prix) pour le compter.
+        </p>
+      ) : null}
       {solde ? (
         <p className="font-medium text-emerald-700 dark:text-emerald-400">{["Encaissé", parEtQuand(paiements)].filter(Boolean).join(" ")}</p>
       ) : toutSolde ? null : (
@@ -625,17 +643,12 @@ function Reglement({
                 value={montant}
                 onChange={(e) => setMontant(e.target.value)}
                 inputMode="decimal"
-                placeholder={memeDevise ? String(reste) : "Montant"}
+                placeholder={String(reste)}
                 aria-label={`Montant reçu : ${ligne.libelle}`}
                 disabled={desactive}
                 className={`${CHAMP_REGLEMENT} w-20 text-center tabular-nums`}
               />
-              <select value={devise} onChange={(e) => { setDevise(e.target.value); setMontant(""); }} aria-label="Devise reçue" disabled={desactive} className={CHAMP_REGLEMENT}>
-                <option value="MAD">MAD</option>
-                <option value="EUR">€</option>
-                <option value="USD">$</option>
-                <option value="GBP">£</option>
-              </select>
+              <span className="text-muted-foreground" aria-label="Devise reçue">{formaterMontant(0, devise).replace(/^0\s*/, "")}</span>
               <select value={moyen} onChange={(e) => setMoyen(e.target.value)} aria-label="Moyen de paiement" disabled={desactive} className={CHAMP_REGLEMENT}>
                 {MOYENS_ENCAISSEMENT.map((m) => (
                   <option key={m.code} value={m.code}>
@@ -657,13 +670,12 @@ function Reglement({
               ) : null}
               <button
                 type="submit"
-                disabled={desactive || !valide || (!memeDevise && montant.trim() === "")}
+                disabled={desactive || !valide}
                 className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-background px-2 font-medium text-foreground hover:bg-muted disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" />
                 Reçu
               </button>
-              {!memeDevise ? <span className="basis-full text-muted-foreground">Écris le montant reçu dans cette devise ; il est converti pour solder l&apos;extra ({MAD_PAR_EUR_FIXE} MAD = 1 €).</span> : null}
             </form>
           ) : null}
         </>
@@ -720,11 +732,6 @@ function PiecesJointes({ pieces, desactive, onAjouter, onRetirer }: { pieces: st
   );
 }
 
-// Un paiement ramené à la devise de la ligne (taux fixe de l'agence).
-function recuUn(p: PaiementExtra, deviseLigne: string): number {
-  return recuSurLigne({ categorie: "autre", libelle: "", quantite: 1, prixUnitaire: 0, devise: deviseLigne }, [{ ...p, cle: "autre|" }], deviseLigne);
-}
-
 // « 4 j × 300 MAD » modifiable sur place : enregistre quand on quitte le champ (ou Entrée).
 function Calcul({
   cle,
@@ -732,6 +739,8 @@ function Calcul({
   prix,
   unite,
   symbole,
+  devise,
+  onDevise,
   libelle,
   desactive,
   maxQuantite,
@@ -743,6 +752,8 @@ function Calcul({
   prix: number;
   unite: string | null;
   symbole: string;
+  devise: string;
+  onDevise: (v: string) => void;
   libelle: string;
   desactive: boolean;
   maxQuantite: number;
@@ -783,7 +794,18 @@ function Calcul({
         }}
         className={`${CHAMP} w-[4.5rem]`}
       />
-      <span>{symbole}</span>
+      {/* Devise de la ligne : on la change à la main, le prix reste tel quel (aucune conversion). */}
+      <select
+        aria-label={`Devise : ${libelle}`}
+        title="Devise de cette ligne (le prix ne change pas)"
+        value={devise}
+        disabled={desactive}
+        onChange={(e) => onDevise(e.target.value)}
+        className="h-7 rounded-md border border-border bg-background px-1 text-xs text-foreground disabled:opacity-60"
+      >
+        <option value="EUR">€</option>
+        <option value="MAD">MAD</option>
+      </select>
     </span>
   );
 }

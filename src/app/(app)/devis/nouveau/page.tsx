@@ -13,8 +13,8 @@ export default async function NouveauDevisPage({ searchParams }: { searchParams:
   const p = await searchParams;
   const [villas, catalogue] = await Promise.all([appliquerPrixDirect(await getTarification()), listerCatalogueExtras()]);
 
-  // Ménage de fin de séjour par logement, en euros et en dirhams (mêmes règles que les options de
-  // réservation : 20 € = 200 MAD pour un appartement, 60/80 € au taux 11 pour les villas).
+  // Ménage de fin de séjour par logement, en euros et en dirhams (mêmes prix fixes que les options de
+  // réservation : 20 € = 200 MAD pour un appartement, 60 € = 600 MAD et 80 € = 800 MAD pour les villas).
   const menage: MenageParLogement = {};
   await Promise.all(
     villas.map(async (v) => {
@@ -23,7 +23,7 @@ export default async function NouveauDevisPage({ searchParams }: { searchParams:
         menage[v.id] = null;
         return;
       }
-      const mad = await tarifsEnDevise(t, "MAD");
+      const mad = tarifsEnDevise(t, "MAD");
       menage[v.id] = { eur: t.menage, mad: mad.menage };
     })
   );

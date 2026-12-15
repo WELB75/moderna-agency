@@ -154,8 +154,9 @@ export async function supprimerEncaissement(reservationId: string, encaissementI
 
 // ---- Extras encaissés un par un ----------------------------------------------------------------
 
-// Encaisse (tout ou partie d')un extra : `cle` désigne la ligne (voir cleLigneExtra). Le montant
-// peut être dans une autre devise que la ligne ; il est converti pour savoir ce qu'il solde.
+// Encaisse (tout ou partie d')un extra : `cle` désigne la ligne (voir cleLigneExtra). Le paiement est
+// enregistré dans la devise de la ligne, sans aucune conversion (Kamel, 2026-12-15) : pour encaisser
+// dans une autre devise, il faut d'abord changer la devise de la ligne (menu à côté de son prix).
 export async function encaisserExtra(reservationId: string, cle: string, entree: { montant: number; devise: string; moyen: string; par?: string }, deviseExtras?: string | null): Promise<EtatOptions> {
   await auth.protect();
   await assurerTable();
@@ -169,20 +170,22 @@ export async function encaisserExtra(reservationId: string, cle: string, entree:
   const ligne = lignes.find((l) => cleLigneExtra(l) === cle);
   if (!ligne) throw new Error("Cet extra n'est plus sur la réservation. Recharge la page.");
   const deviseLigne = deviseDeLigne(ligne, codeDevise(r.devise));
-  const compte = await convertirMontant(montant, devise, deviseLigne);
+  if (codeDevise(devise) !== codeDevise(deviseLigne)) {
+    throw new Error(`Cet extra est facturé en ${deviseLigne} : encaisse-le en ${deviseLigne}, ou change d'abord la devise de la ligne (menu à côté de son prix).`);
+  }
   const auteur = await auteurConnecte().catch(() => null);
   // Qui a eu l'argent en main : choisi dans le formulaire, sinon le compte connecté.
   const encaisseur = entree.par?.trim().slice(0, 60) || auteur?.nom || null;
 
   await getDb().execute(sql`
     INSERT INTO reservation_encaissements (reservation_id, montant, devise, moyen, montant_devise_resa, devise_comptee, objet, cle_ligne, par)
-    VALUES (${reservationId}, ${montant}, ${devise}, ${moyen}, ${compte}, ${deviseLigne}, 'extra', ${cle}, ${encaisseur})
+    VALUES (${reservationId}, ${montant}, ${devise}, ${moyen}, ${montant}, ${deviseLigne}, 'extra', ${cle}, ${encaisseur})
   `);
   await tracer({
     categorie: "paiement",
     action: "extra_encaisse",
     libelle: "Extra encaissé",
-    resume: `${r.guestName ?? ""} · ${ligne.libelle} · ${resumeEncaissements([{ montant, devise, moyen }])}${devise !== deviseLigne ? ` (= ${compte} ${deviseLigne})` : ""}`,
+    resume: `${r.guestName ?? ""} · ${ligne.libelle} · ${resumeEncaissements([{ montant, devise, moyen }])}`,
     reservationId,
     villaId: r.villaId,
     villaNom: r.villaNom,

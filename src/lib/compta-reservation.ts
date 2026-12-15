@@ -1,9 +1,9 @@
-import { extrasRecusParDevise, type PaiementExtra } from "@/lib/compta-reservation-format";
+import { extrasRecusParDevise, PRIX_MAD, type PaiementExtra } from "@/lib/compta-reservation-format";
 import { differenceInCalendarDays } from "date-fns";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, domaines, personnel, personnelAffectations, reservations, villas } from "@/db/schema";
-import { codeDevise, getMadParEur, tarifEnDevise } from "@/lib/devises";
+import { codeDevise, getMadParEur } from "@/lib/devises";
 import { VILLAS } from "@/lib/whatsapp-agent/villas";
 import { menageInclusDansOffre } from "@/lib/equipe-villa-sofya";
 import { estPayeParProprietaire, tarifMenageJournalier, TARIF_CUISINE_PETIT_DEJEUNER, TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER } from "@/lib/personnel-tarifs";
@@ -375,7 +375,7 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
     notesPaiement: r.notesPaiement,
     lignes,
     soldeManuel,
-    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts, madParEur, soldeManuel, plateforme, extrasRecus: extrasRecusParDevise(lignes, await paiementsExtrasDeLaReservation(reservationId), devise, plateforme, madParEur) }),
+    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts, madParEur, soldeManuel, plateforme, extrasRecus: extrasRecusParDevise(lignes, await paiementsExtrasDeLaReservation(reservationId), devise, plateforme) }),
   };
 }
 
@@ -405,27 +405,20 @@ export function tarifsOptionsLogement(l: { villaId: string | null; type: "villa"
   };
 }
 
-// Tarifs définis en euros, convertis dans la devise voulue (MAD, USD, GBP).
-export async function tarifsEnDevise(t: TarifsOptions, devise: string): Promise<TarifsOptions> {
-  if (codeDevise(devise) === "EUR") return t;
-  const c = (m: number | null) => (m === null ? Promise.resolve(null) : tarifEnDevise(m, devise));
-  const [menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier] = await Promise.all([
-    c(t.menage),
-    c(t.cuisine),
-    c(t.cuisinePetitDej),
-    c(t.cuisineDejeuner),
-    c(t.piscine),
-    c(t.menageJournalier),
-  ]);
-  // Femme de ménage pendant le séjour : 20 € ou 200 MAD (Kamel, 2026-12-09), pas 220 au taux de 11.
-  const menageJour = menageJournalier !== null && codeDevise(devise) === "MAD" ? 200 : menageJournalier;
-  // Ménage de fin de séjour d'un appartement : 20 € = 200 MAD aussi (Kamel, 2026-12-14), pas 220. Les villas
-  // (60 €, 80 €) restent au taux de 11.
-  const menageFin = menage !== null && codeDevise(devise) === "MAD" && t.menage === 20 ? 200 : menage;
-  return { ...t, menage: menageFin ?? t.menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier: menageJour };
+// Devise dans laquelle les tarifs des options sont proposés : euros ou dirhams, rien d'autre (un
+// séjour en dollars ou en livres facture ses extras sur place en dirhams).
+export function deviseDesTarifs(devise: string | null | undefined): "EUR" | "MAD" {
+  return codeDevise(devise) === "EUR" ? "EUR" : "MAD";
 }
 
-export type ContexteOptionsReservation = ContexteOptions & { montantPaye: number | null; devise: string; canal: string | null; plateforme: boolean };
+// Tarifs des options dans la devise voulue : le prix fixe en dirhams de PRIX_MAD, ou les euros tels quels.
+export function tarifsEnDevise(t: TarifsOptions, devise: string): TarifsOptions {
+  if (deviseDesTarifs(devise) === "EUR") return t;
+  const c = (m: number | null) => (m === null ? null : (PRIX_MAD[m] ?? m));
+  return { ...t, menage: c(t.menage) ?? t.menage, cuisine: c(t.cuisine), cuisinePetitDej: c(t.cuisinePetitDej), cuisineDejeuner: c(t.cuisineDejeuner), piscine: c(t.piscine), menageJournalier: c(t.menageJournalier) };
+}
+
+export type ContexteOptionsReservation = ContexteOptions & { montantPaye: number | null; devise: string; deviseTarifs: "EUR" | "MAD"; canal: string | null; plateforme: boolean };
 
 // `deviseTarifs` : devise dans laquelle exprimer les tarifs des options (celle des extras) ; par
 // défaut la devise de la réservation.
@@ -457,7 +450,8 @@ export async function chargerContexteOptions(reservationId: string, deviseTarifs
     loyerTotal: r.loyerTotal != null ? Number(r.loyerTotal) : null,
     montantPaye: r.montantPaye != null ? Number(r.montantPaye) : null,
     fraisMenage: r.fraisMenage != null ? Number(r.fraisMenage) : null,
-    tarifs: await tarifsEnDevise(tarifsOptionsLogement({ villaId: r.villaId, type: r.type ?? null, repasInclus: Boolean(r.repasInclus) }), deviseTarifs || devise),
+    deviseTarifs: deviseDesTarifs(deviseTarifs || devise),
+    tarifs: tarifsEnDevise(tarifsOptionsLogement({ villaId: r.villaId, type: r.type ?? null, repasInclus: Boolean(r.repasInclus) }), deviseTarifs || devise),
   };
 }
 
@@ -468,6 +462,8 @@ export type EtatOptions = {
   lignes: LigneFacture[];
   devise: string;
   deviseExtras: string;
+  // Devise dans laquelle `tarifs` est exprimé (euros ou dirhams, prix fixes, aucune conversion).
+  deviseTarifs: "EUR" | "MAD";
   canal: string | null;
   plateforme: boolean;
   tarifs: TarifsOptions;
@@ -494,6 +490,7 @@ export async function etatOptionsReservation(reservationId: string, deviseExtras
     lignes,
     devise: contexte.devise,
     deviseExtras: extras,
+    deviseTarifs: contexte.deviseTarifs,
     canal: contexte.canal,
     plateforme: contexte.plateforme,
     tarifs: contexte.tarifs,
