@@ -29,6 +29,7 @@ import {
   type LigneFacture,
   type Ventilation,
 } from "@/lib/compta-reservation-format";
+import { VersementsProprietaire } from "@/components/app/versements-proprietaire";
 import type { RevenusPlateforme, TransmisPlateforme } from "@/lib/revenus-plateforme";
 
 type Props = {
@@ -123,6 +124,8 @@ export function ComptaReservationCard(props: Props) {
           </Button>
         </div>
       ) : null}
+
+      <VersementsProprietaire reservationId={props.reservationId} deviseResa={devise} />
 
       {lignes.length > 0 ? (
         <div className="space-y-1.5">
