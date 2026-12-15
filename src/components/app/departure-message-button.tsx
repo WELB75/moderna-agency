@@ -21,12 +21,15 @@ export function DepartureMessageButton({
   prominent,
   reservationId,
   envoyeAt,
+  avecCodePromo,
 }: {
   phone: string;
   guestName: string;
   prominent?: boolean;
   reservationId?: string;
   envoyeAt?: Date | null;
+  // Code promo -10 % seulement pour les réservations en direct (Kamel, 2026-12-15).
+  avecCodePromo?: boolean;
 }) {
   const [envoye, setEnvoye] = useState(Boolean(envoyeAt));
 
@@ -37,7 +40,7 @@ export function DepartureMessageButton({
     let promo: PromoDepart | null = null;
     let codeId: string | null = null;
     if (reservationId) {
-      try {
+      if (avecCodePromo) try {
         const c = await offrirCodePromo(reservationId);
         promo = { code: c.code, pourcentage: c.pourcentage, expireAt: new Date(c.expireAt) };
         codeId = c.id;
