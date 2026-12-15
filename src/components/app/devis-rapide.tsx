@@ -415,14 +415,7 @@ function ApercuLogements({
                 v.id === villaId ? "border-primary ring-1 ring-primary" : ""
               }`}
             >
-              {v.photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={v.photoUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border object-cover" />
-              ) : (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
-                  <Building2 className="h-5 w-5" />
-                </div>
-              )}
+              <VignetteLogement photoUrl={v.photoUrl} />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="truncate text-sm font-medium">{v.nom}</p>
                 <DisponibiliteDot statut={statut} label={label} />
@@ -456,4 +449,20 @@ function formatPrix(montant: number, currency: string | null): string {
 
 function formatPrixCompact(montant: number, currency: string | null): string {
   return `${Math.round(montant)}${currencySymbole(currency)}`;
+}
+
+
+// Photo du logement ; si le fichier est inaccessible (stockage bloqué, lien mort), on affiche la
+// pastille neutre plutôt que l'icône d'image cassée du navigateur.
+function VignetteLogement({ photoUrl }: { photoUrl: string | null }) {
+  const [erreur, setErreur] = useState(false);
+  if (photoUrl && !erreur) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photoUrl} alt="" onError={() => setErreur(true)} className="h-14 w-14 shrink-0 rounded-md border object-cover" />;
+  }
+  return (
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
+      <Building2 className="h-5 w-5" />
+    </div>
+  );
 }
