@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import type { SearchResult } from "@/lib/actions/search";
 
 const TYPE_LABELS: Record<SearchResult["type"], string> = {
+  logement: "Logement",
   reservation: "Réservation",
   intervention: "Travaux",
   maintenance: "Entretien",
