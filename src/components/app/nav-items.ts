@@ -23,6 +23,7 @@ import {
   ConciergeBell,
   NotebookPen,
   Trophy,
+  Store,
   type LucideIcon,
 } from "lucide-react";
 import { menuVisible, type RoleAcces } from "@/lib/acces-roles";
@@ -46,6 +47,7 @@ export const navGroups: NavGroup[] = [
       { href: "/personnel", label: "Ménages et équipe", icon: ChefHat },
       { href: "/caisse", label: "Caisse", icon: Wallet },
       { href: "/extras", label: "Défi extras", icon: Trophy },
+      { href: "/extras/catalogue", label: "Catalogue extras", icon: Store },
       { href: "/comptabilite", label: "Comptabilité", icon: Receipt },
     ],
   },
@@ -106,7 +108,9 @@ export function isNavItemActive(pathname: string, searchParams: URLSearchParams,
     const wanted = new URLSearchParams(itemQuery);
     return [...wanted.entries()].every(([key, value]) => searchParams.get(key) === value);
   }
-  return pathname === itemPath || pathname.startsWith(itemPath + "/");
+  if (!(pathname === itemPath || pathname.startsWith(itemPath + "/"))) return false;
+  // Une entrée plus précise (/extras/catalogue sous /extras) prend la main sur la plus générale.
+  return !navItems.some((i) => i.href !== itemPath && i.href.startsWith(itemPath + "/") && (pathname === i.href || pathname.startsWith(i.href + "/")));
 }
 
 // Titre affiché dans l'en-tête (façon SuperHote : "Calendrier", "Réservations"…) à partir de
