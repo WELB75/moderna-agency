@@ -192,7 +192,7 @@ export async function chargerRapportCompta(ancre: Date, type?: TypeLogementCompt
         {
           devise,
           montant: arrondir(
-            extrasRecusParDevise(lignesOrigine, paiementsExtras.get(r.id) ?? [], deviseOrigine, estCanalPlateforme(r.canal), madParEur).reduce((t, e) => t + convertir(e.montant, e.devise, devise, madParEur), 0)
+            extrasRecusParDevise(lignesOrigine, paiementsExtras.get(r.id) ?? [], deviseOrigine, estCanalPlateforme(r.canal)).reduce((t, e) => t + convertir(e.montant, e.devise, devise, madParEur), 0)
           ),
         },
       ],
