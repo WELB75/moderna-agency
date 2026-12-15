@@ -46,8 +46,8 @@ function domaineLabel(nom: string): string {
 function staffColorClass(roles: ("menage" | "cuisine")[]) {
   const hasMenage = roles.includes("menage");
   const hasCuisine = roles.includes("cuisine");
-  if (hasMenage && hasCuisine) return "bg-blue-500";
-  return hasMenage ? "bg-orange-500" : "bg-purple-500";
+  if (hasMenage && hasCuisine) return "bg-sky-500";
+  return hasMenage ? "bg-amber-500" : "bg-violet-500";
 }
 
 // Minimalisme, même charte que l'icône domaine : fond blanc, icône en trait fin (noir/gris
@@ -231,7 +231,7 @@ function RoutesPanel({ domaineRoutes }: { domaineRoutes: DomaineRouteState[] }) 
   return (
     <div className="pointer-events-none absolute right-3 top-3 z-[400] max-w-[230px]">
       <div className="pointer-events-auto rounded-lg border bg-background/95 p-2.5 shadow-lg backdrop-blur-sm">
-        <p className="mb-1.5 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+        <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">
           <MopedIcon className="h-3 w-3" /> À moto vers…
         </p>
         <ul className="space-y-1">
@@ -259,7 +259,7 @@ function RoutesPanel({ domaineRoutes }: { domaineRoutes: DomaineRouteState[] }) 
 
 function DisponibiliteBadge({ occupe }: { occupe: boolean }) {
   return (
-    <span className="flex items-center gap-1 text-[11px]">
+    <span className="flex items-center gap-1 text-xs">
       <span className={cn("h-1.5 w-1.5 rounded-full", occupe ? "bg-red-500" : "bg-green-500")} />
       <span className={cn(occupe ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400")}>
         {occupe ? "Occupée" : "Disponible"}
@@ -434,7 +434,7 @@ function MarkersLayer({
       {domaines.map((d) => (
         <Marker key={d.id} position={[d.latitude, d.longitude]} icon={domaineIcon} zIndexOffset={1000}>
           {afficherEtiquettes ? (
-            <Tooltip permanent direction="top" offset={[0, -12]} className="!border-slate-300 !bg-white/90 !py-0.5 !text-[11px] !font-medium !text-slate-700">
+            <Tooltip permanent direction="top" offset={[0, -12]} className="!border-slate-300 !bg-white/90 !py-0.5 !text-xs !font-medium !text-slate-700">
               {domaineLabel(d.nom)}
             </Tooltip>
           ) : null}
@@ -464,7 +464,7 @@ function MarkersLayer({
               }}
             >
               {afficherEtiquettes ? (
-                <Tooltip permanent direction={direction} offset={offset} className="!border-slate-300 !bg-white/90 !py-0.5 !text-[11px] !font-medium !text-slate-700">
+                <Tooltip permanent direction={direction} offset={offset} className="!border-slate-300 !bg-white/90 !py-0.5 !text-xs !font-medium !text-slate-700">
                   {s.nom}
                 </Tooltip>
               ) : null}
@@ -476,7 +476,7 @@ function MarkersLayer({
                   </div>
                   <div className="flex items-center gap-1">
                     {s.roles.map((r) => (
-                      <Badge key={r} variant="outline" className="text-[10px]">
+                      <Badge key={r} variant="outline" className="text-[11px]">
                         {ROLE_LABEL[r]}
                       </Badge>
                     ))}
@@ -579,7 +579,7 @@ export function PersonnelCarte({ staff, domaines }: { staff: CarteStaff[]; domai
                     <div className="flex items-center gap-2.5">
                       <span
                         className={cn(
-                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white",
+                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white",
                           staffColorClass(s.roles)
                         )}
                       >
@@ -589,7 +589,7 @@ export function PersonnelCarte({ staff, domaines }: { staff: CarteStaff[]; domai
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-medium">{s.nom}</span>
                           {s.roles.map((r) => (
-                            <Badge key={r} variant="outline" className="text-[10px]">
+                            <Badge key={r} variant="outline" className="text-[11px]">
                               {ROLE_LABEL[r]}
                             </Badge>
                           ))}
@@ -658,13 +658,13 @@ export function PersonnelCarte({ staff, domaines }: { staff: CarteStaff[]; domai
 
         <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-orange-500" /> Ménage
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Ménage
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-purple-500" /> Cuisine
+            <span className="h-2.5 w-2.5 rounded-full bg-violet-500" /> Cuisine
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> Ménage + Cuisine
+            <span className="h-2.5 w-2.5 rounded-full bg-sky-500" /> Ménage + Cuisine
           </span>
           <span className="flex items-center gap-1.5">
             <Home className="h-3 w-3" /> Domaine

@@ -172,7 +172,7 @@ export function OptionsFacturees({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{plateforme ? "Extras sur place" : "Options facturées"}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{plateforme ? "Extras sur place" : "Options facturées"}</p>
         <select
           aria-label="Devise des extras"
           title="Devise des nouveaux extras (les lignes déjà saisies gardent leur devise)"
@@ -244,7 +244,7 @@ export function OptionsFacturees({
                             disabled={enCours}
                             title={`${f}${tarif !== null ? ` : ${formaterMontant(tarif, d)} par jour` : ""}`}
                             onClick={() => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { formule: f }))}
-                            className={`h-6 rounded-md px-2 text-[11px] font-medium transition-colors disabled:opacity-60 ${choisie ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                            className={`h-6 rounded-md px-2 text-xs font-medium transition-colors disabled:opacity-60 ${choisie ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                           >
                             {FORMULE_COURTE[f]}
                           </button>
@@ -409,7 +409,7 @@ export function OptionsFacturees({
   );
 }
 
-const CHAMP = "h-7 rounded-md border border-border bg-background px-1.5 text-center text-[13px] tabular-nums text-foreground disabled:opacity-60";
+const CHAMP = "h-7 rounded-md border border-border bg-background px-1.5 text-center text-sm tabular-nums text-foreground disabled:opacity-60";
 
 const FORMULE_COURTE: Record<(typeof FORMULES_CUISINE)[number], string> = {
   "Petit-déjeuner": "Petit-déj",
@@ -449,7 +449,7 @@ const libelleReception = (p: PaiementExtra) =>
 // Équipe qui peut avoir l'argent en main (Kamel, 2026-12-10) ; « autre » pour le reste.
 const ENCAISSEURS = ["Kamel", "Mohamed", "Imane"];
 
-const CHAMP_REGLEMENT = "h-8 rounded-md border border-border bg-background px-1.5 text-[13px] text-foreground disabled:opacity-60";
+const CHAMP_REGLEMENT = "h-8 rounded-md border border-border bg-background px-1.5 text-sm text-foreground disabled:opacity-60";
 
 // Petit crayon : une note libre par prestation (Kamel, 2026-12-10 : « piscine chauffée à encaisser,
 // mais pas encore fait parce que la piscine n'est pas chaude »). La note s'affiche en permanence
@@ -581,28 +581,28 @@ function Reglement({
                   proprio » puis « Reçu par le proprio : virement / espèces le … ». Un extra payé
                   directement au propriétaire est déjà reçu. Même texte dans la compta (Sanaa). */}
               {p.moyen === "proprietaire" ? (
-                <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Payé directement au proprio</span>
+                <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">Payé directement au proprio</span>
               ) : p.reverseMode ? (
                 <button
                   type="button"
                   disabled={desactive}
                   onClick={() => onReverser(p.id, null)}
                   title="Annuler : le proprio n'a pas reçu"
-                  className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-left text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
+                  className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
                 >
                   {libelleReception(p)}
                 </button>
               ) : reverserId === p.id ? (
                 <span className="flex shrink-0 flex-wrap items-center gap-1">
-                  <span className="text-[11px] text-muted-foreground">Le proprio a reçu par :</span>
-                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "virement"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Virement</button>
-                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "especes"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Espèces</button>
-                  <button type="button" onClick={() => setReverserId(null)} aria-label="Fermer" className="text-[11px] text-muted-foreground hover:text-foreground">Annuler</button>
+                  <span className="text-xs text-muted-foreground">Le proprio a reçu par :</span>
+                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "virement"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-xs font-medium text-foreground hover:bg-muted">Virement</button>
+                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "especes"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-xs font-medium text-foreground hover:bg-muted">Espèces</button>
+                  <button type="button" onClick={() => setReverserId(null)} aria-label="Fermer" className="text-xs text-muted-foreground hover:text-foreground">Annuler</button>
                 </span>
               ) : (
                 <span className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">{libelleEnAttenteProprio(p)}</span>
-                  <button type="button" disabled={desactive} onClick={() => setReverserId(p.id)} className="text-[11px] font-medium text-foreground underline underline-offset-2 hover:no-underline">
+                  <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">{libelleEnAttenteProprio(p)}</span>
+                  <button type="button" disabled={desactive} onClick={() => setReverserId(p.id)} className="text-xs font-medium text-foreground underline underline-offset-2 hover:no-underline">
                     Proprio a reçu
                   </button>
                 </span>
@@ -711,13 +711,13 @@ function PiecesJointes({ pieces, desactive, onAjouter, onRetirer }: { pieces: st
     <>
       <label title="Ajouter une pièce jointe (reçu, photo, preuve de virement)" className={cn("flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1 hover:bg-muted hover:text-foreground", (desactive || envoi) && "pointer-events-none opacity-40")}>
         {envoi ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />}
-        {pieces.length > 0 ? <span className="text-[11px] tabular-nums">{pieces.length}</span> : null}
+        {pieces.length > 0 ? <span className="text-xs tabular-nums">{pieces.length}</span> : null}
         <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={choisir} disabled={desactive || envoi} aria-label="Ajouter une pièce jointe" />
       </label>
       {pieces.length > 0 ? (
         <span className="flex basis-full flex-wrap items-center gap-1.5 pl-[18px]">
           {pieces.map((url, i) => (
-            <span key={url} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px]">
+            <span key={url} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs">
               <a href={url} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-2 hover:underline">
                 Pièce {i + 1}
               </a>
@@ -823,7 +823,7 @@ function MargeExtra({ marge, desactive, onCout }: { marge: MargeLigne | undefine
   if (edition) {
     return (
       <form
-        className="flex items-center gap-1.5 text-[11px]"
+        className="flex items-center gap-1.5 text-xs"
         onSubmit={(e) => {
           e.preventDefault();
           const v = saisie.trim() === "" ? null : Number(saisie.replace(",", "."));
@@ -855,7 +855,7 @@ function MargeExtra({ marge, desactive, onCout }: { marge: MargeLigne | undefine
         setEdition(true);
       }}
       title="Corriger le coût de cette prestation"
-      className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground hover:text-foreground disabled:opacity-50"
+      className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground hover:text-foreground disabled:opacity-50"
     >
       {marge.coutMad == null ? (
         "Coût à saisir"

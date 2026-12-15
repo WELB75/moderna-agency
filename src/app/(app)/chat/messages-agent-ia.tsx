@@ -53,8 +53,8 @@ function toSegments(messages: StoredMessage[]): Segment[] {
 }
 
 const STATUT_LABEL: Record<string, { label: string; className: string }> = {
-  en_recherche: { label: "En recherche", className: "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400" },
-  confirme: { label: "Confirmé", className: "border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-400" },
+  en_recherche: { label: "En recherche", className: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400" },
+  confirme: { label: "Confirmé", className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" },
   sans_candidat: { label: "Sans candidat", className: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400" },
 };
 
@@ -65,16 +65,16 @@ const ROLE_LABEL: Record<string, string> = { menage: "Ménage", cuisine: "Cuisin
 // livrera jamais (fenêtre de 24h fermée, code 131047) — la nuance est le cœur de ce journal.
 const JOURNAL_STATUT: Record<string, { label: string; className: string }> = {
   accepte: { label: "Accepté", className: "border-muted-foreground/30 text-muted-foreground" },
-  envoye: { label: "Envoyé", className: "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400" },
-  delivre: { label: "Délivré", className: "border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-400" },
-  lu: { label: "Lu", className: "border-green-600/40 bg-green-600/15 text-green-700 dark:text-green-400" },
+  envoye: { label: "Envoyé", className: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400" },
+  delivre: { label: "Délivré", className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" },
+  lu: { label: "Lu", className: "border-emerald-600/40 bg-emerald-600/15 text-emerald-700 dark:text-emerald-400" },
   echec: { label: "Échec", className: "border-destructive/40 bg-destructive/10 text-destructive" },
 };
 
 const MAINTENANCE_STATUT_LABEL: Record<string, { label: string; className: string }> = {
-  en_cours: { label: "En cours", className: "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400" },
-  confirme: { label: "Confirmé", className: "border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-400" },
-  planifie: { label: "Planifié", className: "border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-400" },
+  en_cours: { label: "En cours", className: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400" },
+  confirme: { label: "Confirmé", className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" },
+  planifie: { label: "Planifié", className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" },
   escalade: { label: "Escaladé (argent)", className: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-400" },
   sans_reponse: { label: "Décliné", className: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400" },
 };
@@ -223,7 +223,7 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                       )}
                     >
                       {s.kind !== "outil" ? (
-                        <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                           {s.kind === "client" ? "Client" : "Agent IA"}
                         </p>
                       ) : null}
@@ -298,7 +298,7 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                             h.type === "reponse" && "ml-0 bg-muted"
                           )}
                         >
-                          <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                             {h.type === "offre" ? `Agent IA → ${h.candidatNom}` : `${h.candidatNom} → Agent IA`}
                           </p>
                           <p className="whitespace-pre-wrap">{h.texte}</p>
@@ -359,7 +359,7 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                         )}
                       >
                         {s.kind !== "outil" ? (
-                          <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                             {s.kind === "client" ? "Technicien" : "Agent IA"}
                           </p>
                         ) : null}
@@ -369,7 +369,7 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                   )}
                   {audios.length > 0 ? (
                     <div className="space-y-1.5 pt-2">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Audio</p>
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Audio</p>
                       {audios.map((url, i) => (
                         <audio key={i} controls src={url} className="w-full" />
                       ))}
@@ -415,20 +415,20 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                       )}
                     >
                       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                           {entrant ? `${fil.nom ?? "Contact"} → Agent IA` : `Agent IA → ${fil.nom ?? "Contact"}`}
                         </span>
-                        <Badge variant="outline" className="px-1 py-0 text-[10px]">
+                        <Badge variant="outline" className="px-1 py-0 text-[11px]">
                           {m.canal === "vocal" ? "vocal" : m.canal === "template" ? "modèle" : "texte"}
                         </Badge>
                         {/* Le statut n'a de sens que sortant : un message reçu est par définition arrivé. */}
                         {entrant ? null : (
-                          <Badge variant="outline" className={cn("px-1 py-0 text-[10px]", statut.className)}>
+                          <Badge variant="outline" className={cn("px-1 py-0 text-[11px]", statut.className)}>
                             {statut.label}
                           </Badge>
                         )}
                         {m.contexte ? (
-                          <span className="text-[10px] text-muted-foreground">{m.contexte}</span>
+                          <span className="text-[11px] text-muted-foreground">{m.contexte}</span>
                         ) : null}
                       </div>
                       <p className="whitespace-pre-wrap" dir="auto">
@@ -439,8 +439,8 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                       {m.audioUrl ? (
                         <audio controls preload="none" src={m.audioUrl} className="mt-2 h-8 w-full max-w-xs" />
                       ) : null}
-                      {m.erreur ? <p className="mt-1 text-[11px] text-destructive">{m.erreur}</p> : null}
-                      <p className="mt-1 text-[10px] text-muted-foreground">
+                      {m.erreur ? <p className="mt-1 text-xs text-destructive">{m.erreur}</p> : null}
+                      <p className="mt-1 text-[11px] text-muted-foreground">
                         {format(new Date(m.createdAt), "d MMM HH:mm", { locale: fr })}
                         {m.renvoyeAt
                           ? ` · vocal renvoyé ${format(new Date(m.renvoyeAt), "d MMM HH:mm", { locale: fr })}`

@@ -139,7 +139,7 @@ export function ReservationAgendaCard({
           // conteneur ne peut pas se mesurer lui-même.
           <summary className="@container block cursor-pointer list-none marker:content-none select-none [&::-webkit-details-marker]:hidden">
             <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 @4xl:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @4xl:gap-x-4">
-              <span className="col-start-1 row-start-1 flex h-11 min-w-11 items-center justify-center rounded-2xl bg-primary px-2 text-lg font-bold tabular-nums text-primary-foreground shadow-sm">
+              <span className="col-start-1 row-start-1 flex h-11 min-w-11 items-center justify-center rounded-2xl bg-primary px-2 text-lg font-semibold tabular-nums text-primary-foreground shadow-sm">
                 {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
               </span>
               <div className="col-start-2 row-start-1 min-w-0">
@@ -190,7 +190,7 @@ export function ReservationAgendaCard({
           <span className="text-base font-semibold tabular-nums leading-none">{format(target, "HH:mm")}</span>
           <span
             className={cn(
-              "inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] font-semibold",
+              "inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[11px] font-semibold",
               isBloque
                 ? "bg-yellow-400/15 text-yellow-700 dark:text-yellow-400"
                 : isIn && !surPlace
@@ -220,12 +220,12 @@ export function ReservationAgendaCard({
               <span className="shrink-0 text-xs text-muted-foreground">· imm. {r.numeroImmeuble}</span>
             ) : null}
             {isProprietaire ? (
-              <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[10px]">
+              <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[11px]">
                 Propriétaire
               </Badge>
             ) : null}
             {r.aRelancer ? (
-              <Badge variant="destructive" className="h-4 shrink-0 px-1.5 text-[10px]">
+              <Badge variant="destructive" className="h-4 shrink-0 px-1.5 text-[11px]">
                 À relancer
               </Badge>
             ) : null}

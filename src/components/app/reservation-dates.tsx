@@ -63,7 +63,7 @@ function DateBlock({ kind, date, isToday }: { kind: "in" | "out"; date: Date; is
           </p>
           {isToday && <Badge className={isIn ? "bg-emerald-600" : "bg-red-600"}>Aujourd&apos;hui</Badge>}
         </div>
-        <p className="truncate text-sm font-bold">
+        <p className="truncate text-sm font-semibold">
           {format(date, "EEEE d MMM yyyy", { locale: fr })} · {format(date, "HH:mm", { locale: fr })}
         </p>
       </div>

@@ -40,17 +40,17 @@ export function ExtrasPersonnePanel({ nom, donnees }: { nom: string; donnees: Ex
             {devises.length > 1 ? <p className="text-sm font-medium text-muted-foreground">{devise}</p> : null}
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-2xl border border-border bg-card px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Vendu</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Vendu</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums">{formaterMontant(v, devise)}</p>
                 <p className="text-xs text-muted-foreground">extras facturés</p>
               </div>
               <div className="rounded-2xl border border-border bg-card px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Encaissé</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Encaissé</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums">{formaterMontant(e, devise)}</p>
                 <p className="text-xs text-muted-foreground">reçu des clients</p>
               </div>
               <div className="rounded-2xl border border-sky-500/40 bg-sky-500/5 px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-700 dark:text-sky-400">Reste</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-400">Reste</p>
                 <p className={cn("mt-1 text-xl font-semibold tabular-nums", reste < 0 && "text-destructive")}>{formaterMontant(reste, devise)}</p>
                 <p className="text-xs text-muted-foreground">vendu moins encaissé</p>
               </div>
@@ -75,7 +75,7 @@ export function ExtrasPersonnePanel({ nom, donnees }: { nom: string; donnees: Ex
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge
                         variant="outline"
-                        className={cn(l.genre === "vendu" ? "border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-400" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}
+                        className={cn(l.genre === "vendu" ? "border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-400" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}
                       >
                         {l.genre === "vendu" ? "Vendu" : "Encaissé"}
                       </Badge>

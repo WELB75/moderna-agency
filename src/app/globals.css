@@ -129,17 +129,11 @@
   --brand-shadow: 0 8px 20px -8px rgba(217, 121, 159, 0.45);
 }
 
-/* Bouton principal façon superhosts.ma (.btn-primary) : dégradé bordeaux qui glisse au survol,
-   avec une ombre bordeaux. Utilisé par la variante "default" de components/ui/button.tsx. */
-.btn-brand {
-  background-image: var(--brand-grad);
-  background-size: 200% 100%;
-  background-position: 0 0;
-}
-.btn-brand:hover {
-  background-position: 100% 0;
-  box-shadow: var(--brand-shadow);
-}
+/* Bouton principal : bordeaux uni. 2026-12-15 (Kamel : « plus minimaliste et épuré ») : la classe
+   .btn-brand (dégradé qui glisse + ombre bordeaux au survol, déclarée hors @layer donc plus forte
+   que les utilitaires) est retirée ; le style vit dans la variante "default" de
+   components/ui/button.tsx. Les variables --brand-grad / --brand-shadow restent définies plus haut
+   si on veut y revenir. */
 
 /* Couleurs de canal (lib/canal.ts) pour les barres du calendrier et les pilules de canal, façon
    SuperHote v2 : Airbnb corail, Booking.com bleu nuit, Direct vert. Éclaircies en mode sombre

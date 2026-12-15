@@ -105,8 +105,8 @@ export function SidebarNav() {
         {badgeCount > 0 ? (
           <span
             className={cn(
-              "flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground",
-              collapsed ? "absolute -right-0.5 -top-1 h-4 min-w-4 text-[9px]" : "ml-auto"
+              "flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground",
+              collapsed ? "absolute -right-0.5 -top-1 h-4 min-w-4 text-[10px]" : "ml-auto"
             )}
           >
             {badgeCount}
@@ -184,8 +184,8 @@ export function SidebarNav() {
               {!plusDeplie && badgeSecondaire > 0 ? (
                 <span
                   className={cn(
-                    "flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground",
-                    collapsed ? "absolute -right-0.5 -top-1 h-4 min-w-4 text-[9px]" : "ml-auto"
+                    "flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground",
+                    collapsed ? "absolute -right-0.5 -top-1 h-4 min-w-4 text-[10px]" : "ml-auto"
                   )}
                 >
                   {badgeSecondaire}
@@ -209,7 +209,7 @@ export function SidebarNav() {
                 {collapsed ? (
                   <div className="mx-auto mb-1.5 h-px w-6 bg-sidebar-border" />
                 ) : (
-                  <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
+                  <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">
                     {group.label}
                   </p>
                 )}

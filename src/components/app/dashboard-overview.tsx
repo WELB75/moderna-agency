@@ -66,7 +66,7 @@ function DayStat({ icon: Icon, label, count, tone }: { icon: LucideIcon; label: 
     <Link href="/calendrier?vue=jour" className="group/stat flex min-w-0 flex-col gap-1 px-3.5 py-3 transition-colors hover:bg-muted/50 sm:px-4">
       {/* Un zéro s'efface (gris) : l'œil va d'abord aux cases où il se passe quelque chose. */}
       <span className={cn("text-[1.75rem] font-semibold leading-none tabular-nums tracking-tight", count === 0 && "text-muted-foreground/50")}>{count}</span>
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-[13px]">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
         <Icon className={cn("h-3.5 w-3.5 shrink-0", TONES[tone])} aria-hidden />
         <span className="truncate">{label}</span>
       </span>

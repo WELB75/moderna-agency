@@ -544,7 +544,7 @@ export default async function DashboardPage({
                     <MoreVertical className="h-4 w-4" />
                   </summary>
                   <div className="absolute right-0 top-full z-30 mt-1.5 w-[min(18rem,calc(100vw-2rem))] space-y-2 rounded-xl border border-border bg-popover p-3 shadow-lg">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Synchronisation</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Synchronisation</p>
                     <div className="flex flex-col gap-1.5">
                       <SyncIcalButton className="w-full" />
                       <SyncBeds24Button className="w-full" />

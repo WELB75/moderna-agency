@@ -64,8 +64,8 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                   <Badge
                     variant={e.type === "remise" || e.type === "loyer" || e.type === "extra" ? "secondary" : "outline"}
                     className={cn(
-                      e.type === "loyer" && "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400",
-                      e.type === "extra" && "border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-400"
+                      e.type === "loyer" && "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400",
+                      e.type === "extra" && "border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-400"
                     )}
                   >
                     {TYPE_LABELS[e.type]}

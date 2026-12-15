@@ -134,7 +134,7 @@ export function Beds24ReplyForm({
         </Button>
       </form>
 
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[11px] text-muted-foreground">
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
         <span className="hidden sm:inline">Entrée pour envoyer · Maj+Entrée pour un retour à la ligne</span>
         {langue ? (
           <label className="inline-flex cursor-pointer items-center gap-1.5">

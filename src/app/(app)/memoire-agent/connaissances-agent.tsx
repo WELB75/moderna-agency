@@ -126,7 +126,7 @@ export function ConnaissancesAgent({ connaissances: c, stats }: { connaissances:
                         <span className="shrink-0 tabular-nums font-medium">{s.pct}%</span>
                       </div>
                       <Barre pct={s.pct} anime={anime} />
-                      <p className="flex justify-between text-[11px] text-muted-foreground">
+                      <p className="flex justify-between text-xs text-muted-foreground">
                         <span>
                           {s.niveau} · {s.echanges} échange{s.echanges > 1 ? "s" : ""} · {s.fiches} fiche{s.fiches > 1 ? "s" : ""}
                           {s.logements ? ` · ${s.logements.renseignes}/${s.logements.total} logements renseignés` : ""}

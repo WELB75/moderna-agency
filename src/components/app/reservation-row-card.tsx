@@ -164,12 +164,12 @@ export function VillaVignette({
           className={cn("rounded-full border border-border object-cover shadow-sm", box)}
         />
       ) : (
-        <span className={cn("flex items-center justify-center rounded-full border border-border bg-muted font-bold", box)}>
+        <span className={cn("flex items-center justify-center rounded-full border border-border bg-muted font-semibold", box)}>
           {numero ?? (type === "appartement" ? "A" : "V")}
         </span>
       )}
       {photoUrl && numero ? (
-        <span className={cn("absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-background bg-foreground font-bold text-background", size === "lg" ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]")}>
+        <span className={cn("absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-background bg-foreground font-semibold text-background", size === "lg" ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-xs")}>
           {numero}
         </span>
       ) : null}
@@ -201,7 +201,7 @@ export function LienPlateforme({ lien }: { lien: { url: string; libelle: string 
       // reconnaissable d'un coup d'œil sans se battre avec l'action principale de la carte
       // (« Valider le check-in ») — Kamel, 2026-12-04.
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border bg-transparent px-2 text-[11px] font-semibold transition-colors",
+        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border bg-transparent px-2 text-xs font-semibold transition-colors",
         booking
           ? "border-[#003580]/40 text-[#003580] hover:bg-[#003580]/10 dark:border-[#6b9bff]/40 dark:text-[#8db4ff] dark:hover:bg-[#6b9bff]/10"
           : "border-[#ff385c]/40 text-[#e0304f] hover:bg-[#ff385c]/10 dark:text-[#ff5c7a] dark:hover:bg-[#ff385c]/10"

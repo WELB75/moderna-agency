@@ -72,7 +72,7 @@ export function DefiExtrasVue({ data, estAdmin }: { data: DefiExtras; estAdmin: 
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold">{NOMS[p]}</p>
                 {enTete === p ? (
-                  <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-white" style={{ backgroundColor: COULEURS[p] }}>
+                  <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-white" style={{ backgroundColor: COULEURS[p] }}>
                     <Trophy className="h-3 w-3" />
                     {data.jourCourant === 0 ? "Meilleur vendeur du mois" : "En tête"}
                   </span>
@@ -87,12 +87,12 @@ export function DefiExtrasVue({ data, estAdmin }: { data: DefiExtras; estAdmin: 
                   <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                     <div className="h-full rounded-full" style={{ width: `${part}%`, backgroundColor: COULEURS[p] }} />
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {s.ca >= objectif ? `Objectif battu : ${mad(objectif)} le mois dernier` : `${part} % du mois dernier (${mad(objectif)})`}
                   </p>
                 </div>
               ) : (
-                <p className="text-[11px] text-muted-foreground">Pas de référence le mois dernier.</p>
+                <p className="text-xs text-muted-foreground">Pas de référence le mois dernier.</p>
               )}
               {estAdmin && s.marge != null ? <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Marge réelle : {mad(s.marge)}</p> : null}
             </div>

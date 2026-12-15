@@ -79,7 +79,7 @@ export function ProgressionEnvoi({ envoi, compact }: { envoi: EnvoiSecurite | nu
           );
         })}
       </div>
-      <div className={cn("flex justify-between text-[10px] leading-none text-muted-foreground", compact && "sr-only")}>
+      <div className={cn("flex justify-between text-[11px] leading-none text-muted-foreground", compact && "sr-only")}>
         {echec ? (
           <span className="font-semibold text-red-600 dark:text-red-400">Échec — {envoi?.erreur ?? "raison inconnue"}</span>
         ) : niveau === null ? (
@@ -375,10 +375,10 @@ function Bulle({ m }: { m: MessageConversation }) {
         )}
       >
         {m.estModeleSecurite ? (
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Message sécurité</p>
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Message sécurité</p>
         ) : null}
         {m.canal === "vocal" ? (
-          <p className="mb-1 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <Mic className="h-3 w-3" /> Vocal{m.sens === "entrant" ? " (transcrit)" : ""}
           </p>
         ) : null}
@@ -396,7 +396,7 @@ function Bulle({ m }: { m: MessageConversation }) {
           )}
         </p>
         {m.audioUrl ? <audio controls preload="none" src={m.audioUrl} className="mt-1 h-8 w-full" /> : null}
-        <p className={cn("mt-1 flex items-center justify-end gap-1 text-[10px] text-muted-foreground")} dir="ltr">
+        <p className={cn("mt-1 flex items-center justify-end gap-1 text-[11px] text-muted-foreground")} dir="ltr">
           {format(new Date(m.createdAt), "d MMM HH:mm", { locale: fr })}
           {sortant ? (
             m.statut === "echec" ? (
@@ -408,7 +408,7 @@ function Bulle({ m }: { m: MessageConversation }) {
             )
           ) : null}
         </p>
-        {sortant && m.statut === "echec" && m.erreur ? <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">{m.erreur}</p> : null}
+        {sortant && m.statut === "echec" && m.erreur ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{m.erreur}</p> : null}
       </div>
     </div>
   );
@@ -467,7 +467,7 @@ export function ConversationAgent({
           </div>
           <span
             className={cn(
-              "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+              "shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium",
               aRepondu ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "border-border text-muted-foreground"
             )}
           >
