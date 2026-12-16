@@ -173,7 +173,9 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
   const [open, setOpen] = useState(false);
   const [montant, setMontant] = useState("");
   const [description, setDescription] = useState("");
-  const [villaId, setVillaId] = useState("");
+  // Un ou plusieurs logements : le montant est réparti à parts égales entre eux (Imane, 2026-12-16).
+  const [villaIds, setVillaIds] = useState<string[]>([]);
+  const basculerVilla = (id: string) => setVillaIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   // Brahim est coursier ; pour les autres caisses, « Autre » tant que la personne n'a pas choisi.
   const [categorie, setCategorie] = useState<string>(personne === "brahim" ? "coursier" : "autre");
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
@@ -209,7 +211,7 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
       const result = await analyzeCashReceiptPhotos(uploaded);
       if (result.montant != null) setMontant(String(result.montant));
       if (result.description) setDescription(result.description);
-      if (result.villaId) setVillaId(result.villaId);
+      if (result.villaId) setVillaIds((prev) => (prev.includes(result.villaId!) ? prev : [...prev, result.villaId!]));
       if (result.montant == null) toast.warning("Montant pas trouvé sur la photo — complète-le à la main.");
       for (const w of result.warnings) toast.warning(w);
     } catch (err) {
@@ -225,8 +227,8 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
       toast.error("Indique le montant de la dépense.");
       return;
     }
-    if (categorie === "hebergement" && !villaId) {
-      toast.error("Choisis la villa concernée pour une dépense d'hébergement.");
+    if (categorie === "hebergement" && villaIds.length === 0) {
+      toast.error("Choisis au moins un logement pour une dépense d'hébergement.");
       return;
     }
     const formData = new FormData();
@@ -239,7 +241,8 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
     formData.set("devise", "MAD");
     formData.set("description", description);
     formData.set("responsable", nom);
-    formData.set("villaId", villaId);
+    formData.set("villaId", villaIds[0] ?? "");
+    formData.set("villaIds", JSON.stringify(villaIds));
     formData.set("photoUrls", JSON.stringify(photoUrls));
     startTransition(async () => {
       try {
@@ -248,7 +251,7 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
         setOpen(false);
         setMontant("");
         setDescription("");
-        setVillaId("");
+        setVillaIds([]);
         setPhotoUrls([]);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Erreur lors de l'ajout.");
@@ -328,19 +331,27 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="depense-villa">Villa concernée</Label>
-            <Select value={villaId} onValueChange={setVillaId}>
-              <SelectTrigger className="w-full" id="depense-villa">
-                <SelectValue placeholder="Optionnel" />
-              </SelectTrigger>
-              <SelectContent>
-                {villas.map((v) => (
-                  <SelectItem key={v.id} value={v.id}>
-                    {v.nom} (n°{v.numero})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Logement(s) concerné(s)</Label>
+            <ul className="max-h-44 divide-y divide-border overflow-y-auto rounded-md border border-input text-sm">
+              {villas.map((v) => (
+                <li key={v.id}>
+                  <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5">
+                    <input type="checkbox" checked={villaIds.includes(v.id)} onChange={() => basculerVilla(v.id)} className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      {v.nom} (n°{v.numero})
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {villaIds.length > 1 ? (
+              <p className="text-xs text-muted-foreground">
+                {villaIds.length} logements : le montant est réparti à parts égales
+                {Number(montant.replace(",", ".")) > 0 ? ` (environ ${(Number(montant.replace(",", ".")) / villaIds.length).toFixed(2)} MAD chacun)` : ""}.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Optionnel. Coche plusieurs logements si la dépense les concerne tous.</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="depense-description">C&apos;est pour quoi</Label>

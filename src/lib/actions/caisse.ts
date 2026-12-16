@@ -2,7 +2,7 @@
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, caisseReconciliations, villas } from "@/db/schema";
 import { analyzeCashReceipt } from "@/lib/caisse-receipt-ai";
@@ -15,7 +15,16 @@ export async function createCashEntry(formData: FormData) {
   await auth.protect();
   const user = await currentUser();
 
-  const villaId = String(formData.get("villaId") ?? "").trim() || null;
+  const villaIdsBruts = (() => {
+    try {
+      const v = JSON.parse(String(formData.get("villaIds") ?? "[]"));
+      return Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  })();
+  const villaIds = Array.from(new Set(villaIdsBruts));
+  const villaId = (villaIds[0] ?? String(formData.get("villaId") ?? "").trim()) || null;
   const reservationId = String(formData.get("reservationId") ?? "").trim() || null;
   const type = String(formData.get("type") ?? "");
   const categorie = String(formData.get("categorie") ?? "").trim() || null;
@@ -62,8 +71,19 @@ export async function createCashEntry(formData: FormData) {
   }
 
   const db = getDb();
-  await db.insert(cashEntries).values({
-    villaId,
+  const repartition = type === "depense" && villaIds.length > 1;
+  if (repartition && villaIds.length > 20) throw new Error("Trop de logements pour une seule dépense.");
+  // Plusieurs logements : le montant est réparti à parts égales (au centime, le reste sur la première
+  // ligne), une ligne par logement, pour que chaque logement porte sa part dans les comptes.
+  const cibles = repartition ? villaIds : [villaId];
+  const centimes = Math.round(montantNum * 100);
+  const part = Math.floor(centimes / cibles.length);
+  const groupeDepense = repartition ? crypto.randomUUID() : null;
+  for (let i = 0; i < cibles.length; i++) {
+    const cents = part + (i === 0 ? centimes - part * cibles.length : 0);
+    await db.insert(cashEntries).values({
+    villaId: cibles[i],
+    groupeDepense,
     reservationId,
     type: type as "remise" | "loyer" | "extra" | "depense" | "restitution",
     categorie:
@@ -73,14 +93,15 @@ export async function createCashEntry(formData: FormData) {
     caisse: ["remise", "depense", "restitution"].includes(type) ? (caisse as "societe" | CaissePerso) : "societe",
     financePar: type === "depense" ? (financePar as "societe" | "loyers_perso") : "societe",
     moyenPaiement: moyenPaiement as "especes" | "virement" | "carte",
-    montant: montantNum.toFixed(2),
+    montant: (cents / 100).toFixed(2),
     devise,
-    description: description || null,
+    description: repartition ? `${description ? `${description} ` : ""}(part ${i + 1}/${cibles.length} de ${montantNum.toFixed(2)} ${devise})` : description || null,
     responsable,
     photoUrls,
     createdByUserId: user?.id ?? "inconnu",
     createdByName: user?.fullName ?? user?.username ?? "Équipe",
-  });
+    });
+  }
 
   const [villa] = villaId ? await db.select({ nom: villas.nom }).from(villas).where(eq(villas.id, villaId)).limit(1) : [];
   await tracer({
@@ -253,13 +274,27 @@ export async function deleteCashEntry(entryId: string) {
     INSERT INTO caisse_corbeille (caisse, entree, liee, supprime_par)
     VALUES (${entry.caisse}, ${JSON.stringify(entry)}::jsonb, ${liee ? JSON.stringify(liee) : null}::jsonb, ${user?.fullName ?? user?.username ?? "Équipe"})
   `);
+  // Dépense répartie sur plusieurs logements : les autres lignes du groupe disparaissent avec elle (et
+  // vont aussi dans la corbeille), sinon il resterait des parts orphelines.
+  let nbGroupe = 0;
+  if (entry.groupeDepense) {
+    const autres = await db.select().from(cashEntries).where(and(eq(cashEntries.groupeDepense, entry.groupeDepense), ne(cashEntries.id, entryId)));
+    for (const a of autres) {
+      await db.execute(sql`
+        INSERT INTO caisse_corbeille (caisse, entree, liee, supprime_par)
+        VALUES (${a.caisse}, ${JSON.stringify(a)}::jsonb, ${null}::jsonb, ${user?.fullName ?? user?.username ?? "Équipe"})
+      `);
+      await db.delete(cashEntries).where(eq(cashEntries.id, a.id));
+      nbGroupe++;
+    }
+  }
   await db.delete(cashEntries).where(eq(cashEntries.id, entryId));
   if (entry.linkedEntryId) await db.delete(cashEntries).where(eq(cashEntries.id, entry.linkedEntryId));
   await tracer({
     categorie: "caisse",
     action: "mouvement_caisse_supprime",
     libelle: "Mouvement de caisse supprimé (corbeille)",
-    resume: `${entry.montant} ${entry.devise} · ${entry.type}${entry.description ? ` · ${entry.description}` : ""}${entry.linkedEntryId ? " (+ écriture liée)" : ""}`,
+    resume: `${entry.montant} ${entry.devise} · ${entry.type}${entry.description ? ` · ${entry.description}` : ""}${entry.linkedEntryId ? " (+ écriture liée)" : ""}${nbGroupe > 0 ? ` (+ ${nbGroupe} autre(s) part(s) du même groupe)` : ""}`,
     villaId: entry.villaId ?? null,
   });
   revalidatePath("/caisse");

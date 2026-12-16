@@ -307,6 +307,9 @@ export const cashEntries = pgTable("cash_entries", {
   reservationId: uuid("reservation_id").references(() => reservations.id, { onDelete: "set null" }),
   type: cashEntryTypeEnum("type").notNull(),
   categorie: cashEntryCategorieEnum("categorie"),
+  // Une dépense rattachée à plusieurs logements est répartie en une ligne par logement ; ces lignes
+  // partagent ce groupe pour être supprimées ensemble (Imane, 2026-12-16 : « plus qu'un hébergement »).
+  groupeDepense: uuid("groupe_depense"),
   caisse: cashCaisseEnum("caisse").default("societe").notNull(),
   moyenPaiement: moyenPaiementCaisseEnum("moyen_paiement").default("especes").notNull(),
   financePar: cashFinanceParEnum("finance_par").default("societe").notNull(),
