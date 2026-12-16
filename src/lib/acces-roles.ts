@@ -4,7 +4,9 @@
 // par la page Accès ; testé avec node --test.
 //
 // - admin : tout, y compris la page Accès (Kamel, Fouad, Imad + comptes passés admin).
-// - manager : tout le back-office sauf la page Accès. « membre » (ancien rôle par défaut) est
+// - manager : tout le back-office sauf les pages sensibles (Accès, Journal, Statistiques,
+//   Comptabilité, Propriétaires, Mémoire de l'agent : administrateurs seulement, Kamel 2026-12-12).
+//   Le périmètre villas / appartements d'un compte est géré à part (lib/perimetre-logements.ts). « membre » (ancien rôle par défaut) est
 //   conservé en base et traité exactement comme manager.
 // - prestataire : le terrain uniquement — tableau de bord, à faire, calendrier, hébergements
 //   (codes d'accès pour le ménage), ménages et équipe, états des lieux, maintenance,
@@ -17,7 +19,7 @@ export type RoleAcces = "admin" | "manager" | "membre" | "prestataire" | "propri
 
 export const ROLES: { code: Exclude<RoleAcces, "membre">; label: string; description: string }[] = [
   { code: "admin", label: "Administrateur", description: "Tout le back-office, et la gestion des accès." },
-  { code: "manager", label: "Manager", description: "Tout le back-office, sans la page Accès." },
+  { code: "manager", label: "Manager", description: "Le back-office, sans les pages sensibles (Accès, Journal, Statistiques, Comptabilité, Propriétaires, Mémoire de l'agent, Caisse société)." },
   { code: "prestataire", label: "Prestataire", description: "Le terrain : tableau de bord, calendrier, ménages, états des lieux, maintenance, sécurité, tutos. Pas de finances ni de messages." },
   { code: "proprietaire", label: "Propriétaire", description: "Son espace propriétaire uniquement : calendrier, bilans et interventions de ses logements." },
 ];
@@ -58,6 +60,10 @@ const CHEMINS_PRESTATAIRE = [
 
 const CHEMINS_PROPRIETAIRE = ["/mon-espace"];
 
+// Pages réservées aux administrateurs (Kamel, Fouad, Imad) : « le journal, les statistiques, tout
+// ce qui est sensible, c'est que pour les admins » (Kamel, 2026-12-12).
+export const CHEMINS_ADMIN_SEULEMENT = ["/acces", "/journal", "/statistiques", "/comptabilite", "/proprietaires", "/memoire-agent"];
+
 // Toujours accessibles à un compte autorisé, quel que soit son rôle (page d'attente, déconnexion…).
 const CHEMINS_COMMUNS = ["/acces-refuse", "/sign-in", "/sign-up"];
 
@@ -72,7 +78,7 @@ export function cheminAutorise(role: RoleAcces, pathname: string): boolean {
   if (CHEMINS_COMMUNS.some((p) => sousChemin(pathname, p))) return true;
   if (role === "admin") return true;
   if (pathname === "/" ) return true;
-  if (sousChemin(pathname, "/acces")) return false;
+  if (CHEMINS_ADMIN_SEULEMENT.some((p) => sousChemin(pathname, p))) return false;
   if (estEquipeComplete(role)) return true;
   if (role === "prestataire") return pathname.startsWith("/api/") || CHEMINS_PRESTATAIRE.some((p) => sousChemin(pathname, p));
   if (role === "proprietaire") return CHEMINS_PROPRIETAIRE.some((p) => sousChemin(pathname, p));

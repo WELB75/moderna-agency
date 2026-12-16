@@ -29,6 +29,7 @@ import {
   type LigneFacture,
   type Ventilation,
 } from "@/lib/compta-reservation-format";
+import { VersementsProprietaire } from "@/components/app/versements-proprietaire";
 import type { RevenusPlateforme, TransmisPlateforme } from "@/lib/revenus-plateforme";
 
 type Props = {
@@ -123,6 +124,8 @@ export function ComptaReservationCard(props: Props) {
           </Button>
         </div>
       ) : null}
+
+      <VersementsProprietaire reservationId={props.reservationId} deviseResa={devise} lignesFacture={lignes} plateforme={v.plateforme} />
 
       {lignes.length > 0 ? (
         <div className="space-y-1.5">
@@ -330,7 +333,7 @@ function Chiffre({ label, valeur, ton }: { label: string; valeur: string; ton?: 
   const couleur = ton === "vert" ? "text-emerald-700 dark:text-emerald-400" : ton === "ambre" ? "text-amber-700 dark:text-amber-400" : "";
   return (
     <div className="rounded-xl border border-border px-2 py-2.5">
-      <dt className="text-[11px] text-muted-foreground sm:text-xs">{label}</dt>
+      <dt className="text-xs text-muted-foreground sm:text-xs">{label}</dt>
       <dd className={`mt-0.5 text-sm font-semibold tabular-nums sm:text-base ${couleur}`}>{valeur}</dd>
     </div>
   );
@@ -472,7 +475,7 @@ function EditeurDetail({
                     {formaterMontant(montantLigne({ quantite: lireNombre(r.quantite), prixUnitaire: lireNombre(r.prixUnitaire) }), r.devise)}
                   </p>
                 </div>
-                <p className="text-[11px] text-muted-foreground">{libelleCategorie(r.categorie)}</p>
+                <p className="text-xs text-muted-foreground">{libelleCategorie(r.categorie)}</p>
               </li>
             ))}
           </ul>

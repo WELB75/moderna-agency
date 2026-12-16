@@ -1,15 +1,15 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
-import { ilike, or, eq, desc } from "drizzle-orm";
+import { ilike, or, eq, desc, sql } from "drizzle-orm";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { getDb } from "@/db";
 import { reservations, villas, domaines, interventions, maintenanceRecords, personnel } from "@/db/schema";
-import { domaineEstActif } from "@/lib/domaines-actifs";
+import { domaineEstActif, logementEstIntegre } from "@/lib/domaines-actifs";
 
 export type SearchResult = {
-  type: "reservation" | "intervention" | "maintenance" | "personnel";
+  type: "logement" | "reservation" | "intervention" | "maintenance" | "personnel";
   id: string;
   title: string;
   subtitle: string;
@@ -27,23 +27,49 @@ export async function searchGlobal(query: string): Promise<SearchResult[]> {
   const db = getDb();
   const like = `%${q}%`;
 
-  const [reservationRows, interventionRows, maintenanceRows, personnelRows] = await Promise.all([
+  const [logementRows, reservationRows, interventionRows, maintenanceRows, personnelRows] = await Promise.all([
+    db
+      .select({
+        id: villas.id,
+        nom: villas.nom,
+        numero: villas.numero,
+        type: villas.type,
+        numeroImmeuble: villas.numeroImmeuble,
+        beds24RoomId: villas.beds24RoomId,
+        domaineNom: domaines.nom,
+      })
+      .from(villas)
+      .leftJoin(domaines, eq(villas.domaineId, domaines.id))
+      .where(or(ilike(villas.nom, like), ilike(villas.numero, like)))
+      .limit(40),
     db
       .select({
         id: reservations.id,
         guestName: reservations.guestName,
         checkIn: reservations.checkIn,
         checkOut: reservations.checkOut,
+        villaId: villas.id,
         villaNom: villas.nom,
         villaNumero: villas.numero,
+        villaType: villas.type,
+        villaBeds24RoomId: villas.beds24RoomId,
         domaineNom: domaines.nom,
       })
       .from(reservations)
       .leftJoin(villas, eq(reservations.villaId, villas.id))
       .leftJoin(domaines, eq(villas.domaineId, domaines.id))
-      .where(ilike(reservations.guestName, like))
-      .orderBy(desc(reservations.checkIn))
-      .limit(RESULTS_PAR_TYPE * 2),
+      // Nom du voyageur, téléphone, nom ou numéro du logement. Les séjours les plus proches
+      // d'aujourd'hui d'abord (en cours, à venir, ou tout juste passés), pas les plus anciens.
+      .where(
+        or(
+          ilike(reservations.guestName, like),
+          ilike(reservations.guestPhone, like),
+          ilike(villas.nom, like),
+          ilike(villas.numero, like)
+        )
+      )
+      .orderBy(sql`abs(extract(epoch from (${reservations.checkIn} - now())))`)
+      .limit(80),
     db
       .select({
         id: interventions.id,
@@ -77,7 +103,25 @@ export async function searchGlobal(query: string): Promise<SearchResult[]> {
 
   const results: SearchResult[] = [];
 
-  for (const r of reservationRows.filter((r) => domaineEstActif(r.domaineNom)).slice(0, RESULTS_PAR_TYPE)) {
+  // Logements : villas des domaines actifs + appartements reliés à Beds24 (Noria compris).
+  const logementsVisibles = logementRows
+    .filter((l) => logementEstIntegre({ nom: l.nom, type: l.type, beds24RoomId: l.beds24RoomId, domaineNom: l.domaineNom }))
+    .sort((a, b) => Number(b.numero.trim() === q) - Number(a.numero.trim() === q))
+    .slice(0, RESULTS_PAR_TYPE);
+  for (const l of logementsVisibles) {
+    results.push({
+      type: "logement",
+      id: l.id,
+      title: l.nom,
+      subtitle: `${l.type === "appartement" ? "Appartement" : "Villa"}${l.numero ? ` n°${l.numero}` : ""}${l.numeroImmeuble ? ` · immeuble ${l.numeroImmeuble}` : ""}${l.domaineNom ? ` · ${l.domaineNom}` : ""}`,
+      href: `/villas/${l.id}`,
+    });
+  }
+
+  const reservationsVisibles = reservationRows.filter((r) =>
+    r.villaType === "appartement" && r.villaBeds24RoomId ? true : domaineEstActif(r.domaineNom)
+  );
+  for (const r of reservationsVisibles.slice(0, RESULTS_PAR_TYPE)) {
     results.push({
       type: "reservation",
       id: r.id,

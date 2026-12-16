@@ -8,7 +8,7 @@ import { gendarmerieForms, gendarmerieOccupants, reservations, villas } from "@/
 import { normalizeIdPhotoDataUrl } from "@/lib/id-photo-normalize";
 import { signerConditionsFiche } from "@/lib/contrat-donnees";
 import { tracer } from "@/lib/journal";
-import { ficheTerminee } from "@/lib/fiche-police-progression";
+import { ficheTerminee, memeVoyageur, voyageursDistincts } from "@/lib/fiche-police-progression";
 import type { OccupantInput } from "@/lib/actions/gendarmerie";
 
 // Fiche police « voyageur par voyageur » — Fouad, 2026-10-31 : « quand on envoie le lien pour que
@@ -52,11 +52,17 @@ async function etatFiche(formId: string): Promise<EtatFiche> {
     .where(eq(gendarmerieForms.id, formId))
     .limit(1);
   if (!form) throw new Error("Formulaire introuvable.");
-  const occupants = await db
-    .select({ prenom: gendarmerieOccupants.prenom, nom: gendarmerieOccupants.nom })
+  const lignes = await db
+    .select({
+      prenom: gendarmerieOccupants.prenom,
+      nom: gendarmerieOccupants.nom,
+      numeroPiece: gendarmerieOccupants.numeroPiece,
+      dateNaissance: gendarmerieOccupants.dateNaissance,
+    })
     .from(gendarmerieOccupants)
     .where(eq(gendarmerieOccupants.formId, formId))
     .orderBy(asc(gendarmerieOccupants.createdAt));
+  const occupants = voyageursDistincts(lignes);
   const attendusBrut = form.nbAdultesPrevu ?? form.nbAdultesResa ?? null;
   return {
     statut: form.statut === "complete" ? "complete" : form.statut === "attente_signature" ? "attente_signature" : "en_attente",
@@ -135,7 +141,7 @@ export async function enregistrerOccupantPublic(
 
   const photoPieceUrl = occupant.photoPieceUrl ? await normalizeIdPhotoDataUrl(occupant.photoPieceUrl) : "";
 
-  await db.insert(gendarmerieOccupants).values({
+  const valeurs = {
     formId,
     nom: occupant.nom.trim() || null,
     prenom: occupant.prenom.trim() || null,
@@ -154,7 +160,18 @@ export async function enregistrerOccupantPublic(
     signatureNom: occupant.signatureNom.trim() || null,
     signatureImage: occupant.signatureImage || null,
     photoPieceUrl: photoPieceUrl || null,
-  });
+  };
+  // Déjà enregistré (même passeport renvoyé) : on met sa fiche à jour au lieu d'en créer une seconde.
+  const existants = await db.select().from(gendarmerieOccupants).where(eq(gendarmerieOccupants.formId, formId));
+  const deja = existants.find((o) => memeVoyageur(o, valeurs));
+  if (deja) {
+    await db
+      .update(gendarmerieOccupants)
+      .set({ ...valeurs, signatureImage: valeurs.signatureImage ?? deja.signatureImage, photoPieceUrl: valeurs.photoPieceUrl ?? deja.photoPieceUrl })
+      .where(eq(gendarmerieOccupants.id, deja.id));
+  } else {
+    await db.insert(gendarmerieOccupants).values(valeurs);
+  }
 
   const majFiche: Partial<typeof gendarmerieForms.$inferInsert> = { langue };
   if (options.nbAdultesAttendus && options.nbAdultesAttendus > 0) majFiche.nbAdultesPrevu = options.nbAdultesAttendus;

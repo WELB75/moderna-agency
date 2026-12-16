@@ -104,7 +104,7 @@ function FicheSejour({ c }: { c: InboxConversation }) {
         className="flex w-full items-center gap-2 px-4 py-2.5 text-left md:hidden"
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{c.statusLabel}</span>
+          <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.statusLabel}</span>
           <span className="block truncate text-sm font-semibold">{c.stay}{resume ? ` · ${resume}` : ""}</span>
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", ouverte && "rotate-180")} />
@@ -483,7 +483,7 @@ export function InboxClient({
                 {value === "non_lus" && nonLusCount > 0 ? (
                   <span
                     className={cn(
-                      "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold",
+                      "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold",
                       tab === value ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"
                     )}
                   >
@@ -620,7 +620,7 @@ export function InboxClient({
                       {g.jour ? (
                         <div className="flex items-center gap-3 py-1">
                           <span className="h-px flex-1 bg-border" />
-                          <span className="text-[11px] font-medium capitalize text-muted-foreground">{g.jour}</span>
+                          <span className="text-xs font-medium capitalize text-muted-foreground">{g.jour}</span>
                           <span className="h-px flex-1 bg-border" />
                         </div>
                       ) : null}
@@ -640,12 +640,12 @@ export function InboxClient({
                               <MessageTexte text={m.text} />
                               {t && !t.estFrancais ? (
                                 <div className="mt-2 border-t border-border pt-2">
-                                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Traduction · {t.langue}</p>
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Traduction · {t.langue}</p>
                                   <p className="whitespace-pre-wrap break-words text-foreground/90">{t.fr}</p>
                                 </div>
                               ) : null}
                               {m.at ? (
-                                <p className={cn("mt-1 text-right text-[10px] tabular-nums", m.fromContact ? "text-muted-foreground" : "text-primary-foreground/70")}>
+                                <p className={cn("mt-1 text-right text-[11px] tabular-nums", m.fromContact ? "text-muted-foreground" : "text-primary-foreground/70")}>
                                   {formatHeure(m.at)}
                                 </p>
                               ) : null}

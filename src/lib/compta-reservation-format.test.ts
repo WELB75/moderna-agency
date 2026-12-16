@@ -231,9 +231,9 @@ test("retirerLigneIndex et modifierLigneIndex agissent sur une seule ligne", () 
   assert.equal(m[1].quantite, 3);
 });
 
-test("prixFormuleCuisine : 20 (un repas seul) / 30 (les deux) euros par jour, rien si les repas sont inclus ou en appartement", () => {
-  assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Petit-déjeuner"), 20);
-  assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Déjeuner"), 20);
+test("prixFormuleCuisine : 30 euros par jour, un repas ou les deux, rien si les repas sont inclus ou en appartement", () => {
+  assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Petit-déjeuner"), 30);
+  assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Déjeuner"), 30);
   assert.equal(prixFormuleCuisine(TARIFS_PAR_DEFAUT, "Petit-déjeuner et déjeuner"), 30);
   assert.equal(prixFormuleCuisine({ ...TARIFS_PAR_DEFAUT, cuisineIncluse: true }, "Déjeuner"), null);
   assert.equal(prixFormuleCuisine({ ...TARIFS_PAR_DEFAUT, cuisine: null, cuisinePetitDej: null, cuisineDejeuner: null }, "Petit-déjeuner"), null);
@@ -381,25 +381,58 @@ test("séjour qui diffère du loyer sans rapport ×10 ou ×100 : jamais touché"
   assert.deepEqual(reparerSejourConverti(lignes, 1600, "EUR"), lignes);
 });
 
-test("extras encaissés un par un : l'un soldé en dirhams, l'autre payé en euros plus tard", async () => {
-  const { extrasRecusParDevise, recuSurLigne, cleLigneExtra } = await import("./compta-reservation-format.ts");
+test("extras encaissés un par un : chaque paiement reste dans sa devise, sans conversion", async () => {
+  const { extrasRecusParDevise, recuSurLigne, cleLigneExtra, paiementsHorsDevise } = await import("./compta-reservation-format.ts");
   // Jeremy Oreilly, Airbnb : cuisinière 1 200 MAD + chauffeur 6 750 MAD.
   const lignes = [
     { categorie: "sejour" as const, libelle: "Séjour", quantite: 4, prixUnitaire: 384.25 },
     { categorie: "cuisine" as const, libelle: "Service cuisinière", quantite: 4, prixUnitaire: 300, devise: "MAD" },
     { categorie: "autre" as const, libelle: "Chauffeur Privé", quantite: 1, prixUnitaire: 6750, devise: "MAD" },
   ];
-  const paiement = (cle: string, montant: number, devise: string, compte: number) => ({ id: cle + montant, cle, montant, devise, moyen: "especes", compte, deviseCompte: "MAD", par: null, le: "" });
+  const paiement = (cle: string, montant: number, devise: string) => ({ id: cle + montant + devise, cle, montant, devise, moyen: "especes", compte: montant, deviseCompte: devise, par: null, le: "" });
   // 1. La cuisinière est réglée en espèces, en dirhams.
-  const p1 = [paiement("cuisine", 1200, "MAD", 1200)];
+  const p1 = [paiement("cuisine", 1200, "MAD")];
   let v = ventiler({ devise: "EUR", loyerTotal: 1537, montantPaye: 1537, lignes, couts: [], plateforme: true, extrasRecus: extrasRecusParDevise(lignes, p1, "EUR", true) });
   assert.deepEqual(v.parDevise.find((p) => p.devise === "MAD")?.reste, 6750);
-  // 2. Plus tard, le chauffeur est payé 675 € par virement : compté 6 750 MAD, tout est soldé.
-  const p2 = [...p1, paiement(cleLigneExtra(lignes[2]), 675, "EUR", 6750)];
-  assert.equal(recuSurLigne(lignes[2], p2, "EUR"), 6750);
+  // 2. Le chauffeur est payé 675 € alors que sa ligne est en dirhams : le paiement reste affiché en
+  // euros mais ne solde pas la ligne (aucune conversion).
+  const p2 = [...p1, paiement(cleLigneExtra(lignes[2]), 675, "EUR")];
+  assert.equal(recuSurLigne(lignes[2], p2, "EUR"), 0);
+  assert.equal(paiementsHorsDevise(lignes[2], p2, "EUR").length, 1);
   v = ventiler({ devise: "EUR", loyerTotal: 1537, montantPaye: 1537, lignes, couts: [], plateforme: true, extrasRecus: extrasRecusParDevise(lignes, p2, "EUR", true) });
-  assert.equal(v.parDevise.every((p) => p.reste === 0), true);
+  assert.equal(v.parDevise.find((p) => p.devise === "MAD")?.reste, 6750);
+  // 3. On passe la ligne en euros à la main (prix inchangé), puis le paiement en euros la solde.
+  const apres = modifierLigneIndex(lignes, 2, { devise: "EUR", prixUnitaire: 675 });
+  assert.equal(apres[2].devise, "EUR");
+  assert.equal(recuSurLigne(apres[2], p2, "EUR"), 675);
   // Un trop-perçu sur une ligne ne solde pas l'autre.
-  const trop = [paiement("cuisine", 5000, "MAD", 5000)];
+  const trop = [paiement("cuisine", 5000, "MAD")];
   assert.deepEqual(extrasRecusParDevise(lignes, trop, "EUR", true), [{ devise: "MAD", montant: 1200 }]);
+});
+
+test("changer la devise d'une ligne ne change jamais son prix", () => {
+  const lignes: LigneFacture[] = [{ categorie: "autre", libelle: "Navette aéroport", quantite: 1, prixUnitaire: 400, devise: "MAD" }];
+  const [l] = modifierLigne(lignes, "autre", { devise: "EUR" });
+  assert.equal(l.prixUnitaire, 400);
+  assert.equal(l.devise, "EUR");
+  // Devise inconnue : ignorée.
+  assert.equal(modifierLigne(lignes, "autre", { devise: "USD" })[0].devise, "MAD");
+});
+
+test("ventilation sans taux : jamais de somme euros + dirhams", () => {
+  const lignes: LigneFacture[] = [
+    { categorie: "sejour", libelle: "Séjour", quantite: 4, prixUnitaire: 388.75 },
+    { categorie: "autre", libelle: "Navette", quantite: 1, prixUnitaire: 400, devise: "MAD" },
+  ];
+  const v = ventiler({ devise: "EUR", loyerTotal: 1555, montantPaye: 1555, lignes, couts: [], plateforme: true });
+  assert.equal(v.facture, 1555);
+  assert.deepEqual(v.parDevise.map((p) => [p.devise, p.facture]), [["EUR", 1555], ["MAD", 400]]);
+});
+
+test("tarifs fixes en dirhams : un prix saisi pour chaque tarif en euros des logements", async () => {
+  const { PRIX_MAD } = await import("./compta-reservation-format.ts");
+  const { VILLAS } = await import("./whatsapp-agent/villas.ts");
+  for (const v of VILLAS) assert.ok(PRIX_MAD[v.menage] !== undefined, `${v.nom} : ménage ${v.menage} € sans prix en dirhams`);
+  for (const eur of [TARIFS_PAR_DEFAUT.cuisine, TARIFS_PAR_DEFAUT.piscine, TARIFS_PAR_DEFAUT.menageJournalier]) assert.ok(eur !== null && PRIX_MAD[eur] !== undefined);
+  assert.deepEqual([PRIX_MAD[20], PRIX_MAD[30], PRIX_MAD[60], PRIX_MAD[80]], [200, 300, 600, 800]);
 });

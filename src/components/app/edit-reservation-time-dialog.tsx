@@ -51,7 +51,7 @@ export function EditReservationTimeDialog({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-6 text-xs text-muted-foreground"
+          className="h-8 text-xs text-muted-foreground sm:h-6"
           onClick={(e) => e.stopPropagation()}
         >
           <Pencil className="h-3 w-3" />

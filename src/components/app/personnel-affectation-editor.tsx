@@ -44,13 +44,16 @@ const CHIP =
   "inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-9 max-md:px-2.5";
 const CHIP_OFF = "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground";
 const CHIP_ON = "border-foreground bg-foreground text-background hover:bg-foreground";
+// Réglages secondaires encore vides (« Noter », « Remarque ») : sans cadre, pour que le nombre de
+// jours et la formule — ce qu'on règle à chaque fois — ressortent (2026-12-09).
+const CHIP_DISCRET = "border-transparent bg-transparent px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground";
 // 2026-12-04 (Kamel : « pas du tout ergonomique et pas facile d'utilisation, facilite tout des deux
 // côtés check-in et check-out ») : l'action principale d'une personne est un bouton qui DIT ce qu'il
 // fait — « Marquer fait » / « Marquer payée » — et devient vert « Fait » / « Payée » une fois cliqué.
 // Avant : un petit cercle dans le nom (ménage) ou un montant à cocher (cuisine), qu'il fallait
 // deviner, d'où la consigne « cliquer sur un nom pour confirmer fait » au-dessus.
 const ETAT =
-  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-10 max-md:px-3 max-md:text-[13px]";
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-10 max-md:px-3 max-md:text-sm";
 const ETAT_A_FAIRE = "border-border bg-background text-foreground hover:bg-muted";
 const ETAT_FAIT = "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600/90";
 
@@ -387,7 +390,7 @@ export function PersonnelAffectationEditor({
         <div className="flex flex-wrap items-center gap-1.5">
           {availableOptions.length > 0 ? (
             <Select value="" onValueChange={handleAdd} disabled={isPending}>
-              <SelectTrigger className="h-8 w-44 rounded-lg text-[13px] max-md:h-10 max-md:w-full">
+              <SelectTrigger className="h-8 w-44 rounded-lg text-sm max-md:h-10 max-md:w-full">
                 <SelectValue placeholder="+ Ajouter" />
               </SelectTrigger>
               {/* Distance au domaine (à vol d'oiseau depuis la dernière position WhatsApp connue),
@@ -524,7 +527,7 @@ function QualiteNoteControl({
           type="button"
           disabled={disabled}
           title={title}
-          className={cn(CHIP, qualiteNote ? CHIP_ON : CHIP_OFF)}
+          className={cn(CHIP, qualiteNote ? CHIP_ON : CHIP_DISCRET)}
         >
           <Star className="h-3 w-3" />
           {qualiteNote ? `${qualiteNote}/5` : "Noter"}
@@ -577,7 +580,7 @@ function CommentaireControl({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} title={commentaire ?? title} className={cn(CHIP, commentaire ? CHIP_ON : CHIP_OFF, "max-w-40")}>
+        <button type="button" disabled={disabled} title={commentaire ?? title} className={cn(CHIP, commentaire ? CHIP_ON : CHIP_DISCRET, "max-w-40")}>
           <StickyNote className="h-3 w-3 shrink-0" />
           <span className="truncate">{commentaire ?? "Remarque"}</span>
         </button>
@@ -800,7 +803,7 @@ function CuisineBadge({
                   title={f.titre}
                   onClick={() => onToggleAvecDejeuner(a.affectationId, f.avec)}
                   className={cn(
-                    "h-6 rounded-md px-2 text-[11px] font-medium transition-colors max-md:h-8 max-md:text-xs",
+                    "h-6 rounded-md px-2 text-xs font-medium transition-colors max-md:h-8 max-md:text-xs",
                     choisi ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground disabled:opacity-50"
                   )}
                 >

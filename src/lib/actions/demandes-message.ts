@@ -65,3 +65,12 @@ export async function enregistrerPhotoBagages(id: string, url: string | null): P
   await getDb().update(demandesServices).set({ photoUrl: url, updatedAt: new Date() }).where(eq(demandesServices.id, id));
   revalidatePath("/demandes");
 }
+
+// Suivi de la consigne : pris en charge, remis, ou retour en arrière en cas d'erreur.
+export async function definirEtapeBagages(id: string, etape: "pris" | "rendu" | null): Promise<void> {
+  await auth.protect();
+  if (etape !== null && etape !== "pris" && etape !== "rendu") throw new Error("Étape inconnue.");
+  await assurerColonnesExtras();
+  await getDb().update(demandesServices).set({ bagageEtape: etape, updatedAt: new Date() }).where(eq(demandesServices.id, id));
+  revalidatePath("/demandes");
+}

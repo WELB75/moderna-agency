@@ -110,7 +110,7 @@ function StatutBadge({ statut, canal }: { statut: SecuriteStatut; canal: string 
   const label =
     statut === "bloque" && canal?.startsWith("Blocage") ? canal.replace(/^Blocage\s*·\s*/, "Bloqué · ") : s.label;
   return (
-    <span className={cn("inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold", s.className)}>
+    <span className={cn("inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold", s.className)}>
       {label}
     </span>
   );

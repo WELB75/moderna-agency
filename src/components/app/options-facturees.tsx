@@ -2,8 +2,10 @@
 
 import { cleLigneExtra, extrasRecusParDevise, paiementsDeLaLigne, recuSurLigne, type PaiementExtra } from "@/lib/compta-reservation-format";
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { ArrowRight, Check, Plus, Undo2, X } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { ArrowRight, Check, Loader2, Paperclip, Pencil, Plus, Undo2, X } from "lucide-react";
+import { upload } from "@/lib/storage/client";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   ajouterOptionLibre,
@@ -12,15 +14,27 @@ import {
   definirSoldeReservation,
   modifierOptionFacturee,
   modifierOptionLibre,
+  noterLigneExtra,
+  ajouterPiecesLigneExtra,
+  retirerPieceLigneExtra,
   retirerOptionLibre,
 } from "@/lib/actions/compta-reservation";
 import type { EtatOptions } from "@/lib/compta-reservation";
-import { DEVISES_RESERVATION, codeDevise } from "@/lib/devises";
-import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, resteAEncaisserTexte } from "@/lib/compta-reservation-format";
+import { codeDevise } from "@/lib/devises";
+
+// Les extras se facturent en euros ou en dirhams, sans conversion (Kamel, 2026-12-15).
+const DEVISES_EXTRAS = [
+  { code: "EUR", label: "Euros (€)" },
+  { code: "MAD", label: "Dirhams (MAD)" },
+] as const;
+import { FORMULES_CUISINE, OPTIONS_RAPIDES, deviseDeLigne, paiementsHorsDevise, formaterMontant, formaterTotaux, totauxParDevise, ventiler, formuleCuisine, prixFormuleCuisine, montantLigne, optionIncluse, prixOption, resteAEncaisserTexte } from "@/lib/compta-reservation-format";
 import { annoncerAEncaisser } from "@/components/app/a-encaisser-chip";
-import { encaisserExtra, retirerPaiementExtra } from "@/lib/actions/encaissements";
+import { ajouterPiecesPaiement, encaisserExtra, marquerReverseProprietaire, retirerPaiementExtra, retirerPiecePaiement } from "@/lib/actions/encaissements";
 import { libelleMoyen, MOYENS_ENCAISSEMENT } from "@/lib/encaissements";
 import type { LigneFacture } from "@/lib/compta-reservation-format";
+import { lireMargesExtras, definirCoutExtra } from "@/lib/actions/compta-reservation";
+import { margeMad, tauxMarge } from "@/lib/extras-ventes";
+import type { MargeLigne } from "@/lib/extras-ventes-db";
 
 // Cases à cocher des options facturées, sur la carte du tableau de bord : un clic ajoute la ligne
 // avec son prix et sa quantité par défaut (voir OPTIONS_RAPIDES), un second la retire. Le détail
@@ -47,12 +61,26 @@ export function OptionsFacturees({
 }) {
   // État local mis à jour avec la réponse de chaque action : la carte reste dépliée, rien ne recharge.
   const [etat, setEtat] = useState<EtatOptions>(etatInitial);
-  const { lignes, devise, deviseExtras, plateforme, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel, paiementsExtras } = etat;
+  const { lignes, devise, deviseExtras, deviseTarifs, plateforme, tarifs, loyerTotal, montantPaye, fraisMenage, soldeManuel, paiementsExtras } = etat;
   const [enCours, startTransition] = useTransition();
   const [actif, setActif] = useState<string | null>(null);
   const [libelleLibre, setLibelleLibre] = useState("");
   const [prixLibre, setPrixLibre] = useState("");
   const [quantiteLibre, setQuantiteLibre] = useState("1");
+  // Marge réelle de chaque prestation : renvoyée seulement aux administrateurs (vide pour les autres).
+  const [marges, setMarges] = useState<Record<string, MargeLigne>>({});
+  const signatureLignes = JSON.stringify(lignes.map((l) => [l.categorie, l.libelle, l.quantite, l.prixUnitaire, l.devise ?? null]));
+  useEffect(() => {
+    let annule = false;
+    lireMargesExtras(reservationId)
+      .then((m) => {
+        if (!annule) setMarges(m);
+      })
+      .catch(() => undefined);
+    return () => {
+      annule = true;
+    };
+  }, [reservationId, signatureLignes]);
 
   function agir(cle: string, action: () => Promise<EtatOptions>) {
     setActif(cle);
@@ -85,7 +113,7 @@ export function OptionsFacturees({
   // Tout encaissé : marqué à la main, ou chaque extra réglé un par un.
   const extrasSoldes = soldeManuel || (ventilation.extras.length > 0 && reste === 0);
   // Prix affichés des options : dans la devise des extras (les tarifs de l'état le sont déjà).
-  const prixTexte = (montant: number) => formaterMontant(montant, deviseExtras);
+  const prixTexte = (montant: number) => formaterMontant(montant, deviseTarifs);
 
   const symbole = (d: string) => formaterMontant(0, d).replace(/^0\s*/, "");
   // Règlement d'un extra (voir <Reglement>) : mêmes props pour les options à cocher et les libres.
@@ -93,11 +121,42 @@ export function OptionsFacturees({
     ligne: l,
     deviseLigne: deviseDeLigne(l, devise),
     paiements: paiementsDeLaLigne(l, paiementsExtras),
+    horsDevise: paiementsHorsDevise(l, paiementsExtras, devise),
     recu: recuSurLigne(l, paiementsExtras, devise),
     toutSolde: soldeManuel,
     desactive: enCours,
-    onEncaisser: (saisie: { montant: number; devise: string; moyen: string }) => agir(`reglement-${cleLigneExtra(l)}`, () => encaisserExtra(reservationId, cleLigneExtra(l), saisie, deviseExtras)),
+    onEncaisser: (saisie: { montant: number; devise: string; moyen: string; par?: string }) => agir(`reglement-${cleLigneExtra(l)}`, () => encaisserExtra(reservationId, cleLigneExtra(l), saisie, deviseExtras)),
+    onReverser: (id: string, mode: "virement" | "especes" | null) => agir(`reglement-${cleLigneExtra(l)}`, () => marquerReverseProprietaire(reservationId, id, mode, deviseExtras)),
     onRetirer: (id: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPaiementExtra(reservationId, id, deviseExtras)),
+    onAjouterPieces: (id: string, urls: string[]) => agir(`reglement-${cleLigneExtra(l)}`, () => ajouterPiecesPaiement(reservationId, id, urls, deviseExtras)),
+    onRetirerPiece: (id: string, url: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPiecePaiement(reservationId, id, url, deviseExtras)),
+  });
+  // Note de la prestation (voir <NoteLigne>) : le crayon se place sur la ligne du calcul.
+  const noteDe = (l: LigneFacture) => ({
+    note: l.note ?? "",
+    desactive: enCours,
+    libelle: l.libelle,
+    onNoter: (note: string) => agir(`reglement-${cleLigneExtra(l)}`, () => noterLigneExtra(reservationId, cleLigneExtra(l), note, deviseExtras)),
+  });
+  // Coût et marge de la prestation (administrateurs seulement).
+  const margeDe = (l: LigneFacture) => ({
+    marge: marges[cleLigneExtra(l)],
+    desactive: enCours,
+    onCout: (cout: number | null) =>
+      startTransition(async () => {
+        try {
+          setMarges(await definirCoutExtra(reservationId, cleLigneExtra(l), cout));
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Erreur.");
+        }
+      }),
+  });
+  // Pièces jointes de la prestation : le trombone est toujours là, avant comme après l'encaissement.
+  const piecesDe = (l: LigneFacture) => ({
+    pieces: l.piecesJointes ?? [],
+    desactive: enCours,
+    onAjouter: (urls: string[]) => agir(`reglement-${cleLigneExtra(l)}`, () => ajouterPiecesLigneExtra(reservationId, cleLigneExtra(l), urls, deviseExtras)),
+    onRetirer: (url: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPieceLigneExtra(reservationId, cleLigneExtra(l), url, deviseExtras)),
   });
   const peutSolder = lignes.length > 0 || (loyerTotal ?? 0) > 0;
   const incluses = OPTIONS_RAPIDES.filter((o) => optionIncluse(o.categorie, tarifs) && !lignes.some((l) => l.categorie === o.categorie));
@@ -116,13 +175,13 @@ export function OptionsFacturees({
         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{plateforme ? "Extras sur place" : "Options facturées"}</p>
         <select
           aria-label="Devise des extras"
-          title="Devise des extras"
+          title="Devise des nouveaux extras (les lignes déjà saisies gardent leur devise)"
           value={codeDevise(deviseExtras)}
           disabled={enCours}
           onChange={(e) => agir("devise", () => changerDeviseExtras(reservationId, e.target.value))}
           className="h-7 rounded-md border border-border bg-background px-1.5 text-xs text-foreground disabled:opacity-60"
         >
-          {DEVISES_RESERVATION.map((d) => (
+          {DEVISES_EXTRAS.map((d) => (
             <option key={d.code} value={d.code}>
               {d.label}
             </option>
@@ -163,6 +222,8 @@ export function OptionsFacturees({
                     prix={ligne.prixUnitaire}
                     unite={o.parJour ? "j" : null}
                     symbole={symbole(d)}
+                    devise={codeDevise(d)}
+                    onDevise={(v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { devise: v }))}
                     libelle={o.label}
                     desactive={enCours}
                     maxQuantite={90}
@@ -191,6 +252,9 @@ export function OptionsFacturees({
                       })}
                     </span>
                   ) : null}
+                  <NoteLigne {...noteDe(ligne)} />
+                  <MargeExtra {...margeDe(ligne)} />
+                  <PiecesJointes {...piecesDe(ligne)} />
                   <Reglement {...reglement(ligne)} />
                 </div>
               ) : null}
@@ -225,12 +289,17 @@ export function OptionsFacturees({
                   prix={l.prixUnitaire}
                   unite={null}
                   symbole={symbole(d)}
+                  devise={codeDevise(d)}
+                  onDevise={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { devise: v }))}
                   libelle={l.libelle}
                   desactive={enCours}
                   maxQuantite={365}
                   onQuantite={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { quantite: v }))}
                   onPrix={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { prixUnitaire: v }))}
                 />
+                <NoteLigne {...noteDe(l)} />
+                <MargeExtra {...margeDe(l)} />
+                <PiecesJointes {...piecesDe(l)} />
                 <Reglement {...reglement(l)} />
               </div>
             </li>
@@ -303,7 +372,7 @@ export function OptionsFacturees({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-muted/60 py-1.5 pl-3 pr-1.5 text-sm">
         {plateforme ? (
           <>
-            <span className="min-w-0 flex-1 whitespace-nowrap font-medium">{extrasSoldes ? "Encaissé" : "À encaisser"}</span>
+            <span className="mr-auto shrink-0 whitespace-nowrap font-medium">{extrasSoldes ? "Encaissé" : "À encaisser"}</span>
             <span className={`font-semibold tabular-nums ${!extrasTexte || extrasSoldes ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
               {aDesExtras && extrasTexte ? (extrasSoldes || reste === 0 ? extrasTexte : resteTexte) : "Aucun extra"}
             </span>
@@ -360,53 +429,142 @@ function Coche({ active }: { active: boolean }) {
 // en solder un et l'autre plus tard »). Sous la ligne de calcul :
 // - rien de reçu : un lien « Encaisser », qui déplie montant (pré-rempli avec le reste) + devise + moyen ;
 // - en partie : « Reçu 500 MAD · reste 700 MAD » et le même lien pour le complément ;
-// - soldé : « Encaissé · Espèces 1 200 MAD » en vert. Chaque paiement se retire d'une croix.
+// - soldé : « Encaissé par Mohamed le 9 déc. » en vert, sous le détail des paiements (Kamel, 2026-12-09).
+// Avant : « Encaissé · Espèces 1 200 MAD » en vert. Chaque paiement se retire d'une croix.
+// « Mohamed » pour « Mohamed Coach » : le prénom suffit pour dire qui a encaissé.
+const prenomDe = (nom: string | null) => nom?.trim().split(/\s+/)[0] || null;
+const jourCourt = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Casablanca" });
+// « par Mohamed le 9 déc. » (plusieurs encaisseurs : « par Mohamed et Kamel », date du dernier paiement).
+function parEtQuand(paiements: PaiementExtra[]): string {
+  const noms = [...new Set(paiements.map((p) => prenomDe(p.par)).filter((n): n is string => Boolean(n)))];
+  const dernier = paiements.length > 0 ? paiements[paiements.length - 1].le : null;
+  return [noms.length > 0 ? `par ${noms.join(" et ")}` : "", dernier ? `le ${jourCourt(dernier)}` : ""].filter(Boolean).join(" ");
+}
+
+// Statut de reversement d'un extra, repris tel quel par la compta (lib/extras-compta).
+const libelleEnAttenteProprio = (p: PaiementExtra) => `Encaissé par ${prenomDe(p.par) ?? "?"} · pas encore reçu par le proprio`;
+const libelleReception = (p: PaiementExtra) =>
+  `Reçu par le proprio : ${p.reverseMode === "virement" ? "virement" : "espèces"}${p.reverseLe ? ` le ${jourCourt(p.reverseLe)}` : ""}${p.reversePar ? ` (saisi par ${prenomDe(p.reversePar)})` : ""}`;
+
+// Équipe qui peut avoir l'argent en main (Kamel, 2026-12-10) ; « autre » pour le reste.
+const ENCAISSEURS = ["Kamel", "Mohamed", "Imane"];
+
 const CHAMP_REGLEMENT = "h-8 rounded-md border border-border bg-background px-1.5 text-[13px] text-foreground disabled:opacity-60";
+
+// Petit crayon : une note libre par prestation (Kamel, 2026-12-10 : « piscine chauffée à encaisser,
+// mais pas encore fait parce que la piscine n'est pas chaude »). La note s'affiche en permanence
+// sous la ligne ; le crayon l'ouvre en édition, Entrée enregistre, Échap annule.
+function NoteLigne({ note, desactive, libelle, onNoter }: { note: string; desactive: boolean; libelle: string; onNoter: (note: string) => void }) {
+  const [edition, setEdition] = useState(false);
+  const [texte, setTexte] = useState(note);
+  return (
+    <>
+      <button
+        type="button"
+        disabled={desactive}
+        onClick={() => {
+          setTexte(note);
+          setEdition(true);
+        }}
+        aria-label={note ? `Modifier la note : ${libelle}` : `Ajouter une note : ${libelle}`}
+        title={note ? "Modifier la note" : "Ajouter une note"}
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+      >
+        <Pencil className={`h-3.5 w-3.5 ${note ? "text-amber-600 dark:text-amber-400" : ""}`} />
+      </button>
+      {edition ? (
+        <form
+          className="flex basis-full items-center gap-1.5 text-xs"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setEdition(false);
+            if (texte.trim() !== note.trim()) onNoter(texte);
+          }}
+        >
+          <input
+            autoFocus
+            value={texte}
+            onChange={(e) => setTexte(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setTexte(note);
+                setEdition(false);
+              }
+            }}
+            maxLength={300}
+            placeholder="Note sur cette prestation…"
+            aria-label={`Note : ${libelle}`}
+            disabled={desactive}
+            className={`${CHAMP_REGLEMENT} min-w-0 flex-1`}
+          />
+          <button type="submit" disabled={desactive} className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-background px-2 font-medium text-foreground hover:bg-muted disabled:opacity-50">
+            <Check className="h-3.5 w-3.5" />
+            OK
+          </button>
+        </form>
+      ) : note ? (
+        <p className="basis-full whitespace-pre-wrap text-xs italic text-muted-foreground">{note}</p>
+      ) : null}
+    </>
+  );
+}
 
 function Reglement({
   ligne,
   deviseLigne,
   paiements,
+  horsDevise,
   recu,
   toutSolde,
   desactive,
   onEncaisser,
   onRetirer,
+  onReverser,
+  onAjouterPieces,
+  onRetirerPiece,
 }: {
   ligne: LigneFacture;
   deviseLigne: string;
   paiements: PaiementExtra[];
+  horsDevise: PaiementExtra[];
   recu: number;
   toutSolde: boolean;
   desactive: boolean;
-  onEncaisser: (saisie: { montant: number; devise: string; moyen: string }) => void;
+  onEncaisser: (saisie: { montant: number; devise: string; moyen: string; par?: string }) => void;
   onRetirer: (id: string) => void;
+  onReverser: (id: string, mode: "virement" | "especes" | null) => void;
+  onAjouterPieces: (id: string, urls: string[]) => void;
+  onRetirerPiece: (id: string, url: string) => void;
 }) {
   const du = montantLigne(ligne);
   const reste = Math.max(0, Math.round((du - recu) * 100) / 100);
   const solde = du > 0 && reste <= 0.009;
   const [ouvert, setOuvert] = useState(false);
   const [montant, setMontant] = useState("");
-  const [devise, setDevise] = useState(codeDevise(deviseLigne));
   const [moyen, setMoyen] = useState("especes");
+  const [encaisseur, setEncaisseur] = useState(""); // "" = le compte connecté
+  const [encaisseurLibre, setEncaisseurLibre] = useState("");
+  const [reverserId, setReverserId] = useState<string | null>(null);
   if (du <= 0) return null;
   // « Tout encaissé » a été coché pour la réservation et rien n'est détaillé : rien à ajouter ici.
   if (toutSolde && paiements.length === 0) return null;
 
   const saisi = montant.trim() === "" ? reste : Number(montant.replace(",", "."));
   const valide = Number.isFinite(saisi) && saisi > 0;
-  const memeDevise = codeDevise(devise) === codeDevise(deviseLigne);
+  // Le paiement est toujours dans la devise de la ligne : aucune conversion.
+  const devise = codeDevise(deviseLigne);
 
   return (
     <div className="basis-full space-y-1.5 text-xs">
       {paiements.length > 0 ? (
         <ul className="space-y-0.5">
           {paiements.map((p) => (
-            <li key={p.id} className="flex items-center gap-1.5 text-muted-foreground">
+            <li key={p.id} className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
               <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
               <span className="min-w-0">
                 <span className="font-medium tabular-nums text-foreground">{formaterMontant(p.montant, p.devise)}</span> · {libelleMoyen(p.moyen)}
-                {codeDevise(p.devise) !== codeDevise(deviseLigne) ? ` · compté ${formaterMontant(recuUn(p, deviseLigne), deviseLigne)}` : ""}
+                {codeDevise(p.devise) !== codeDevise(deviseLigne) ? " · autre devise que la ligne, non compté" : ""}
+                {!solde && parEtQuand([p]) ? ` · ${parEtQuand([p])}` : ""}
               </span>
               <button
                 type="button"
@@ -418,12 +576,48 @@ function Reglement({
               >
                 <X className="h-3 w-3" />
               </button>
+              <PiecesJointes pieces={p.piecesJointes ?? []} desactive={desactive} onAjouter={(urls) => onAjouterPieces(p.id, urls)} onRetirer={(url) => onRetirerPiece(p.id, url)} />
+              {/* Deux états sans ambiguïté (Kamel, 2026-12-15) : « Encaissé par X, pas encore reçu par le
+                  proprio » puis « Reçu par le proprio : virement / espèces le … ». Un extra payé
+                  directement au propriétaire est déjà reçu. Même texte dans la compta (Sanaa). */}
+              {p.moyen === "proprietaire" ? (
+                <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Payé directement au proprio</span>
+              ) : p.reverseMode ? (
+                <button
+                  type="button"
+                  disabled={desactive}
+                  onClick={() => onReverser(p.id, null)}
+                  title="Annuler : le proprio n'a pas reçu"
+                  className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-left text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
+                >
+                  {libelleReception(p)}
+                </button>
+              ) : reverserId === p.id ? (
+                <span className="flex shrink-0 flex-wrap items-center gap-1">
+                  <span className="text-[11px] text-muted-foreground">Le proprio a reçu par :</span>
+                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "virement"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Virement</button>
+                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "especes"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Espèces</button>
+                  <button type="button" onClick={() => setReverserId(null)} aria-label="Fermer" className="text-[11px] text-muted-foreground hover:text-foreground">Annuler</button>
+                </span>
+              ) : (
+                <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">{libelleEnAttenteProprio(p)}</span>
+                  <button type="button" disabled={desactive} onClick={() => setReverserId(p.id)} className="text-[11px] font-medium text-foreground underline underline-offset-2 hover:no-underline">
+                    Proprio a reçu
+                  </button>
+                </span>
+              )}
             </li>
           ))}
         </ul>
       ) : null}
+      {horsDevise.length > 0 ? (
+        <p className="text-amber-700 dark:text-amber-400">
+          {horsDevise.map((p) => formaterMontant(p.montant, p.devise)).join(" + ")} reçu en {horsDevise.length > 1 ? "d'autres devises" : "une autre devise"} que la ligne ({deviseLigne}) : non compté. Change la devise de la ligne (menu à côté du prix) pour le compter.
+        </p>
+      ) : null}
       {solde ? (
-        <p className="font-medium text-emerald-700 dark:text-emerald-400">Encaissé</p>
+        <p className="font-medium text-emerald-700 dark:text-emerald-400">{["Encaissé", parEtQuand(paiements)].filter(Boolean).join(" ")}</p>
       ) : toutSolde ? null : (
         <>
           <button
@@ -440,7 +634,7 @@ function Reglement({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!valide) return;
-                onEncaisser({ montant: saisi, devise, moyen });
+                onEncaisser({ montant: saisi, devise, moyen, par: (encaisseur === "__autre" ? encaisseurLibre : encaisseur) || undefined });
                 setMontant("");
                 setOuvert(false);
               }}
@@ -449,17 +643,12 @@ function Reglement({
                 value={montant}
                 onChange={(e) => setMontant(e.target.value)}
                 inputMode="decimal"
-                placeholder={memeDevise ? String(reste) : "Montant"}
+                placeholder={String(reste)}
                 aria-label={`Montant reçu : ${ligne.libelle}`}
                 disabled={desactive}
                 className={`${CHAMP_REGLEMENT} w-20 text-center tabular-nums`}
               />
-              <select value={devise} onChange={(e) => { setDevise(e.target.value); setMontant(""); }} aria-label="Devise reçue" disabled={desactive} className={CHAMP_REGLEMENT}>
-                <option value="MAD">MAD</option>
-                <option value="EUR">€</option>
-                <option value="USD">$</option>
-                <option value="GBP">£</option>
-              </select>
+              <span className="text-muted-foreground" aria-label="Devise reçue">{formaterMontant(0, devise).replace(/^0\s*/, "")}</span>
               <select value={moyen} onChange={(e) => setMoyen(e.target.value)} aria-label="Moyen de paiement" disabled={desactive} className={CHAMP_REGLEMENT}>
                 {MOYENS_ENCAISSEMENT.map((m) => (
                   <option key={m.code} value={m.code}>
@@ -467,15 +656,26 @@ function Reglement({
                   </option>
                 ))}
               </select>
+              <select value={encaisseur} onChange={(e) => setEncaisseur(e.target.value)} aria-label="Encaissé par" disabled={desactive} className={CHAMP_REGLEMENT}>
+                <option value="">Encaissé par : moi</option>
+                {ENCAISSEURS.map((n) => (
+                  <option key={n} value={n}>
+                    Encaissé par : {n}
+                  </option>
+                ))}
+                <option value="__autre">Encaissé par : autre…</option>
+              </select>
+              {encaisseur === "__autre" ? (
+                <input value={encaisseurLibre} onChange={(e) => setEncaisseurLibre(e.target.value)} placeholder="Nom" aria-label="Nom de la personne" disabled={desactive} className={`${CHAMP_REGLEMENT} w-24`} />
+              ) : null}
               <button
                 type="submit"
-                disabled={desactive || !valide || (!memeDevise && montant.trim() === "")}
+                disabled={desactive || !valide}
                 className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-background px-2 font-medium text-foreground hover:bg-muted disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" />
                 Reçu
               </button>
-              {!memeDevise ? <span className="basis-full text-muted-foreground">Écris le montant reçu dans cette devise ; il est converti pour solder l&apos;extra (10 MAD = 1 €).</span> : null}
             </form>
           ) : null}
         </>
@@ -484,9 +684,52 @@ function Reglement({
   );
 }
 
-// Un paiement ramené à la devise de la ligne (taux fixe de l'agence).
-function recuUn(p: PaiementExtra, deviseLigne: string): number {
-  return recuSurLigne({ categorie: "autre", libelle: "", quantite: 1, prixUnitaire: 0, devise: deviseLigne }, [{ ...p, cle: "autre|" }], deviseLigne);
+// Pièces jointes d'une prestation (Kamel, 2026-12-12 : visibles avant tout encaissement) et d'un paiement (Kamel, 2026-12-11 : « il faut avoir la possibilité d'ajouter une
+// pièce jointe ») : un trombone qui envoie photo ou PDF (reçu, argent remis, preuve de virement) ;
+// chaque fichier reste ouvrable d'un clic et retirable d'une croix.
+function PiecesJointes({ pieces, desactive, onAjouter, onRetirer }: { pieces: string[]; desactive: boolean; onAjouter: (urls: string[]) => void; onRetirer: (url: string) => void }) {
+  const [envoi, setEnvoi] = useState(false);
+  async function choisir(e: React.ChangeEvent<HTMLInputElement>) {
+    const fichiers = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (fichiers.length === 0) return;
+    setEnvoi(true);
+    try {
+      const urls: string[] = [];
+      for (const f of fichiers) {
+        const blob = await upload(`paiements/${Date.now()}-${f.name}`, f, { access: "public", handleUploadUrl: "/api/blob/upload" });
+        urls.push(blob.url);
+      }
+      onAjouter(urls);
+    } catch {
+      toast.error("Échec de l'envoi du fichier.");
+    } finally {
+      setEnvoi(false);
+    }
+  }
+  return (
+    <>
+      <label title="Ajouter une pièce jointe (reçu, photo, preuve de virement)" className={cn("flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1 hover:bg-muted hover:text-foreground", (desactive || envoi) && "pointer-events-none opacity-40")}>
+        {envoi ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />}
+        {pieces.length > 0 ? <span className="text-[11px] tabular-nums">{pieces.length}</span> : null}
+        <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={choisir} disabled={desactive || envoi} aria-label="Ajouter une pièce jointe" />
+      </label>
+      {pieces.length > 0 ? (
+        <span className="flex basis-full flex-wrap items-center gap-1.5 pl-[18px]">
+          {pieces.map((url, i) => (
+            <span key={url} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px]">
+              <a href={url} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-2 hover:underline">
+                Pièce {i + 1}
+              </a>
+              <button type="button" disabled={desactive} onClick={() => onRetirer(url)} aria-label={`Retirer la pièce ${i + 1}`} className="text-muted-foreground hover:text-foreground">
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 // « 4 j × 300 MAD » modifiable sur place : enregistre quand on quitte le champ (ou Entrée).
@@ -496,6 +739,8 @@ function Calcul({
   prix,
   unite,
   symbole,
+  devise,
+  onDevise,
   libelle,
   desactive,
   maxQuantite,
@@ -507,6 +752,8 @@ function Calcul({
   prix: number;
   unite: string | null;
   symbole: string;
+  devise: string;
+  onDevise: (v: string) => void;
   libelle: string;
   desactive: boolean;
   maxQuantite: number;
@@ -547,7 +794,76 @@ function Calcul({
         }}
         className={`${CHAMP} w-[4.5rem]`}
       />
-      <span>{symbole}</span>
+      {/* Devise de la ligne : on la change à la main, le prix reste tel quel (aucune conversion). */}
+      <select
+        aria-label={`Devise : ${libelle}`}
+        title="Devise de cette ligne (le prix ne change pas)"
+        value={devise}
+        disabled={desactive}
+        onChange={(e) => onDevise(e.target.value)}
+        className="h-7 rounded-md border border-border bg-background px-1 text-xs text-foreground disabled:opacity-60"
+      >
+        <option value="EUR">€</option>
+        <option value="MAD">MAD</option>
+      </select>
     </span>
+  );
+}
+
+
+// Coût de revient et marge réelle d'une prestation, en dirhams — visible des administrateurs
+// seulement (Kamel, 2026-12-14 : « si on la facture 500 MAD et que la marge est de 100 MAD, à la fin on
+// voit la marge en réel »). Le coût par défaut vient des tarifs du personnel ; un clic le corrige.
+function MargeExtra({ marge, desactive, onCout }: { marge: MargeLigne | undefined; desactive: boolean; onCout: (cout: number | null) => void }) {
+  const [edition, setEdition] = useState(false);
+  const [saisie, setSaisie] = useState("");
+  if (!marge) return null;
+  const m = margeMad(marge.prixMad, marge.coutMad);
+  const taux = tauxMarge(marge.prixMad, marge.coutMad);
+  if (edition) {
+    return (
+      <form
+        className="flex items-center gap-1.5 text-[11px]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = saisie.trim() === "" ? null : Number(saisie.replace(",", "."));
+          if (v !== null && !Number.isFinite(v)) return;
+          onCout(v);
+          setEdition(false);
+        }}
+      >
+        <span className="text-muted-foreground">Coût (MAD)</span>
+        <input
+          autoFocus
+          inputMode="decimal"
+          value={saisie}
+          onChange={(e) => setSaisie(e.target.value)}
+          placeholder={marge.coutMad == null ? "ex. 200" : String(marge.coutMad)}
+          className="h-6 w-20 rounded-md border border-border bg-background px-1.5 text-xs"
+        />
+        <button type="submit" className="rounded-md bg-primary px-2 py-0.5 text-primary-foreground">OK</button>
+        <button type="button" onClick={() => setEdition(false)} className="text-muted-foreground">Annuler</button>
+      </form>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={desactive}
+      onClick={() => {
+        setSaisie(marge.coutMad == null ? "" : String(marge.coutMad));
+        setEdition(true);
+      }}
+      title="Corriger le coût de cette prestation"
+      className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground hover:text-foreground disabled:opacity-50"
+    >
+      {marge.coutMad == null ? (
+        "Coût à saisir"
+      ) : (
+        <>
+          Coût {Math.round(marge.coutMad)} MAD · <span className={m != null && m < 0 ? "font-medium text-destructive" : "font-medium text-emerald-700 dark:text-emerald-400"}>marge {Math.round(m ?? 0)} MAD{taux != null ? ` (${Math.round(taux)} %)` : ""}</span>
+        </>
+      )}
+    </button>
   );
 }

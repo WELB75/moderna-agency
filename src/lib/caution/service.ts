@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { CAUTION_STRIPE } from "@/lib/caution/textes-autres";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { reservations, villas } from "@/db/schema";
@@ -130,7 +131,9 @@ async function urlDeBase(): Promise<string> {
 // Crée la session Stripe Checkout (page de saisie de carte hébergée par Stripe) et renvoie son
 // adresse. Capture manuelle = empreinte, rien n'est débité. La carte est enregistrée pour pouvoir
 // refaire l'empreinte pendant un long séjour.
-export async function creerSessionCaution(beds24BookingId: string): Promise<string> {
+export async function creerSessionCaution(beds24BookingId: string, lang: keyof typeof CAUTION_STRIPE = "fr"): Promise<string> {
+  const texte = CAUTION_STRIPE[lang] ?? CAUTION_STRIPE.fr;
+  const suffixe = lang === "fr" ? "" : `&lang=${lang}`;
   const etat = await etatPageCaution(beds24BookingId);
   if (etat.type !== "a_faire") throw new Error("Aucune caution à enregistrer pour cette réservation.");
   const { ctx } = etat;
@@ -139,6 +142,7 @@ export async function creerSessionCaution(beds24BookingId: string): Promise<stri
 
   const session = await getStripe().checkout.sessions.create({
     mode: "payment",
+    locale: CAUTION_STRIPE[lang] ? lang : "fr",
     customer_creation: "always",
     client_reference_id: ctx.beds24BookingId,
     metadata: { reservationId: ctx.reservationId, beds24BookingId: ctx.beds24BookingId },
@@ -149,8 +153,8 @@ export async function creerSessionCaution(beds24BookingId: string): Promise<stri
           currency: "eur",
           unit_amount: ctx.montantCentimes,
           product_data: {
-            name: `Caution du séjour — ${ctx.villaNom}`,
-            description: "Empreinte bancaire : aucun montant n'est débité.",
+            name: `${texte.nom} — ${ctx.villaNom}`,
+            description: texte.description,
           },
         },
       },
@@ -163,12 +167,11 @@ export async function creerSessionCaution(beds24BookingId: string): Promise<stri
     },
     custom_text: {
       submit: {
-        message:
-          "Il s'agit d'une simple empreinte bancaire : aucun montant n'est débité. Elle est levée après votre départ, une fois l'état des lieux effectué. Pour un séjour de plus d'une semaine, l'empreinte est renouvelée automatiquement sur cette carte.",
+        message: texte.message,
       },
     },
-    success_url: `${base}${chemin}?retour=ok&cs={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${base}${chemin}?retour=annule`,
+    success_url: `${base}${chemin}?retour=ok&cs={CHECKOUT_SESSION_ID}${suffixe}`,
+    cancel_url: `${base}${chemin}?retour=annule${suffixe}`,
   });
   if (!session.url) throw new Error("Stripe n'a pas renvoyé d'adresse de paiement.");
 

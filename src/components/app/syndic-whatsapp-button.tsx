@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { formaterNumero } from "@/lib/syndic-numeros";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 // Envoie au syndic / gardien de la résidence le lien du dossier du séjour (déclaration, contrat,
 // photos des pièces) : un message WhatsApp prêt à partir, comme le « Message sécurité » des villas.
@@ -43,7 +44,7 @@ export function SyndicWhatsAppButton({
 
   async function copier() {
     try {
-      await navigator.clipboard.writeText(lien());
+      await copierTexte(lien());
       setCopie(true);
       setTimeout(() => setCopie(false), 2000);
     } catch {

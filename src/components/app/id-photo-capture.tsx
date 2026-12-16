@@ -8,7 +8,7 @@ import { rotateDataUrl } from "@/lib/rotate-data-url";
 
 const MAX_DIMENSION = 1400;
 
-function resizeToJpeg(file: File): Promise<string> {
+export function resizeToJpeg(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new window.Image();
     const reader = new FileReader();

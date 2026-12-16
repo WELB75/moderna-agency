@@ -22,12 +22,20 @@ import {
   ShieldCheck,
   Sparkles,
   Wifi,
+  Globe,
 } from "lucide-react";
 import { CarteVoyageur } from "@/components/app/carte-voyageur";
 import { definirHeuresVoyageur, demarrerPaiementExtras } from "@/lib/actions/services-voyageur";
-import { eurDepuisMad } from "@/lib/services-catalogue";
+import { LANGUES_ENVOI } from "@/lib/langues-envoi";
+import { Prix } from "@/components/app/prix";
+import { eurDepuisMad, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
+import { estLangue, LOCALE, tr, type Langue } from "@/lib/sejour/langue";
+import { ESPACE_DE, ESPACE_ES, ESPACE_IT, ESPACE_PT } from "@/lib/sejour/textes-espace";
+import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { toWhatsAppUrl } from "@/lib/phone";
+import { cibleDuLien, suivre } from "@/lib/sejour/suivi";
 import { cn } from "@/lib/utils";
+import { copierTexte } from "@/lib/copier";
 
 // Espace voyageur unifié (2026-12-05) — une seule adresse /sejour/[id] pour tout le séjour, sur le
 // modèle de la Guest Page SuperHote : réservation, arrivée (adresse, codes d'accès et WiFi affichés
@@ -36,7 +44,7 @@ import { cn } from "@/lib/utils";
 // comme avant. Les codes ne sont jamais envoyés au navigateur avant l'heure d'affichage (filtrés
 // côté serveur, voir app/sejour/[id]/page.tsx).
 
-export type Langue = "fr" | "en";
+export type { Langue };
 export type Onglet = "sejour" | "arrivee" | "extras" | "documents" | "contact";
 type StatutDoc = "fait" | "a_faire" | "en_cours";
 
@@ -61,7 +69,7 @@ export type DonneesEspaceVoyageur = {
   // d'affichage est passée (sinon null).
   acces: { visibleDes: string; visible: boolean; aDesCodes: boolean; wifi: string | null; boitier: string | null; porte: string | null };
   documents: {
-    fiche: { lien: string; statut: StatutDoc; recus: number; attendus: number | null } | null;
+    fiche: { lien: string; statut: StatutDoc; recus: number; attendus: number | null; prenoms: string[] } | null;
     contrat: { lien: string; statut: StatutDoc } | null;
     caution: { lien: string; statut: StatutDoc; montant: string | null } | null;
   };
@@ -73,6 +81,7 @@ export type DonneesEspaceVoyageur = {
   };
   contact: { whatsapp: string; telephone: string; nom: string; role: string };
   ongletInitial: Onglet;
+  proposerBagagesDepart: boolean;
 };
 
 const T = {
@@ -89,7 +98,10 @@ const T = {
     heureArrivee: "Heure d'arrivée",
     heureDepart: "Heure de départ",
     enregistrer: "Enregistrer",
-    horairesOk: "Merci, vos horaires sont notés. Mohamed vous contactera pour organiser l'arrivée.",
+    horairesOk: "Merci, vos horaires sont notés. Notre équipe vous contactera pour organiser l'arrivée.",
+    volTard: "Votre vol est plus tard ?",
+    volTardTexte: "Nous prenons vos bagages à la villa et les gardons à 2 minutes de l'aéroport. Profitez de votre dernier jour les mains libres.",
+    volTardBtn: "Voir l'option départ",
     avant15: "Vous arrivez avant 15h ?",
     avant15Texte: "Nous récupérons vos bagages à l'aéroport (jamais votre chauffeur, pour éviter tout vol ou perte) et les livrons à la villa ou les gardons dans un bureau sécurisé. Vous recevez une photo à leur arrivée.",
     avant15Btn: "Voir l'option bagages",
@@ -101,6 +113,7 @@ const T = {
     codesBientot: (d: string) => `Vos codes d'accès et WiFi apparaîtront ici le ${d}.`,
     toutEstPret: "Tout est prêt pour votre arrivée.",
     ficheTitre: "Fiche police",
+    dejaScanne: "Déjà enregistrés :",
     ficheTexte: "Obligatoire au Maroc pour chaque adulte : passeport et signature, 2 minutes par personne.",
     contratTitre: "Conditions de séjour",
     contratTexte: "À lire et signer en ligne.",
@@ -134,8 +147,9 @@ const T = {
     dejaPayees: "Déjà réglées",
     documentsTitre: "Vos documents",
     documentsTexte: "Tout ce qui est signé reste accessible ici pendant votre séjour.",
+    numeroAgence: "Numéro de l'agence",
     contactTitre: "Nous joindre",
-    contactTexte: "Votre villa manager répond sur WhatsApp, 7 jours sur 7.",
+    contactTexte: "Notre équipe répond sur WhatsApp, 7 jours sur 7.",
     ecrireWhatsapp: "Écrire sur WhatsApp",
     appeler: "Appeler sur WhatsApp",
     appelerTexte: "Gratuit — ouvre la conversation, puis appuyez sur l'icône téléphone.",
@@ -157,7 +171,10 @@ const T = {
     heureArrivee: "Arrival time",
     heureDepart: "Departure time",
     enregistrer: "Save",
-    horairesOk: "Thank you, your times are noted. Mohamed will contact you to organise your arrival.",
+    horairesOk: "Thank you, your times are noted. Our team will contact you to organise your arrival.",
+    volTard: "Flying later in the day?",
+    volTardTexte: "We collect your luggage at the villa and keep it 2 minutes from the airport. Enjoy your last day hands-free.",
+    volTardBtn: "See the departure option",
     avant15: "Arriving before 3 pm?",
     avant15Texte: "We collect your luggage at the airport (never your own driver, to avoid theft or loss) and either deliver it to the villa or keep it in a secure office. You get a photo when it arrives.",
     avant15Btn: "See the luggage option",
@@ -169,6 +186,7 @@ const T = {
     codesBientot: (d: string) => `Your access and WiFi codes will appear here on ${d}.`,
     toutEstPret: "Everything is ready for your arrival.",
     ficheTitre: "Police form",
+    dejaScanne: "Already registered:",
     ficheTexte: "Required in Morocco for each adult: passport and signature, 2 minutes per person.",
     contratTitre: "Stay conditions",
     contratTexte: "To read and sign online.",
@@ -202,8 +220,9 @@ const T = {
     dejaPayees: "Already paid",
     documentsTitre: "Your documents",
     documentsTexte: "Everything you sign stays available here during your stay.",
+    numeroAgence: "Agency number",
     contactTitre: "Get in touch",
-    contactTexte: "Your villa manager answers on WhatsApp, 7 days a week.",
+    contactTexte: "Our team answers on WhatsApp, 7 days a week.",
     ecrireWhatsapp: "Write on WhatsApp",
     appeler: "Call on WhatsApp",
     appelerTexte: "Free — opens the chat, then tap the phone icon.",
@@ -212,19 +231,30 @@ const T = {
     urgence: "Calls and messages on WhatsApp only, 7 days a week.",
     equivalent: "≈",
   },
+  es: ESPACE_ES,
+  de: ESPACE_DE,
+  it: ESPACE_IT,
+  pt: ESPACE_PT,
 };
 
 const ONGLETS: Onglet[] = ["sejour", "arrivee", "extras", "documents", "contact"];
 const ICONES: Record<Onglet, typeof BedDouble> = { sejour: BedDouble, arrivee: MapPin, extras: Sparkles, documents: FileSignature, contact: MessageCircle };
 
+// Le libellé enregistré avec une demande est en français : on le retraduit pour le voyageur.
+function nomService(libelle: string, langue: Langue, appartement: boolean): string {
+  const service = [...SERVICE_PAR_CLE.values()].find((s) => s.fr === libelle);
+  const nom = service ? tr(service, langue) : libelle;
+  return appartement ? texteAppartement(nom, langue) : nom;
+}
+
 function fmtJour(iso: string, langue: Langue, long = false): string {
   const d = new Date(`${iso}T00:00:00Z`);
-  return d.toLocaleDateString(langue === "fr" ? "fr-FR" : "en-GB", { weekday: long ? "long" : "short", day: "numeric", month: long ? "long" : "short", timeZone: "UTC" });
+  return d.toLocaleDateString(LOCALE[langue], { weekday: long ? "long" : "short", day: "numeric", month: long ? "long" : "short", timeZone: "UTC" });
 }
 
 function fmtDateHeure(iso: string, langue: Langue): string {
   const d = new Date(iso);
-  return d.toLocaleString(langue === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  return d.toLocaleString(LOCALE[langue], { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 }
 
 function fmtNb(n: number): string {
@@ -234,21 +264,29 @@ function fmtNb(n: number): string {
 export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) {
   const [langue, setLangue] = useState<Langue>("en");
   const [onglet, setOnglet] = useState<Onglet>(donnees.ongletInitial);
-  const t = T[langue];
+  const t = pourLogement(T[langue], donnees.villaType === "appartement", langue);
 
   // Même clé que ServicesVoyageur, pour que la langue soit la même partout.
   useEffect(() => {
     try {
       const memo = localStorage.getItem("sejour-langue");
-      if (memo === "fr" || memo === "en") {
+      if (estLangue(memo)) {
         setLangue(memo);
         return;
       }
     } catch {}
-    setLangue(navigator.language?.toLowerCase().startsWith("fr") ? "fr" : "en");
+    const navigateur = navigator.language?.slice(0, 2).toLowerCase();
+    setLangue(estLangue(navigateur) ? navigateur : "en");
   }, []);
 
+  // Statistiques d'usage : quel onglet le voyageur regarde (voir lib/sejour-evenements.ts).
+  useEffect(() => {
+    suivre(donnees.reservationId, "onglet", onglet, langue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onglet, donnees.reservationId]);
+
   function changerLangue(l: Langue) {
+    suivre(donnees.reservationId, "langue", l, l);
     setLangue(l);
     try {
       localStorage.setItem("sejour-langue", l);
@@ -269,24 +307,33 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
 
   const nbAFaire = [donnees.documents.fiche, donnees.documents.contrat, donnees.documents.caution].filter((d) => d && d.statut !== "fait").length;
   const nbAPayer = donnees.extras.aPayer.length;
+  // La page de caution s'ouvre dans la langue choisie ici.
+  const { caution } = donnees.documents;
+  const avecLangue = caution ? { ...donnees, documents: { ...donnees.documents, caution: { ...caution, lien: `${caution.lien}?lang=${langue}` } } } : donnees;
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-xl bg-white pb-24 font-sans text-neutral-900">
+    <div
+      className="mx-auto min-h-screen w-full max-w-xl bg-white pb-24 font-sans text-neutral-900"
+      onClickCapture={(e) => {
+        const a = (e.target as HTMLElement).closest?.("a[href]");
+        if (a) suivre(donnees.reservationId, "lien", cibleDuLien(a.getAttribute("href") ?? ""), langue);
+      }}
+    >
       <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
         <div className="flex items-center justify-between px-5 pt-4 pb-2 text-[11px] font-medium uppercase tracking-[0.2em]">
           <span className="text-neutral-500">Superhosts</span>
-          <span className="flex items-center gap-2">
-            {(["fr", "en"] as const).map((l, n) => (
-              <span key={l} className="flex items-center gap-2">
-                {n > 0 ? <span className="text-neutral-300">/</span> : null}
-                <button type="button" onClick={() => changerLangue(l)} className={cn("pb-0.5 uppercase", langue === l ? "border-b border-neutral-900 text-neutral-900" : "text-neutral-400")}>
-                  {l}
-                </button>
-              </span>
-            ))}
-          </span>
+          <label className="relative flex items-center gap-1.5 rounded-full border border-neutral-300 py-1.5 pl-3 pr-2 normal-case tracking-normal">
+            <Globe className="h-3.5 w-3.5 text-neutral-500" />
+            <select value={langue} onChange={(e) => changerLangue(e.target.value as Langue)} aria-label="Language" className="bg-transparent text-[13px] font-medium text-neutral-900 outline-none">
+              {LANGUES_ENVOI.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-        <nav className="flex overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Sections">
+        <nav className="grid grid-cols-5 px-1" aria-label="Sections">
           {ONGLETS.map((o) => {
             const Icone = ICONES[o];
             const badge = o === "documents" ? nbAFaire : o === "extras" ? nbAPayer : 0;
@@ -296,23 +343,23 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
                 type="button"
                 onClick={() => changerOnglet(o)}
                 className={cn(
-                  "relative flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors",
+                  "relative flex min-w-0 flex-col items-center gap-1 border-b-2 px-0.5 pb-2 pt-1.5 text-[11px] font-medium transition-colors",
                   onglet === o ? "border-neutral-900 text-neutral-900" : "border-transparent text-neutral-400"
                 )}
               >
-                <Icone className="h-3.5 w-3.5" />
-                {t.onglets[o]}
-                {badge > 0 ? <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#660033] px-1 text-[10px] font-bold text-white">{badge}</span> : null}
+                <Icone className="h-5 w-5" strokeWidth={1.6} />
+                <span className="max-w-full truncate">{t.onglets[o]}</span>
+                {badge > 0 ? <span className="absolute right-2 top-0 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#660033] px-1 text-[10px] font-bold text-white">{badge}</span> : null}
               </button>
             );
           })}
         </nav>
       </header>
 
-      {onglet === "sejour" ? <OngletSejour d={donnees} t={t} langue={langue} aller={changerOnglet} /> : null}
+      {onglet === "sejour" ? <OngletSejour d={avecLangue} t={t} langue={langue} aller={changerOnglet} /> : null}
       {onglet === "arrivee" ? <OngletArrivee d={donnees} t={t} langue={langue} /> : null}
       {onglet === "extras" ? <OngletExtras d={donnees} t={t} langue={langue} /> : null}
-      {onglet === "documents" ? <OngletDocuments d={donnees} t={t} /> : null}
+      {onglet === "documents" ? <OngletDocuments d={avecLangue} t={t} /> : null}
       {onglet === "contact" ? <OngletContact d={donnees} t={t} /> : null}
     </div>
   );
@@ -369,7 +416,7 @@ function LigneDocument({ lien, statut, titre, texte, detail, t }: { lien: string
 function ListeDocuments({ d, t, seulementAFaire }: { d: DonneesEspaceVoyageur; t: Textes; seulementAFaire?: boolean }) {
   const { fiche, contrat, caution } = d.documents;
   const items = [
-    fiche ? { cle: "fiche", lien: fiche.lien, statut: fiche.statut, titre: t.ficheTitre, texte: t.ficheTexte, detail: fiche.attendus ? `${fiche.recus}/${fiche.attendus}` : undefined } : null,
+    fiche ? { cle: "fiche", lien: fiche.lien, statut: fiche.statut, titre: t.ficheTitre, texte: fiche.statut !== "fait" && fiche.prenoms.length > 0 ? `${t.dejaScanne} ${fiche.prenoms.join(", ")}` : t.ficheTexte, detail: fiche.attendus ? `${fiche.recus}/${fiche.attendus}` : undefined } : null,
     contrat ? { cle: "contrat", lien: contrat.lien, statut: contrat.statut, titre: t.contratTitre, texte: t.contratTexte } : null,
     caution ? { cle: "caution", lien: caution.lien, statut: caution.statut, titre: t.cautionTitre, texte: t.cautionTexte, detail: caution.montant ?? undefined } : null,
   ].filter((x): x is NonNullable<typeof x> => Boolean(x) && (!seulementAFaire || x!.statut !== "fait"));
@@ -443,6 +490,17 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
       </div>
 
       <Horaires d={d} t={t} />
+
+      {d.proposerBagagesDepart ? (
+        <button type="button" onClick={() => aller("extras")} className="mx-6 mt-4 flex w-[calc(100%-3rem)] items-center gap-4 border-2 border-[#660033] px-5 py-4 text-left">
+          <Plane className="h-5 w-5 shrink-0 text-[#660033]" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold">{t.volTard}</span>
+            <span className="mt-1 block text-[13px] leading-snug text-neutral-600">{t.volTardTexte}</span>
+            <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">{t.volTardBtn}</span>
+          </span>
+        </button>
+      ) : null}
 
       <button type="button" onClick={() => aller("extras")} className="mx-6 mt-4 flex w-[calc(100%-3rem)] items-center gap-4 border border-neutral-900 bg-neutral-50 px-5 py-4 text-left">
         <Plane className="h-5 w-5 shrink-0 text-neutral-500" />
@@ -535,7 +593,7 @@ function Code({ label, valeur, icone: Icone, t, grand }: { label: string; valeur
   const [copie, setCopie] = useState(false);
   async function copier() {
     try {
-      await navigator.clipboard.writeText(valeur);
+      await copierTexte(valeur);
       setCopie(true);
       setTimeout(() => setCopie(false), 1800);
     } catch {}
@@ -641,29 +699,27 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
       {d.extras.retourPaiement === "annule" ? <p className="mx-6 mt-6 border border-neutral-300 px-5 py-3 text-center text-sm text-neutral-600">{t.paiementAnnule}</p> : null}
 
       {d.extras.aPayer.length > 0 ? (
-        <section className="mx-6 mt-6 border border-neutral-900">
+        <section className="mx-5 mt-6 overflow-hidden rounded-2xl border border-neutral-900">
           <div className="px-5 py-4">
-            <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.aRegler}</p>
+            <p className="text-[17px] font-semibold tracking-tight">{t.aRegler}</p>
             <p className="mt-1 text-[13px] text-neutral-500">{t.aReglerTexte}</p>
           </div>
           <ul className="divide-y divide-neutral-200 border-t border-neutral-200 text-sm">
             {d.extras.aPayer.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 px-5 py-3">
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-medium">{l.serviceLabel}</span>
+                  <span className="block truncate text-[15px] font-medium">{nomService(l.serviceLabel, langue, d.villaType === "appartement")}</span>
                   <span className="block text-xs text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
-                <span className="shrink-0 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
+                <span className="shrink-0"><Prix mad={l.montantMad} droite /></span>
               </li>
             ))}
           </ul>
           <div className="flex items-center gap-4 border-t border-neutral-900 bg-neutral-900 px-5 py-3.5 text-white">
             <div className="min-w-0 flex-1">
-              <p className="text-base font-medium tabular-nums">
-                {fmtNb(total)} MAD <span className="font-sans text-xs text-neutral-400">{t.equivalent} {fmtNb(eurDepuisMad(total))} €</span>
-              </p>
+              <Prix mad={total} eur={d.extras.aPayer.reduce((s, l) => s + eurDepuisMad(l.montantMad), 0)} clair />
             </div>
-            <button type="button" onClick={payer} disabled={enCours} className="h-11 shrink-0 bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-900 disabled:opacity-60">
+            <button type="button" onClick={payer} disabled={enCours} className="h-12 shrink-0 rounded-full bg-white px-6 text-[14px] font-semibold text-neutral-900 disabled:opacity-60">
               {enCours ? t.paiementEnCours : t.payer}
             </button>
           </div>
@@ -683,16 +739,16 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
             {d.extras.payees.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                 <span className="min-w-0 truncate">
-                  {l.serviceLabel} · <span className="text-neutral-500">{fmtJour(l.jour, langue)}</span>
+                  {nomService(l.serviceLabel, langue, d.villaType === "appartement")} · <span className="text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
-                <span className="shrink-0 text-emerald-700 tabular-nums">{fmtNb(l.montantMad)} MAD</span>
+                <span className="shrink-0 text-emerald-700 tabular-nums">{fmtNb(eurDepuisMad(l.montantMad))} € · {fmtNb(l.montantMad)} MAD</span>
               </li>
             ))}
           </ul>
         </details>
       ) : null}
 
-      <CarteVoyageur reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} />
+      <CarteVoyageur appartement={d.villaType === "appartement"} ouvrirDepart={d.proposerBagagesDepart} reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} />
     </div>
   );
 }
@@ -711,14 +767,23 @@ function OngletDocuments({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
   );
 }
 
+// Ligne générale de l'agence (la même que sur la page d'accueil du site).
+const NUMERO_AGENCE = { whatsapp: "+212668730909", affiche: "+212 6 68 73 09 09" };
+
 function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
   return (
     <div>
       <Titre sur={t.onglets.contact} titre={t.contactTitre} texte={t.contactTexte} />
       <div className="mx-6 mb-4 border border-neutral-900 px-5 py-4 text-center">
-        <p className="text-xl font-semibold tracking-tight leading-tight">{d.contact.nom}</p>
-        <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{d.contact.role}</p>
+        <p className="text-xl font-semibold tracking-tight leading-tight">Moderna Agency</p>
       </div>
+      {/* Ligne générale de l'agence (Kamel, 2026-12-12 : « le numéro du 0909 dans toutes les villas,
+          sous le contact de Mohamed »). Affichée en texte, ouverte dans WhatsApp : jamais de lien
+          tel: (appel hors forfait, voir plus bas). */}
+      <a href={toWhatsAppUrl(NUMERO_AGENCE.whatsapp, "")} target="_blank" rel="noreferrer" className="mx-6 mb-4 block border border-neutral-900 px-5 py-3 text-center">
+        <span className="block text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.numeroAgence}</span>
+        <span className="mt-0.5 block text-lg font-semibold tracking-tight tabular-nums">{NUMERO_AGENCE.affiche}</span>
+      </a>
       <div className="mx-6 divide-y divide-neutral-900 border border-neutral-900">
         <a href={toWhatsAppUrl(d.contact.whatsapp, t.messageWhatsapp(d.villaNom))} target="_blank" rel="noreferrer" className="flex items-center gap-4 px-5 py-4">
           <MessageCircle className="h-5 w-5 text-neutral-500" />

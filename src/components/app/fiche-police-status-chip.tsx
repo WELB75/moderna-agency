@@ -17,11 +17,14 @@ export function FichePoliceStatusChip({
   villaId,
   ficheId,
   ficheStatut,
+  progression = null,
 }: {
   reservationId: string;
   villaId: string | null;
   ficheId: string | null;
   ficheStatut: "complete" | "en_attente" | null;
+  // « 5/6 passeports » : affiché à la place de « En attente » quand on le connaît (accueil).
+  progression?: string | null;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -34,7 +37,7 @@ export function FichePoliceStatusChip({
   }
 
   const done = ficheStatut === "complete";
-  const value = ficheStatut === "complete" ? "Faite" : ficheStatut === "en_attente" ? "En attente" : "Manquante";
+  const value = ficheStatut === "complete" ? "Faite" : progression ? progression : ficheStatut === "en_attente" ? "En attente" : "Manquante";
 
   return (
     <button

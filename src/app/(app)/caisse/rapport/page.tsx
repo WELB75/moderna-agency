@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
 import { desc, eq, and, gte, lt } from "drizzle-orm";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -21,6 +23,8 @@ export default async function CaisseRapportPage({
 }: {
   searchParams: Promise<{ mois?: string }>;
 }) {
+  // Rapports comptables : réservés à l'équipe complète, pas aux comptes limités à leur caisse.
+  if (await caisseSeuleDuCompte()) notFound();
   const db = getDb();
 
   const { mois } = await searchParams;
@@ -46,6 +50,8 @@ export default async function CaisseRapportPage({
         villaNom: villas.nom,
         villaNumero: villas.numero,
         domaineNom: domaines.nom,
+        villaType: villas.type,
+        villaBeds24RoomId: villas.beds24RoomId,
         guestName: reservations.guestName,
       })
       .from(cashEntries)
@@ -54,7 +60,12 @@ export default async function CaisseRapportPage({
       .leftJoin(reservations, eq(cashEntries.reservationId, reservations.id))
       .where(and(gte(cashEntries.createdAt, debutMois), lt(cashEntries.createdAt, finMoisExclusive)))
       .orderBy(desc(cashEntries.createdAt))
-  ).filter((e) => domaineEstActif(e.domaineNom));
+  ).filter(
+    // Un appartement relié à Beds24 reste visible même dans un domaine masqué (Noria) : sinon une
+    // dépense d'Imane sur Nina cosy disparaissait de la liste tout en comptant dans le solde
+    // (Fouad, 2026-12-14 : « Imane a ajouté la facture mais on ne la voit pas »).
+    (e) => (e.villaType === "appartement" && e.villaBeds24RoomId ? true : domaineEstActif(e.domaineNom))
+  );
 
   const entriesSociete = entries.filter((e) => e.caisse === "societe");
   const entriesBrahim = entries.filter((e) => e.caisse === "brahim");
@@ -187,7 +198,6 @@ function MoyenTable({ titre, entries, devise }: { titre: string; entries: Entry[
 
 function TotauxDevise({ entries, devise }: { entries: Entry[]; devise: string }) {
   const totalLoyer = entries.filter((e) => e.type === "loyer").reduce((s, e) => s + Number(e.montant), 0);
-  const totalExtra = entries.filter((e) => e.type === "extra").reduce((s, e) => s + Number(e.montant), 0);
   const totalRemise = entries.filter((e) => e.type === "remise").reduce((s, e) => s + Number(e.montant), 0);
   const totalDepenseSociete = entries
     .filter((e) => e.type === "depense" && e.financePar === "societe")
@@ -200,7 +210,6 @@ function TotauxDevise({ entries, devise }: { entries: Entry[]; devise: string })
 
   const lignes = [
     ["Total loyers reçus", totalLoyer],
-    ["Extras (petit-déj, options...)", totalExtra],
     ["Total confié (remise)", totalRemise],
     ["Total dépenses (financées société)", totalDepenseSociete],
     ["Total dépenses (financées loyers perso)", totalDepenseLoyers],
@@ -258,21 +267,19 @@ function Synthese({
         const moyens = ["especes", "virement", "carte"] as const;
         const ligne = (liste: Entry[]) => [
           somme(liste, "loyer"),
-          somme(liste, "extra"),
           somme(liste, "remise"),
           somme(liste, "depense", "societe"),
           somme(liste, "depense", "loyers_perso"),
           somme(liste, "restitution"),
         ];
         const tot = ligne(enDevise);
-        const solde = tot[2] - tot[3] - tot[5];
+        const solde = tot[1] - tot[2] - tot[4];
         const lignes = [
           ["Total loyers reçus (caisse)", tot[0]],
-          ["Extras (petit-déj, options...)", tot[1]],
-          ["Total confié (remise)", tot[2]],
-          ["Dépenses (financées société)", tot[3]],
-          ["Dépenses (financées loyers perso)", tot[4]],
-          ["Total restitué", tot[5]],
+          ["Total confié (remise)", tot[1]],
+          ["Dépenses (financées société)", tot[2]],
+          ["Dépenses (financées loyers perso)", tot[3]],
+          ["Total restitué", tot[4]],
           ["Solde de la période", solde],
         ] as const;
         return (
@@ -291,7 +298,6 @@ function Synthese({
                 <tr className="border-b text-left">
                   <th className="p-1 font-medium">Moyen de paiement</th>
                   <th className="p-1 text-right font-medium">Loyers</th>
-                  <th className="p-1 text-right font-medium">Extras</th>
                   <th className="p-1 text-right font-medium">Confié</th>
                   <th className="p-1 text-right font-medium">Dépenses société</th>
                   <th className="p-1 text-right font-medium">Dépenses loyers perso</th>

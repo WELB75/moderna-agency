@@ -1,3 +1,5 @@
+import { MAD_PAR_EUR_FIXE } from "@/lib/devises";
+
 // Catalogue des services proposés au voyageur sur son lien /sejour/[id] (2026-11-18) : repris de la
 // brochure Moderna (activités, expériences, conciergerie, événements), plus les services à la
 // villa. Le voyageur coche, choisit le jour, l'heure et le nombre de personnes ; l'équipe confirme.
@@ -10,7 +12,7 @@ export type ServiceIcone =
   | "plane" | "car" | "basket" | "calendar" | "scissors" | "coffee" | "utensils" | "sparkles"
   | "cake" | "party" | "heart" | "camera" | "music" | "gift" | "flower" | "wine" | "clipboard" | "users";
 
-export type CategorieService = "arrivee" | "villa" | "activites" | "experiences" | "conciergerie" | "evenements";
+export type CategorieService = "arrivee" | "villa" | "activites" | "experiences" | "conciergerie" | "evenements" | "depart";
 
 export type ServiceCatalogue = {
   key: string;
@@ -25,6 +27,7 @@ export type ServiceCatalogue = {
 // puis le reste.
 export const CATEGORIES_SERVICES: { key: CategorieService; fr: string; en: string; description: { fr: string; en: string } }[] = [
   { key: "arrivee", fr: "Pour votre arrivée", en: "For your arrival", description: { fr: "Transfert, bagages et piscine chauffée : à prévoir avant d'arriver.", en: "Transfer, luggage and heated pool: to plan before you arrive." } },
+  { key: "depart", fr: "Pour votre départ", en: "For your departure", description: { fr: "Profitez de votre dernier jour sans valises.", en: "Enjoy your last day without suitcases." } },
   { key: "villa", fr: "La cuisinière", en: "The cook", description: { fr: "Petit-déjeuner et déjeuner préparés à la villa, du marché à la table.", en: "Breakfast and lunch prepared at the villa, from market to table." } },
   { key: "activites", fr: "Activités et excursions", en: "Activities & excursions", description: { fr: "Aventure, nature et paysages autour de Marrakech.", en: "Adventure, nature and landscapes around Marrakech." } },
   { key: "experiences", fr: "Expériences authentiques", en: "Authentic experiences", description: { fr: "Savoir-faire, bien-être et culture marocaine.", en: "Craft, well-being and Moroccan culture." } },
@@ -67,6 +70,9 @@ export const SERVICES: ServiceCatalogue[] = [
   // vol ou de perte) : livraison directe à la villa, ou consigne sécurisée près de l'aéroport.
   { key: "bagages-aeroport", categorie: "arrivee", icone: "plane", fr: "Bagages livrés à la villa", en: "Luggage delivered to the villa" },
   { key: "bagages-bureau", categorie: "arrivee", icone: "plane", fr: "Bagages en consigne sécurisée", en: "Secure luggage storage" },
+  // Départ (Kamel, 2026-12-08) : bagages pris à la villa, gardés au bureau à 2 min de l'aéroport.
+  { key: "bagages-depart-bureau", categorie: "depart", icone: "plane", fr: "Bagages gardés, retrait au bureau", en: "Luggage kept, pick-up at our office" },
+  { key: "bagages-depart-terminal", categorie: "depart", icone: "plane", fr: "Bagages gardés, livrés au terminal", en: "Luggage kept, delivered to the terminal" },
   { key: "piscine-chauffee", categorie: "arrivee", icone: "sparkles", fr: "Piscine chauffée", en: "Heated pool" },
   { key: "chauffeur", categorie: "conciergerie", icone: "car", fr: "Chauffeur privé", en: "Private driver" },
   { key: "location-voiture", categorie: "conciergerie", icone: "car", fr: "Location de voiture", en: "Car rental" },
@@ -113,13 +119,18 @@ export const SERVICES_RETIRES: ServiceCatalogue[] = [
 // Services dont le prix est affiché au voyageur (les autres activités sont « sur demande »,
 // Kamel 2026-12-05) : vrais prix seulement.
 // Kamel, 2026-12-06 : aucun prix affiché, l'équipe confirme — sauf les bagages (2026-12-07).
-export const PRIX_AFFICHES = new Set<string>(["bagages-aeroport", "bagages-bureau"]);
+export const PRIX_AFFICHES = new Set<string>(["bagages-aeroport", "bagages-bureau", "bagages-depart-bureau", "bagages-depart-terminal"]);
 
 export const SERVICE_PAR_CLE = new Map([...SERVICES, ...SERVICES_RETIRES].map((s) => [s.key, s]));
 
+// Les prix voyageurs sont fixés EN EUROS ; le dirham s'en déduit au taux de l'agence (lib/devises.ts,
+// 11 pour 1 €).
+export const TAUX_MAD_PAR_EUR = MAD_PAR_EUR_FIXE;
+const prixEur = (euros: number) => euros * TAUX_MAD_PAR_EUR;
+
 // Carte des repas de la cuisinière (image « carte-repas-moderna-agency », 2026-12-05) : formules
 // par jour, menus, suppléments au-delà de la capacité, frais non inclus.
-export const TARIF_CUISINIERE_JOUR_MAD = 300; // pour tout le groupe, par jour (Kamel, 2026-12-05)
+export const TARIF_CUISINIERE_JOUR_MAD = prixEur(30); // pour tout le groupe, par jour
 
 export type ArticleCarte = { key: string; fr: string; en: string };
 
@@ -166,8 +177,8 @@ export const CARTE_REPAS = {
   // Une seule phrase, celle du logement du voyageur (Kamel, 2026-12-05 : « garder plain-pied quand
   // c'est un plain-pied, R+1 quand c'est un R+1 » — R+1 = villas 13 et 14 seulement).
   capacite: {
-    "plain-pied": { fr: "Villa plain-pied : 8 personnes maximum — au-delà, 50 MAD par personne et par séjour.", en: "Single-storey villa: up to 8 guests — beyond that, 50 MAD per extra guest per stay." },
-    "r+1": { fr: "Villa R+1 : 10 personnes maximum — au-delà, 50 MAD par personne et par jour.", en: "Two-storey villa: up to 10 guests — beyond that, 50 MAD per extra guest per day." },
+    "plain-pied": { fr: "Villa plain-pied : 8 personnes maximum — au-delà, 5 € (55 MAD) par personne et par séjour.", en: "Single-storey villa: up to 8 guests — beyond that, €5 (55 MAD) per extra guest per stay." },
+    "r+1": { fr: "Villa R+1 : 10 personnes maximum — au-delà, 5 € (55 MAD) par personne et par jour.", en: "Two-storey villa: up to 10 guests — beyond that, €5 (55 MAD) per extra guest per day." },
   },
 };
 
@@ -198,13 +209,12 @@ export const CRENEAUX: string[] = Array.from({ length: 34 }, (_, i) => {
 export type UnitePrix = "pers" | "forfait" | "jour" | "offert" | "devis";
 export type Tarif = { mad: number; unite: UnitePrix; aPartirDe?: boolean; duree?: { fr: string; en: string } };
 
-export const TAUX_MAD_PAR_EUR = 10;
 
 export const TARIFS: Record<string, Tarif> = {
-  // À la villa (cuisinière : 300 MAD / jour pour tout le groupe, vrai prix)
-  "cuisiniere-petit-dejeuner": { mad: 300, unite: "jour" },
-  "cuisiniere-dejeuner": { mad: 300, unite: "jour" },
-  "cuisiniere-complet": { mad: 300, unite: "jour" },
+  // À la villa (cuisinière : 30 € / jour pour tout le groupe, vrai prix)
+  "cuisiniere-petit-dejeuner": { mad: prixEur(30), unite: "jour" },
+  "cuisiniere-dejeuner": { mad: prixEur(30), unite: "jour" },
+  "cuisiniere-complet": { mad: prixEur(30), unite: "jour" },
   // Activités et excursions
   "quad-buggy": { mad: 600, unite: "pers", duree: { fr: "2 h", en: "2 h" } },
   dromadaire: { mad: 350, unite: "pers", duree: { fr: "1 h, coucher de soleil", en: "1 h, sunset" } },
@@ -225,9 +235,11 @@ export const TARIFS: Record<string, Tarif> = {
   "art-culture": { mad: 300, unite: "pers", duree: { fr: "visite guidée", en: "guided visit" } },
   // Conciergerie
   "transfert-aeroport": { mad: 250, unite: "forfait", duree: { fr: "jusqu'à 3 personnes", en: "up to 3 guests" } },
-  "bagages-aeroport": { mad: 500, unite: "forfait" }, // livraison directe à la villa (4 bagages inclus)
-  "bagages-bureau": { mad: 300, unite: "forfait" }, // consigne près de l'aéroport puis retour à la villa (30 €, 4 bagages inclus)
-  "piscine-chauffee": { mad: 300, unite: "jour" }, // 30 €/jour, toutes les villas — non affiché
+  "bagages-aeroport": { mad: prixEur(50), unite: "forfait" }, // livraison directe à la villa (4 bagages inclus)
+  "bagages-bureau": { mad: prixEur(30), unite: "forfait" }, // consigne près de l'aéroport puis retour à la villa (30 €, 4 bagages inclus)
+  "bagages-depart-bureau": { mad: prixEur(30), unite: "forfait" }, // prise à la villa, retrait au bureau (4 bagages inclus)
+  "bagages-depart-terminal": { mad: prixEur(40), unite: "forfait" }, // + 10 € jusqu'au terminal
+  "piscine-chauffee": { mad: prixEur(30), unite: "jour" }, // 30 €/jour, toutes les villas — non affiché
   chauffeur: { mad: 1200, unite: "jour", duree: { fr: "10 h, véhicule inclus", en: "10 h, vehicle included" } },
   "location-voiture": { mad: 400, unite: "jour", aPartirDe: true },
   "livraison-courses": { mad: 100, unite: "forfait", duree: { fr: "courses au prix coûtant", en: "groceries at cost" } },
@@ -305,6 +317,14 @@ export const DESCRIPTIONS: Record<string, { fr: string; en: string }> = {
     fr: "Nous récupérons vos bagages à l'aéroport et les gardons dans un bureau sécurisé à quelques minutes de l'aéroport, puis nous les ramenons à la villa. Vous recevez une photo à leur arrivée.",
     en: "We collect your luggage at the airport and keep it in a secure office a few minutes from the airport, then bring it to the villa. You get a photo when it arrives.",
   },
+  "bagages-depart-bureau": {
+    fr: "Nous prenons vos bagages à la villa et les gardons dans notre bureau à 2 minutes de l'aéroport. Vous les récupérez juste avant votre vol avec votre code de retrait.",
+    en: "We collect your luggage at the villa and keep it in our office 2 minutes from the airport. You pick it up just before your flight with your pick-up code.",
+  },
+  "bagages-depart-terminal": {
+    fr: "Nous prenons vos bagages à la villa, les gardons dans notre bureau, puis nous vous les remettons au terminal avant votre vol, avec votre code de retrait.",
+    en: "We collect your luggage at the villa, keep it in our office, then hand it to you at the terminal before your flight, with your pick-up code.",
+  },
   chauffeur: { fr: "Un chauffeur et un véhicule climatisé à votre disposition pour la journée.", en: "A driver and an air-conditioned vehicle at your disposal for the day." },
   "location-voiture": { fr: "Voiture livrée à la villa, assurance comprise.", en: "Car delivered to the villa, insurance included." },
   "livraison-courses": { fr: "Votre liste de courses, livrée au frigo avant votre arrivée.", en: "Your shopping list, delivered to the fridge before you arrive." },
@@ -328,13 +348,22 @@ export const DESCRIPTIONS: Record<string, { fr: string; en: string }> = {
 // Services bagages : toujours assurés par l'équipe, jamais par le chauffeur du voyageur (risque de vol
 // ou de perte ; Kamel, 2026-12-07). Le voyageur accepte ces conditions en envoyant la demande ; le
 // serveur refuse une demande sans ce marqueur dans la note.
-export const SERVICES_BAGAGES = new Set<string>(["bagages-aeroport", "bagages-bureau"]);
+export const SERVICES_BAGAGES_DEPART = new Set<string>(["bagages-depart-bureau", "bagages-depart-terminal"]);
+export const SERVICES_BAGAGES = new Set<string>(["bagages-aeroport", "bagages-bureau", ...SERVICES_BAGAGES_DEPART]);
+// Bagages qui passent par le bureau : suivis par l'équipe (pris en charge, puis remis).
+export const SERVICES_CONSIGNE = new Set<string>(["bagages-bureau", ...SERVICES_BAGAGES_DEPART]);
+// Code à 4 chiffres à présenter pour récupérer ses bagages, tiré de l'identifiant de la demande.
+// Bureau de consigne, à 2 minutes de l'aéroport (Kamel, 2026-12-08).
+export const BUREAU_BAGAGES_MAPS = "https://maps.app.goo.gl/n4kf5dDi8HvMuQ8h9";
+export function codeRetrait(demandeId: string): string {
+  return String((parseInt(demandeId.replace(/-/g, "").slice(0, 8), 16) % 9000) + 1000);
+}
 export const MARQUEUR_CONDITIONS_BAGAGES = "Conditions bagages acceptées";
 
 // Prix des bagages (Kamel, 2026-12-07) : le forfait couvre jusqu'à 4 bagages (petit, moyen ou grand
-// comptent chacun pour un), puis 50 MAD (5 €) par bagage supplémentaire.
+// comptent chacun pour un), puis 5 € par bagage supplémentaire.
 export const BAGAGES_INCLUS = 4;
-export const SUPPLEMENT_BAGAGE_MAD = 50;
+export const SUPPLEMENT_BAGAGE_MAD = prixEur(5);
 export function prixBagagesMad(key: string, nbBagages: number): number {
   const base = TARIFS[key]?.mad ?? 0;
   return base + Math.max(0, nbBagages - BAGAGES_INCLUS) * SUPPLEMENT_BAGAGE_MAD;

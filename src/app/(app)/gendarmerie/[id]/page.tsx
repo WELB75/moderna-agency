@@ -45,7 +45,7 @@ export default async function GendarmerieDocumentPage({ params }: { params: Prom
     .orderBy(gendarmerieOccupants.createdAt);
 
   const clientLang: GendarmerieLang | null =
-    form.langue === "fr" || form.langue === "en" || form.langue === "es" || form.langue === "ar"
+    form.langue && form.langue in FIELD_LABELS
       ? (form.langue as GendarmerieLang)
       : null;
   const showBilingual = clientLang !== null && clientLang !== "ar";

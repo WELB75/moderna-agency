@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { filtreTypeLogement, perimetreDuCompte } from "@/lib/vue-villas";
 import { desc, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { villas, technicians, interventions, domaines, proprieteContacts } from "@/db/schema";
@@ -14,9 +16,10 @@ import { PhoneLink } from "@/components/app/phone-link";
 import { deleteTechnician } from "@/lib/actions/technicians";
 import { sortByUrgence } from "@/lib/intervention-urgence";
 import { filtrerDomainesActifs, domaineEstActif, idsDomainesActifs, idsVillasActives, villaEstGeree } from "@/lib/domaines-actifs";
-import { Users, ListTodo, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Users, ListTodo, CheckCircle2 } from "lucide-react";
 
-export default async function MaintenancePage() {
+export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ villa?: string }> }) {
+  const { villa: villaDemandee } = await searchParams;
   const db = getDb();
 
   const allDomaines = filtrerDomainesActifs(await db.select().from(domaines).orderBy(domaines.nom));
@@ -26,6 +29,7 @@ export default async function MaintenancePage() {
     await db
       .select({ id: villas.id, nom: villas.nom, numero: villas.numero, domaineId: villas.domaineId })
       .from(villas)
+      .where(filtreTypeLogement(await perimetreDuCompte()))
   ).filter((v) => v.domaineId && domaineIdsActifs.has(v.domaineId) && villaEstGeree(v.nom));
   const villaIdsActifs = idsVillasActives(allVillas, domaineIdsActifs);
 
@@ -110,6 +114,52 @@ export default async function MaintenancePage() {
         };
       })
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }
+
+  // Vue d'une seule villa, ouverte depuis sa carte d'arrivée ou de départ (Kamel, 2026-12-08).
+  const villaChoisie = allVillas.find((v) => v.id === villaDemandee);
+  if (villaChoisie) {
+    const enAttente = sortByUrgence(tachesEnAttente.filter((i) => i.villaId === villaChoisie.id));
+    const terminees = tachesTerminees.filter((i) => i.villaId === villaChoisie.id);
+    return (
+      <div className="space-y-4">
+        <Link href="/maintenance" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Toutes les villas
+        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">
+            Maintenance · {villaChoisie.nom} (n°{villaChoisie.numero})
+          </h1>
+          <AddInterventionDialog
+            key={villaChoisie.id}
+            villas={allVillas}
+            domaines={allDomaines}
+            technicians={allTechnicians}
+            contacts={allContacts}
+            defaultVillaId={villaChoisie.id}
+            defaultDomaineId={villaChoisie.domaineId ?? ""}
+          />
+        </div>
+        <h2 className="text-sm font-medium text-muted-foreground">À faire ({enAttente.length})</h2>
+        {enAttente.length === 0 ? <p className="py-4 text-sm text-muted-foreground">Aucune tâche en attente.</p> : null}
+        <div className="space-y-2">
+          {enAttente.map((i) => (
+            <InterventionCard key={i.id} intervention={i} technicians={allTechnicians} />
+          ))}
+        </div>
+        {terminees.length > 0 ? (
+          <>
+            <h2 className="text-sm font-medium text-muted-foreground">Terminé ({terminees.length})</h2>
+            <div className="space-y-2">
+              {terminees.map((i) => (
+                <InterventionCard key={i.id} intervention={i} technicians={allTechnicians} />
+              ))}
+            </div>
+          </>
+        ) : null}
+      </div>
+    );
   }
 
   return (

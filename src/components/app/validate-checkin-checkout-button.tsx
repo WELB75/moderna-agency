@@ -45,11 +45,17 @@ export function ValidateCheckinCheckoutButton({
 
   if (valideAt) {
     return (
-      <div className="flex items-center gap-1">
-        <Badge className="gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" variant="outline">
-          <CircleCheck className="h-3.5 w-3.5" />
-          {label}
-          {validePar ? ` · ${validePar}` : ""} · {formatUtcDayMonthTime(valideAt)}
+      <div className="flex min-w-0 items-center gap-1">
+        <Badge
+          className="min-w-0 max-w-full shrink gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+          variant="outline"
+          title={`${label}${validePar ? ` · ${validePar}` : ""} · ${formatUtcDayMonthTime(valideAt)}`}
+        >
+          <CircleCheck className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            {label}
+            {validePar ? ` · ${validePar}` : ""} · {formatUtcDayMonthTime(valideAt)}
+          </span>
         </Badge>
         <Button
           type="button"

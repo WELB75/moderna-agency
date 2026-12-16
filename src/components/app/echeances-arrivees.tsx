@@ -1,6 +1,6 @@
 import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-documents";
 import { calculerEcheance } from "@/lib/echeance-documents";
-import { villasSeulement } from "@/lib/vue-villas";
+import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import { ListeEcheances } from "@/components/app/liste-echeances";
 
 // « Prochaines échéances » — Fouad, 2026-10-31 : « je voulais un vrai compteur qu'on voit tout le
@@ -39,16 +39,23 @@ function statutCautionLigne(a: { caution: string | null; cautionPayee: boolean }
 }
 
 export async function EcheancesArrivees({ now }: { now: Date }) {
-  const [arrivees, seulementVillas] = await Promise.all([chargerArriveesDocuments(now, NB_JOURS), villasSeulement()]);
+  const [arrivees, perimetre] = await Promise.all([chargerArriveesDocuments(now, NB_JOURS), perimetreDuCompte()]);
   // Kamel, 2026-11-05 : pour lui et Mohamed, seulement les villas de Moderna 1 (Zaraba) et Moderna 2 (lib/vue-villas.ts).
   const aSurveiller = arrivees
-    .filter((a) => !seulementVillas || (a.villaType !== "appartement" && a.domaineNom !== null && DOMAINES_SUIVIS.includes(a.domaineNom)))
+    // Séjour du propriétaire du logement : rien à lui réclamer (Kamel, 2026-12-09).
+    .filter((a) => !a.sejourProprietaire)
+    .filter((a) => typeVisible(perimetre, a.villaType))
+    // Mohamed : seulement les villas de Moderna 1 (Zaraba) et Moderna 2 (lib/perimetre-logements.ts).
+    .filter((a) => perimetre !== "villas" || (a.domaineNom !== null && DOMAINES_SUIVIS.includes(a.domaineNom)))
     .map((a) => {
       const cautionStatut = statutCautionLigne(a);
       return { ...a, cautionStatut, echeance: calculerEcheance({ checkIn: a.checkIn, ficheStatut: a.ficheStatut, contratStatut: a.contratStatut, cautionStatut }, now) };
     })
-    // Une caution encore à recevoir garde la ligne affichée (notée, sans chrono ni rouge).
-    .filter((a) => a.echeance.etat !== "ok" || a.cautionStatut === "a_recevoir")
+    // Kamel, 2026-12-09, devant une ligne « documents prêts » restée pour sa caution : « tant que
+    // fiche police et contrat sont ok, on doit plus les voir ». Seuls les documents décident : ni
+    // une caution à recevoir, ni un numéro WhatsApp manquant ne gardent une arrivée dans la liste
+    // (le rappel du numéro reste sur les lignes affichées et sur les cartes de l'agenda).
+    .filter((a) => a.echeance.etat !== "ok")
     // Les 5 premières lignes sont les arrivées les plus proches (Kamel, 2026-11-01) ; les retards
     // sont de toute façon les plus proches, puisque la limite J-1 précède l'arrivée.
     .sort((a, b) => a.checkIn.getTime() - b.checkIn.getTime());
@@ -60,9 +67,12 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
       {/* 2026-12-04 (Kamel) : une seule ligne discrète, titre + nombre. La phrase d'explication et
           la légende « Villa / Appartement » sont retirées (« c'est bon, on a compris ») : la
           couleur du liseré suffit. */}
-      <h2 className="px-1 text-[13px] font-medium text-muted-foreground">
-        À régler avant l&apos;arrivée <span className="tabular-nums">· {aSurveiller.length}</span>
-      </h2>
+      {/* 2026-12-09 : même gabarit que « Sur place maintenant » et les jours de l'agenda (15 px
+          gras, nombre en gris, calé à gauche) — avant, ce titre était plus petit, gris et décalé. */}
+      <div className="flex items-baseline gap-2">
+        <h2 className="text-[15px] font-semibold">À régler avant l&apos;arrivée</h2>
+        <span className="text-sm tabular-nums text-muted-foreground">· {aSurveiller.length}</span>
+      </div>
       <ListeEcheances
         lignes={aSurveiller.map((a) => ({
           reservationId: a.id,
@@ -73,8 +83,10 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
           ficheStatut: a.ficheStatut,
           contratStatut: a.contratStatut,
           progressionFiche: progressionFiche(a.fiche),
+          nomsRecus: a.fiche && a.ficheStatut !== "complete" ? a.fiche.noms : [],
           ficheId: a.fiche?.id ?? null,
           ficheEnvoyee: a.ficheEnvoyee,
+          numeroManquant: a.numeroManquant,
           contratRequis: a.contratRequis,
           cautionStatut: a.cautionStatut,
           cautionMontant: Number(a.caution) > 0 ? Number(a.caution) : null,

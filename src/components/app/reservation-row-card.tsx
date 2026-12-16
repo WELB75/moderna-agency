@@ -18,6 +18,7 @@ import { StayRatingButton } from "@/components/app/stay-rating-button";
 import { EditReservationTimeDialog } from "@/components/app/edit-reservation-time-dialog";
 import { ProlongerSejourDialog } from "@/components/app/prolonger-sejour-dialog";
 import { ValidateCheckinCheckoutButton } from "@/components/app/validate-checkin-checkout-button";
+import { BoutonMaintenance } from "@/components/app/bouton-maintenance";
 import { FichePoliceStatusChip } from "@/components/app/fiche-police-status-chip";
 import { ContratStatusChip } from "@/components/app/contrat-status-chip";
 import { DeclarationSyndicChip } from "@/components/app/declaration-syndic-chip";
@@ -46,7 +47,8 @@ import {
 import { nowInMorocco } from "@/lib/now";
 import { normaliseCanal } from "@/lib/canal";
 import { cn } from "@/lib/utils";
-import { phonesMatch } from "@/lib/phone";
+import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
+import { SejourProprietaireButton } from "@/components/app/sejour-proprietaire-button";
 
 export type ReservationRow = {
   id: string;
@@ -72,6 +74,7 @@ export type ReservationRow = {
   personnelPayeParProprietaireNoms: string[];
   numeroImmeuble: string | null;
   proprietaireTelephone: string | null;
+  proprietaireNom?: string | null;
   domaineNom: string | null;
   domaineMapsUrl: string | null;
   domaineWazeUrl: string | null;
@@ -95,7 +98,11 @@ export type ReservationRow = {
   messageLocalisationEnvoyeAt: Date | null;
   messageSecuriteEnvoyeAt: Date | null;
   messageCuisineEnvoyeAt: Date | null;
+  messageCheckoutEnvoyeAt: Date | null;
+  messageDepartEnvoyeAt: Date | null;
   ficheStatut: "complete" | "en_attente" | null;
+  // « 5/6 passeports » tant que la fiche n'est pas terminée (accueil seulement) ; absent ailleurs.
+  ficheProgression?: string | null;
   ficheId: string | null;
   contratStatut: "signe" | "en_attente" | null;
   contratId: string | null;
@@ -157,12 +164,12 @@ export function VillaVignette({
           className={cn("rounded-full border border-border object-cover shadow-sm", box)}
         />
       ) : (
-        <span className={cn("flex items-center justify-center rounded-full border border-border bg-muted font-bold", box)}>
+        <span className={cn("flex items-center justify-center rounded-full border border-border bg-muted font-semibold", box)}>
           {numero ?? (type === "appartement" ? "A" : "V")}
         </span>
       )}
       {photoUrl && numero ? (
-        <span className={cn("absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-background bg-foreground font-bold text-background", size === "lg" ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]")}>
+        <span className={cn("absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-background bg-foreground font-semibold text-background", size === "lg" ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-xs")}>
           {numero}
         </span>
       ) : null}
@@ -194,7 +201,7 @@ export function LienPlateforme({ lien }: { lien: { url: string; libelle: string 
       // reconnaissable d'un coup d'œil sans se battre avec l'action principale de la carte
       // (« Valider le check-in ») — Kamel, 2026-12-04.
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border bg-transparent px-2 text-[11px] font-semibold transition-colors",
+        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border bg-transparent px-2 text-xs font-semibold transition-colors",
         booking
           ? "border-[#003580]/40 text-[#003580] hover:bg-[#003580]/10 dark:border-[#6b9bff]/40 dark:text-[#8db4ff] dark:hover:bg-[#6b9bff]/10"
           : "border-[#ff385c]/40 text-[#e0304f] hover:bg-[#ff385c]/10 dark:text-[#ff5c7a] dark:hover:bg-[#ff385c]/10"
@@ -232,17 +239,27 @@ export function descriptionSuppression(r: { source: string; canal: string | null
 // le reste de la charte Stripe du 2026-09-08. Le sens check-in/check-out reste visible (icône +
 // libellé colorés juste en dessous), donc un simple liseré de gauche suffit à le rappeler d'un
 // coup d'œil sans repeindre tout le contour de la carte.
-export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" | "out" }) {
-  const target = kind === "in" ? new Date(r.checkIn) : new Date(r.checkOut);
-  const isIn = kind === "in";
-  const isProprietaire = phonesMatch(r.guestPhone, r.proprietaireTelephone);
-  const isDone = Boolean(isIn ? r.checkinValideAt : r.checkoutValideAt);
+// kind="both" : une seule carte qui regroupe arrivée et départ (fiche réservation, Kamel 2026-12-15 :
+// "ça sert à rien d'avoir deux bulles checkin et checkout").
+export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" | "out" | "both" }) {
+  const both = kind === "both";
+  const showIn = kind !== "out";
+  const showOut = kind !== "in";
+  // En mode regroupé, le compte à rebours vise l'arrivée tant qu'elle n'est pas validée, puis le départ.
+  const target = both
+    ? new Date(r.checkinValideAt ? r.checkOut : r.checkIn)
+    : kind === "in" ? new Date(r.checkIn) : new Date(r.checkOut);
+  const isIn = showIn;
+  const isProprietaire = estProprietaireDuLogement(r);
+  const estBlocage = Boolean(r.canal && normaliseCanal(r.canal) === "bloque");
+  const isDone = both ? Boolean(r.checkinValideAt && r.checkoutValideAt) : Boolean(isIn ? r.checkinValideAt : r.checkoutValideAt);
 
   return (
     <div
       className={cn(
         "flex h-full min-w-0 flex-col rounded-2xl border border-border border-l-4 bg-card shadow-[0_1px_2px_rgba(15,26,23,0.05),0_10px_28px_-14px_rgba(15,26,23,0.16)] transition-opacity",
-        r.canal && normaliseCanal(r.canal) === "bloque" ? "border-l-yellow-400" : isIn ? "border-l-emerald-500" : "border-l-red-500",
+        // Départ en gris, comme sur l'accueil (2026-12-09) : le rouge est réservé à ce qui demande une action.
+        estBlocage ? "border-l-yellow-400" : both ? "border-l-emerald-500" : isIn ? "border-l-emerald-500" : "border-l-foreground/30",
         isDone && "opacity-60"
       )}
     >
@@ -259,15 +276,26 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           {isIn ? (
             <LogIn className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <LogOut className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+            <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" />
           )}
           <p className="min-w-0 break-words font-medium md:truncate">{r.guestName}</p>
           {/* Icône WhatsApp juste à côté du nom (Kamel, 2026-08-16), pas seulement en bas de
               carte. Composant client à part : ReservationRowCard est rendu côté serveur, qui
               ne peut pas passer de onClick directement à un élément. */}
           {r.guestPhone ? <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} /> : null}
-          <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} />
-          <EditNotesButton reservationId={r.id} notes={r.notes} />
+          {/* Mêmes pastilles avec libellé que sur l'accueil (2026-12-09), au lieu du crayon et du post-it seuls.
+              Numéro manquant : pastille rouge, sauf blocage ou séjour du propriétaire. */}
+          {estBlocage || isProprietaire ? (
+            <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} />
+          ) : (
+            <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} variant="pastille" />
+          )}
+          <EditNotesButton reservationId={r.id} notes={r.notes} variant="pastille" />
+          {isIn && r.canal === "Blocage · Propriétaire" ? (
+            <SejourProprietaireButton reservationId={r.id} estProprietaire />
+          ) : isIn && !estBlocage && !isProprietaire && normaliseCanal(r.canal) === "direct" ? (
+            <SejourProprietaireButton reservationId={r.id} estProprietaire={false} />
+          ) : null}
           {r.lienPlateforme ? <LienPlateforme lien={r.lienPlateforme} /> : null}
           {isProprietaire ? <Badge variant="outline">Propriétaire</Badge> : null}
           {r.aRelancer ? <Badge variant="destructive">À relancer</Badge> : null}
@@ -277,19 +305,36 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
 
       <Link href={r.villaId ? `/villas/${r.villaId}` : "#"} className="block space-y-2 px-3 pt-2 pb-3 hover:bg-muted/50">
         <div>
-          <p className={cn("text-sm font-semibold", isIn ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400")}>
-            {isIn ? "Check-in" : "Check-out"} · {format(target, "d MMM", { locale: fr })} à {format(target, "HH:mm", { locale: fr })}
-            {isIn ? (
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                (départ le {format(new Date(r.checkOut), "d MMM", { locale: fr })}
-                {(() => {
-                  const nuits = differenceInCalendarDays(new Date(r.checkOut), new Date(r.checkIn));
-                  return ` · ${nuits + 1} jour${nuits + 1 > 1 ? "s" : ""} / ${nuits} nuit${nuits > 1 ? "s" : ""}`;
-                })()}
-                )
-              </span>
-            ) : null}
-          </p>
+          {both ? (
+            <div className="space-y-0.5 text-sm font-semibold">
+              <p className="text-emerald-700 dark:text-emerald-400">
+                Check-in · {format(new Date(r.checkIn), "d MMM", { locale: fr })} à {format(new Date(r.checkIn), "HH:mm", { locale: fr })}
+              </p>
+              <p className="text-foreground">
+                Check-out · {format(new Date(r.checkOut), "d MMM", { locale: fr })} à {format(new Date(r.checkOut), "HH:mm", { locale: fr })}
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  {(() => {
+                    const nuits = differenceInCalendarDays(new Date(r.checkOut), new Date(r.checkIn));
+                    return `(${nuits + 1} jour${nuits + 1 > 1 ? "s" : ""} / ${nuits} nuit${nuits > 1 ? "s" : ""})`;
+                  })()}
+                </span>
+              </p>
+            </div>
+          ) : (
+          <p className={cn("text-sm font-semibold", isIn ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>
+              {isIn ? "Check-in" : "Check-out"} · {format(target, "d MMM", { locale: fr })} à {format(target, "HH:mm", { locale: fr })}
+              {isIn ? (
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  (départ le {format(new Date(r.checkOut), "d MMM", { locale: fr })}
+                  {(() => {
+                    const nuits = differenceInCalendarDays(new Date(r.checkOut), new Date(r.checkIn));
+                    return ` · ${nuits + 1} jour${nuits + 1 > 1 ? "s" : ""} / ${nuits} nuit${nuits > 1 ? "s" : ""}`;
+                  })()}
+                  )
+                </span>
+              ) : null}
+            </p>
+          )}
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {/* Vignette ronde + numéro en gros — Kamel, 2026-08-28 : "un petit cercle et à
                 l'intérieur on a la villa en photo qu'on reconnaît direct et aussi le numéro mis
@@ -346,14 +391,14 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
 
         <GuestCount nbAdultes={r.nbAdultes} nbEnfants={r.nbEnfants} />
 
-        {(isIn && r.clientConnu) || (kind === "out" && r.cashAPrevoir > 0) || r.notes ? (
+        {(isIn && r.clientConnu) || (showOut && r.cashAPrevoir > 0) || r.notes ? (
           <div className="space-y-1">
             {isIn && r.clientConnu ? (
               <InlineAlert tone="blue" icon={UserCheck}>
                 Client connu ({r.clientConnu.nom}){r.clientConnu.notes ? ` — ${r.clientConnu.notes}` : ""}
               </InlineAlert>
             ) : null}
-            {kind === "out" && r.cashAPrevoir > 0 ? (
+            {showOut && r.cashAPrevoir > 0 ? (
               <InlineAlert tone="amber" icon={Wallet}>
                 Cash à prévoir : {r.cashAPrevoir} MAD
               </InlineAlert>
@@ -378,22 +423,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           ses deux sections (pendant le séjour + départ) sur les deux cartes, pour toujours voir
           l'ensemble du ménage d'un séjour au même endroit. */}
       <div className="space-y-2 px-3 pb-3">
-        {kind === "out" ? (
-          // Uniquement le ménage de départ ici : la femme de ménage "pendant le séjour" n'a plus
-          // sa place sur une carte de checkout — le client part, ça ne peut plus être sollicité
-          // (Kamel, 2026-08-16). Elle reste sur la carte check-in, où elle a du sens.
-          <PersonnelAffectationEditor
-            reservationId={r.id}
-            role="menage"
-            moment="depart"
-            label="Ménage de départ (prépare l'arrivée suivante) — cliquer sur le nom pour confirmer fait"
-            assigned={r.menageDepartAssignes}
-            options={r.menageOptions}
-            payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
-            villaTarifContext={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
-            brahimPrevenuAt={r.brahimPrevenuAt}
-          />
-        ) : (
+        {showIn ? (
           <>
             <PersonnelAffectationEditor
               reservationId={r.id}
@@ -431,17 +461,44 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
               inclusDansOffre={r.villaId === VILLA_SOFYA_ID}
             />
           </>
-        )}
+        ) : null}
+        {showOut ? (
+          // Uniquement le ménage de départ ici : la femme de ménage "pendant le séjour" n'a plus
+          // sa place sur une carte de checkout — le client part, ça ne peut plus être sollicité
+          // (Kamel, 2026-08-16). Elle reste sur la carte check-in, où elle a du sens.
+          <PersonnelAffectationEditor
+            reservationId={r.id}
+            role="menage"
+            moment="depart"
+            label="Ménage de départ (prépare l'arrivée suivante) — cliquer sur le nom pour confirmer fait"
+            assigned={r.menageDepartAssignes}
+            options={r.menageOptions}
+            payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+            villaTarifContext={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+            brahimPrevenuAt={r.brahimPrevenuAt}
+          />
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           {/* Numéro déjà accessible en un clic via l'icône WhatsApp à côté du nom, en haut de la
               carte — plus besoin de le répéter ici en plus (Kamel, 2026-08-16). */}
-          <ValidateCheckinCheckoutButton
-            reservationId={r.id}
-            kind={kind}
-            valideAt={kind === "in" ? r.checkinValideAt : r.checkoutValideAt}
-            validePar={kind === "in" ? r.checkinValidePar : r.checkoutValidePar}
-          />
+          {showIn ? (
+            <ValidateCheckinCheckoutButton
+              reservationId={r.id}
+              kind="in"
+              valideAt={r.checkinValideAt}
+              validePar={r.checkinValidePar}
+            />
+          ) : null}
+          {showOut ? (
+            <ValidateCheckinCheckoutButton
+              reservationId={r.id}
+              kind="out"
+              valideAt={r.checkoutValideAt}
+              validePar={r.checkoutValidePar}
+            />
+          ) : null}
+          {r.villaId ? <BoutonMaintenance villaId={r.villaId} /> : null}
         </div>
       </div>
 
@@ -454,7 +511,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           {/* Fiche police, contrat et messages d'arrivée/sécurité concernent l'arrivée d'un
               client, pas son départ — inutile et trompeur de les montrer sur une carte de
               checkout (le message sécurité dit littéralement "nouveau client à venir"). */}
-          {isProprietaire || kind !== "in" ? null : (
+          {isProprietaire || !showIn ? null : (
             <div className="flex flex-wrap gap-1.5">
               <FichePoliceStatusChip
                 reservationId={r.id}
@@ -490,7 +547,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           {/* Mêmes actions "qui concluent une étape" que sur la carte checkout : boutons noirs
               pleine largeur, un par ligne (Kamel, 2026-08-16 : "tu l'as fais pour checkout mais
               pas checkin donc fais le"). */}
-          {kind === "in" ? (
+          {showIn ? (
             <div className="flex flex-col gap-1.5">
               {/* Le message tout prêt, et à côté le lien seul pour l'envoyer à la main. */}
               <div className="flex items-stretch gap-1.5">
@@ -544,12 +601,12 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           {/* Ces trois actions concluent le séjour (procédure de départ, message de remerciement,
               note client) — mises en avant en noir plein, une par ligne, plutôt que noyées dans
               une rangée de boutons outline comme le reste (Kamel, 2026-08-16). */}
-          {kind === "out" && !isProprietaire ? (
+          {showOut && !isProprietaire ? (
             <div className="flex flex-col gap-1.5">
               {r.guestPhone && r.villaNom ? (
-                <CheckoutMessageButton prominent phone={r.guestPhone} guestName={r.guestName} villaNom={r.villaNom} />
+                <CheckoutMessageButton prominent phone={r.guestPhone} guestName={r.guestName} villaNom={r.villaNom} reservationId={r.id} envoyeAt={r.messageCheckoutEnvoyeAt} />
               ) : null}
-              {r.guestPhone ? <DepartureMessageButton prominent phone={r.guestPhone} guestName={r.guestName} /> : null}
+              {r.guestPhone ? <DepartureMessageButton prominent phone={r.guestPhone} guestName={r.guestName} reservationId={r.id} envoyeAt={r.messageDepartEnvoyeAt} avecCodePromo={normaliseCanal(r.canal) === "direct"} /> : null}
               <StayRatingButton prominent reservationId={r.id} />
             </div>
           ) : null}

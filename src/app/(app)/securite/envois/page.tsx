@@ -126,7 +126,7 @@ function Stat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: str
       </span>
       <div className="min-w-0">
         <p className="text-xl font-semibold tabular-nums">{value}</p>
-        <p className="truncate text-[11px] leading-tight text-muted-foreground sm:text-xs">{label}</p>
+        <p className="truncate text-xs leading-tight text-muted-foreground sm:text-xs">{label}</p>
       </div>
     </div>
   );

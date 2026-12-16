@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { filtreTypeLogement, perimetreDuCompte } from "@/lib/vue-villas";
 import Link from "next/link";
 import { desc, eq, asc, isNotNull, isNull, ne, and, or, gte, inArray } from "drizzle-orm";
 import { format, subDays } from "date-fns";
@@ -69,6 +70,7 @@ export default async function DocumentsPage({
     await db
       .select({ id: villas.id, nom: villas.nom, numero: villas.numero, domaineId: villas.domaineId })
       .from(villas)
+      .where(filtreTypeLogement(await perimetreDuCompte()))
       .orderBy(asc(villas.numero))
   ).filter((v) => v.domaineId && domaineIdsActifs.has(v.domaineId) && villaEstGeree(v.nom));
   const villaIdsActifs = new Set(allVillas.map((v) => v.id));

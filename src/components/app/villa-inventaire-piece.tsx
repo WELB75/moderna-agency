@@ -237,7 +237,7 @@ export function VillaInventairePiece({ villaId, piece }: { villaId: string; piec
                 <a href={p.url} target="_blank" rel="noreferrer">
                   <Image src={p.url} alt={p.legende || piece.libelle} width={300} height={300} className="aspect-square w-full object-cover" unoptimized />
                 </a>
-                {p.legende && <figcaption className="px-1.5 py-1 text-[11px] text-muted-foreground">{p.legende}</figcaption>}
+                {p.legende && <figcaption className="px-1.5 py-1 text-xs text-muted-foreground">{p.legende}</figcaption>}
                 <button
                   type="button"
                   onClick={() => retirerPhoto(p.url)}

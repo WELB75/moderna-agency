@@ -86,7 +86,7 @@ export function DemandeServiceActions({
         <Button type="button" size="sm" variant="ghost" className="h-9 text-muted-foreground" disabled={enCours} onClick={() => setSaisie(false)}>
           Annuler
         </Button>
-        <p className="basis-full text-[11px] text-muted-foreground">Avec un montant, le voyageur peut payer en ligne depuis son espace. Vide = règlement sur place.</p>
+        <p className="basis-full text-xs text-muted-foreground">Avec un montant, le voyageur peut payer en ligne depuis son espace. Vide = règlement sur place.</p>
       </form>
     );
   }

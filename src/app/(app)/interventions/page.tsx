@@ -1,4 +1,5 @@
 import { desc, eq, asc, inArray } from "drizzle-orm";
+import { filtreTypeLogement, perimetreDuCompte } from "@/lib/vue-villas";
 import { currentUser } from "@clerk/nextjs/server";
 import { getDb } from "@/db";
 import { interventions, villas, domaines, technicians, proprieteContacts, interventionComments } from "@/db/schema";
@@ -62,6 +63,7 @@ export default async function InterventionsPage() {
     await db
       .select({ id: villas.id, nom: villas.nom, numero: villas.numero, domaineId: villas.domaineId })
       .from(villas)
+      .where(filtreTypeLogement(await perimetreDuCompte()))
   ).filter((v) => v.domaineId && domaineIdsActifs.has(v.domaineId) && villaEstGeree(v.nom));
   const villaIdsActifs = new Set(allVillas.map((v) => v.id));
   const allTechnicians = await db

@@ -23,6 +23,7 @@ import { generateContrat, generateDossier } from "@/lib/actions/contrats";
 import { AGENCE_REPRESENTANT_DEFAUT } from "@/lib/contrat-template";
 import { plateformeDe } from "@/lib/conditions-sejour";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 export type ContratReservation = {
   id: string;
@@ -167,8 +168,12 @@ export function GenerateContratForm({
   }
 
   async function copyLink() {
-    await navigator.clipboard.writeText(generatedLink);
-    toast.success("Lien copié.");
+    try {
+      await copierTexte(generatedLink);
+      toast.success("Lien copié.");
+    } catch {
+      toast.error("Impossible de copier le lien.");
+    }
   }
 
   return (

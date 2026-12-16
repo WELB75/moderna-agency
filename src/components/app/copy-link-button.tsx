@@ -4,6 +4,7 @@ import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 export function CopyLinkButton({
   path,
@@ -19,7 +20,7 @@ export function CopyLinkButton({
   async function handleCopy() {
     const url = `${originApp()}${path}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copierTexte(url);
       toast.success(successMessage);
     } catch {
       toast.error("Impossible de copier le lien.");

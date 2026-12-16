@@ -266,7 +266,7 @@ function PaiementsPartiels({ reservationId, devise, reste, dejaRecu }: { reserva
               <Button type="submit" variant="outline" size="sm" disabled={enCours || !valide} className="col-span-2 h-9 sm:col-span-1">
                 {enCours ? "Enregistrement…" : "Ajouter ce paiement"}
               </Button>
-              {equivalent !== null ? <p className="col-span-2 text-xs text-muted-foreground sm:basis-full">Compté {formaterMontant(Math.round(equivalent * 100) / 100, deviseResa)} sur le loyer (10 MAD = 1 €).</p> : null}
+              {equivalent !== null ? <p className="col-span-2 text-xs text-muted-foreground sm:basis-full">Compté {formaterMontant(Math.round(equivalent * 100) / 100, deviseResa)} sur le loyer ({MAD_PAR_EUR_FIXE} MAD = 1 €).</p> : null}
             </form>
           ) : null}
           {etat && etat.encaissements.length === 0 && resteAffiche <= 0.009 ? <p className="text-xs text-muted-foreground">Loyer marqué reçu en une fois, sans détail par paiement.</p> : null}

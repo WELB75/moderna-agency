@@ -154,9 +154,10 @@ export async function supprimerEncaissement(reservationId: string, encaissementI
 
 // ---- Extras encaissés un par un ----------------------------------------------------------------
 
-// Encaisse (tout ou partie d')un extra : `cle` désigne la ligne (voir cleLigneExtra). Le montant
-// peut être dans une autre devise que la ligne ; il est converti pour savoir ce qu'il solde.
-export async function encaisserExtra(reservationId: string, cle: string, entree: { montant: number; devise: string; moyen: string }, deviseExtras?: string | null): Promise<EtatOptions> {
+// Encaisse (tout ou partie d')un extra : `cle` désigne la ligne (voir cleLigneExtra). Le paiement est
+// enregistré dans la devise de la ligne, sans aucune conversion (Kamel, 2026-12-15) : pour encaisser
+// dans une autre devise, il faut d'abord changer la devise de la ligne (menu à côté de son prix).
+export async function encaisserExtra(reservationId: string, cle: string, entree: { montant: number; devise: string; moyen: string; par?: string }, deviseExtras?: string | null): Promise<EtatOptions> {
   await auth.protect();
   await assurerTable();
   const montant = Math.round(Number(entree.montant) * 100) / 100;
@@ -169,18 +170,22 @@ export async function encaisserExtra(reservationId: string, cle: string, entree:
   const ligne = lignes.find((l) => cleLigneExtra(l) === cle);
   if (!ligne) throw new Error("Cet extra n'est plus sur la réservation. Recharge la page.");
   const deviseLigne = deviseDeLigne(ligne, codeDevise(r.devise));
-  const compte = await convertirMontant(montant, devise, deviseLigne);
+  if (codeDevise(devise) !== codeDevise(deviseLigne)) {
+    throw new Error(`Cet extra est facturé en ${deviseLigne} : encaisse-le en ${deviseLigne}, ou change d'abord la devise de la ligne (menu à côté de son prix).`);
+  }
   const auteur = await auteurConnecte().catch(() => null);
+  // Qui a eu l'argent en main : choisi dans le formulaire, sinon le compte connecté.
+  const encaisseur = entree.par?.trim().slice(0, 60) || auteur?.nom || null;
 
   await getDb().execute(sql`
     INSERT INTO reservation_encaissements (reservation_id, montant, devise, moyen, montant_devise_resa, devise_comptee, objet, cle_ligne, par)
-    VALUES (${reservationId}, ${montant}, ${devise}, ${moyen}, ${compte}, ${deviseLigne}, 'extra', ${cle}, ${auteur?.nom ?? null})
+    VALUES (${reservationId}, ${montant}, ${devise}, ${moyen}, ${montant}, ${deviseLigne}, 'extra', ${cle}, ${encaisseur})
   `);
   await tracer({
     categorie: "paiement",
     action: "extra_encaisse",
     libelle: "Extra encaissé",
-    resume: `${r.guestName ?? ""} · ${ligne.libelle} · ${resumeEncaissements([{ montant, devise, moyen }])}${devise !== deviseLigne ? ` (= ${compte} ${deviseLigne})` : ""}`,
+    resume: `${r.guestName ?? ""} · ${ligne.libelle} · ${resumeEncaissements([{ montant, devise, moyen }])}`,
     reservationId,
     villaId: r.villaId,
     villaNom: r.villaNom,
@@ -209,6 +214,74 @@ export async function retirerPaiementExtra(reservationId: string, paiementId: st
       villaNom: r.villaNom,
     });
   }
+  rafraichir(reservationId);
+  return etatOptionsReservation(reservationId, deviseExtras);
+}
+
+// Reversement au propriétaire d'un extra encaissé par l'équipe : virement ou espèces (mode null =
+// annuler). Garde qui l'a noté et quand, pour la double traçabilité (Kamel, 2026-12-10).
+export async function marquerReverseProprietaire(reservationId: string, paiementId: string, mode: "virement" | "especes" | null, deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  await assurerTable();
+  if (mode !== null && mode !== "virement" && mode !== "especes") throw new Error("Mode de reversement inconnu.");
+  const r = await chargerResa(reservationId);
+  const auteur = await auteurConnecte().catch(() => null);
+  const res = await getDb().execute(sql`
+    UPDATE reservation_encaissements
+    SET reverse_mode = ${mode}, reverse_le = ${mode ? sql`now()` : null}, reverse_par = ${mode ? (auteur?.nom ?? null) : null}
+    WHERE id = ${paiementId} AND reservation_id = ${reservationId} AND objet = 'extra'
+    RETURNING montant, devise, moyen, par, cle_ligne
+  `);
+  const ligne = res.rows[0] as { montant: string; devise: string; moyen: string; par: string | null; cle_ligne: string | null } | undefined;
+  if (ligne) {
+    await tracer({
+      categorie: "paiement",
+      action: mode ? "extra_reverse_proprietaire" : "extra_reverse_annule",
+      libelle: mode ? "Extra reversé au propriétaire" : "Reversement annulé",
+      resume: `${r.guestName ?? ""} · ${ligne.cle_ligne ?? ""} · ${resumeEncaissements([{ montant: Number(ligne.montant), devise: ligne.devise, moyen: ligne.moyen as MoyenEncaissement }])}${mode ? ` · ${mode === "virement" ? "virement" : "espèces"}` : ""}${ligne.par ? ` · encaissé par ${ligne.par}` : ""}`,
+      reservationId,
+      villaId: r.villaId,
+      villaNom: r.villaNom,
+    });
+  }
+  rafraichir(reservationId);
+  return etatOptionsReservation(reservationId, deviseExtras);
+}
+
+// Pièces jointes d'un paiement d'extra (reçu, photo de l'argent, preuve de virement) : les fichiers
+// sont déjà envoyés par le navigateur, on garde leurs adresses. Kamel, 2026-12-11.
+export async function ajouterPiecesPaiement(reservationId: string, paiementId: string, urls: string[], deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  await assurerTable();
+  const propres = urls.filter((u) => typeof u === "string" && /^https?:\/\//.test(u)).slice(0, 10);
+  if (propres.length === 0) throw new Error("Aucun fichier à ajouter.");
+  const r = await chargerResa(reservationId);
+  await getDb().execute(sql`
+    UPDATE reservation_encaissements
+    SET pieces_jointes = COALESCE(pieces_jointes, '[]'::jsonb) || ${JSON.stringify(propres)}::jsonb
+    WHERE id = ${paiementId} AND reservation_id = ${reservationId} AND objet = 'extra'
+  `);
+  await tracer({
+    categorie: "paiement",
+    action: "extra_piece_jointe",
+    libelle: "Pièce jointe ajoutée à un paiement",
+    resume: `${r.guestName ?? ""} · ${propres.length} fichier${propres.length > 1 ? "s" : ""}`,
+    reservationId,
+    villaId: r.villaId,
+    villaNom: r.villaNom,
+  });
+  rafraichir(reservationId);
+  return etatOptionsReservation(reservationId, deviseExtras);
+}
+
+export async function retirerPiecePaiement(reservationId: string, paiementId: string, url: string, deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  await assurerTable();
+  await getDb().execute(sql`
+    UPDATE reservation_encaissements
+    SET pieces_jointes = COALESCE(pieces_jointes, '[]'::jsonb) - ${url}::text
+    WHERE id = ${paiementId} AND reservation_id = ${reservationId} AND objet = 'extra'
+  `);
   rafraichir(reservationId);
   return etatOptionsReservation(reservationId, deviseExtras);
 }

@@ -35,7 +35,7 @@ function Ecart({ actuel, precedent, format = "pct" }: { actuel: number; preceden
 function Tuile({ label, valeur, sous, ecart }: { label: string; valeur: string; sous?: string; ecart?: React.ReactNode }) {
   return (
     <div className="rounded-xl border bg-card px-4 py-3">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-1 text-xl font-semibold tabular-nums leading-tight md:text-2xl">{valeur}</p>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
         {sous ? <span>{sous}</span> : null}
@@ -175,7 +175,7 @@ function LigneMois({ m, ouvert, basculer }: { m: MoisIndicateurs; ouvert: boolea
                   return (
                     <li key={r.id}>
                       <Link href={`/reservations/${r.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm hover:bg-muted/60">
-                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: meta.brand }} title={meta.label}>
+                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white" style={{ background: meta.brand }} title={meta.label}>
                           {meta.letter}
                         </span>
                         <span className="min-w-0 flex-1 truncate">

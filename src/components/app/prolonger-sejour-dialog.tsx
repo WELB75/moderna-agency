@@ -123,7 +123,7 @@ export function ProlongerSejourDialog({ reservationId, checkOut, onDone }: { res
           type="button"
           variant="ghost"
           size="sm"
-          className="h-6 text-xs text-muted-foreground"
+          className="h-8 text-xs text-muted-foreground sm:h-6"
           onClick={(e) => e.stopPropagation()}
         >
           <CalendarPlus className="h-3 w-3" />

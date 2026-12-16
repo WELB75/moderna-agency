@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
-import { Building2, CalendarDays } from "lucide-react";
+import Link from "next/link";
+import { Building2, CalendarDays, FilePlus2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -48,7 +49,7 @@ type StatutSejour = "disponible" | "indisponible" | "invalide";
 
 // Une nuit manquante dans le calendrier PriceLabs rend le séjour invalide ; une seule nuit prise
 // suffit à le rendre indisponible. Partagé par le devis et par la grille des logements.
-function evaluerSejour(villa: TarificationVilla, debut: string, fin: string): { statut: StatutSejour; nuits: number; total: number } {
+export function evaluerSejour(villa: TarificationVilla, debut: string, fin: string): { statut: StatutSejour; nuits: number; total: number } {
   const debutDate = parseISO(debut);
   const finDate = parseISO(fin);
   if (finDate <= debutDate) return { statut: "invalide", nuits: 0, total: 0 };
@@ -273,6 +274,12 @@ export function DevisRapide({ villas }: { villas: TarificationVilla[] }) {
                   <span className="text-base font-semibold text-emerald-700">{formatPrix(appliquerRemise(devis.total, verification.pourcentage).totalRemise, villa!.currency)}</span>
                 </div>
               ) : null}
+              <Button asChild variant="outline" size="sm" className="mt-1">
+                <Link href={`/devis/nouveau?villa=${villa!.id}&debut=${debut}&fin=${fin}${verification?.ok ? `&code=${encodeURIComponent(verification.code)}` : ""}`}>
+                  <FilePlus2 className="h-3.5 w-3.5" />
+                  Établir un devis complet pour ce séjour
+                </Link>
+              </Button>
             </div>
           )
         ) : null}
@@ -408,14 +415,7 @@ function ApercuLogements({
                 v.id === villaId ? "border-primary ring-1 ring-primary" : ""
               }`}
             >
-              {v.photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={v.photoUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border object-cover" />
-              ) : (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
-                  <Building2 className="h-5 w-5" />
-                </div>
-              )}
+              <VignetteLogement photoUrl={v.photoUrl} />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="truncate text-sm font-medium">{v.nom}</p>
                 <DisponibiliteDot statut={statut} label={label} />
@@ -449,4 +449,20 @@ function formatPrix(montant: number, currency: string | null): string {
 
 function formatPrixCompact(montant: number, currency: string | null): string {
   return `${Math.round(montant)}${currencySymbole(currency)}`;
+}
+
+
+// Photo du logement ; si le fichier est inaccessible (stockage bloqué, lien mort), on affiche la
+// pastille neutre plutôt que l'icône d'image cassée du navigateur.
+function VignetteLogement({ photoUrl }: { photoUrl: string | null }) {
+  const [erreur, setErreur] = useState(false);
+  if (photoUrl && !erreur) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photoUrl} alt="" onError={() => setErreur(true)} className="h-14 w-14 shrink-0 rounded-md border object-cover" />;
+  }
+  return (
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
+      <Building2 className="h-5 w-5" />
+    </div>
+  );
 }

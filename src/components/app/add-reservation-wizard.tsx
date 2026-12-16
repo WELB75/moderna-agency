@@ -1,5 +1,6 @@
 "use client";
 
+import { MAD_PAR_EUR_TARIFS } from "@/lib/devises";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { differenceInCalendarDays } from "date-fns";
@@ -24,6 +25,7 @@ import { PersonnelAffectationEditor, type PersonnelAssigne } from "@/components/
 import type { PersonnelOption } from "@/lib/personnel-options";
 import { cn } from "@/lib/utils";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 // Assistant en plusieurs étapes plutôt qu'un formulaire géant façon Superhote — Kamel,
 // 2026-09-14 : "je veux un truc simple avec les infos principal et surtout un système pas avec
@@ -152,13 +154,13 @@ export function AddReservationWizard({
   const [fraisMenage, setFraisMenage] = useState(() => (initialVillaId ? String(villaPriceDefaults?.[initialVillaId]?.menage ?? "") : ""));
   const [notes, setNotes] = useState("");
   // Le ménage proposé vient de la fiche de la villa, en euros : en passant le loyer en dirhams il
-  // devient 600 (60 €) ou 800 (80 €), au taux fixe de 10, et inversement. Seulement tant qu'il est
+  // devient 600 (60 €) ou 800 (80 €), au taux de 10 des tarifs, et inversement. Seulement tant qu'il est
   // resté à la valeur proposée : un montant saisi à la main n'est jamais touché.
   function changerDevise(next: (typeof DEVISES)[number]) {
     const defaut = villaPriceDefaults?.[villaId]?.menage;
     if (defaut != null && next !== devisePaiement) {
-      if (devisePaiement === "EUR" && next === "MAD") setFraisMenage((cur) => (Number(cur) === defaut ? String(defaut * 10) : cur));
-      else if (devisePaiement === "MAD" && next === "EUR") setFraisMenage((cur) => (Number(cur) === defaut * 10 ? String(defaut) : cur));
+      if (devisePaiement === "EUR" && next === "MAD") setFraisMenage((cur) => (Number(cur) === defaut ? String(defaut * MAD_PAR_EUR_TARIFS) : cur));
+      else if (devisePaiement === "MAD" && next === "EUR") setFraisMenage((cur) => (Number(cur) === defaut * MAD_PAR_EUR_TARIFS ? String(defaut) : cur));
     }
     setDevisePaiement(next);
   }
@@ -878,8 +880,7 @@ function ShareRecapCard({ token, guestName }: { token: string; guestName: string
           variant="outline"
           className="h-11 md:h-7"
           onClick={() => {
-            navigator.clipboard
-              .writeText(url)
+            copierTexte(url)
               .then(() => toast.success("Lien copié."))
               .catch(() => toast.error("Copie impossible, sélectionne le lien."));
           }}

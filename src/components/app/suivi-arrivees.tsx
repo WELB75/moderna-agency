@@ -120,7 +120,7 @@ function StatutChip({ icon: Icon, titre, statut, href }: { icon: LucideIcon; tit
         <span className="text-muted-foreground">{titre} ·</span>
         <span className="font-medium">{statut.label}</span>
       </span>
-      {statut.detail ? <span className="block text-[11px] text-muted-foreground">{statut.detail}</span> : null}
+      {statut.detail ? <span className="block text-xs text-muted-foreground">{statut.detail}</span> : null}
     </>
   );
   const classes = cn("block min-w-0 rounded-md border px-2 py-1 text-xs", TONE_CLASSES[statut.tone]);

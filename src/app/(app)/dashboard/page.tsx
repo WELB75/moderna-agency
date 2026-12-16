@@ -27,22 +27,20 @@ import {
   personnelAffectations,
   clients,
 } from "@/db/schema";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { SyncIcalButton } from "@/components/app/sync-ical-button";
 import { SyncBeds24Button } from "@/components/app/sync-beds24-button";
 import { LinkBeds24Button } from "@/components/app/link-beds24-button";
 import { ImportSuperhoteCsvDialog } from "@/components/app/import-superhote-csv-dialog";
 import { type PlanVilla } from "@/components/app/domaine-plan-moderna-ii";
-import { DomainePlanTrigger } from "@/components/app/domaine-plan-trigger";
-import { DashboardOverview } from "@/components/app/dashboard-overview";
+import { JourneeCompteurs, JourneeTitre } from "@/components/app/dashboard-overview";
+import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-documents";
 import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
 import { RowIcon, RowTitle } from "@/components/app/dashboard-ui";
-import { domaineLabel } from "@/lib/domaine-labels";
 import { type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
-import { Wrench, ChevronLeft, ChevronRight, MoreVertical, Home } from "lucide-react";
+import { BedDouble, Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
 import { nowInMorocco } from "@/lib/now";
 import { normaliseCanal } from "@/lib/canal";
 import { lienPlateforme } from "@/lib/lien-plateforme";
@@ -61,9 +59,8 @@ import {
 } from "@/lib/personnel-tarifs";
 import { phonesMatch } from "@/lib/phone";
 import { buildPersonnelOptions, getQualiteMoyenneById } from "@/lib/personnel-options";
-import { chargerVoisins, voisinsAutour } from "@/lib/taches-du-jour";
 import { reservationRecaps } from "@/db/schema-recaps";
-import { TachesDuJour, type TacheJour, type TacheStatut } from "@/components/app/taches-du-jour";
+import { filtreTypeLogement, perimetreDuCompte } from "@/lib/vue-villas";
 
 const DAYS_AHEAD = 7;
 
@@ -89,6 +86,10 @@ export default async function DashboardPage({
   const viewAnchor = addDays(now, offsetSemaines * DAYS_AHEAD);
   const rangeStart = startOfDay(viewAnchor);
   const rangeEnd = endOfDay(addDays(viewAnchor, DAYS_AHEAD - 1));
+
+  // Périmètre du compte (lib/perimetre-logements.ts) : Imane = appartements, Mohamed = villas.
+  const perimetre = await perimetreDuCompte();
+  const filtreType = filtreTypeLogement(perimetre);
 
   // Toutes les lectures indépendantes partent en même temps (une seule attente réseau vers Neon au
   // lieu d'une dizaine à la file) : la page s'affichait en ~750 ms côté serveur, surtout du temps
@@ -120,6 +121,7 @@ export default async function DashboardPage({
       personnelPayeParProprietaireNoms: villas.personnelPayeParProprietaireNoms,
       numeroImmeuble: villas.numeroImmeuble,
       proprietaireTelephone: villas.proprietaireTelephone,
+      proprietaireNom: villas.proprietaireNom,
       domaineNom: domaines.nom,
       domaineMapsUrl: domaines.mapsUrl,
       domaineWazeUrl: domaines.wazeUrl,
@@ -142,6 +144,8 @@ export default async function DashboardPage({
       messageLocalisationEnvoyeAt: reservations.messageLocalisationEnvoyeAt,
       messageSecuriteEnvoyeAt: reservations.messageSecuriteEnvoyeAt,
       messageCuisineEnvoyeAt: reservations.messageCuisineEnvoyeAt,
+      messageCheckoutEnvoyeAt: reservations.messageCheckoutEnvoyeAt,
+      messageDepartEnvoyeAt: reservations.messageDepartEnvoyeAt,
       rawData: reservations.rawData,
       beds24RoomId: villas.beds24RoomId,
     })
@@ -150,6 +154,7 @@ export default async function DashboardPage({
     .leftJoin(domaines, eq(villas.domaineId, domaines.id))
     .where(
       and(
+        filtreType,
         ne(reservations.status, "annulee"),
         or(
           and(gte(reservations.checkIn, rangeStart), lte(reservations.checkIn, rangeEnd)),
@@ -184,7 +189,7 @@ export default async function DashboardPage({
       .leftJoin(villas, eq(maintenanceRecords.villaId, villas.id))
       .leftJoin(domaines, eq(villas.domaineId, domaines.id))
       .where(
-        and(isNotNull(maintenanceRecords.prochaineDatePrevue), lte(maintenanceRecords.prochaineDatePrevue, endOfDay(addDays(now, 30))))
+        and(filtreType, isNotNull(maintenanceRecords.prochaineDatePrevue), lte(maintenanceRecords.prochaineDatePrevue, endOfDay(addDays(now, 30))))
       )
       .orderBy(asc(maintenanceRecords.prochaineDatePrevue)),
     db
@@ -197,6 +202,7 @@ export default async function DashboardPage({
       })
       .from(villas)
       .leftJoin(domaines, eq(villas.domaineId, domaines.id))
+      .where(filtreType)
       .orderBy(asc(villas.nom)),
     db
       .select({
@@ -404,6 +410,18 @@ export default async function DashboardPage({
     );
   };
 
+  // Avancement des passeports (« 5/6 passeports »), le même que dans « À régler avant l'arrivée » :
+  // même lecture (mise en cache pour la requête, voir chargerArriveesDocuments), donc aucune
+  // requête de plus. Une erreur de lecture n'empêche pas l'accueil de s'afficher.
+  const progressionParResa = new Map<string, string | null>();
+  if (offsetSemaines === 0) {
+    const docs = await chargerArriveesDocuments(now, 30).catch((err) => {
+      console.error("Accueil : avancement des fiches police illisible", err);
+      return [];
+    });
+    for (const a of docs) progressionParResa.set(a.id, progressionFiche(a.fiche));
+  }
+
   const upcomingWithDocs = upcoming.map((r) => {
     const ficheStatut = ficheStatutByReservation.get(r.id) ?? null;
     const ficheId = ficheIdByReservation.get(r.id) ?? null;
@@ -436,6 +454,7 @@ export default async function DashboardPage({
       personnelPayeParProprietaireNoms: r.personnelPayeParProprietaireNoms ?? [],
       repasInclusDansLoyer: r.repasInclusDansLoyer ?? false,
       ficheStatut,
+      ficheProgression: progressionParResa.get(r.id) ?? null,
       ficheId,
       contratStatut,
       contratId,
@@ -480,215 +499,97 @@ export default async function DashboardPage({
   const occupiedVillaIds = new Set(activeNow.map((r) => r.villaId));
   const occupantByVillaId = new Map(activeNow.filter((r) => r.villaId).map((r) => [r.villaId as string, r]));
   const villasLibres = allVillasGerees.filter((v) => !occupiedVillaIds.has(v.id));
-  const villasLibresByDomaine = new Map(
-    DASHBOARD_DOMAINES.map((d) => [d, villasLibres.filter((v) => v.domaineNom === d)])
-  );
-
-  // Plan du domaine confirmé par Kamel : le champ "numero" correspond à la position 1-17 sur le
-  // terrain — uniquement fiable pour Moderna II (Zaraba/Noria/Prestigia ont des numéros dupliqués
-  // ou inconnus côté données, donc pas de plan pour ces domaines, juste la liste des villas libres).
-  const modernaIIPlanVillas: PlanVilla[] = allVillasGerees
-    .filter((v) => v.domaineNom === "Domaine Moderna II")
-    .map((v) => {
-      const occupant = occupantByVillaId.get(v.id);
-      return {
-        id: v.id,
-        nom: v.nom,
-        position: parseInt(v.numero, 10),
-        libre: !occupiedVillaIds.has(v.id),
-        guestName: occupant?.guestName ?? null,
-        checkIn: occupant?.checkIn ?? null,
-        checkOut: occupant?.checkOut ?? null,
-      };
-    })
-    .filter((v) => !Number.isNaN(v.position));
-  const planVillasByDomaine = new Map<string, PlanVilla[]>([
-    ["Domaine Moderna II", modernaIIPlanVillas],
-    ["Domaine Zaraba", []],
-    ["Noria", []],
-  ]);
-
   const maintenanceByDomaine = new Map(
     DASHBOARD_DOMAINES.map((d) => [d, upcomingMaintenance.filter((m) => m.domaineNom === d)])
   );
 
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(viewAnchor, i));
 
-  // Tâches du jour (une ligne par check-out, ménage de départ, check-in, cuisine) avec dernier
-  // départ / prochaine arrivée de la villa — uniquement sur la semaine en cours.
-  const tachesDuJour: TacheJour[] = [];
-  if (offsetSemaines === 0) {
-    const duJour = upcomingWithDocs.filter((r) => isSameDay(new Date(r.checkIn), now) || isSameDay(new Date(r.checkOut), now));
-    const voisins = await chargerVoisins(
-      Array.from(new Set(duJour.map((r) => r.villaId).filter((id): id is string => Boolean(id)))),
-      now
-    );
-    const statutPersonnel = (assignes: { faitAt: Date | null }[]): TacheStatut =>
-      assignes.length === 0 ? "non_assigne" : assignes.every((a) => a.faitAt) ? "fait" : "assigne";
-    for (const r of duJour) {
-      const liste = r.villaId ? (voisins.get(r.villaId) ?? []) : [];
-      const base = {
-        reservationId: r.id,
-        villaNom: r.villaNom,
-        villaNumero: r.villaNumero,
-        villaPhotoUrl: r.villaPhotoUrl,
-        domaineNom: r.domaineNom,
-      };
-      if (isSameDay(new Date(r.checkOut), now)) {
-        const at = new Date(r.checkOut);
-        const autour = voisinsAutour(liste, at);
-        tachesDuJour.push({
-          ...base,
-          key: `out-${r.id}`,
-          type: "checkout",
-          at,
-          statut: r.checkoutValideAt ? "fait" : "a_faire",
-          personnes: r.checkoutValidePar ? [r.checkoutValidePar] : [],
-          extra: [],
-          ...autour,
-        });
-        tachesDuJour.push({
-          ...base,
-          key: `menage-${r.id}`,
-          type: "menage",
-          at,
-          statut: statutPersonnel(r.menageDepartAssignes),
-          personnes: r.menageDepartAssignes.map((a) => a.nom),
-          extra: [],
-          ...autour,
-        });
-      }
-      if (isSameDay(new Date(r.checkIn), now)) {
-        const at = new Date(r.checkIn);
-        const autour = voisinsAutour(liste, at);
-        tachesDuJour.push({
-          ...base,
-          key: `in-${r.id}`,
-          type: "checkin",
-          at,
-          // Fiche police complète + contrat signé mais check-in pas encore validé : le dire
-          // clairement plutôt que "À faire" (Kamel, 2026-10-15 : "j'ai tout fait pourquoi c'est
-          // écrit à faire ?").
-          statut: r.checkinValideAt
-            ? "fait"
-            : r.ficheStatut === "complete" && r.contratStatut === "signe"
-              ? "a_valider"
-              : "a_faire",
-          personnes: r.checkinValidePar ? [r.checkinValidePar] : [],
-          extra: [
-            { label: "Fiche police", ok: r.ficheStatut === "complete" },
-            { label: "Contrat", ok: r.contratStatut === "signe" },
-          ],
-          ...autour,
-        });
-        if (r.cuisineAssignes.length > 0) {
-          tachesDuJour.push({
-            ...base,
-            key: `cuisine-${r.id}`,
-            type: "cuisine",
-            at,
-            statut: statutPersonnel(r.cuisineAssignes),
-            personnes: r.cuisineAssignes.map((a) => a.nom),
-            extra: [],
-            ...autour,
-          });
-        }
-      }
-    }
-    tachesDuJour.sort((a, b) => a.at.getTime() - b.at.getTime());
-  }
+  // Plus d'onglets par domaine (Kamel, 2026-12-15 : « tout en une seule info ») : tous les domaines
+  // sont regroupés dans une même vue, triée par date comme avant.
+  const toutesResas = DASHBOARD_DOMAINES.flatMap((d) => upcomingByDomaine.get(d)!);
+  const toutesSurPlace = DASHBOARD_DOMAINES.flatMap((d) => surPlaceByDomaine.get(d)!).sort(
+    (a, b) => new Date(a.checkOut).getTime() - new Date(b.checkOut).getTime()
+  );
+  const toutesMaintenances = DASHBOARD_DOMAINES.flatMap((d) => maintenanceByDomaine.get(d)!);
+
+  // « Tâches du jour » retiré de l'accueil (Kamel, 2026-12-09 : « on l'utilise pas, supprime-la ») :
+  // le bloc et sa lecture des séjours voisins ne sont plus calculés.
 
   return (
-    <div className="w-full max-w-full space-y-6">
-      {/* Bloc "aujourd'hui" (salutation, compteurs du jour, échéances) — seulement
+    // Les onglets englobent aussi l'en-tête (2026-12-09) : les compteurs Arrivées / Départs / Sur
+    // place suivent l'onglet ouvert, comme la liste dessous.
+    <div className="flex w-full max-w-full flex-col gap-6">
+      {/* Bloc "aujourd'hui" (date, compteurs du jour, échéances) — seulement
           sur la semaine en cours : il parle d'aujourd'hui, pas de la semaine affichée. */}
-      {offsetSemaines === 0 ? (
-        <section className="space-y-4" aria-label="Aujourd'hui">
-          <DashboardOverview now={now} />
-          {/* Compteurs permanents fiche police + contrat (Fouad, 2026-10-31). */}
-          <EcheancesArrivees now={now} />
-        </section>
-      ) : null}
-
-      <Tabs defaultValue="Domaine Moderna II" className="gap-4">
-        {/* 2026-10-30 (Fouad, « disposition plus compréhensible ») : la ligne du haut ne porte plus
-            que le filtre par domaine (pleine largeur, libellés courts sur téléphone pour ne plus
-            voir « Villa Modern… ») et le bouton d'options ; la navigation de semaine descend juste
-            au-dessus de l'agenda, qui est la seule chose qu'elle fait défiler. Avant, les deux
-            étaient côte à côte et on ne savait pas si « Cette semaine » filtrait les onglets ou
-            l'inverse. La loupe n'est plus répétée ici : la recherche est déjà dans l'en-tête. */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* 2026-12-04 (Kamel : « les petits onglets Moderna 1, Moderna 2, Noria, il faut les
-              retravailler, je n'aime pas ») : plus de bloc gris avec un bouton bordeaux plein.
-              De simples mots sur une ligne, l'onglet ouvert en noir avec un trait bordeaux dessous. */}
-          <TabsList className="min-w-0 flex-1 sm:gap-7">
-            {DASHBOARD_DOMAINES.map((d) => (
-              <TabsTrigger
-                key={d}
-                value={d}
-                className="px-0"
-              >
-                <span className="truncate sm:hidden">{domaineLabelCourt(d)}</span>
-                <span className="hidden truncate sm:inline">{domaineLabel(d)}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-
-          {/* Synchro/import : rarement utilisés au quotidien, repliés derrière un seul bouton. */}
-          <details className="group relative shrink-0">
-            <summary
-              className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground marker:content-none hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
-              aria-label="Options"
-              title="Options"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </summary>
-            <div className="absolute right-0 top-full z-30 mt-1.5 w-[min(18rem,calc(100vw-2rem))] space-y-2 rounded-xl border border-border bg-popover p-3 shadow-lg">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Synchronisation</p>
-              <div className="flex flex-col gap-1.5">
-                <SyncIcalButton className="w-full" />
-                <SyncBeds24Button className="w-full" />
-                <LinkBeds24Button className="w-full" />
-                <ImportSuperhoteCsvDialog />
+      {/* 2026-12-10 (Kamel : « la navigation de semaine en dessous du grand titre ») : le titre et
+          les flèches « semaine précédente / suivante » sont toujours là, même en dehors de la
+          semaine en cours ; compteurs et échéances restent propres à aujourd'hui. */}
+      <section className="space-y-4" aria-label="Aujourd'hui">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+            <div className="min-w-0 space-y-3">
+              {/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : le bouton d'options (synchro,
+                  import) monte à droite de la date. Il occupait seul une rangée entière, d'où une
+                  bande vide au-dessus de « Sur place maintenant ». Marges négatives : la rangée garde
+                  la hauteur du titre. */}
+              <div className="flex items-center justify-between gap-2">
+                <JourneeTitre now={now} />
+                {/* Synchro/import : rarement utilisés au quotidien, repliés derrière un seul bouton. */}
+                <details className="group relative -my-2 -mr-2 shrink-0">
+                  <summary
+                    className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground marker:content-none hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
+                    aria-label="Options"
+                    title="Options"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </summary>
+                  <div className="absolute right-0 top-full z-30 mt-1.5 w-[min(18rem,calc(100vw-2rem))] space-y-2 rounded-xl border border-border bg-popover p-3 shadow-lg">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Synchronisation</p>
+                    <div className="flex flex-col gap-1.5">
+                      <SyncIcalButton className="w-full" />
+                      <SyncBeds24Button className="w-full" />
+                      <LinkBeds24Button className="w-full" />
+                      <ImportSuperhoteCsvDialog />
+                    </div>
+                    {/* Seulement si elle est récente : une « dernière synchro (échec) » vieille de plusieurs
+                        semaines (ancienne synchro Superhote) n'apprend rien et inquiète pour rien. */}
+                    {lastSync?.finishedAt && differenceInCalendarDays(now, lastSync.finishedAt) <= 7 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Dernière synchro {lastSync.success === false ? "(échec)" : ""} : {format(lastSync.finishedAt, "d MMM HH:mm", { locale: fr })}
+                      </p>
+                    ) : null}
+                  </div>
+                </details>
               </div>
-              {lastSync?.finishedAt ? (
-                <p className="text-xs text-muted-foreground">
-                  Dernière synchro {lastSync.success === false ? "(échec)" : ""} : {format(lastSync.finishedAt, "d MMM HH:mm", { locale: fr })}
-                </p>
-              ) : null}
+              <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} reservations={toutesResas} />
             </div>
-          </details>
+            {offsetSemaines === 0 ? (
+              <div aria-label="Votre journée" className="min-w-0 lg:max-w-[28rem]">
+                <JourneeCompteurs
+                  arrivees={toutesResas.filter((r) => isSameDay(new Date(r.checkIn), now)).length}
+                  departs={toutesResas.filter((r) => isSameDay(new Date(r.checkOut), now)).length}
+                  surPlace={toutesSurPlace.length}
+                />
+              </div>
+            ) : null}
+          </div>
+          {/* Compteurs permanents fiche police + contrat (Fouad, 2026-10-31). */}
+          {offsetSemaines === 0 ? <EcheancesArrivees now={now} /> : null}
+        </section>
+
+      <div className="flex flex-col gap-4">
+        <div className="space-y-6">
+          <SurPlaceMaintenant reservations={toutesSurPlace} />
+
+          <div className="space-y-3">
+            <Agenda reservations={toutesResas} days={days} now={now} semaineCourante={offsetSemaines === 0} surPlaceIds={new Set(toutesSurPlace.map((r) => r.id))} />
+          </div>
+
+          <MaintenanceCard maintenance={toutesMaintenances} />
         </div>
-
-        {DASHBOARD_DOMAINES.map((d) => (
-          <TabsContent key={d} value={d} className="space-y-6">
-            {/* Un seul bloc "sur place maintenant" : tâches du jour (semaine en cours) + villas
-                libres, deux lignes du même gabarit au lieu de deux cartes différentes. */}
-            <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-              {offsetSemaines === 0 ? <TachesDuJour taches={tachesDuJour.filter((t) => t.domaineNom === d)} now={now} /> : null}
-              <VillasLibresRow villas={villasLibresByDomaine.get(d)!} planVillas={planVillasByDomaine.get(d)!} />
-            </div>
-
-            <SurPlaceMaintenant reservations={surPlaceByDomaine.get(d)!} />
-
-            <div className="space-y-3">
-              <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} reservations={upcomingByDomaine.get(d)!} />
-              <Agenda reservations={upcomingByDomaine.get(d)!} days={days} now={now} semaineCourante={offsetSemaines === 0} />
-            </div>
-
-            <MaintenanceCard maintenance={maintenanceByDomaine.get(d)!} />
-          </TabsContent>
-        ))}
-      </Tabs>
+      </div>
     </div>
   );
-}
-
-// Libellés courts des onglets sur téléphone (« Moderna 2 », « Moderna 1 », « Noria » — mêmes
-// noms d'usage que la carte du personnel) : à trois onglets sur 360px, « Villa Moderna 2 » était
-// coupé en « Villa Modern… ».
-function domaineLabelCourt(nom: string): string {
-  return domaineLabel(nom).replace(/^Villa /, "");
 }
 
 // Section épinglée : les clients actuellement dans les villas. Cartes repliées (même carte que
@@ -696,12 +597,23 @@ function domaineLabelCourt(nom: string): string {
 function SurPlaceMaintenant({ reservations: resas }: { reservations: ReservationRow[] }) {
   if (resas.length === 0) return null;
   return (
-    <section className="space-y-2" aria-label="Clients sur place">
-      <div className="flex items-baseline gap-2 px-1">
+    // 2026-12-09 (Kamel : « sobre et ludique, avec de jolies icônes, que ça crée une cassure avec
+    // le reste ») : un panneau teinté bordeaux, à part des cartes grises de l'agenda. Une ligne par
+    // séjour avec l'essentiel seulement (logement + numéro, voyageur, WhatsApp, départ, reste à
+    // encaisser) ; le détail complet reste à un clic.
+    <section
+      id="sur-place"
+      className="scroll-mt-20 overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-br from-primary/[0.14] via-primary/[0.05] to-transparent"
+      aria-label="Clients sur place"
+    >
+      <div className="flex items-center gap-2.5 px-4 pb-1 pt-3.5">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-primary dark:text-pink-300">
+          <BedDouble className="h-4 w-4" />
+        </span>
         <h2 className="text-[15px] font-semibold">Sur place maintenant</h2>
         <span className="text-sm text-muted-foreground">· {resas.length}</span>
       </div>
-      <div className="space-y-2">
+      <div className="divide-y divide-primary/15">
         {resas.map((r) => (
           <ReservationAgendaCard key={`surplace-${r.id}`} r={r} kind="in" surPlace />
         ))}
@@ -767,45 +679,6 @@ function SemaineNav({
   );
 }
 
-// Ligne "Villas libres" : juste le numéro, pas le nom (Kamel, 2026-08-17 : plus rapide à
-// scanner), et le plan du domaine en icône à droite (uniquement Moderna II, planVillas vide
-// sinon).
-function VillasLibresRow({
-  villas,
-  planVillas,
-}: {
-  villas: { id: string; nom: string; numero: string }[];
-  planVillas: PlanVilla[];
-}) {
-  return (
-    <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">
-      <RowIcon icon={Home} tone={villas.length > 0 ? "ok" : "neutre"} />
-      <RowTitle
-        sub={
-          villas.length === 0 ? (
-            "Tout est occupé en ce moment"
-          ) : (
-            <span className="flex flex-wrap gap-1.5 pt-1">
-              {villas.map((v) => (
-                <Link key={v.id} href={`/villas/${v.id}`} title={v.nom}>
-                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                    {/* Pas de numéro en base (Noria) : le nom plutôt qu'un « n°? » (Kamel, 2026-12-04). */}
-                    {v.numero && v.numero.trim() !== "" && v.numero.trim() !== "?" ? `n°${v.numero}` : v.nom}
-                  </Badge>
-                </Link>
-              ))}
-            </span>
-          )
-        }
-      >
-        Villas libres
-        <span className="ml-1.5 font-normal text-muted-foreground">· {villas.length}</span>
-      </RowTitle>
-      {planVillas.length > 0 ? <DomainePlanTrigger villas={planVillas} /> : null}
-    </div>
-  );
-}
-
 // Agenda de la semaine : un en-tête par jour (collant sous la barre du haut pendant le
 // défilement), puis une carte repliable par check-in / check-out, triées par heure réelle
 // (les check-out le matin, les check-in l'après-midi). Les jours sans rien sont regroupés en une
@@ -815,11 +688,14 @@ function Agenda({
   days,
   now,
   semaineCourante,
+  surPlaceIds,
 }: {
   reservations: ReservationRow[];
   days: Date[];
   now: Date;
   semaineCourante: boolean;
+  // Séjours épinglés dans « Sur place maintenant », juste au-dessus.
+  surPlaceIds: Set<string>;
 }) {
   type Item = { r: ReservationRow; kind: "in" | "out"; at: Date };
   const parJour = days.map((day) => {
@@ -857,7 +733,7 @@ function Agenda({
           const libelles = bloc.days.map((d) => libelleJour(d, semaineCourante, true).toLowerCase());
           const texte = libelles.length === 1 ? libelles[0] : `${libelles.slice(0, -1).join(", ")} et ${libelles[libelles.length - 1]}`;
           return (
-            <p key={format(bloc.days[0], "yyyy-MM-dd")} className="px-1 py-1 text-sm text-muted-foreground">
+            <p key={format(bloc.days[0], "yyyy-MM-dd")} className="py-1 text-sm text-muted-foreground">
 {texte.charAt(0).toUpperCase() + texte.slice(1)} : rien de prévu.
             </p>
           );
@@ -900,6 +776,28 @@ function Agenda({
             <div className="space-y-2">
               {bloc.items.map(({ r, kind }) => {
                 const fait = kind === "in" ? Boolean(r.checkinValideAt) : Boolean(r.checkoutValideAt);
+                // Arrivée déjà validée d'un client sur place : sa carte complète est épinglée dans
+                // « Sur place maintenant » (même détail, plus le check-out). Ici, une simple ligne
+                // qui y renvoie, au lieu de la même carte une deuxième fois (2026-12-09).
+                if (kind === "in" && r.checkinValideAt && surPlaceIds.has(r.id)) {
+                  return (
+                    <a
+                      key={`${kind}-${r.id}`}
+                      href="#sur-place"
+                      className="flex items-center gap-3 rounded-2xl border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/40 sm:px-4"
+                    >
+                      <span className="w-14 shrink-0 text-center font-semibold tabular-nums">{format(new Date(r.checkIn), "HH:mm")}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        <span className="font-medium text-foreground">{r.villaNom ?? "Logement"}</span> · {r.guestName}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        <CircleCheck className="h-3.5 w-3.5" />
+                        Arrivé
+                      </span>
+                      <span className="hidden shrink-0 text-xs sm:inline">Voir « Sur place » ↑</span>
+                    </a>
+                  );
+                }
                 return <ReservationAgendaCard key={`${kind}-${r.id}`} r={r} kind={kind} defaultOpen={aujourdhui && !fait} />;
               })}
             </div>

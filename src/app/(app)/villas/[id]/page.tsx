@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import { GaleriePhotoPrincipale } from "@/components/app/galerie-photo-principale";
 import { notFound } from "next/navigation";
 import { eq, ne, and, or, asc, desc, gte, inArray } from "drizzle-orm";
@@ -104,7 +105,7 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
     .leftJoin(domaines, eq(villas.domaineId, domaines.id))
     .where(eq(villas.id, id))
     .limit(1);
-  if (!villa) notFound();
+  if (!villa || !typeVisible(await perimetreDuCompte(), villa.type)) notFound();
   const typeLabel = villa.type === "appartement" ? "Appartement" : "Villa";
 
   const allDomaines = await db.select({ id: domaines.id, nom: domaines.nom }).from(domaines).orderBy(domaines.nom);
@@ -605,7 +606,7 @@ function ReservationListItem({
             <p className="break-words font-medium">{r.guestName}</p>
             <EditGuestNameButton reservationId={r.id} guestName={r.guestName} />
             {isProprietaire ? (
-              <Badge variant="outline" className="border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400">
+              <Badge variant="outline" className="border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400">
                 Propriétaire
               </Badge>
             ) : null}

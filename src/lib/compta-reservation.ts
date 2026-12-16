@@ -1,9 +1,9 @@
-import { extrasRecusParDevise, type PaiementExtra } from "@/lib/compta-reservation-format";
+import { extrasRecusParDevise, PRIX_MAD, type PaiementExtra } from "@/lib/compta-reservation-format";
 import { differenceInCalendarDays } from "date-fns";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, domaines, personnel, personnelAffectations, reservations, villas } from "@/db/schema";
-import { codeDevise, getMadParEur, tarifEnDevise } from "@/lib/devises";
+import { codeDevise, getMadParEur } from "@/lib/devises";
 import { VILLAS } from "@/lib/whatsapp-agent/villas";
 import { menageInclusDansOffre } from "@/lib/equipe-villa-sofya";
 import { estPayeParProprietaire, tarifMenageJournalier, TARIF_CUISINE_PETIT_DEJEUNER, TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER } from "@/lib/personnel-tarifs";
@@ -50,6 +50,10 @@ export function assurerTableLignes(): Promise<void> {
       // Devise propre à chaque ligne (EUR, MAD...) : NULL = devise de la réservation, donc rien ne
       // change pour les lignes existantes. Ajout non destructif, comme la table elle-même.
       await db.execute(sql`ALTER TABLE reservation_lignes ADD COLUMN IF NOT EXISTS devise text`);
+      // Note libre par prestation (petit crayon de la carte), ajout non destructif.
+      await db.execute(sql`ALTER TABLE reservation_lignes ADD COLUMN IF NOT EXISTS note text`);
+      // Pièces jointes de la prestation (reçu, photo, facture), ajoutables avant tout encaissement.
+      await db.execute(sql`ALTER TABLE reservation_lignes ADD COLUMN IF NOT EXISTS pieces_jointes jsonb NOT NULL DEFAULT '[]'::jsonb`);
       // Réservations marquées « soldées » à la main (virement reçu, ou envoyé au propriétaire) :
       // table à part pour ne pas toucher à reservations (pas de migration à lancer sur Neon).
       await db.execute(sql`
@@ -67,7 +71,7 @@ export function assurerTableLignes(): Promise<void> {
   return tablePrete;
 }
 
-type LigneBrute = { id: string; reservation_id: string; categorie: string; libelle: string; quantite: string; prix_unitaire: string; devise: string | null; loyer_total?: string | null; devise_paiement?: string | null };
+type LigneBrute = { id: string; reservation_id: string; categorie: string; libelle: string; quantite: string; prix_unitaire: string; devise: string | null; note: string | null; pieces_jointes?: unknown; loyer_total?: string | null; devise_paiement?: string | null };
 
 // Toute lecture des lignes passe par ici : un séjour gonflé ×10 ou ×100 par l'ancien bouton de
 // devise est ramené au loyer enregistré (voir reparerSejourConverti), partout à la fois.
@@ -84,13 +88,15 @@ function versLigne(r: LigneBrute): LigneFacture {
     quantite: Number(r.quantite),
     prixUnitaire: Number(r.prix_unitaire),
     devise: r.devise ? r.devise : null,
+    note: r.note ? r.note : null,
+    piecesJointes: Array.isArray(r.pieces_jointes) ? r.pieces_jointes.filter((u): u is string => typeof u === "string") : [],
   };
 }
 
 export async function lignesDeLaReservation(reservationId: string): Promise<LigneFacture[]> {
   await assurerTableLignes();
   const res = await getDb().execute(sql`
-    SELECT l.id, l.reservation_id, l.categorie, l.libelle, l.quantite, l.prix_unitaire, l.devise, r.loyer_total, r.devise_paiement
+    SELECT l.id, l.reservation_id, l.categorie, l.libelle, l.quantite, l.prix_unitaire, l.devise, l.note, l.pieces_jointes, r.loyer_total, r.devise_paiement
     FROM reservation_lignes l LEFT JOIN reservations r ON r.id = l.reservation_id
     WHERE l.reservation_id = ${reservationId} ORDER BY l.ordre, l.created_at
   `);
@@ -116,7 +122,7 @@ export async function lignesDesReservations(ids: string[]): Promise<Map<string, 
   if (ids.length === 0) return parResa;
   await assurerTableLignes();
   const res = await getDb().execute(sql`
-    SELECT l.id, l.reservation_id, l.categorie, l.libelle, l.quantite, l.prix_unitaire, l.devise, r.loyer_total, r.devise_paiement
+    SELECT l.id, l.reservation_id, l.categorie, l.libelle, l.quantite, l.prix_unitaire, l.devise, l.note, l.pieces_jointes, r.loyer_total, r.devise_paiement
     FROM reservation_lignes l LEFT JOIN reservations r ON r.id = l.reservation_id
     WHERE l.reservation_id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)}) ORDER BY l.ordre, l.created_at
   `);
@@ -369,7 +375,7 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
     notesPaiement: r.notesPaiement,
     lignes,
     soldeManuel,
-    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts, madParEur, soldeManuel, plateforme, extrasRecus: extrasRecusParDevise(lignes, await paiementsExtrasDeLaReservation(reservationId), devise, plateforme, madParEur) }),
+    ventilation: ventiler({ devise, loyerTotal, montantPaye, lignes, couts, madParEur, soldeManuel, plateforme, extrasRecus: extrasRecusParDevise(lignes, await paiementsExtrasDeLaReservation(reservationId), devise, plateforme) }),
   };
 }
 
@@ -399,22 +405,20 @@ export function tarifsOptionsLogement(l: { villaId: string | null; type: "villa"
   };
 }
 
-// Tarifs définis en euros, convertis dans la devise voulue (MAD, USD, GBP).
-export async function tarifsEnDevise(t: TarifsOptions, devise: string): Promise<TarifsOptions> {
-  if (codeDevise(devise) === "EUR") return t;
-  const c = (m: number | null) => (m === null ? Promise.resolve(null) : tarifEnDevise(m, devise));
-  const [menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier] = await Promise.all([
-    c(t.menage),
-    c(t.cuisine),
-    c(t.cuisinePetitDej),
-    c(t.cuisineDejeuner),
-    c(t.piscine),
-    c(t.menageJournalier),
-  ]);
-  return { ...t, menage: menage ?? t.menage, cuisine, cuisinePetitDej, cuisineDejeuner, piscine, menageJournalier };
+// Devise dans laquelle les tarifs des options sont proposés : euros ou dirhams, rien d'autre (un
+// séjour en dollars ou en livres facture ses extras sur place en dirhams).
+export function deviseDesTarifs(devise: string | null | undefined): "EUR" | "MAD" {
+  return codeDevise(devise) === "EUR" ? "EUR" : "MAD";
 }
 
-export type ContexteOptionsReservation = ContexteOptions & { montantPaye: number | null; devise: string; canal: string | null; plateforme: boolean };
+// Tarifs des options dans la devise voulue : le prix fixe en dirhams de PRIX_MAD, ou les euros tels quels.
+export function tarifsEnDevise(t: TarifsOptions, devise: string): TarifsOptions {
+  if (deviseDesTarifs(devise) === "EUR") return t;
+  const c = (m: number | null) => (m === null ? null : (PRIX_MAD[m] ?? m));
+  return { ...t, menage: c(t.menage) ?? t.menage, cuisine: c(t.cuisine), cuisinePetitDej: c(t.cuisinePetitDej), cuisineDejeuner: c(t.cuisineDejeuner), piscine: c(t.piscine), menageJournalier: c(t.menageJournalier) };
+}
+
+export type ContexteOptionsReservation = ContexteOptions & { montantPaye: number | null; devise: string; deviseTarifs: "EUR" | "MAD"; canal: string | null; plateforme: boolean };
 
 // `deviseTarifs` : devise dans laquelle exprimer les tarifs des options (celle des extras) ; par
 // défaut la devise de la réservation.
@@ -446,7 +450,8 @@ export async function chargerContexteOptions(reservationId: string, deviseTarifs
     loyerTotal: r.loyerTotal != null ? Number(r.loyerTotal) : null,
     montantPaye: r.montantPaye != null ? Number(r.montantPaye) : null,
     fraisMenage: r.fraisMenage != null ? Number(r.fraisMenage) : null,
-    tarifs: await tarifsEnDevise(tarifsOptionsLogement({ villaId: r.villaId, type: r.type ?? null, repasInclus: Boolean(r.repasInclus) }), deviseTarifs || devise),
+    deviseTarifs: deviseDesTarifs(deviseTarifs || devise),
+    tarifs: tarifsEnDevise(tarifsOptionsLogement({ villaId: r.villaId, type: r.type ?? null, repasInclus: Boolean(r.repasInclus) }), deviseTarifs || devise),
   };
 }
 
@@ -457,6 +462,8 @@ export type EtatOptions = {
   lignes: LigneFacture[];
   devise: string;
   deviseExtras: string;
+  // Devise dans laquelle `tarifs` est exprimé (euros ou dirhams, prix fixes, aucune conversion).
+  deviseTarifs: "EUR" | "MAD";
   canal: string | null;
   plateforme: boolean;
   tarifs: TarifsOptions;
@@ -483,6 +490,7 @@ export async function etatOptionsReservation(reservationId: string, deviseExtras
     lignes,
     devise: contexte.devise,
     deviseExtras: extras,
+    deviseTarifs: contexte.deviseTarifs,
     canal: contexte.canal,
     plateforme: contexte.plateforme,
     tarifs: contexte.tarifs,

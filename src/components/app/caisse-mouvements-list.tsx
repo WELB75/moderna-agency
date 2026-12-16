@@ -64,8 +64,8 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                   <Badge
                     variant={e.type === "remise" || e.type === "loyer" || e.type === "extra" ? "secondary" : "outline"}
                     className={cn(
-                      e.type === "loyer" && "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400",
-                      e.type === "extra" && "border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-400"
+                      e.type === "loyer" && "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400",
+                      e.type === "extra" && "border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-400"
                     )}
                   >
                     {TYPE_LABELS[e.type]}
@@ -73,6 +73,11 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                   {e.categorie ? (
                     <Badge variant="outline" className="border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300">
                       {CATEGORIE_LABELS[e.categorie] ?? e.categorie}
+                    </Badge>
+                  ) : null}
+                  {e.type === "depense" && (!e.photoUrls || e.photoUrls.length === 0) ? (
+                    <Badge variant="outline" className="border-destructive/40 bg-destructive/10 text-destructive">
+                      Sans justificatif
                     </Badge>
                   ) : null}
                   {e.type === "depense" && e.financePar === "loyers_perso" ? (
@@ -119,7 +124,7 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
               <ConfirmDeleteButton
                 action={deleteCashEntry.bind(null, e.id)}
                 title="Supprimer ce mouvement ?"
-                description="Cette action est irréversible."
+                description="Le mouvement ira dans la corbeille : un administrateur pourra le restaurer."
               />
             </div>
           ))

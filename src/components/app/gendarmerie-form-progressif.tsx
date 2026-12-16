@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { SignaturePad, type SignaturePadHandle } from "@/components/app/signature-pad";
-import { IdPhotoCapture } from "@/components/app/id-photo-capture";
+import { IdPhotoCapture, resizeToJpeg } from "@/components/app/id-photo-capture";
 import { ConditionsAcceptation } from "@/components/app/conditions-acceptation";
 import type { OccupantInput } from "@/lib/actions/gendarmerie";
 import { analyzePassportImagePublic } from "@/lib/actions/gendarmerie-import";
@@ -32,6 +32,7 @@ import {
 import { PROGRESSIF_TEXT } from "@/lib/gendarmerie-progressif-i18n";
 import { cn } from "@/lib/utils";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 // Fiche police « voyageur par voyageur » (/g/[id]) — Fouad, 2026-10-31. Voir
 // lib/actions/gendarmerie-progressif.ts pour la règle. Ici :
@@ -162,8 +163,18 @@ export function GendarmerieFormProgressif({
   async function scanner(file: File) {
     setScanning(true);
     try {
+      // Photo de téléphone brute = 5 à 12 Mo, or Vercel refuse tout envoi de plus de 4,5 Mo : la
+      // page restait sur place avec une erreur (cliente bloquée, 2026-12-07). On réduit d'abord
+      // (1400 px, JPEG), largement assez pour lire la zone MRZ ; en cas d'échec, fichier d'origine.
+      let aEnvoyer: Blob = file;
+      try {
+        const dataUrl = await resizeToJpeg(file);
+        aEnvoyer = await (await fetch(dataUrl)).blob();
+      } catch {
+        // on garde le fichier d'origine
+      }
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", aEnvoyer, "passeport.jpg");
       const result = await analyzePassportImagePublic(formId, formData);
       setOccupant((prev) => {
         const merged = { ...prev };
@@ -272,7 +283,7 @@ export function GendarmerieFormProgressif({
   async function copierLien() {
     const url = `${originApp()}${window.location.pathname}${window.location.search}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copierTexte(url);
       setCopie(true);
       toast.success(p.copied);
       setTimeout(() => setCopie(false), 2000);

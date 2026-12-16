@@ -154,7 +154,7 @@ function LigneGroupe({ children }: { children: React.ReactNode }) {
 function Tuile({ label, valeur, classe }: { label: string; valeur: string; classe?: string }) {
   return (
     <div className="rounded-lg border bg-card px-3 py-2">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className={cn("text-base font-semibold tabular-nums md:text-lg", classe)}>{valeur}</p>
     </div>
   );

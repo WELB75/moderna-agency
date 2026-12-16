@@ -38,7 +38,6 @@ import { EditPersonnelDialog } from "@/components/app/edit-personnel-dialog";
 import { PersonnelActifToggle } from "@/components/app/personnel-actif-toggle";
 import { PersonnelEnqueteBadge } from "@/components/app/personnel-enquete-badge";
 import { PersonnelAffectationEditor, type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
-import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
 import { PhoneLink } from "@/components/app/phone-link";
 import { MarkPaidButton } from "@/components/app/mark-paid-button";
 import { PersonnelPlanningGrid } from "@/components/app/personnel-planning-grid";
@@ -46,7 +45,6 @@ import { TourneesSemaine } from "@/components/app/tournees-semaine";
 import { chargerEquipiersTournees } from "@/lib/tournees";
 import { PersonnelCarteLoader } from "@/components/app/personnel-carte-loader";
 import type { CarteStaff, CarteDomaine } from "@/components/app/personnel-carte";
-import { deletePersonnel } from "@/lib/actions/personnel";
 import { domaineEstActif } from "@/lib/domaines-actifs";
 import { nowInMorocco } from "@/lib/now";
 import { montantMenageDu, montantCuisineDu, estPayeParProprietaire } from "@/lib/personnel-tarifs";
@@ -1153,14 +1151,11 @@ function RosterSection({
                   {p.telephone ? <PhoneLink phone={p.telephone} /> : null}
                   {p.notes ? <p className="mt-0.5 text-sm text-muted-foreground">{p.notes}</p> : null}
                 </div>
+                {/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : plus de corbeille sur la ligne,
+                    collée à l'interrupteur ; « Supprimer » est dans la fenêtre du crayon. */}
                 <div className="flex flex-wrap items-center gap-2">
                   <EditPersonnelDialog personnelId={p.id} nom={p.nom} telephone={p.telephone} notes={p.notes} />
                   <PersonnelActifToggle personnelId={p.id} actif={p.actif} />
-                  <ConfirmDeleteButton
-                    action={deletePersonnel.bind(null, p.id)}
-                    title={`Supprimer ${p.nom} ?`}
-                    description="Ses affectations passées perdront le lien vers son nom. Préfère désactiver plutôt que supprimer si elle a déjà travaillé."
-                  />
                 </div>
               </div>
               );

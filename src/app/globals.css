@@ -141,6 +141,23 @@
   box-shadow: var(--brand-shadow);
 }
 
+/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : dans l'app d'administration seulement
+   (.espace-admin, posée par app/(app)/layout.tsx ; :has() pour couvrir aussi les fenêtres rendues
+   hors de ce conteneur), le bouton principal est bordeaux uni, sans dégradé qui glisse ni ombre au
+   survol. La vitrine et les pages voyageurs gardent la charte superhosts.ma. Même mécanique que
+   .btn-brand (image de fond) : un bouton qui pose bg-none! garde donc sa propre couleur. */
+html:has(.espace-admin) .btn-brand {
+  background-image: linear-gradient(var(--primary), var(--primary));
+  background-size: auto;
+}
+html:has(.espace-admin) .btn-brand:hover {
+  background-image: linear-gradient(
+    color-mix(in oklch, var(--primary), black 14%),
+    color-mix(in oklch, var(--primary), black 14%)
+  );
+  box-shadow: none;
+}
+
 /* Couleurs de canal (lib/canal.ts) pour les barres du calendrier et les pilules de canal, façon
    SuperHote v2 : Airbnb corail, Booking.com bleu nuit, Direct vert. Éclaircies en mode sombre
    pour rester lisibles sur fond foncé (les pastilles rondes, elles, gardent la couleur de marque). */
@@ -297,9 +314,13 @@
        position: sticky de la barre latérale et de l'en-tête. */
     overflow-x: clip;
     overscroll-behavior-x: none;
+    /* Le rechargement par glissement est géré par <TirerPourRecharger> : on coupe celui du
+       navigateur pour ne pas avoir deux rechargements d'un seul geste. */
+    overscroll-behavior-y: contain;
   }
   body {
     overscroll-behavior-x: none;
+    overscroll-behavior-y: contain;
   }
   /* Toucher réactif : pas de délai ni de zoom au double-toucher sur les contrôles, et pas de
      halo gris du navigateur (le retour visuel est géré par :active / data-pending). */
@@ -350,4 +371,35 @@
    strokeWidth gardent le leur). La propriété CSS l'emporte sur l'attribut du SVG. */
 svg.lucide[stroke-width="2"] {
   stroke-width: 1.5;
+}
+
+/* Piste de vol des arrivées (components/app/piste-vol.tsx). */
+.piste-vol-tirets {
+  background-image: repeating-linear-gradient(to right, color-mix(in oklab, currentColor 45%, transparent) 0 5px, transparent 5px 11px);
+  background-size: 11px 1px;
+  color: var(--muted-foreground);
+  animation: piste-vol-defile 1.2s linear infinite;
+}
+.piste-vol-avion {
+  animation: piste-vol-tangage 3.2s ease-in-out infinite;
+}
+@keyframes piste-vol-defile {
+  to {
+    background-position-x: 11px;
+  }
+}
+@keyframes piste-vol-tangage {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1.5px) rotate(-5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .piste-vol-tirets,
+  .piste-vol-avion {
+    animation: none;
+  }
 }

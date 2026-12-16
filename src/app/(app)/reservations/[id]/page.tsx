@@ -1,4 +1,5 @@
 import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
+import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import Link from "next/link";
 import { reservationRecaps } from "@/db/schema-recaps";
 import { notFound } from "next/navigation";
@@ -83,6 +84,8 @@ export default async function ReservationDetailPage({ params }: { params: Promis
       messageLocalisationEnvoyeAt: reservations.messageLocalisationEnvoyeAt,
       messageSecuriteEnvoyeAt: reservations.messageSecuriteEnvoyeAt,
       messageCuisineEnvoyeAt: reservations.messageCuisineEnvoyeAt,
+      messageCheckoutEnvoyeAt: reservations.messageCheckoutEnvoyeAt,
+      messageDepartEnvoyeAt: reservations.messageDepartEnvoyeAt,
       rawData: reservations.rawData,
       beds24RoomId: villas.beds24RoomId,
     })
@@ -92,7 +95,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     .where(eq(reservations.id, id))
     .limit(1);
 
-  if (!r) notFound();
+  if (!r || !typeVisible(await perimetreDuCompte(), r.villaType)) notFound();
 
   const [fiche] = await db
     .select({ id: gendarmerieForms.id, statut: gendarmerieForms.statut })
@@ -274,10 +277,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
         </p>
       </div>
 
-      <div className="space-y-4">
-        <ReservationRowCard r={row} kind="in" />
-        <ReservationRowCard r={row} kind="out" />
-      </div>
+      <ReservationRowCard r={row} kind="both" />
 
       {compta ? (
         <ComptaReservationCard

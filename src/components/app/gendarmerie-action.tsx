@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { createGendarmerieForm } from "@/lib/actions/gendarmerie";
 import { originApp } from "@/lib/app-origin";
+import { copierTexte } from "@/lib/copier";
 
 export function GendarmerieAction({
   reservationId,
@@ -26,7 +27,7 @@ export function GendarmerieAction({
       try {
         const created = await createGendarmerieForm(reservationId, villaId);
         setForm({ id: created.id, statut: created.statut });
-        await navigator.clipboard.writeText(`${originApp()}/g/${created.id}`);
+        await copierTexte(`${originApp()}/g/${created.id}`);
         toast.success("Fiche créée, lien copié — envoie-le au client.");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Erreur.");
@@ -36,8 +37,12 @@ export function GendarmerieAction({
 
   async function handleCopyLink() {
     if (!form) return;
-    await navigator.clipboard.writeText(`${originApp()}/g/${form.id}`);
-    toast.success("Lien copié.");
+    try {
+      await copierTexte(`${originApp()}/g/${form.id}`);
+      toast.success("Lien copié.");
+    } catch {
+      toast.error("Impossible de copier le lien.");
+    }
   }
 
   if (!form) {

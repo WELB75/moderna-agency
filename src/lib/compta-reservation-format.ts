@@ -39,6 +39,10 @@ export type LigneFacture = {
   // Devise propre à la ligne (EUR, MAD...). Absente = devise de la réservation : toutes les lignes
   // existantes gardent donc leur comportement d'origine (une seule devise par réservation).
   devise?: string | null;
+  // Note libre sur la prestation (ex. « piscine pas encore chauffée, à encaisser plus tard »).
+  note?: string | null;
+  // Fichiers joints à la prestation (reçu, photo, facture) : visibles avant et après l'encaissement.
+  piecesJointes?: string[];
 };
 
 // Code de devise normalisé ("DH", "dhs" => "MAD").
@@ -225,7 +229,7 @@ export function ventiler(entree: {
   // Total unique dans la devise de la réservation : les lignes d'une autre devise sont converties.
   const facture = mixte && entree.madParEur
     ? arrondir(entree.lignes.reduce((s, l) => s + convertir(montantLigne(l), deviseDeLigne(l, entree.devise), principale, entree.madParEur!), 0))
-    : totalFacture(entree.lignes);
+    : totalFacture(entree.lignes.filter((l) => deviseDeLigne(l, entree.devise) === principale));
   const encaisse = arrondir(entree.montantPaye ?? 0);
   const total = entree.lignes.length > 0 ? facture : arrondir(entree.loyerTotal ?? 0);
   const totalCouts = arrondir(entree.couts.reduce((s, c) => s + c.montant, 0));
@@ -301,6 +305,13 @@ export function noteContientUnMontant(note: string): boolean {
 // ou 80 € selon la villa, 20 € pour un appartement ; cuisinière 30 €/jour et piscine chauffée
 // 30 €/jour pour les villas seulement ; ménage journalier 20 €/jour. Chaque ligne reste modifiable
 // ensuite dans le détail financier.
+// Prix fixes en dirhams de chaque tarif défini en euros (Kamel, 2026-12-15 : « retire de partout tout
+// type de conversion ») : saisis ici un par un, jamais calculés au taux du jour. Valeurs reprises de
+// ce que l'app facturait jusque-là (annonce à 10 MAD pour 1 €) : 20 € = 200 MAD (ménage appartement
+// et femme de ménage), 30 € = 300 MAD (cuisinière, piscine chauffée), 60 € = 600 MAD et 80 € = 800 MAD
+// (ménage de fin de séjour des villas). Un nouveau tarif en euros s'ajoute ici avec son prix en MAD.
+export const PRIX_MAD: Record<number, number> = { 20: 200, 30: 300, 60: 600, 80: 800 };
+
 export type TarifsOptions = {
   menage: number;
   cuisine: number | null; // petit-déjeuner + déjeuner, par jour ; null : pas proposée (appartement)
@@ -313,10 +324,10 @@ export type TarifsOptions = {
   menageFinIncluse?: boolean; // ménage de fin de séjour compris dans le loyer, rien à facturer en plus (Villa Sofya)
 };
 
-// Tarifs en euros (convertis au taux fixe de 10 pour les dirhams : 60 € = 600 MAD). Cuisinière : deux
-// tarifs seulement (Kamel, 2026-11-05) : un repas seul (petit-déjeuner OU déjeuner) 200 MAD, les deux
-// (petit-déjeuner + déjeuner) 300 MAD.
-export const TARIFS_PAR_DEFAUT: TarifsOptions = { menage: 60, cuisine: 30, cuisinePetitDej: 20, cuisineDejeuner: 20, cuisineIncluse: false, piscine: 30, menageJournalier: 20, menageJournalierIncluse: false };
+// Tarifs en euros ; chaque tarif a aussi son prix fixe en dirhams (compta-reservation.ts, PRIX_MAD),
+// sans aucune conversion à l'exécution (Kamel, 2026-12-15). Cuisinière : 30 € par jour, un seul repas
+// ou les deux (Kamel, 2026-12-08).
+export const TARIFS_PAR_DEFAUT: TarifsOptions = { menage: 60, cuisine: 30, cuisinePetitDej: 30, cuisineDejeuner: 30, cuisineIncluse: false, piscine: 30, menageJournalier: 20, menageJournalierIncluse: false };
 
 export const OPTIONS_RAPIDES: { categorie: CategorieLigne; label: string; parJour: boolean }[] = [
   { categorie: "menage", label: "Ménage de fin de séjour", parJour: false },
@@ -401,7 +412,7 @@ export function prixFormuleCuisine(tarifs: TarifsOptions, formule: FormuleCuisin
   return formule === "Petit-déjeuner" ? tarifs.cuisinePetitDej : formule === "Déjeuner" ? tarifs.cuisineDejeuner : tarifs.cuisine;
 }
 
-export type ModificationLigne = { quantite?: number; prixUnitaire?: number; libelle?: string };
+export type ModificationLigne = { quantite?: number; prixUnitaire?: number; libelle?: string; devise?: string };
 
 // Ajuste la ligne d'une catégorie (jours, prix, libellé) sans toucher aux autres ; valeurs
 // invalides ignorées, quantité minimale 1.
@@ -411,7 +422,9 @@ export function modifierLigne(lignes: LigneFacture[], categorie: CategorieLigne,
     const quantite = patch.quantite !== undefined && Number.isFinite(patch.quantite) ? Math.max(1, Math.round(patch.quantite)) : l.quantite;
     const prixUnitaire = patch.prixUnitaire !== undefined && Number.isFinite(patch.prixUnitaire) && patch.prixUnitaire >= 0 ? arrondir(patch.prixUnitaire) : l.prixUnitaire;
     const libelle = patch.libelle !== undefined && patch.libelle.trim() ? patch.libelle.trim().slice(0, 140) : l.libelle;
-    return { ...l, quantite, prixUnitaire, libelle };
+    // Devise de la ligne changée à la main : le prix reste tel quel, jamais converti.
+    const devise = patch.devise !== undefined && ["EUR", "MAD"].includes(codeDeviseLigne(patch.devise)) ? codeDeviseLigne(patch.devise) : l.devise;
+    return { ...l, quantite, prixUnitaire, libelle, ...(devise ? { devise } : {}) };
   });
 }
 
@@ -476,18 +489,32 @@ export type PaiementExtra = {
   deviseCompte: string;
   par: string | null;
   le: string;
+  // Reversement au propriétaire (double traçabilité, Kamel 2026-12-10) : null tant que rien n'est reversé.
+  reverseMode?: "virement" | "especes" | null;
+  reverseLe?: string | null;
+  reversePar?: string | null;
+  // Reçus, photos, preuves de virement joints au paiement.
+  piecesJointes?: string[];
 };
 
 export function cleLigneExtra(l: Pick<LigneFacture, "categorie" | "libelle">): string {
   return l.categorie === "autre" ? `autre|${l.libelle.trim().toLowerCase()}` : l.categorie;
 }
 
-// Ce qui a été reçu pour cette ligne, dans SA devise actuelle (si la devise des extras a changé
-// depuis le paiement, le montant compté est reconverti au taux fixe).
-export function recuSurLigne(l: LigneFacture, paiements: PaiementExtra[], deviseReservation: string, madParEur = 10): number {
+// Ce qui a été reçu pour cette ligne, dans SA devise, sans aucune conversion (Kamel, 2026-12-15) :
+// seuls comptent les paiements faits dans la devise de la ligne. Un paiement dans une autre devise
+// (ancien paiement, ou devise de la ligne changée depuis) reste affiché dans sa propre devise mais ne
+// solde pas la ligne : il faut alors corriger la devise de la ligne à la main.
+export function recuSurLigne(l: LigneFacture, paiements: PaiementExtra[], deviseReservation: string): number {
   const d = deviseDeLigne(l, deviseReservation);
   const cle = cleLigneExtra(l);
-  return arrondir(paiements.filter((p) => p.cle === cle).reduce((s, p) => s + convertir(p.compte, p.deviseCompte, d, madParEur), 0));
+  return arrondir(paiements.filter((p) => p.cle === cle && codeDeviseLigne(p.devise) === d).reduce((s, p) => s + p.montant, 0));
+}
+
+// Paiements de la ligne faits dans une autre devise que la sienne (non comptés, voir recuSurLigne).
+export function paiementsHorsDevise(l: LigneFacture, paiements: PaiementExtra[], deviseReservation: string): PaiementExtra[] {
+  const d = deviseDeLigne(l, deviseReservation);
+  return paiementsDeLaLigne(l, paiements).filter((p) => codeDeviseLigne(p.devise) !== d);
 }
 
 export function paiementsDeLaLigne(l: Pick<LigneFacture, "categorie" | "libelle">, paiements: PaiementExtra[]): PaiementExtra[] {
@@ -497,12 +524,12 @@ export function paiementsDeLaLigne(l: Pick<LigneFacture, "categorie" | "libelle"
 
 // Total reçu sur les extras, par devise, plafonné au montant de chaque ligne (un trop-perçu sur
 // une ligne ne solde pas la voisine). C'est l'entrée « extrasRecus » de ventiler().
-export function extrasRecusParDevise(lignes: LigneFacture[], paiements: PaiementExtra[], deviseReservation: string, plateforme: boolean, madParEur = 10): TotalDevise[] {
+export function extrasRecusParDevise(lignes: LigneFacture[], paiements: PaiementExtra[], deviseReservation: string, plateforme: boolean): TotalDevise[] {
   if (paiements.length === 0) return [];
   const par = new Map<string, number>();
   for (const l of lignes) {
     if (!estExtra(l, plateforme)) continue;
-    const recu = Math.min(recuSurLigne(l, paiements, deviseReservation, madParEur), montantLigne(l));
+    const recu = Math.min(recuSurLigne(l, paiements, deviseReservation), montantLigne(l));
     if (recu <= 0) continue;
     const d = deviseDeLigne(l, deviseReservation);
     par.set(d, arrondir((par.get(d) ?? 0) + recu));

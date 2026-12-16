@@ -3,6 +3,7 @@ import { Figtree, Geist_Mono } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
+import { RechargerSiVersionPerimee } from "@/components/app/recharger-si-version-perimee";
 import "./globals.css";
 
 // Charte Superhosts (2026-10-20) : même police que superhosts.ma, Figtree (voir --font-sans dans
@@ -58,6 +59,7 @@ export default function RootLayout({
           <ClerkProvider localization={clerkLocalization}>
             {children}
             <Toaster richColors position="top-center" />
+            <RechargerSiVersionPerimee />
           </ClerkProvider>
         </ThemeProvider>
       </body>

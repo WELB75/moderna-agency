@@ -54,7 +54,7 @@ export function buildArrivalMessage(
       ficheAFaire ? "your documents to complete, including the police form" : null,
       avecLocalisation ? "the address and directions (Google Maps, Waze)" : null,
       "your arrival and departure times (arrival from 3 pm, departure until 11 am)",
-      `our on-site services: ${cuisine ? "cook, " : ""}driver, ${appartement ? "" : "pool heating, "}luggage transfer`,
+      `our on-site services: luggage storage${cuisine ? " and a cook (breakfast and lunch)" : ""}`,
       `your access codes and your ${appartement ? "on-site contact" : "villa manager's contact"}`,
     ].filter(Boolean).map((l) => `• ${l}`).join("\n");
 
@@ -80,7 +80,7 @@ export function buildArrivalMessage(
     ficheAFaire ? "vos documents à compléter, dont la fiche de police" : null,
     avecLocalisation ? "l'adresse et l'itinéraire (Google Maps, Waze)" : null,
     "vos heures d'arrivée et de départ (arrivée à partir de 15h, départ jusqu'à 11h)",
-    `nos services sur place : ${cuisine ? "cuisinière, " : ""}chauffeur, ${appartement ? "" : "chauffage de la piscine, "}transfert de bagages`,
+    `nos services sur place : bagagerie${cuisine ? " et cuisinière (petit-déjeuner et déjeuner)" : ""}`,
     `vos codes d'accès et ${appartement ? "votre contact sur place" : "le contact de votre villa manager"}`,
   ].filter(Boolean).map((l) => `• ${l}`).join("\n");
 
@@ -185,14 +185,21 @@ export function buildCheckoutMessage(guestName: string, villaNom: string, lang: 
   return `Bonjour ${guestName},\n\nNous espérons que votre séjour à ${villaNom} s'est bien passé !\n\nDépart à 11h00 maximum. Avant de partir :\n\n1. Regrouper les ordures dans le sac poubelle de la cuisine\n2. Regrouper les serviettes par chambre sur le lit\n3. Éteindre les lumières et la climatisation\n4. Fermer la porte à clé à 11h00 maximum\n5. Déposer les clés dans la boîte à clé (ou nous contacter)\n6. Sortir votre véhicule du parking\n\nMohamed vous contactera pour définir l'heure de votre check-out et solder ce qui reste dû (cuisinière, courses, piscine chauffée…).\n\nUne question avant de partir ? On est là. Merci et à bientôt !\nL'équipe Moderna Agency`;
 }
 
-// Message envoyé après le départ du client : remercie, souhaite un bon voyage, et demande une
-// note sur le service ménage/cuisine (1 à 5) — sert à prioriser les meilleures candidates la
-// prochaine fois (voir staff.ts, findNextCandidate).
-export function buildDepartureMessage(guestName: string, lang: MessageLang = "fr"): string {
+// Message envoyé après le départ du client : remercie et souhaite un bon voyage. Il ne demande plus
+// de note sur le ménage/cuisine (Kamel, 2026-12-15 : « ouvre trop de porte à mettre une mauvaise
+// note ») ; la note du personnel se saisit à la main (bouton « Note client »).
+export type PromoDepart = { code: string; pourcentage: number; expireAt: Date };
+
+// Avec `promo`, le message offre le code personnel de fidélisation (lib/fidelisation.ts) pour le
+// prochain séjour en réservation directe (Kamel, 2026-12-15).
+export function buildDepartureMessage(guestName: string, lang: MessageLang = "fr", promo?: PromoDepart | null): string {
+  const date = promo?.expireAt.toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   if (lang === "en") {
-    return `Hello ${guestName},\n\nThank you very much for your stay with us. We hope you had a wonderful time and a safe trip back.\n\nOne last thing: could you rate the housekeeping/cooking service from 1 to 5? It really helps us assign the best team members going forward.\n\nIt was a pleasure hosting you, and we hope to welcome you again soon!\n\nMohamed, Moderna Agency`;
+    const bon = promo ? `As a thank-you, here is a personal code for your next stay with us: *${promo.code}* — *${promo.pourcentage}% off* any direct booking, valid until ${date}. Just send us your dates on this WhatsApp number with the code.\n\n` : "";
+    return `Hello ${guestName},\n\nThank you very much for your stay with us. We hope you had a wonderful time and a safe trip back.\n\n${bon}It was a pleasure hosting you, and we hope to welcome you again soon!\n\nMohamed, Moderna Agency`;
   }
-  return `Bonjour ${guestName},\n\nMerci beaucoup pour votre séjour parmi nous. Nous espérons que vous avez passé un excellent moment et que vous avez fait bon voyage.\n\nUne dernière chose : pourriez-vous noter de 1 à 5 le service ménage/cuisine ? Ça nous aide vraiment à affecter les meilleures personnes la prochaine fois.\n\nCe fut un plaisir de vous accueillir, et nous espérons vous revoir bientôt !\n\nMohamed, Moderna Agency`;
+  const bon = promo ? `Pour vous remercier, voici un code personnel pour votre prochain séjour chez nous : *${promo.code}* — *${promo.pourcentage} % de réduction* sur toute réservation en direct, valable jusqu'au ${date}. Il suffit de nous envoyer vos dates sur ce WhatsApp avec le code.\n\n` : "";
+  return `Bonjour ${guestName},\n\nMerci beaucoup pour votre séjour parmi nous. Nous espérons que vous avez passé un excellent moment et que vous avez fait bon voyage.\n\n${bon}Ce fut un plaisir de vous accueillir, et nous espérons vous revoir bientôt !\n\nMohamed, Moderna Agency`;
 }
 
 // Message envoyé au gardien/sécurité du domaine (en arabe, car ils ne lisent pas le français) :

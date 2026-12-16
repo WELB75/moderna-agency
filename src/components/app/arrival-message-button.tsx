@@ -19,6 +19,7 @@ import { traduireModeleMessage } from "@/lib/actions/traduction";
 import { aTraduire, LANGUES_ENVOI, langueModele, nomLangueEnvoi, type LangueEnvoi } from "@/lib/langues-envoi";
 import { cn } from "@/lib/utils";
 import { lienEspaceVoyageur } from "@/components/app/espace-voyageur-button";
+import { copierTexte } from "@/lib/copier";
 
 // Un seul message au voyageur (Kamel, 2026-12-07) : bienvenue, horaire d'arrivée et le lien de son
 // espace, qui contient la fiche police (créée ici si besoin), la localisation et le reste. Remplace
@@ -100,7 +101,7 @@ export function ArrivalMessageButton({
           if (win) win.location.href = url;
           else window.open(url, "_blank");
         } else {
-          await navigator.clipboard.writeText(message);
+          await copierTexte(message);
           toast.success("Message copié : colle-le dans la conversation Airbnb.");
         }
         setEnvoye(true);

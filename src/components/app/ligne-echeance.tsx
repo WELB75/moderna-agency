@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FileSignature, FileText, MessageCircleWarning, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { nowInMorocco, formatUtcDayMonthTime } from "@/lib/now";
@@ -28,7 +29,7 @@ import { calculerEcheance, dureeCourte, echeanceDocuments } from "@/lib/echeance
 // - téléphone (< sm) : la bulle inchangée ;
 // - PC étroit (sm → xl) : deux lignes par arrivée — « Villa · Voyageur » puis « type · arrivée »
 //   et les trois pastilles — le délai à droite ;
-// - PC large (xl+) : la grille à 7 colonnes alignées, comme avant.
+// - PC large (xl+) : la grille à 8 colonnes alignées (point, villa, voyageur, fiche, contrat, caution, WhatsApp, délai).
 // Et les pastilles distinguent enfin « à faire » (contour, texte net) de « sans objet » (grisé, sans
 // contour) : avant, « Fiche à envoyer » et « Sans caution » avaient exactement le même aspect.
 //
@@ -86,8 +87,10 @@ export type LigneEcheanceProps = {
   ficheStatut: "complete" | "en_attente" | null;
   contratStatut: "signe" | "en_attente" | null;
   progressionFiche: string | null;
+  nomsRecus?: string[];
   ficheId: string | null;
   ficheEnvoyee: boolean;
+  numeroManquant?: boolean;
   // Faux pour un séjour Famille : le contrat n'est pas demandé.
   contratRequis?: boolean;
   cautionStatut?: "recue" | "a_recevoir" | "aucune";
@@ -104,7 +107,9 @@ export function LigneEcheance({
   ficheStatut,
   contratStatut,
   progressionFiche,
+  nomsRecus = [],
   ficheEnvoyee,
+  numeroManquant = false,
   contratRequis = true,
   cautionStatut = "aucune",
   cautionMontant = null,
@@ -132,10 +137,10 @@ export function LigneEcheance({
     titre = "documents prêts";
     valeur = "✓";
   } else if (e.etat === "arrive") {
-    titre = "sans papiers depuis";
+    titre = "arrivé sans papiers";
     valeur = `+${chrono(now.getTime() - checkIn.getTime())}`;
   } else if (e.etat === "retard") {
-    titre = "J-1 dépassée de";
+    titre = "de retard sur J-1";
     valeur = `+${chrono(reste)}`;
   } else if (enDirect) {
     titre = "avant la limite J-1";
@@ -178,17 +183,29 @@ export function LigneEcheance({
   const cautionEtat: EtatBadge = cautionStatut === "recue" ? "ok" : cautionStatut === "a_recevoir" ? "afaire" : "na";
   // Plus de mot « Villa » / « Appartement » sous le nom (Kamel, 2026-12-04 : « c'est bon, on a
   // compris ») : la couleur du liseré le dit déjà.
+  // Kamel, 2026-12-10 : « que des icônes, on a compris le fonctionnement » : fiche police, contrat,
+  // caution et WhatsApp manquant ne s'écrivent plus. La couleur dit l'état, le texte reste dans
+  // l'infobulle et pour les lecteurs d'écran ; seuls les chiffres utiles (passeports 2/4, montant
+  // de la caution) restent à côté de l'icône.
   const badges = (
     <>
       <span className="flex min-w-0">
-        <Badge etat={ficheEtat}>{ficheTexte}</Badge>
+        <Badge etat={ficheEtat} Icone={FileText} label={ficheTexte} court={ficheOk ? null : passeportsRecus ? attendus : ficheEnvoyee ? attendus : null} />
       </span>
       <span className="flex min-w-0">
-        <Badge etat={contratEtat}>{contratTexte}</Badge>
+        <Badge etat={contratEtat} Icone={FileSignature} label={contratTexte} court={null} />
       </span>
       <span className="flex min-w-0">
-        <Badge etat={cautionEtat}>{cautionTexte}</Badge>
+        <Badge etat={cautionEtat} Icone={ShieldCheck} label={cautionTexte} court={cautionStatut === "a_recevoir" && cautionMontant ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(cautionMontant)} ${symboleDevise(cautionDevise)}` : null} />
       </span>
+      {numeroManquant ? (
+        <span className="flex min-w-0" title="Numéro WhatsApp à ajouter">
+          <MessageCircleWarning className="h-4 w-4 text-red-600 dark:text-red-400" aria-label="Numéro WhatsApp à ajouter" />
+        </span>
+      ) : (
+        // Colonne vide : sur PC large le délai doit rester dans sa colonne, WhatsApp ou non.
+        <span className="hidden xl:block" aria-hidden />
+      )}
     </>
   );
   const delai = (
@@ -213,9 +230,9 @@ export function LigneEcheance({
         // l'autre (Fouad, 2026-10-31 : « tout doit être droit, bien propre et aligné »). Les deux
         // badges ont chacun leur colonne de largeur fixe, calés à gauche : les « P » de Passeports
         // et les « C » de Contrat tombent au même endroit sur toutes les lignes.
-        // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 7 colonnes.
+        // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 8 colonnes.
         "sm:grid sm:w-auto sm:grid-cols-[14px_minmax(0,1fr)_7rem] sm:items-center sm:gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:border-l-[3px] sm:border-b-border sm:bg-transparent sm:px-3 sm:py-2",
-        "xl:h-[46px] xl:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_8.75rem_6.5rem_7.5rem_8rem] xl:py-0",
+        "xl:min-h-[46px] xl:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_8rem] xl:py-0",
         lisere,
         // En dernier : tailwind-merge garde la dernière classe `display`, donc placé avant « sm:grid »
         // le masquage était silencieusement écarté et toutes les lignes s'affichaient sur PC.
@@ -239,7 +256,7 @@ export function LigneEcheance({
             {valeur}
           </span>
         </span>
-        <span className="mt-1 flex flex-col gap-0.5">{badges}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">{badges}</span>
       </span>
 
       {/* ---- PC étroit (sm → xl) : deux lignes, rien de tronqué ---- */}
@@ -275,6 +292,13 @@ export function LigneEcheance({
         {/* Délai aligné à droite, libellé dessous. */}
         <span className="text-right">{delai}</span>
       </span>
+
+      {/* Qui a déjà scanné : les autres sont ceux à relancer. */}
+      {nomsRecus.length > 0 ? (
+        <span className="text-[11px] leading-snug text-muted-foreground sm:col-start-2 sm:col-end-[-1]">
+          Ont scanné : <span className="text-foreground">{nomsRecus.join(", ")}</span>
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -286,15 +310,6 @@ export function LigneEcheance({
 // rouge = à faire sous 24 h ; « sans objet » : pas de point, texte gris.
 type EtatBadge = "ok" | "partiel" | "envoye" | "urgent" | "afaire" | "na";
 
-const POINT_ETAT: Record<EtatBadge, string> = {
-  ok: "bg-emerald-500",
-  partiel: "bg-amber-500",
-  envoye: "bg-sky-500",
-  urgent: "bg-red-500",
-  afaire: "border border-foreground/50",
-  na: "hidden",
-};
-
 const TEXTE_ETAT: Record<EtatBadge, string> = {
   ok: "text-muted-foreground",
   partiel: "text-foreground",
@@ -304,11 +319,24 @@ const TEXTE_ETAT: Record<EtatBadge, string> = {
   na: "text-muted-foreground/60",
 };
 
-function Badge({ etat, children }: { etat: EtatBadge; children: React.ReactNode }) {
+const COULEUR_ICONE: Record<EtatBadge, string> = {
+  ok: "text-emerald-600 dark:text-emerald-400",
+  partiel: "text-amber-600 dark:text-amber-400",
+  envoye: "text-sky-600 dark:text-sky-400",
+  urgent: "text-red-600 dark:text-red-400",
+  afaire: "text-foreground",
+  na: "text-muted-foreground/40",
+};
+
+// Icône seule, colorée selon l'état ; un trait « à faire » en pointillé n'existe pas : on distingue
+// « à faire » (icône noire) de « fait » (verte) et « sans objet » (grisée). Pas de texte, sauf le
+// court complément utile (« 2/4 », « 250 € »).
+function Badge({ etat, Icone, label, court }: { etat: EtatBadge; Icone: LucideIcon; label: string; court: string | null }) {
   return (
-    <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5 text-[11px] leading-4 sm:text-xs", TEXTE_ETAT[etat])}>
-      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", POINT_ETAT[etat])} aria-hidden />
-      <span className="truncate">{children}</span>
+    <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 text-[11px] leading-4 tabular-nums sm:text-xs", TEXTE_ETAT[etat])} title={label}>
+      <Icone className={cn("h-4 w-4 shrink-0", COULEUR_ICONE[etat])} aria-hidden />
+      <span className="sr-only">{label}</span>
+      {court ? <span className="truncate">{court}</span> : null}
     </span>
   );
 }

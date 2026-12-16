@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import type { SearchResult } from "@/lib/actions/search";
 
 const TYPE_LABELS: Record<SearchResult["type"], string> = {
+  logement: "Logement",
   reservation: "Réservation",
   intervention: "Travaux",
   maintenance: "Entretien",
@@ -134,7 +135,7 @@ export function GlobalSearchOverlay() {
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          aria-label="Rechercher un voyageur, une villa ou une intervention"
+          aria-label="Rechercher un voyageur, une villa, un appartement, un numéro ou une intervention"
           autoComplete="off"
           enterKeyHint="search"
           value={query}
@@ -146,7 +147,7 @@ export function GlobalSearchOverlay() {
           onKeyDown={onKeyDown}
           // « Voyageur, villa, intervention… » était coupé sur téléphone (« interventic ») : trois
           // mots courts qui disent ce qu'on peut taper, et qui tiennent dans le champ (2026-12-04).
-          placeholder="Voyageur, villa, panne…"
+          placeholder="Voyageur, villa, appart, n°…"
           className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
@@ -163,7 +164,7 @@ export function GlobalSearchOverlay() {
             <X className="h-4 w-4" />
           </button>
         ) : (
-          <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted-foreground sm:inline-block">
+          <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground sm:inline-block">
             ⌘K
           </kbd>
         )}

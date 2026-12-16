@@ -56,7 +56,7 @@ function Voisin({ titre, icone, r, now }: { titre: string; icone: "out" | "in"; 
   const Icone = icone === "out" ? LogOut : LogIn;
   return (
     <div className="min-w-0 text-sm">
-      <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+      <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <Icone className="h-3.5 w-3.5" />
         {titre}
       </p>
@@ -137,7 +137,7 @@ export function TachesDuJour({ taches, now }: { taches: TacheJour[]; now: Date }
                     className="h-11 w-11 shrink-0 rounded-xl border border-border object-cover"
                   />
                 ) : (
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted text-sm font-bold">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted text-sm font-semibold">
                     {t.villaNumero ?? "?"}
                   </span>
                 )}
@@ -177,7 +177,7 @@ export function TachesDuJour({ taches, now }: { taches: TacheJour[]; now: Date }
                       <span
                         key={e.label}
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
+                          "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium",
                           e.ok ? "border-emerald-500/30 text-emerald-700 dark:text-emerald-400" : "border-amber-500/40 text-amber-700 dark:text-amber-400"
                         )}
                       >

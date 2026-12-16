@@ -38,7 +38,7 @@ export function GaleriePhotoPrincipale({ villaId, urls, principale }: { villaId:
               onClick={() => choisir(url)}
               title={estPrincipale ? "Photo principale" : "Utiliser comme photo principale"}
               className={cn(
-                "absolute bottom-1 right-1 inline-flex h-7 items-center gap-1 rounded-full px-2 text-[11px] font-medium shadow",
+                "absolute bottom-1 right-1 inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-medium shadow",
                 estPrincipale ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground opacity-90 hover:opacity-100"
               )}
             >

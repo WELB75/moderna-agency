@@ -37,7 +37,7 @@ export function DemandePhotoBagages({ id, photoUrl }: { id: string; photoUrl: st
       {photoUrl ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photoUrl} alt="Bagages arrivés à la villa" className="h-16 w-16 rounded-md border object-cover" />
+          <img src={photoUrl} alt="Photo des bagages" className="h-16 w-16 rounded-md border object-cover" />
           <Button type="button" variant="outline" size="sm" disabled={envoi} onClick={() => input.current?.click()}>
             <Camera className="mr-1.5 h-4 w-4" /> Remplacer la photo
           </Button>
@@ -47,7 +47,7 @@ export function DemandePhotoBagages({ id, photoUrl }: { id: string; photoUrl: st
         </>
       ) : (
         <Button type="button" variant="outline" size="sm" disabled={envoi} onClick={() => input.current?.click()}>
-          <Camera className="mr-1.5 h-4 w-4" /> {envoi ? "Envoi…" : "Photo des bagages arrivés"}
+          <Camera className="mr-1.5 h-4 w-4" /> {envoi ? "Envoi…" : "Photo des bagages"}
         </Button>
       )}
     </div>

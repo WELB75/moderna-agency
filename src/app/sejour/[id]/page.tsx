@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { contratsLocation, domaines, gendarmerieForms, gendarmerieOccupants, reservations, villas } from "@/db/schema";
+import { SERVICES_BAGAGES_DEPART } from "@/lib/services-catalogue";
+import { nomCourt, voyageursDistincts } from "@/lib/fiche-police-progression";
 import { demandesServices } from "@/db/schema-services";
 import { EspaceVoyageur, type DonneesEspaceVoyageur, type Onglet } from "@/components/app/espace-voyageur";
 import { confirmerRetourPaiementExtras } from "@/lib/actions/services-voyageur";
@@ -23,9 +25,11 @@ export const metadata: Metadata = {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ONGLETS = new Set<Onglet>(["sejour", "arrivee", "extras", "documents", "contact"]);
 
-// Contact du voyageur : le villa manager, Mohamed, « appel et message, c'est lui de A à Z »
-// (Kamel, 2026-12-05).
-const CONTACT = { whatsapp: "+33768907966", telephone: "+33 7 68 90 79 66", nom: "Mohamed", role: "Villa manager" };
+// Contact du voyageur (Kamel, 2026-12-14) : aucun prénom, seulement « Moderna Agency ». Villas : les
+// boutons WhatsApp vont au villa manager (+33 7 68 90 79 66) ; appartements : à la ligne de
+// l'agence (+212 6 68 73 09 09). La ligne de l'agence est de toute façon affichée partout.
+const CONTACT_VILLA = { whatsapp: "+33768907966", telephone: "+33 7 68 90 79 66", nom: "Moderna Agency", role: "" };
+const CONTACT_APPARTEMENT = { whatsapp: "+212668730909", telephone: "+212 6 68 73 09 09", nom: "Moderna Agency", role: "" };
 
 // Codes d'accès et WiFi : visibles dans l'espace à partir de la veille de l'arrivée, 8h00 (heure
 // marocaine), jusqu'au départ — jamais envoyés au navigateur avant (filtrés ici, côté serveur).
@@ -106,6 +110,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
         montantMad: demandesServices.montantMad,
         paiementStatut: demandesServices.paiementStatut,
         photoUrl: demandesServices.photoUrl,
+        bagageEtape: demandesServices.bagageEtape,
       })
       .from(demandesServices)
       .where(eq(demandesServices.reservationId, id))
@@ -116,12 +121,9 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
         statut: gendarmerieForms.statut,
         contratId: gendarmerieForms.contratId,
         nbAdultesPrevu: gendarmerieForms.nbAdultesPrevu,
-        occupants: sql<number>`count(${gendarmerieOccupants.id})`.mapWith(Number),
       })
       .from(gendarmerieForms)
-      .leftJoin(gendarmerieOccupants, eq(gendarmerieOccupants.formId, gendarmerieForms.id))
       .where(eq(gendarmerieForms.reservationId, id))
-      .groupBy(gendarmerieForms.id)
       .orderBy(asc(gendarmerieForms.createdAt)),
     // Le contrat n'est pas lié à la réservation en base : rapproché par villa + date d'arrivée,
     // comme dans lib/arrivees-documents.ts.
@@ -134,8 +136,28 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     resa.beds24BookingId && stripeConfigure() ? etatPageCaution(resa.beds24BookingId).catch(() => null) : Promise.resolve(null),
   ]);
 
+  const occupants =
+    fiches.length > 0
+      ? await db
+          .select({
+            formId: gendarmerieOccupants.formId,
+            nom: gendarmerieOccupants.nom,
+            prenom: gendarmerieOccupants.prenom,
+            numeroPiece: gendarmerieOccupants.numeroPiece,
+            dateNaissance: gendarmerieOccupants.dateNaissance,
+          })
+          .from(gendarmerieOccupants)
+          .where(inArray(gendarmerieOccupants.formId, fiches.map((f) => f.id)))
+          .orderBy(asc(gendarmerieOccupants.createdAt))
+      : [];
+  const fichesComptees = fiches.map((f) => {
+    const personnes = voyageursDistincts(occupants.filter((o) => o.formId === f.id));
+    // Prénoms seuls côté voyageur, comme sur la fiche publique.
+    return { ...f, occupants: personnes.length, prenoms: personnes.map((p) => nomCourt({ prenom: p.prenom || p.nom, nom: null })) };
+  });
+
   // Fiche police : une fiche complète l'emporte, sinon celle qui a reçu le plus de passeports.
-  const fiche = fiches.reduce<(typeof fiches)[number] | null>((meilleure, f) => {
+  const fiche = fichesComptees.reduce<(typeof fichesComptees)[number] | null>((meilleure, f) => {
     if (!meilleure) return f;
     if (f.statut === "complete" && meilleure.statut !== "complete") return f;
     if (f.statut === meilleure.statut && f.occupants > meilleure.occupants) return f;
@@ -188,6 +210,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
             lien: fiche.contratId && fiche.statut !== "complete" ? `/dossier/${fiche.contratId}` : `/g/${fiche.id}`,
             statut: fiche.statut === "complete" ? "fait" : fiche.occupants > 0 ? "en_cours" : "a_faire",
             recus: fiche.occupants,
+            prenoms: fiche.prenoms,
             attendus,
           }
         : null,
@@ -198,14 +221,19 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
           : null,
     },
     extras: {
-      demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut, photoUrl: d.photoUrl })),
+      demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut, photoUrl: d.photoUrl, bagageEtape: d.bagageEtape })),
       aPayer: demandes
         .filter((d) => d.statut === "confirmee" && d.paiementStatut === "a_payer" && d.montantMad && d.montantMad > 0)
         .map((d) => ({ id: d.id, serviceLabel: d.serviceLabel, jour: d.jour, montantMad: d.montantMad as number })),
       payees: demandes.filter((d) => d.paiementStatut === "payee" && d.montantMad).map((d) => ({ id: d.id, serviceLabel: d.serviceLabel, jour: d.jour, montantMad: d.montantMad as number })),
       retourPaiement,
     },
-    contact: CONTACT,
+    // À partir de l'avant-veille du départ, tant qu'aucune consigne départ n'est demandée.
+    proposerBagagesDepart:
+      now.toISOString().slice(0, 10) >= new Date(Date.parse(`${depart}T00:00:00Z`) - 2 * 86400000).toISOString().slice(0, 10) &&
+      now.toISOString().slice(0, 10) <= depart &&
+      !demandes.some((d) => SERVICES_BAGAGES_DEPART.has(d.serviceKey) && d.statut !== "refusee"),
+    contact: resa.villaType === "appartement" ? CONTACT_APPARTEMENT : CONTACT_VILLA,
     ongletInitial: ongletDemande,
   };
 

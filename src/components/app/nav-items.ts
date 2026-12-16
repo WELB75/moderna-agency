@@ -22,11 +22,16 @@ import {
   Star,
   ConciergeBell,
   NotebookPen,
+  Trophy,
+  Store,
   type LucideIcon,
 } from "lucide-react";
 import { menuVisible, type RoleAcces } from "@/lib/acces-roles";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon };
+// 2026-12-15 (Kamel : « plus minimaliste et épuré ») : deux repères facultatifs pour le menu
+// latéral raccourci (voir menuLateralPourRole) — `essentiel` = rang de l'entrée dans la liste
+// courte toujours visible (1 = en haut) ; `action` = un geste (bouton sous le logo), pas une page.
+export type NavItem = { href: string; label: string; icon: LucideIcon; essentiel?: number; action?: boolean };
 export type NavGroup = { label: string; items: NavItem[] };
 
 // Menu regroupé en 3 sections, sur le modèle de SuperHote v2 ("Au quotidien",
@@ -37,24 +42,26 @@ export const navGroups: NavGroup[] = [
   {
     label: "Au quotidien",
     items: [
-      { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
-      { href: "/calendrier", label: "Calendrier", icon: CalendarDays },
-      { href: "/reservations/nouvelle", label: "Nouvelle réservation", icon: CalendarPlus },
-      { href: "/devis", label: "Devis rapide", icon: Calculator },
-      { href: "/villas", label: "Hébergements", icon: Building2 },
-      { href: "/personnel", label: "Ménages et équipe", icon: ChefHat },
-      { href: "/caisse", label: "Caisse", icon: Wallet },
+      { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, essentiel: 1 },
+      { href: "/calendrier", label: "Calendrier", icon: CalendarDays, essentiel: 2 },
+      { href: "/reservations/nouvelle", label: "Nouvelle réservation", icon: CalendarPlus, action: true },
+      { href: "/devis", label: "Devis", icon: Calculator, essentiel: 4 },
+      { href: "/villas", label: "Hébergements", icon: Building2, essentiel: 5 },
+      { href: "/personnel", label: "Ménages et équipe", icon: ChefHat, essentiel: 6 },
+      { href: "/caisse", label: "Caisse", icon: Wallet, essentiel: 7 },
+      { href: "/extras", label: "Défi extras", icon: Trophy },
+      { href: "/extras/catalogue", label: "Catalogue extras", icon: Store },
       { href: "/comptabilite", label: "Comptabilité", icon: Receipt },
     ],
   },
   {
     label: "Communication & opérations",
     items: [
-      { href: "/chat", label: "Messages", icon: MessagesSquare },
-      { href: "/demandes", label: "Demandes voyageurs", icon: ConciergeBell },
+      { href: "/chat", label: "Messages", icon: MessagesSquare, essentiel: 3 },
+      { href: "/demandes", label: "Demandes voyageurs", icon: ConciergeBell, essentiel: 9 },
       { href: "/memoire-agent", label: "Mémoire de l'agent", icon: Brain },
       { href: "/inventaire", label: "États des lieux", icon: ClipboardCheck },
-      { href: "/maintenance", label: "Maintenance", icon: Wrench },
+      { href: "/maintenance", label: "Maintenance", icon: Wrench, essentiel: 8 },
       { href: "/notes", label: "Notes", icon: NotebookPen },
       { href: "/securite", label: "Sécurité", icon: ShieldCheck },
       { href: "/tutos", label: "Tutos", icon: BookOpen },
@@ -88,6 +95,26 @@ export function navItemsPourRole(role: RoleAcces): NavItem[] {
   return navGroupsPourRole(role).flatMap((g) => g.items);
 }
 
+// 2026-12-15 (Kamel : « plus minimaliste et épuré ») : menu latéral raccourci. Les essentiels du
+// quotidien restent visibles, le reste se range derrière « Plus » (sections conservées), et
+// « Nouvelle réservation » devient un bouton. Un rôle qui n'a que quelques pages (prestataire : 9,
+// propriétaire : 1) les garde toutes à plat, sans « Plus ». Aucune page ne disparaît : la barre du
+// bas et la grille « Plus » du téléphone lisent toujours navItemsPourRole, action comprise.
+export const MENU_A_PLAT_MAX = 9;
+
+export function menuLateralPourRole(role: RoleAcces): { action: NavItem | null; principales: NavItem[]; secondaires: NavGroup[] } {
+  const groupes = navGroupsPourRole(role);
+  const items = groupes.flatMap((g) => g.items);
+  const action = items.find((i) => i.action) ?? null;
+  const pages = items.filter((i) => !i.action);
+  if (pages.length <= MENU_A_PLAT_MAX) return { action, principales: pages, secondaires: [] };
+  const principales = pages.filter((i) => i.essentiel !== undefined).sort((a, b) => (a.essentiel ?? 0) - (b.essentiel ?? 0));
+  const secondaires = groupes
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.action && i.essentiel === undefined) }))
+    .filter((g) => g.items.length > 0);
+  return { action, principales, secondaires };
+}
+
 // Les 4 entrées visibles en permanence dans la barre du bas sur téléphone ; le reste passe
 // dans "Plus". Kamel, 2026-12-04 : « à la place d'Hébergements tu mets Devis, comme ça on peut
 // faire un devis rapide » (Hébergements reste dans « Plus »). Messages reste au centre : le
@@ -104,7 +131,9 @@ export function isNavItemActive(pathname: string, searchParams: URLSearchParams,
     const wanted = new URLSearchParams(itemQuery);
     return [...wanted.entries()].every(([key, value]) => searchParams.get(key) === value);
   }
-  return pathname === itemPath || pathname.startsWith(itemPath + "/");
+  if (!(pathname === itemPath || pathname.startsWith(itemPath + "/"))) return false;
+  // Une entrée plus précise (/extras/catalogue sous /extras) prend la main sur la plus générale.
+  return !navItems.some((i) => i.href !== itemPath && i.href.startsWith(itemPath + "/") && (pathname === i.href || pathname.startsWith(i.href + "/")));
 }
 
 // Titre affiché dans l'en-tête (façon SuperHote : "Calendrier", "Réservations"…) à partir de
