@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { formaterMontant } from "@/lib/compta-reservation-format";
 import type { VersementPeriode } from "@/lib/versements-proprietaire-db";
 

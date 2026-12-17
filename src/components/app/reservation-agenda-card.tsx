@@ -1,5 +1,5 @@
 import { VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { format, differenceInCalendarDays } from "date-fns";
 import { fr } from "date-fns/locale";
 import {

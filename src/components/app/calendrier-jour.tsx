@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { filtreTypeLogement, perimetreDuCompte } from "@/lib/vue-villas";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { addDays, differenceInCalendarDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";

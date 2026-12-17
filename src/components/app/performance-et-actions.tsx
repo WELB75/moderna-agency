@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { addDays, addMonths, endOfDay, format, isSameDay, startOfMonth, startOfYear } from "date-fns";
 import { fr } from "date-fns/locale";

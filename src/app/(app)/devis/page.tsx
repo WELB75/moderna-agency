@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { Button } from "@/components/ui/button";
 import { getTarification } from "@/lib/pricelabs/sync";
 import { appliquerPrixDirect } from "@/lib/pricelabs/direct";

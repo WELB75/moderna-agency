@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import { GaleriePhotoPrincipale } from "@/components/app/galerie-photo-principale";
 import { notFound } from "next/navigation";

@@ -7,7 +7,7 @@ import { formaterMontant } from "@/lib/compta-reservation-format";
 import { desc, eq, ne, gte, lt, and } from "drizzle-orm";
 import { subDays, subMonths, addMonths, format } from "date-fns";
 import { fr } from "date-fns/locale";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { getDb } from "@/db";
 import { cashEntries, caisseReconciliations, villas, domaines, reservations } from "@/db/schema";

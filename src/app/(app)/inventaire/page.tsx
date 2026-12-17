@@ -1,5 +1,5 @@
 import { BandeauChiffres } from "@/components/app/dashboard-ui";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { desc, eq, asc } from "drizzle-orm";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";

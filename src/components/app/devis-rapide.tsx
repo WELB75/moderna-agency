@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { Building2, CalendarDays, FilePlus2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { addMonths, format, subMonths } from "date-fns";
 import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";

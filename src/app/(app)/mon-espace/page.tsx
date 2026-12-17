@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { and, asc, eq, gte, inArray, ne } from "drizzle-orm";

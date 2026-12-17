@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { notFound } from "next/navigation";
 import { eq, and, ne, inArray, ilike } from "drizzle-orm";
 import { format, differenceInCalendarDays } from "date-fns";

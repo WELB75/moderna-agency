@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { CopyLinkButton } from "@/components/app/copy-link-button";
 import { INTERVENTION_STEPS, type Etape } from "@/lib/intervention-steps";
 
