@@ -757,7 +757,6 @@ function Agenda({
         const cash = estimerCashJour(bloc.items.filter((i) => i.kind === "out").map((i) => i.r));
         const nbIn = bloc.items.filter((i) => i.kind === "in").length;
         const nbOut = bloc.items.length - nbIn;
-        const aujourdhui = semaineCourante && isToday(bloc.day);
         return (
           // Clé = le JOUR, pas l'instant. `bloc.day` vient de « maintenant + i jours » et porte donc
           // l'heure à la milliseconde : avec toISOString(), la clé changeait à chaque rendu serveur.
@@ -791,7 +790,6 @@ function Agenda({
             </div>
             <div className="space-y-1.5">
               {bloc.items.map(({ r, kind }) => {
-                const fait = kind === "in" ? Boolean(r.checkinValideAt) : Boolean(r.checkoutValideAt);
                 // Arrivée déjà validée d'un client sur place : sa carte complète est épinglée dans
                 // « Sur place maintenant » (même détail, plus le check-out). Ici, une simple ligne
                 // qui y renvoie, au lieu de la même carte une deuxième fois (2026-12-09).
@@ -814,7 +812,9 @@ function Agenda({
                     </a>
                   );
                 }
-                return <ReservationAgendaCard key={`${kind}-${r.id}`} r={r} kind={kind} defaultOpen={aujourdhui && !fait} />;
+                // 2026-12-17 (Kamel : « on perd trop d'espace ») : les cartes du jour ne s'ouvrent plus
+                // d'elles-mêmes — une carte dépliée faisait plus d'un écran. Un clic suffit.
+                return <ReservationAgendaCard key={`${kind}-${r.id}`} r={r} kind={kind} />;
               })}
               {bloc.bloquees.length > 0 ? (
                 <p className="px-1 text-xs text-muted-foreground">Blocages (travaux, interne) : {bloc.bloquees.join(", ")}</p>

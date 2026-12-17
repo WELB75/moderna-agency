@@ -138,13 +138,14 @@ export function ReservationAgendaCard({
           // dessous, disposition empilée du téléphone. La grille passe sur un <div> intérieur : un
           // conteneur ne peut pas se mesurer lui-même.
           <summary className="@container block cursor-pointer list-none marker:content-none select-none [&::-webkit-details-marker]:hidden">
-            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
-              <span className="col-start-1 row-start-1 flex h-9 min-w-9 items-center justify-center rounded-xl bg-primary px-2 text-base font-semibold tabular-nums text-primary-foreground shadow-sm">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
+              <span className="col-start-1 row-start-1 flex h-9 min-w-9 items-center justify-center rounded-xl bg-primary px-2 text-base font-semibold @min-[50rem]:h-7 @min-[50rem]:min-w-7 @min-[50rem]:rounded-lg @min-[50rem]:text-sm tabular-nums text-primary-foreground shadow-sm">
                 {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
               </span>
-              <div className="col-start-2 row-start-1 min-w-0">
-                <p className="truncate text-[15px] font-semibold leading-tight">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
-                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+              {/* 2026-12-17 : sur une ligne large, logement et voyageur côte à côte (une ligne par séjour). */}
+              <div className="col-start-2 row-start-1 min-w-0 @min-[50rem]:flex @min-[50rem]:items-center @min-[50rem]:gap-3">
+                <p className="truncate text-[15px] font-semibold leading-tight @min-[50rem]:max-w-[45%] @min-[50rem]:shrink-0">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
+                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground @min-[50rem]:mt-0">
                   <span className="truncate">{r.guestName}</span>
                   {r.guestPhone ? (
                     <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />
