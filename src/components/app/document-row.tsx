@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
 

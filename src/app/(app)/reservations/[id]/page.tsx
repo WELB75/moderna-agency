@@ -1,6 +1,6 @@
 import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { reservationRecaps } from "@/db/schema-recaps";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";

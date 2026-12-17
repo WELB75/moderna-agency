@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { asc, eq } from "drizzle-orm";
 import { AlertTriangle, MessageSquareReply, Star, TrendingDown, TrendingUp } from "lucide-react";
 import { getDb } from "@/db";

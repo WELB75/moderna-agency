@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { asc, and, ne, gte, lte, eq, inArray, isNull, or } from "drizzle-orm";
 import {
   format,

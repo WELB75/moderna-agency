@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { currentUser } from "@clerk/nextjs/server";

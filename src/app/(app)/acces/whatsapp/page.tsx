@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { auth } from "@clerk/nextjs/server";
 import { KeyRound, MessageCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";

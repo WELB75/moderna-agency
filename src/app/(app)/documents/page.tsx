@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { filtreTypeLogement, perimetreDuCompte } from "@/lib/vue-villas";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { desc, eq, asc, isNotNull, isNull, ne, and, or, gte, inArray } from "drizzle-orm";
 import { format, subDays } from "date-fns";
 import { fr } from "date-fns/locale";
