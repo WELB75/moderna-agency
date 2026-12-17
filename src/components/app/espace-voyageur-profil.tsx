@@ -45,6 +45,10 @@ const TX = {
     choisir: "Choisir les jours",
     changer: "Changer d'avis",
     mesCoordonnees: "Vos coordonnées",
+    votreCode: "Votre code promo",
+    codeTexte: (pct: number, date: string) => `-${pct} % sur votre prochain séjour réservé en direct, ou sur un service. Valable jusqu'au ${date}. Donnez-le-nous au moment de réserver.`,
+    copier: "Copier",
+    copie: "Copié",
   },
   en: {
     avantDeCommencer: "Before you start",
@@ -80,6 +84,10 @@ const TX = {
     choisir: "Choose the days",
     changer: "Change my mind",
     mesCoordonnees: "Your details",
+    votreCode: "Your promo code",
+    codeTexte: (pct: number, date: string) => `${pct}% off your next stay booked directly, or on a service. Valid until ${date}. Give it to us when you book.`,
+    copier: "Copy",
+    copie: "Copied",
   },
 };
 
@@ -290,6 +298,31 @@ export function PropositionsVoyageur({
           );
         })}
       </div>
+    </section>
+  );
+}
+
+export function CartePromo({ promo, langue }: { promo: { code: string; pourcentage: number; expireAt: string }; langue: Langue }) {
+  const x = textesProfil(langue);
+  const [copie, setCopie] = useState(false);
+  const date = new Date(promo.expireAt).toLocaleDateString(langue === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return (
+    <section className="mx-6 mt-4 border-2 border-[#660033] px-5 py-4">
+      <p className="text-[0.625rem] font-medium uppercase tracking-[0.3em] text-neutral-500">{x.votreCode}</p>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <span className="text-2xl font-semibold tracking-[0.12em] tabular-nums">{promo.code}</span>
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard?.writeText(promo.code);
+            setCopie(true);
+          }}
+          className="h-9 border border-neutral-900 px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.12em]"
+        >
+          {copie ? x.copie : x.copier}
+        </button>
+      </div>
+      <p className="mt-2 text-[0.8125rem] leading-snug text-neutral-600">{x.codeTexte(promo.pourcentage, date)}</p>
     </section>
   );
 }

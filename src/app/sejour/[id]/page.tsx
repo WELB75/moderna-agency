@@ -18,6 +18,7 @@ import { nowInMorocco } from "@/lib/now";
 import { typeVillaCuisine } from "@/lib/services-catalogue";
 import { lireCoordonnees, lirePropositions } from "@/lib/activite-voyageur";
 import { marquerPropositionsVues } from "@/lib/actions/espace-voyageur";
+import { codePromoDeLaReservation } from "@/lib/fidelisation";
 import { PROPOSITIONS } from "@/lib/propositions-voyageur";
 
 export const metadata: Metadata = {
@@ -181,6 +182,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
   const aDesCodes = Boolean(resa.codeWifi || resa.codeBoitier || resa.codePorteEntree);
 
   const coordonnees = await lireCoordonnees(resa.id);
+  const codePromo = coordonnees?.veutAvantage && coordonnees.email ? await codePromoDeLaReservation(resa.id).catch(() => null) : null;
   // Propositions montrées au voyageur : seulement celles qui ont un sens pour ce logement, pas déjà
   // demandées dans Extras, et tant que le séjour n'est pas fini. Chaque proposition affichée est
   // enregistrée comme « proposée » (l'équipe sait qu'elle a été vue).
@@ -262,6 +264,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     contact: resa.villaType === "appartement" ? CONTACT_APPARTEMENT : CONTACT_VILLA,
     ongletInitial: ongletDemande,
     coordonnees,
+    codePromo: codePromo ? { code: codePromo.code, pourcentage: codePromo.pourcentage, expireAt: codePromo.expireAt.toISOString() } : null,
     propositions,
   };
 

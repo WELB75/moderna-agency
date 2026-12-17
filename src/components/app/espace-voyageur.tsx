@@ -36,7 +36,7 @@ import { toWhatsAppUrl } from "@/lib/phone";
 import { cibleDuLien, suivre } from "@/lib/sejour/suivi";
 import { cn } from "@/lib/utils";
 import { copierTexte } from "@/lib/copier";
-import { BandeauFiche, FormulaireCoordonnees, PropositionsVoyageur, type CoordonneesDonnees, type PropositionAffichee } from "@/components/app/espace-voyageur-profil";
+import { BandeauFiche, CartePromo, FormulaireCoordonnees, PropositionsVoyageur, type CoordonneesDonnees, type PropositionAffichee } from "@/components/app/espace-voyageur-profil";
 
 // Espace voyageur unifié (2026-12-05) — une seule adresse /sejour/[id] pour tout le séjour, sur le
 // modèle de la Guest Page SuperHote : réservation, arrivée (adresse, codes d'accès et WiFi affichés
@@ -86,6 +86,7 @@ export type DonneesEspaceVoyageur = {
   // Coordonnées données par le voyageur (null = pas encore : l'espace reste bloqué sur le
   // formulaire, WhatsApp obligatoire) et propositions faites avec leur réponse.
   coordonnees: CoordonneesDonnees | null;
+  codePromo: { code: string; pourcentage: number; expireAt: string } | null;
   propositions: PropositionAffichee[];
 };
 
@@ -334,7 +335,7 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
             </select>
           </label>
         </div>
-        <FormulaireCoordonnees reservationId={donnees.reservationId} langue={langue} initial={null} bloquant onFini={() => setCoordEnregistrees(true)} />
+        <FormulaireCoordonnees reservationId={donnees.reservationId} langue={langue} initial={null} bloquant onFini={() => window.location.reload()} />
       </div>
     );
   }
@@ -521,6 +522,8 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
       </div>
 
       <Horaires d={d} t={t} />
+
+      {d.codePromo ? <CartePromo promo={d.codePromo} langue={langue} /> : null}
 
       <PropositionsVoyageur reservationId={d.reservationId} langue={langue} propositions={d.propositions} versExtras={() => aller("extras")} />
 
@@ -835,7 +838,7 @@ function OngletContact({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
           <ChevronRight className="h-4 w-4 text-neutral-400" />
         </a>
       </div>
-      <FormulaireCoordonnees reservationId={d.reservationId} langue={langue} initial={d.coordonnees} bloquant={false} onFini={() => undefined} />
+      <FormulaireCoordonnees reservationId={d.reservationId} langue={langue} initial={d.coordonnees} bloquant={false} onFini={() => window.location.reload()} />
       <p className="mx-6 mt-6 text-center text-xs text-neutral-500">{t.urgence}</p>
     </div>
   );
