@@ -45,22 +45,15 @@ export default async function CalendrierPage({
   const seulementVillas = perimetre === "villas";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* 2026-12-04 : « Planning / Jour / Liste » (les trois tiennent sur un téléphone sans défiler,
           « Vue liste » était hors écran) et phrase d'explication masquée sur téléphone : la grille
           doit arriver le plus haut possible. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Calendrier</h1>
-          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
-            {vue === "planning"
-              ? "Prix et réservations en direct de chaque villa, synchronisés depuis PriceLabs."
-              : vue === "liste"
-                ? "Toutes les réservations, avec leur statut de paiement."
-                : "Départs, arrivées et ménages à organiser, jour par jour."}
-          </p>
-        </div>
-        <nav className="flex w-full gap-1 rounded-xl bg-muted p-1 sm:w-auto" aria-label="Vues du calendrier">
+      {/* 2026-12-17 (Kamel : « on perd trop d'espace ») : titre et vues sur une seule ligne, sans la
+          phrase d'explication, sur ordinateur comme sur téléphone. */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold leading-tight tracking-tight md:text-2xl">Calendrier</h1>
+        <nav className="flex gap-0.5 rounded-lg bg-muted p-0.5" aria-label="Vues du calendrier">
           {VUES.map((v) => {
             const Icon = v.icon;
             return (
@@ -68,11 +61,11 @@ export default async function CalendrierPage({
                 key={v.key}
                 href={`/calendrier?vue=${v.key}`}
                 className={cn(
-                  "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition-colors sm:flex-none",
+                  "inline-flex h-8 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] font-semibold transition-colors sm:px-3",
                   vue === v.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5 max-[400px]:hidden" />
                 {v.label}
               </Link>
             );

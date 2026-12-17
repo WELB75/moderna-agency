@@ -115,27 +115,28 @@ export function NuitsIsoleesPanel({ onRapport, rechargement }: { onRapport: (r: 
   }
 
   return (
-    <Card className="gap-0 py-0">
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <CalendarCheck2 className={`h-5 w-5 shrink-0 ${aDebloquer > 0 ? "text-amber-500" : "text-green-600"}`} />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Nuits isolées</p>
-          <p className="text-xs text-muted-foreground" title={rapport?.erreur ?? undefined}>{resume}</p>
-        </div>
+    // 2026-12-17 (Kamel : « on perd trop d'espace ») : un bandeau d'une ligne au lieu d'une carte
+    // de trois lignes ; le titre passe devant le résumé.
+    <Card className="gap-0 rounded-lg py-0">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5">
+        <CalendarCheck2 className={`h-4 w-4 shrink-0 ${aDebloquer > 0 ? "text-amber-500" : "text-green-600"}`} />
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground" title={rapport?.erreur ?? undefined}>
+          <span className="font-semibold text-foreground">Nuits isolées</span> · {resume}
+        </p>
         {aDebloquer > 0 ? (
           <Button size="sm" onClick={debloquer} disabled={isPending}>
-            <Unlock className="h-4 w-4" />
-            {isPending ? "Déblocage…" : "Débloquer maintenant"}
+            <Unlock className="h-3.5 w-3.5" />
+            {isPending ? "Déblocage…" : "Débloquer"}
           </Button>
         ) : rapport ? (
           <Button size="sm" variant="ghost" onClick={debloquer} disabled={isPending} title="Réécrire les nuits minimum dans Beds24 (18 mois)">
-            <RefreshCw className={`h-4 w-4 ${isPending ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isPending ? "animate-spin" : ""}`} />
           </Button>
         ) : null}
         {total > 0 ? (
-          <Button size="sm" variant="outline" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert}>
+          <Button size="sm" variant="ghost" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert}>
             Détail
-            <ChevronDown className={`h-4 w-4 transition-transform ${ouvert ? "rotate-180" : ""}`} />
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${ouvert ? "rotate-180" : ""}`} />
           </Button>
         ) : null}
       </div>

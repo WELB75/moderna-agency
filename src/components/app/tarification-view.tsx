@@ -78,6 +78,7 @@ export function TarificationView({
   // Rien n'est retiré, et l'ordinateur (768px et plus) garde sa mise en page.
   const [filtresOuverts, setFiltresOuverts] = useState(false);
   const [emplacementBarre, setEmplacementBarre] = useState<HTMLDivElement | null>(null);
+  const [emplacementBarreBureau, setEmplacementBarreBureau] = useState<HTMLDivElement | null>(null);
   const filtreActif = search.trim() !== "" || typeFiltre !== "tous";
   // Grille vidée par un filtre : le panneau reste ouvert, sinon impossible de comprendre pourquoi.
   const filtresVisibles = filtresOuverts || (villasTarifs.length > 0 && villasFiltrees.length === 0);
@@ -130,7 +131,7 @@ export function TarificationView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {lectureSeule ? (
         plusAncienneSynchro ? (
           <p className="text-xs text-muted-foreground">
@@ -160,12 +161,15 @@ export function TarificationView({
           {filtreActif ? <span className="sr-only">(filtre actif)</span> : null}
         </Button>
       </div>
-      <div id="calendrier-filtres" className={cn("flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between", !filtresVisibles && "max-[768px]:hidden")}>
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Rechercher un logement..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
+      {/* 2026-12-17 : ordinateur = une seule barre d'outils. À gauche « Aujourd'hui », mois et
+          flèches (portail depuis la grille), à droite recherche, type de logement et prix. */}
+      <div id="calendrier-filtres" className={cn("flex flex-col gap-2 min-[768px]:flex-row min-[768px]:flex-wrap min-[768px]:items-center", !filtresVisibles && "max-[768px]:hidden")}>
+        <div ref={setEmplacementBarreBureau} className="flex items-center gap-2 max-[768px]:hidden" />
+        <div className="relative w-full min-[768px]:ml-auto min-[768px]:w-48">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Logement…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-7 text-sm" />
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {villasSeulement ? null : (
           <div className="inline-flex rounded-lg border bg-muted p-0.5 text-sm" role="group" aria-label="Type de logement">
             {(
@@ -180,7 +184,7 @@ export function TarificationView({
                 type="button"
                 onClick={() => setTypeFiltre(value)}
                 aria-pressed={typeFiltre === value}
-                className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors ${
                   typeFiltre === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -191,7 +195,7 @@ export function TarificationView({
           )}
           {/* 2026-12-04 : la fraîcheur des prix est dans le bouton (« Prix · il y a 2 heures »), plus
               sur une ligne à part — une ligne de moins avant la grille sur téléphone. */}
-          <Button variant="outline" size="sm" onClick={actualiser} disabled={loading} className="h-9 flex-1 sm:flex-none" title="Actualiser les prix depuis PriceLabs">
+          <Button variant="outline" size="sm" onClick={actualiser} disabled={loading} className="h-8 flex-1 min-[768px]:flex-none" title="Actualiser les prix depuis PriceLabs">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             {loading ? "Actualisation…" : plusAncienneSynchro ? `Prix · ${formatDistanceToNow(parseISO(plusAncienneSynchro), { addSuffix: true, locale: fr })}` : "Actualiser les prix"}
           </Button>
@@ -230,6 +234,7 @@ export function TarificationView({
           tousLogements={villasTarifs}
           lectureSeule={lectureSeule}
           emplacementBarreMobile={lectureSeule ? null : emplacementBarre}
+          emplacementBarreBureau={lectureSeule ? null : emplacementBarreBureau}
           nuitsIsolees={nuitsIsoleesParVilla}
           onNuitsMinModifiees={() => setRechargementNuits((n) => n + 1)}
           onNotesUpdated={handleNotesUpdated}
@@ -261,13 +266,19 @@ type Dims = {
   detailRow: number;
   compact: boolean;
 };
-const DIMS_BUREAU: Dims = { col: 64, sidebar: 260, row: 64, headerMonth: 56, headerDays: 64, detailRow: 44, compact: false };
+// 2026-12-17 (Kamel : « on perd trop d'espace ») : grille resserrée sur ordinateur — lignes de
+// 44 px au lieu de 64, colonne des logements à 188 px au lieu de 260, en-tête des jours à 40 px.
+// Le bandeau du mois (56 px) disparaît de la grille : le mois est déjà dans le sélecteur, et les
+// flèches semaine passent à côté de « Aujourd'hui » dans la barre d'outils.
+const DIMS_BUREAU: Dims = { col: 54, sidebar: 188, row: 44, headerMonth: 0, headerDays: 40, detailRow: 32, compact: false };
 // Téléphone (2026-12-04, capture de Kamel sur iPhone) : colonne des logements à 88 px au lieu de
 // 104 — le mot « Villa » n'y est plus répété devant chaque nom (voir nomCompact), les noms
 // tiennent sur une ligne et la grille gagne un tiers de jour visible.
 // headerMonth à 8 : sur téléphone le mois n'est plus écrit dans la grille, il l'est déjà dans le
 // sélecteur juste au-dessus (« Décembre 2026 » apparaissait deux fois, l'un sous l'autre).
-const DIMS_MOBILE: Dims = { col: 52, sidebar: 88, row: 56, headerMonth: 8, headerDays: 56, detailRow: 44, compact: true };
+// 2026-12-17 : encore resserré (lignes 44 px, colonnes 46 px, en-tête 40 px) : deux logements et
+// un jour de plus à l'écran sur un iPhone.
+const DIMS_MOBILE: Dims = { col: 46, sidebar: 80, row: 44, headerMonth: 0, headerDays: 40, detailRow: 36, compact: true };
 
 // « Villa Wimiliim » → « Wimiliim » dans la colonne étroite du téléphone (le nom complet reste en infobulle).
 function nomCompact(nom: string): string {
@@ -317,6 +328,7 @@ function TarificationCalendrier({
   tousLogements,
   lectureSeule,
   emplacementBarreMobile,
+  emplacementBarreBureau,
   nuitsIsolees,
   onNuitsMinModifiees,
   onNotesUpdated,
@@ -328,6 +340,7 @@ function TarificationCalendrier({
   tousLogements: TarificationVilla[];
   lectureSeule: boolean;
   emplacementBarreMobile: HTMLElement | null;
+  emplacementBarreBureau: HTMLElement | null;
   nuitsIsolees: Map<string, Map<string, NuitIsolee>>;
   onNuitsMinModifiees: () => void;
   onNotesUpdated: (villaId: string, reservationId: string, notes: string) => void;
@@ -357,7 +370,7 @@ function TarificationCalendrier({
           tousLogements={tousLogements}
           dims={estMobile ? DIMS_MOBILE : DIMS_BUREAU}
           lectureSeule={lectureSeule}
-          emplacementBarreMobile={emplacementBarreMobile}
+          emplacementBarre={estMobile ? emplacementBarreMobile : emplacementBarreBureau}
           nuitsIsolees={nuitsIsolees}
           onNuitsMinModifiees={onNuitsMinModifiees}
           onSelectReservation={setResaSelectionnee}
@@ -421,11 +434,6 @@ function libelleJourCourt(d: Date): string {
   return `${jour.charAt(0).toUpperCase()}${jour.slice(1)}.`;
 }
 
-function libelleMois(d: Date): string {
-  const mois = format(d, "MMMM", { locale: fr });
-  return mois.charAt(0).toUpperCase() + mois.slice(1);
-}
-
 // Fenêtre de colonnes à rendre pour une position de défilement et une largeur visibles, arrondie
 // à la semaine pour que la valeur (et donc le rendu) ne change pas à chaque pixel.
 function fenetrePour(scrollLeft: number, largeurVisible: number, colWidth: number, nbColonnes: number): Fenetre {
@@ -443,7 +451,7 @@ function TarificationGrid({
   tousLogements,
   dims,
   lectureSeule,
-  emplacementBarreMobile,
+  emplacementBarre,
   nuitsIsolees,
   onNuitsMinModifiees,
   onSelectReservation,
@@ -453,8 +461,9 @@ function TarificationGrid({
   dims: Dims;
   lectureSeule: boolean;
   // 2026-12-15 : sur téléphone (/calendrier), « Aujourd'hui » + mois sont rendus dans cette ligne
-  // du parent, à côté de « Filtres », et la légende passe sous la grille. null = barre sur place.
-  emplacementBarreMobile: HTMLElement | null;
+  // du parent, à côté de « Filtres », et la légende passe sous la grille. 2026-12-17 : idem sur
+  // ordinateur, dans la ligne des filtres (une seule barre d'outils). null = barre sur place.
+  emplacementBarre: HTMLElement | null;
   nuitsIsolees: Map<string, Map<string, NuitIsolee>>;
   onNuitsMinModifiees: () => void;
   onSelectReservation: (r: ReservationSelectionnee) => void;
@@ -576,14 +585,14 @@ function TarificationGrid({
 
   // 2026-12-15 (Kamel : « plus minimaliste et épuré ») : mêmes boutons et même légende qu'avant ;
   // seul leur emplacement change sur téléphone (ligne « Filtres » du parent, légende sous la grille).
-  const barreDeportee = compact && emplacementBarreMobile !== null;
+  const barreDeportee = emplacementBarre !== null;
   const navigation = (
     <>
       <Button variant="outline" onClick={() => scrollRef.current?.scrollTo({ left: debutVue, behavior: "smooth" })}>
         Aujourd&apos;hui
       </Button>
       <Select value={format(dateEnTete, "yyyy-MM")} onValueChange={allerAuMois}>
-        <SelectTrigger aria-label="Aller au mois" className={compact ? "w-40 min-w-0 flex-1 capitalize" : "w-44 capitalize"}>
+        <SelectTrigger aria-label="Aller au mois" className={compact ? "w-40 min-w-0 flex-1 capitalize" : "w-40 capitalize"}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -594,6 +603,16 @@ function TarificationGrid({
           ))}
         </SelectContent>
       </Select>
+      {compact ? null : (
+        <div className="flex">
+          <Button variant="ghost" size="icon" aria-label="Semaine précédente" title="Semaine précédente" onClick={() => scroll(-COL_WIDTH * 7)}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="Semaine suivante" title="Semaine suivante" onClick={() => scroll(COL_WIDTH * 7)}>
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
     </>
   );
   const legende = (["airbnb", "booking", "direct"] as const).map((key) => (
@@ -604,9 +623,9 @@ function TarificationGrid({
   ));
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {barreDeportee ? (
-        createPortal(navigation, emplacementBarreMobile)
+        createPortal(navigation, emplacementBarre)
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           {navigation}
@@ -618,11 +637,11 @@ function TarificationGrid({
         <div className="flex">
           <div className="shrink-0 border-r bg-card" style={{ width: SIDEBAR_WIDTH }}>
             <div
-              className={`flex flex-col justify-center border-b ${compact ? "gap-1.5 px-2" : "gap-3 px-4"}`}
+              className={`flex items-center justify-between border-b ${compact ? "gap-1 px-2" : "gap-2 px-3"}`}
               style={{ height: HEADER_MONTH_HEIGHT + HEADER_DAYS_HEIGHT }}
             >
-              <span className={`font-semibold ${compact ? "text-xs leading-tight" : "text-sm"}`}>
-                {villas.length} {compact ? "logement" : "hébergement"}{villas.length > 1 ? "s" : ""}
+              <span className="min-w-0 truncate text-xs font-semibold text-muted-foreground">
+                {villas.length}{compact ? "" : ` logement${villas.length > 1 ? "s" : ""}`}
               </span>
               {lectureSeule ? null : (
               <button
@@ -630,9 +649,9 @@ function TarificationGrid({
                 onClick={toutBasculer}
                 title={toutOuvert ? "Replier tous les hébergements" : "Déplier tous les hébergements"}
                 aria-label={toutOuvert ? "Replier tous les hébergements" : "Déplier tous les hébergements"}
-                className={`flex items-center justify-center rounded-lg border bg-background hover:bg-muted ${compact ? "h-8 w-10" : "h-9 w-12"}`}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border bg-background hover:bg-muted"
               >
-                {toutOuvert ? <ChevronUp className="h-4 w-4" /> : <ChevronsUpDown className="h-4 w-4" />}
+                {toutOuvert ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronsUpDown className="h-3.5 w-3.5" />}
               </button>
               )}
             </div>
@@ -646,19 +665,19 @@ function TarificationGrid({
                     type="button"
                     onClick={lectureSeule ? undefined : () => basculer(v.id)}
                     aria-expanded={lectureSeule ? undefined : ouverte}
-                    className={`flex w-full items-center border-b text-left transition-colors ${lectureSeule ? "cursor-default" : "hover:bg-muted/50"} ${compact ? "gap-1 px-2" : "gap-3 px-4"}`}
+                    className={`flex w-full items-center border-b text-left transition-colors ${lectureSeule ? "cursor-default" : "hover:bg-muted/50"} ${compact ? "gap-1 px-2" : "gap-2 px-3"}`}
                     style={{ height: ROW_HEIGHT }}
                   >
                     {compact ? null : v.photoUrl ? (
-                      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md">
-                        <Image src={v.photoUrl} alt="" fill sizes="36px" className="object-cover" />
+                      <div className="relative h-7 w-7 shrink-0 overflow-hidden rounded-md">
+                        <Image src={v.photoUrl} alt="" fill sizes="28px" className="object-cover" />
                       </div>
                     ) : (
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted">
-                        <Building2 className="h-4 w-4 text-muted-foreground" />
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted">
+                        <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
                       </div>
                     )}
-                    <span className={`min-w-0 flex-1 font-semibold ${compact ? "line-clamp-2 text-[13px] leading-tight" : "truncate text-sm"}`} title={v.nom}>{compact ? nomCompact(v.nom) : v.nom}</span>
+                    <span className={`min-w-0 flex-1 font-semibold ${compact ? "line-clamp-2 text-xs leading-tight" : "truncate text-[13px]"}`} title={v.nom}>{compact ? nomCompact(v.nom) : v.nom}</span>
                     {/* Prix PriceLabs indisponibles : petit signal dans la colonne des villas plutôt
                         qu'un texte dans la ligne, qui passait sous les barres de réservation. Le
                         détail (quelle erreur, de quand datent les prix affichés) est dans la ligne
@@ -669,14 +688,14 @@ function TarificationGrid({
                       </span>
                     ) : null}
                     {lectureSeule ? null : (
-                      <ChevronDown className={`shrink-0 text-muted-foreground transition-transform ${compact ? "h-3.5 w-3.5" : "h-4 w-4"} ${ouverte ? "rotate-180" : ""}`} />
+                      <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform ${ouverte ? "rotate-180" : ""}`} />
                     )}
                   </button>
                   {ouverte
                     ? LIGNES_DETAIL.map((ligne) => (
                         <div
                           key={ligne.key}
-                          className={`flex items-center gap-1.5 border-b bg-muted/40 text-muted-foreground ${compact ? "px-2 text-[11px] leading-tight" : "px-4 text-sm"}`}
+                          className={`flex items-center gap-1.5 border-b bg-muted/40 text-muted-foreground ${compact ? "px-2 text-[11px] leading-tight" : "px-3 text-xs"}`}
                           style={{ height: DETAIL_ROW_HEIGHT }}
                         >
                           <span className={compact ? "line-clamp-2" : "truncate"}>{ligne.label}</span>
@@ -694,49 +713,23 @@ function TarificationGrid({
           </div>
 
           <div className="relative min-w-0 flex-1">
-            <div className={`pointer-events-none absolute inset-x-0 top-0 z-30 items-center justify-between px-3 ${compact ? "hidden" : "flex"}`} style={{ height: HEADER_MONTH_HEIGHT }}>
-              <button
-                type="button"
-                aria-label="Semaine précédente"
-                onClick={() => scroll(-COL_WIDTH * 7)}
-                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-lg border bg-background shadow-sm hover:bg-muted"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Semaine suivante"
-                onClick={() => scroll(COL_WIDTH * 7)}
-                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-lg border bg-background shadow-sm hover:bg-muted"
-              >
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-            <div className={`pointer-events-none absolute left-16 top-0 z-30 flex-col justify-center leading-tight ${compact ? "hidden" : "flex"}`} style={{ height: HEADER_MONTH_HEIGHT }}>
-              <span className="text-lg font-bold" style={{ color: "var(--planning-today)" }}>
-                {libelleMois(dateEnTete)}
-              </span>
-              <span className="text-xs text-muted-foreground">{format(dateEnTete, "yyyy")}</span>
-            </div>
-
             <div ref={scrollRef} className="overflow-x-auto" onScroll={onScroll}>
               <div style={{ width: largeurTotale }}>
-                <div style={{ height: HEADER_MONTH_HEIGHT }} />
                 <div className="relative border-b" style={{ height: HEADER_DAYS_HEIGHT }}>
                   {colonnes.map((i) => {
                     const d = dateList[i];
                     const estAujourdhui = dateStrings[i] === aujourdhui;
                     const weekEnd = d.getDay() === 0 || d.getDay() === 6;
                     return (
-                      <div key={dateStrings[i]} className="absolute top-0 bottom-0 p-0.5 pb-1.5" style={{ left: i * COL_WIDTH, width: COL_WIDTH }}>
+                      <div key={dateStrings[i]} className="absolute top-0 bottom-0 p-0.5" style={{ left: i * COL_WIDTH, width: COL_WIDTH }}>
                         <div
                           className={`flex h-full flex-col items-center justify-center rounded-md leading-none ${
                             estAujourdhui ? "text-white" : weekEnd ? "bg-muted" : ""
                           }`}
                           style={estAujourdhui ? { backgroundColor: "var(--planning-today)" } : undefined}
                         >
-                          <span className={`${compact ? "text-[10px]" : "text-xs"} ${estAujourdhui ? "text-white/90" : "text-muted-foreground"}`}>{libelleJourCourt(d)}</span>
-                          <span className={`mt-1 font-semibold tabular-nums ${compact ? "text-base" : "text-lg"}`}>{format(d, "dd")}</span>
+                          <span className={`text-[10px] ${estAujourdhui ? "text-white/90" : "text-muted-foreground"}`}>{libelleJourCourt(d)}</span>
+                          <span className="mt-0.5 text-sm font-semibold tabular-nums">{format(d, "dd")}</span>
                         </div>
                       </div>
                     );
@@ -791,7 +784,7 @@ function TarificationGrid({
           </div>
         </div>
       </Card>
-      {barreDeportee ? <div className="flex flex-wrap items-center gap-3 px-1 text-xs text-muted-foreground">{legende}</div> : null}
+      {barreDeportee ? <div className="flex flex-wrap items-center justify-end gap-3 px-1 text-[11px] text-muted-foreground">{legende}</div> : null}
       {lectureSeule ? null : (
         <NuitsMinimumSheet
           cible={cibleNuitsMin}
@@ -868,7 +861,7 @@ const VillaCalendarRow = memo(function VillaCalendarRow({
         return (
           <div
             key={date}
-            className={`absolute top-0 bottom-0 flex items-center justify-end border-r tabular-nums ${compact ? "px-1 text-xs" : "px-2 text-sm"}`}
+            className={`absolute top-0 bottom-0 flex items-center justify-end border-r tabular-nums text-muted-foreground ${compact ? "px-1 text-[11px]" : "px-1.5 text-xs"}`}
             style={{
               left: i * COL_WIDTH,
               width: COL_WIDTH,
@@ -886,7 +879,7 @@ const VillaCalendarRow = memo(function VillaCalendarRow({
                     ? `Nuit isolée : ${isolee.minStay ?? "?"} nuits min. pour ${isolee.nuits} nuit(s) libre(s), non réservable`
                     : `Nuit isolée réservable (${isolee.minStay ?? 1} nuit min.)`
                 }
-                className={`absolute top-1 left-1 rounded font-semibold leading-none ${compact ? "h-1.5 w-1.5 rounded-full" : "px-1 py-0.5 text-[9px]"} ${
+                className={`absolute top-1 left-1 rounded font-semibold leading-none ${compact ? "h-1.5 w-1.5 rounded-full" : "px-1 py-px text-[8px]"} ${
                   isoleeBloquee ? "bg-amber-500 text-white" : "bg-green-600/15 text-green-700 dark:text-green-400"
                 } ${compact && !isoleeBloquee ? "bg-green-600" : ""}`}
               >
@@ -909,7 +902,7 @@ const VillaCalendarRow = memo(function VillaCalendarRow({
             type="button"
             title={`${chevauche ? "Chevauchement : " : ""}${r.guestName} · ${format(parseISO(r.checkIn), "d MMM", { locale: fr })} → ${format(parseISO(r.checkOut), "d MMM", { locale: fr })}`}
             onClick={() => onSelectReservation({ villaId: villa.id, villaNom: villa.nom, ...r })}
-            className={`absolute top-1.5 bottom-1.5 z-10 flex min-w-0 items-center rounded-lg border text-left font-semibold ${compact ? "px-1 text-xs" : "px-1.5 text-sm"} transition-[filter] hover:brightness-95 dark:hover:brightness-125 ${
+            className={`absolute top-1 bottom-1 z-10 flex min-w-0 items-center rounded-md border text-left font-semibold ${compact ? "px-1 text-[11px]" : "px-1.5 text-xs"} transition-[filter] hover:brightness-95 dark:hover:brightness-125 ${
               termine ? "opacity-50" : ""
             } ${chevauche ? "ring-2 ring-red-500 ring-offset-0" : ""}`}
             style={{ left, width, ...canalPlanningStyle(canal) }}
@@ -921,8 +914,8 @@ const VillaCalendarRow = memo(function VillaCalendarRow({
                 {compact ? "!" : "Chevauchement"}
               </span>
             ) : null}
-            <span className={`sticky left-1.5 flex min-w-0 items-center ${compact ? "gap-1" : "gap-2"}`}>
-              <CanalDot canal={r.canal} size={compact ? "md" : "lg"} />
+            <span className={`sticky left-1.5 flex min-w-0 items-center ${compact ? "gap-1" : "gap-1.5"}`}>
+              <CanalDot canal={r.canal} size={compact ? "xs" : "sm"} />
               <span className="truncate">{r.guestName}</span>
             </span>
           </button>
