@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { extrasRecusParDevise } from "@/lib/compta-reservation-format";
 import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "@/components/app/link";
@@ -77,6 +78,20 @@ export default async function DashboardPage({
   searchParams: Promise<{ semaine?: string }>;
 }) {
   const { semaine } = await searchParams;
+  // MESURE TEMPORAIRE (branche de test, jamais en production) : CPU consommé par étape.
+  const __cpu0 = process.cpuUsage();
+  // eslint-disable-next-line react-hooks/purity
+  const __t0 = Date.now();
+  const __marks: string[] = [];
+  const __mark = (nom: string) => {
+    const c = process.cpuUsage(__cpu0);
+    // eslint-disable-next-line react-hooks/purity
+    __marks.push(`${nom}: cpu=${Math.round((c.user + c.system) / 1000)}ms mur=${Date.now() - __t0}ms`);
+  };
+  after(() => {
+    __mark("fin-reponse");
+    console.log("[mesure accueil] " + __marks.join(" | "));
+  });
   // Décalage en nombre de semaines de 7 jours par rapport à aujourd'hui : permet de naviguer
   // vers les semaines passées (ou futures) avec des flèches, sans jamais toucher au "maintenant"
   // réel utilisé pour l'occupation en cours ou les stats "aujourd'hui".
@@ -231,6 +246,7 @@ export default async function DashboardPage({
       .limit(1),
   ]);
 
+  __mark(`lectures-1 (resas=${upcoming.length} clients=${allClients.length} personnel=${activePersonnel.length} rawKo=${Math.round(JSON.stringify(upcoming.map((r) => r.rawData)).length / 1024)})`);
   // Fiche police / contrat : indicateurs affichés sur chaque carte de réservation. La fiche
   // police est liée directement à la réservation (reservationId) ; le contrat n'a pas ce lien
   // en base, on le rapproche par villa + date d'arrivée identique.
@@ -292,6 +308,7 @@ export default async function DashboardPage({
           .where(inArray(reservationRecaps.reservationId, reservationIds))
       : [],
   ]);
+  __mark("lectures-2");
   const ficheStatutByReservation = new Map<string, "complete" | "en_attente">();
   const ficheIdByReservation = new Map<string, string>();
   for (const f of relatedFiches) {
@@ -422,6 +439,7 @@ export default async function DashboardPage({
     for (const a of docs) progressionParResa.set(a.id, progressionFiche(a.fiche));
   }
 
+  __mark("lectures-3");
   const upcomingWithDocs = upcoming.map((r) => {
     const ficheStatut = ficheStatutByReservation.get(r.id) ?? null;
     const ficheId = ficheIdByReservation.get(r.id) ?? null;
@@ -469,6 +487,7 @@ export default async function DashboardPage({
     };
   });
 
+  __mark("assemblage-cartes");
   const upcomingByDomaine = new Map(
     DASHBOARD_DOMAINES.map((d) => [d, upcomingWithDocs.filter((r) => r.domaineNom === d)])
   );
@@ -504,6 +523,7 @@ export default async function DashboardPage({
   );
 
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(viewAnchor, i));
+  __mark("avant-rendu");
 
   // Plus d'onglets par domaine (Kamel, 2026-12-15 : « tout en une seule info ») : tous les domaines
   // sont regroupés dans une même vue, triée par date comme avant.
