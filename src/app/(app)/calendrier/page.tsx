@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { CalendarDays, GanttChartSquare, List } from "lucide-react";
 import { getTarification } from "@/lib/pricelabs/sync";
 import { TarificationView } from "@/components/app/tarification-view";

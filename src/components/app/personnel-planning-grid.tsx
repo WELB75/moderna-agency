@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { format, isSameDay, startOfDay } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BrushCleaning, ChefHat, ChevronRight, Search, User, X } from "lucide-react";

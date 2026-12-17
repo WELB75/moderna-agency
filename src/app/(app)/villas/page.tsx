@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import Image from "next/image";
 import { desc, eq } from "drizzle-orm";

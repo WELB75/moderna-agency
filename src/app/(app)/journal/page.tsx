@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { auteursDuJournal, journalRecent, peutSupprimerJournal, type EntreeJournal } from "@/lib/journal";
 import { JournalSupprimerButton } from "@/components/app/journal-supprimer-button";
 import { formatHeureMaroc, LIBELLES_ACTION, LIBELLES_CATEGORIE } from "@/lib/journal-format";

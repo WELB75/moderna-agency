@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { addMonths, format, subMonths } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AlertTriangle, ChevronLeft, ChevronRight, Download, FileText } from "lucide-react";

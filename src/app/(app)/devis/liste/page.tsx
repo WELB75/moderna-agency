@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { ChevronLeft } from "lucide-react";
 import { listerDevis } from "@/lib/devis-db";
 import { DevisListe } from "@/components/app/devis-liste";

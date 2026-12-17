@@ -1,6 +1,6 @@
 import type { LigneStat, StatsEspaceVoyageur } from "@/lib/sejour-evenements";
 import { SERVICE_PAR_CLE } from "@/lib/services-catalogue";
-import Link from "next/link";
+import Link from "@/components/app/link";
 
 // Ce que les voyageurs regardent dans leur espace /sejour/[id] (Kamel, 2026-12-10). Les pourcentages
 // sont en « % des voyageurs qui ont ouvert leur espace » : un onglet à 80 % a été vu par 8 voyageurs sur 10.

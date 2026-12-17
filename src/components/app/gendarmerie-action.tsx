@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { toast } from "sonner";
 import { FileText, Share2, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

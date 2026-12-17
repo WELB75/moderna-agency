@@ -1,7 +1,7 @@
 "use client";
 
 import { cleLigneExtra, extrasRecusParDevise, paiementsDeLaLigne, recuSurLigne, type PaiementExtra } from "@/lib/compta-reservation-format";
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { useEffect, useState, useTransition } from "react";
 import { ArrowRight, Check, Loader2, Paperclip, Pencil, Plus, Undo2, X } from "lucide-react";
 import { upload } from "@/lib/storage/client";

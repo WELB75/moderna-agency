@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import Image from "next/image";
 import { differenceInCalendarDays, format, isSameDay } from "date-fns";
 import { fr } from "date-fns/locale";

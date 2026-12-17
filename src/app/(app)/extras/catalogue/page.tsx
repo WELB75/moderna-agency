@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/link";
 import { ChevronLeft } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 import { statutAcces } from "@/lib/acces";
