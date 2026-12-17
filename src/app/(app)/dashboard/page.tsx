@@ -519,15 +519,15 @@ export default async function DashboardPage({
   return (
     // Les onglets englobent aussi l'en-tête (2026-12-09) : les compteurs Arrivées / Départs / Sur
     // place suivent l'onglet ouvert, comme la liste dessous.
-    <div className="flex w-full max-w-full flex-col gap-6">
+    <div className="flex w-full max-w-full flex-col gap-4">
       {/* Bloc "aujourd'hui" (date, compteurs du jour, échéances) — seulement
           sur la semaine en cours : il parle d'aujourd'hui, pas de la semaine affichée. */}
       {/* 2026-12-10 (Kamel : « la navigation de semaine en dessous du grand titre ») : le titre et
           les flèches « semaine précédente / suivante » sont toujours là, même en dehors de la
           semaine en cours ; compteurs et échéances restent propres à aujourd'hui. */}
-      <section className="space-y-4" aria-label="Aujourd'hui">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-            <div className="min-w-0 space-y-3">
+      <section className="space-y-3" aria-label="Aujourd'hui">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+            <div className="min-w-0 space-y-2">
               {/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : le bouton d'options (synchro,
                   import) monte à droite de la date. Il occupait seul une rangée entière, d'où une
                   bande vide au-dessus de « Sur place maintenant ». Marges négatives : la rangée garde
@@ -577,8 +577,10 @@ export default async function DashboardPage({
           {offsetSemaines === 0 ? <EcheancesArrivees now={now} /> : null}
         </section>
 
+      {/* 2026-12-17 (Kamel : « on perd trop d'espace », après le calendrier) : tout l'accueil
+          resserré — moins de vide entre les blocs, lignes et cartes plus basses. */}
       <div className="flex flex-col gap-4">
-        <div className="space-y-6">
+        <div className="space-y-4">
           <SurPlaceMaintenant reservations={toutesSurPlace} />
 
           <div className="space-y-3">
@@ -603,12 +605,12 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
     // encaisser) ; le détail complet reste à un clic.
     <section
       id="sur-place"
-      className="scroll-mt-20 overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-br from-primary/[0.14] via-primary/[0.05] to-transparent"
+      className="scroll-mt-20 overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/[0.14] via-primary/[0.05] to-transparent"
       aria-label="Clients sur place"
     >
-      <div className="flex items-center gap-2.5 px-4 pb-1 pt-3.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-primary dark:text-pink-300">
-          <BedDouble className="h-4 w-4" />
+      <div className="flex items-center gap-2 px-4 pb-0.5 pt-2.5">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-primary dark:text-pink-300">
+          <BedDouble className="h-3.5 w-3.5" />
         </span>
         <h2 className="text-[15px] font-semibold">Sur place maintenant</h2>
         <span className="text-sm text-muted-foreground">· {resas.length}</span>
@@ -640,10 +642,10 @@ function SemaineNav({
   const hrefSemaine = (n: number) => (n === 0 ? "/dashboard" : `/dashboard?semaine=${n}`);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="inline-flex h-10 items-center rounded-xl border border-border bg-card p-0.5">
+      <div className="inline-flex h-8 items-center rounded-lg border border-border bg-card p-0.5">
         <Link
           href={hrefSemaine(offsetSemaines - 1)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label="Semaine précédente"
           title="Semaine précédente"
         >
@@ -656,7 +658,7 @@ function SemaineNav({
         </h2>
         <Link
           href={hrefSemaine(offsetSemaines + 1)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label="Semaine suivante"
           title="Semaine suivante"
         >
@@ -735,7 +737,7 @@ function Agenda({
   const total = parJour.reduce((n, j) => n + j.items.length, 0);
 
   return (
-    <section className="space-y-3" aria-label="Agenda de la semaine">
+    <section className="space-y-2.5" aria-label="Agenda de la semaine">
       {total === 0 ? (
         <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
           Aucun check-in ni check-out sur cette semaine.
@@ -763,9 +765,9 @@ function Agenda({
           // l'accueil ; React croyait alors à un nouveau bloc, le reconstruisait, et toutes les
           // cartes dépliées se refermaient — Kamel, 2026-12-04 : « ça enregistre, mais il faut
           // revenir, recommencer, recliquer ».
-          <div key={format(bloc.day, "yyyy-MM-dd")} className="space-y-2">
+          <div key={format(bloc.day, "yyyy-MM-dd")} className="space-y-1.5">
             <div className="sticky top-safe-header z-10 -mx-4 bg-background md:-mx-6">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 bg-muted/40 px-4 py-2 md:px-6">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 bg-muted/40 px-4 py-1.5 md:px-6">
                 {/* « Lundi · 7 décembre », ou « Aujourd'hui · vendredi 4 décembre » : le jour de la
                     semaine n'est plus écrit deux fois (« Lundi lundi 7 décembre »). */}
                 <h3 className="text-[15px] font-semibold first-letter:uppercase">{libelleJour(bloc.day, semaineCourante, false)}</h3>
@@ -787,7 +789,7 @@ function Agenda({
                 ) : null}
               </div>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {bloc.items.map(({ r, kind }) => {
                 const fait = kind === "in" ? Boolean(r.checkinValideAt) : Boolean(r.checkoutValideAt);
                 // Arrivée déjà validée d'un client sur place : sa carte complète est épinglée dans
@@ -798,7 +800,7 @@ function Agenda({
                     <a
                       key={`${kind}-${r.id}`}
                       href="#sur-place"
-                      className="flex items-center gap-3 rounded-2xl border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/40 sm:px-4"
+                      className="flex items-center gap-3 rounded-xl border border-dashed border-border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted/40 sm:px-4"
                     >
                       <span className="w-14 shrink-0 text-center font-semibold tabular-nums">{format(new Date(r.checkIn), "HH:mm")}</span>
                       <span className="min-w-0 flex-1 truncate">
@@ -834,8 +836,8 @@ function libelleJour(day: Date, semaineCourante: boolean, avecDate: boolean): st
 function MaintenanceCard({ maintenance }: { maintenance: MaintenanceRow[] }) {
   if (maintenance.length === 0) return null;
   return (
-    <section className="rounded-2xl border border-border bg-card" aria-label="Entretiens à prévoir">
-      <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+    <section className="rounded-xl border border-border bg-card" aria-label="Entretiens à prévoir">
+      <div className="flex min-h-11 items-center gap-3 px-4 py-2">
         <RowIcon icon={Wrench} tone="attente" />
         <RowTitle sub="Sur les 30 prochains jours">
           Entretiens à prévoir
@@ -847,7 +849,7 @@ function MaintenanceCard({ maintenance }: { maintenance: MaintenanceRow[] }) {
           const overdue = isPast(new Date(m.prochaineDatePrevue!));
           return (
             <li key={m.id}>
-              <Link href="/maintenance" className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/50">
+              <Link href="/maintenance" className="flex items-center justify-between gap-3 px-4 py-2 hover:bg-muted/50">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">{m.equipement}</span>
                   <span className="block truncate text-xs text-muted-foreground">

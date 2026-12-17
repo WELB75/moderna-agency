@@ -38,7 +38,7 @@ export function JourneeTitre({ now }: { now: Date }) {
   return (
     // 2026-12-04 (Kamel) : plus de « Bonjour Kamel », puis plus de prénom du tout (« retire le
     // prénom, ça ne sert à rien ») — pour toute l'équipe. La date est le titre.
-    <h1 className="min-w-0 text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem] lg:shrink-0">
+    <h1 className="min-w-0 text-xl font-semibold leading-tight tracking-tight md:text-2xl lg:shrink-0">
       {premiereMajuscule(format(now, "EEEE d MMMM", { locale: fr }))}
       <span className="ml-1.5 font-normal text-muted-foreground">{format(now, "yyyy")}</span>
     </h1>
@@ -47,7 +47,7 @@ export function JourneeTitre({ now }: { now: Date }) {
 
 export function JourneeCompteurs({ arrivees, departs, surPlace }: { arrivees: number; departs: number; surPlace: number }) {
   return (
-    <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-2xl border border-border bg-card">
+    <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-card">
       <DayStat icon={LogIn} label="Arrivées" count={arrivees} tone="emerald" />
       <DayStat icon={LogOut} label="Départs" count={departs} tone="rose" />
       <DayStat icon={BedDouble} label="Sur place" count={surPlace} tone="primary" />
@@ -63,10 +63,10 @@ const TONES = {
 
 function DayStat({ icon: Icon, label, count, tone }: { icon: LucideIcon; label: string; count: number; tone: keyof typeof TONES }) {
   return (
-    <Link href="/calendrier?vue=jour" className="group/stat flex min-w-0 flex-col gap-1 px-3.5 py-3 transition-colors hover:bg-muted/50 sm:px-4">
+    <Link href="/calendrier?vue=jour" className="group/stat flex min-w-0 items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/50 sm:px-3.5">
       {/* Un zéro s'efface (gris) : l'œil va d'abord aux cases où il se passe quelque chose. */}
-      <span className={cn("text-[1.75rem] font-semibold leading-none tabular-nums tracking-tight", count === 0 && "text-muted-foreground/50")}>{count}</span>
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
+      <span className={cn("text-xl font-semibold leading-none tabular-nums tracking-tight", count === 0 && "text-muted-foreground/50")}>{count}</span>
+      <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
         <Icon className={cn("h-3.5 w-3.5 shrink-0", TONES[tone])} aria-hidden />
         <span className="truncate">{label}</span>
       </span>
