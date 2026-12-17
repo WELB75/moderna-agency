@@ -7,6 +7,8 @@ import { reservations } from "@/db/schema";
 import { assurerTablesVoyageur, noterActivite } from "@/lib/activite-voyageur";
 import { LIBELLE_PROPOSITION, PROPOSITIONS } from "@/lib/propositions-voyageur";
 import { synchroniserNotesVoyageur } from "@/lib/notes-voyageur";
+import { codePromoDeLaReservation, insererCodePromo } from "@/lib/fidelisation";
+import { villas } from "@/db/schema";
 import { estPseudoWhatsApp, normaliserWhatsApp } from "@/lib/phone";
 
 // Actions du voyageur depuis son lien public /sejour/[id] (sans compte : l'UUID de la réservation
@@ -14,7 +16,7 @@ import { estPseudoWhatsApp, normaliserWhatsApp } from "@/lib/phone";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-type Resultat = { ok: true } | { ok: false; erreur: string };
+type Resultat = { ok: true; code?: string } | { ok: false; erreur: string };
 
 export async function enregistrerCoordonnees(
   reservationId: string,
@@ -69,11 +71,27 @@ export async function enregistrerCoordonnees(
     titre: veutAvantage ? "Souhaite une réduction" : "Pas de réduction demandée",
     detail: veutAvantage ? `${avantagePour ?? "usage non précisé"} — e-mail ${email}` : null,
   });
+  // Le code promo n'est donné qu'avec l'e-mail (Kamel, 2026-12-17) : un seul code par séjour,
+  // le même si le voyageur revient modifier ses coordonnées.
+  let code: string | undefined;
+  if (veutAvantage && email) {
+    try {
+      let c = await codePromoDeLaReservation(reservationId);
+      if (!c) {
+        const [v] = await db.select({ nom: villas.nom }).from(reservations).leftJoin(villas, eq(reservations.villaId, villas.id)).where(eq(reservations.id, reservationId)).limit(1);
+        c = await insererCodePromo({ guestName: resa.guestName, guestPhone: whatsapp, reservationOrigineId: reservationId, villaNom: v?.nom ?? null, creePar: "Espace voyageur" });
+        await noterActivite({ reservationId, type: "avantage", cle: "code-promo", titre: `Code promo -${c.pourcentage} % remis`, detail: `${c.code} (envoyé à l'écran du voyageur, e-mail ${email})` });
+      }
+      code = c.code;
+    } catch (e) {
+      console.error("[espace-voyageur] code promo :", e);
+    }
+  }
   await synchroniserNotesVoyageur(reservationId);
   revalidatePath(`/sejour/${reservationId}`);
   revalidatePath("/dashboard");
   revalidatePath(`/reservations/${reservationId}`);
-  return { ok: true };
+  return { ok: true, code };
 }
 
 export async function repondreProposition(reservationId: string, cle: string, reponse: "accepte" | "refuse" | "aucune"): Promise<Resultat> {
