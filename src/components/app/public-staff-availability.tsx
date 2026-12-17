@@ -94,7 +94,7 @@ export function PublicStaffAvailability({ staff, query = "" }: { staff: StaffAva
               </div>
               <div className="flex flex-col leading-tight">
                 <span className="text-xs font-semibold">{p.nom}</span>
-                <span className={cn("text-[10px] font-medium", p.occupeAujourdhui ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400")}>
+                <span className={cn("text-[0.625rem] font-medium", p.occupeAujourdhui ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400")}>
                   {p.occupeAujourdhui ? "Occupée" : "Libre"}
                 </span>
               </div>

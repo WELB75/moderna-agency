@@ -34,7 +34,7 @@ function Tableau({ entetes, children, titre, sousTitre }: { entetes: string[]; c
         {sousTitre ? <p className="text-xs text-muted-foreground">{sousTitre}</p> : null}
       </div>
       <div className="overflow-x-auto rounded-xl border print:overflow-visible print:rounded-none print:border-none">
-        <table className="w-full text-[11px] print:text-[10px]">
+        <table className="w-full text-[0.6875rem] print:text-[0.625rem]">
           <thead>
             <tr className="border-b bg-muted/50 text-left print:bg-transparent">
               {entetes.map((h, i) => (
@@ -275,7 +275,7 @@ export default async function RapportReservationsPage({ searchParams }: { search
 function Cartouche({ label, valeur, petit }: { label: string; valeur: string; petit?: boolean }) {
   return (
     <div className="rounded-xl border p-3 print:p-2">
-      <dt className="text-xs text-muted-foreground print:text-[9px]">{label}</dt>
+      <dt className="text-xs text-muted-foreground print:text-[0.5625rem]">{label}</dt>
       <dd className={`mt-0.5 font-semibold tabular-nums ${petit ? "text-sm" : "text-lg"}`}>{valeur}</dd>
     </div>
   );

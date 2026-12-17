@@ -38,7 +38,7 @@ export function PisteVol({ arrivee, className, jaune = false }: { arrivee: Date;
           <Plane className={cn("h-3.5 w-3.5 rotate-45 fill-current", pose ? "text-emerald-600 dark:text-emerald-400" : jaune ? "piste-vol-avion text-amber-500" : "piste-vol-avion text-primary dark:text-pink-300")} />
         </span>
       </div>
-      <span className={cn("inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold tracking-[0.12em]", pose ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
+      <span className={cn("inline-flex shrink-0 items-center gap-1 text-[0.625rem] font-semibold tracking-[0.12em]", pose ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
         <PlaneLanding className="h-3 w-3" />
         RAK
       </span>

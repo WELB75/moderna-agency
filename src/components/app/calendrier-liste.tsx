@@ -161,7 +161,7 @@ export async function CalendrierListe({ filtre, now }: { filtre: FiltreListe; no
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[760px] text-left">
               <thead>
-                <tr className="border-b bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
+                <tr className="border-b bg-muted/40 text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2.5 font-medium">Voyageur</th>
                   <th className="px-4 py-2.5 font-medium">Hébergement</th>
                   <th className="px-4 py-2.5 font-medium">Arrivée</th>

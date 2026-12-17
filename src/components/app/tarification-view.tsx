@@ -184,7 +184,7 @@ export function TarificationView({
                 type="button"
                 onClick={() => setTypeFiltre(value)}
                 aria-pressed={typeFiltre === value}
-                className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-[0.8125rem] font-medium transition-colors ${
                   typeFiltre === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -677,7 +677,7 @@ function TarificationGrid({
                         <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
                       </div>
                     )}
-                    <span className={`min-w-0 flex-1 font-semibold ${compact ? "line-clamp-2 text-xs leading-tight" : "truncate text-[13px]"}`} title={v.nom}>{compact ? nomCompact(v.nom) : v.nom}</span>
+                    <span className={`min-w-0 flex-1 font-semibold ${compact ? "line-clamp-2 text-xs leading-tight" : "truncate text-[0.8125rem]"}`} title={v.nom}>{compact ? nomCompact(v.nom) : v.nom}</span>
                     {/* Prix PriceLabs indisponibles : petit signal dans la colonne des villas plutôt
                         qu'un texte dans la ligne, qui passait sous les barres de réservation. Le
                         détail (quelle erreur, de quand datent les prix affichés) est dans la ligne
@@ -695,7 +695,7 @@ function TarificationGrid({
                     ? LIGNES_DETAIL.map((ligne) => (
                         <div
                           key={ligne.key}
-                          className={`flex items-center gap-1.5 border-b bg-muted/40 text-muted-foreground ${compact ? "px-2 text-[11px] leading-tight" : "px-3 text-xs"}`}
+                          className={`flex items-center gap-1.5 border-b bg-muted/40 text-muted-foreground ${compact ? "px-2 text-[0.6875rem] leading-tight" : "px-3 text-xs"}`}
                           style={{ height: DETAIL_ROW_HEIGHT }}
                         >
                           <span className={compact ? "line-clamp-2" : "truncate"}>{ligne.label}</span>
@@ -728,7 +728,7 @@ function TarificationGrid({
                           }`}
                           style={estAujourdhui ? { backgroundColor: "var(--planning-today)" } : undefined}
                         >
-                          <span className={`text-[10px] ${estAujourdhui ? "text-white/90" : "text-muted-foreground"}`}>{libelleJourCourt(d)}</span>
+                          <span className={`text-[0.625rem] ${estAujourdhui ? "text-white/90" : "text-muted-foreground"}`}>{libelleJourCourt(d)}</span>
                           <span className="mt-0.5 text-sm font-semibold tabular-nums">{format(d, "dd")}</span>
                         </div>
                       </div>
@@ -784,7 +784,7 @@ function TarificationGrid({
           </div>
         </div>
       </Card>
-      {barreDeportee ? <div className="flex flex-wrap items-center justify-end gap-3 px-1 text-[11px] text-muted-foreground">{legende}</div> : null}
+      {barreDeportee ? <div className="flex flex-wrap items-center justify-end gap-3 px-1 text-[0.6875rem] text-muted-foreground">{legende}</div> : null}
       {lectureSeule ? null : (
         <NuitsMinimumSheet
           cible={cibleNuitsMin}
@@ -861,7 +861,7 @@ const VillaCalendarRow = memo(function VillaCalendarRow({
         return (
           <div
             key={date}
-            className={`absolute top-0 bottom-0 flex items-center justify-end border-r tabular-nums text-muted-foreground ${compact ? "px-1 text-[11px]" : "px-1.5 text-xs"}`}
+            className={`absolute top-0 bottom-0 flex items-center justify-end border-r tabular-nums text-muted-foreground ${compact ? "px-1 text-[0.6875rem]" : "px-1.5 text-xs"}`}
             style={{
               left: i * COL_WIDTH,
               width: COL_WIDTH,
@@ -879,7 +879,7 @@ const VillaCalendarRow = memo(function VillaCalendarRow({
                     ? `Nuit isolée : ${isolee.minStay ?? "?"} nuits min. pour ${isolee.nuits} nuit(s) libre(s), non réservable`
                     : `Nuit isolée réservable (${isolee.minStay ?? 1} nuit min.)`
                 }
-                className={`absolute top-1 left-1 rounded font-semibold leading-none ${compact ? "h-1.5 w-1.5 rounded-full" : "px-1 py-px text-[8px]"} ${
+                className={`absolute top-1 left-1 rounded font-semibold leading-none ${compact ? "h-1.5 w-1.5 rounded-full" : "px-1 py-px text-[0.5rem]"} ${
                   isoleeBloquee ? "bg-amber-500 text-white" : "bg-green-600/15 text-green-700 dark:text-green-400"
                 } ${compact && !isoleeBloquee ? "bg-green-600" : ""}`}
               >
@@ -902,14 +902,14 @@ const VillaCalendarRow = memo(function VillaCalendarRow({
             type="button"
             title={`${chevauche ? "Chevauchement : " : ""}${r.guestName} · ${format(parseISO(r.checkIn), "d MMM", { locale: fr })} → ${format(parseISO(r.checkOut), "d MMM", { locale: fr })}`}
             onClick={() => onSelectReservation({ villaId: villa.id, villaNom: villa.nom, ...r })}
-            className={`absolute top-1 bottom-1 z-10 flex min-w-0 items-center rounded-md border text-left font-semibold ${compact ? "px-1 text-[11px]" : "px-1.5 text-xs"} transition-[filter] hover:brightness-95 dark:hover:brightness-125 ${
+            className={`absolute top-1 bottom-1 z-10 flex min-w-0 items-center rounded-md border text-left font-semibold ${compact ? "px-1 text-[0.6875rem]" : "px-1.5 text-xs"} transition-[filter] hover:brightness-95 dark:hover:brightness-125 ${
               termine ? "opacity-50" : ""
             } ${chevauche ? "ring-2 ring-red-500 ring-offset-0" : ""}`}
             style={{ left, width, ...canalPlanningStyle(canal) }}
           >
             {chevauche ? (
               <span
-                className={`pointer-events-none absolute right-1 -top-1.5 z-20 rounded-full bg-red-600 font-semibold leading-none text-white ${compact ? "px-1 py-0.5 text-[8px]" : "px-1.5 py-0.5 text-[10px]"}`}
+                className={`pointer-events-none absolute right-1 -top-1.5 z-20 rounded-full bg-red-600 font-semibold leading-none text-white ${compact ? "px-1 py-0.5 text-[0.5rem]" : "px-1.5 py-0.5 text-[0.625rem]"}`}
               >
                 {compact ? "!" : "Chevauchement"}
               </span>

@@ -97,7 +97,7 @@ export function PaymentForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="mb-1.5 block text-[11px] uppercase tracking-wide text-[#71717a] dark:text-[#9a9aa0]">Carte bancaire</label>
+        <label className="mb-1.5 block text-[0.6875rem] uppercase tracking-wide text-[#71717a] dark:text-[#9a9aa0]">Carte bancaire</label>
         <div ref={cardMountRef} className="rounded-md border border-[#e5e5e5] px-3 py-3 dark:border-[#2a2a2d]" />
       </div>
       {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}

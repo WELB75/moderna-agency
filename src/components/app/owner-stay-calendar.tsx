@@ -44,7 +44,7 @@ export function OwnerStayCalendar({
             <p className="mb-2 text-center text-sm font-semibold capitalize">
               {format(month, "MMMM yyyy", { locale: fr })}
             </p>
-            <div className="grid grid-cols-7 gap-y-1 text-center text-[10px] text-muted-foreground">
+            <div className="grid grid-cols-7 gap-y-1 text-center text-[0.625rem] text-muted-foreground">
               {WEEKDAYS.map((w, i) => (
                 <span key={i}>{w}</span>
               ))}
@@ -58,7 +58,7 @@ export function OwnerStayCalendar({
                   <span
                     key={day.toISOString()}
                     className={cn(
-                      "flex h-6 items-center justify-center rounded-full text-[11px] text-foreground",
+                      "flex h-6 items-center justify-center rounded-full text-[0.6875rem] text-foreground",
                       booked && "bg-foreground text-background font-medium",
                       today && "ring-2 ring-offset-2 ring-foreground ring-offset-background",
                       !isSameMonth(day, month) && "opacity-0"

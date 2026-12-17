@@ -348,7 +348,7 @@ export function CarteVoyageur({
     const services = SERVICES.filter((s) => s.categorie === cat.key && !(appartement && s.key === "piscine-chauffee") && (AUTRES_SERVICES_VISIBLES || SERVICES_BAGAGES.has(s.key)));
     return (
       <section key={cat.key} className="mx-5 mt-7">
-        <h2 className="text-[17px] font-semibold tracking-tight">{cat.key === "arrivee" ? tt.aLArrivee : cat.key === "depart" ? tt.auDepart : tr(cat, langue)}</h2>
+        <h2 className="text-[1.0625rem] font-semibold tracking-tight">{cat.key === "arrivee" ? tt.aLArrivee : cat.key === "depart" ? tt.auDepart : tr(cat, langue)}</h2>
         <ul className="mt-3 space-y-3">
           {services.map((s) => {
             const sel = Boolean(choix[s.key]);
@@ -362,13 +362,13 @@ export function CarteVoyageur({
                       <Icone className="h-5 w-5" strokeWidth={1.6} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold leading-snug">{txt(tr(s, langue))}</span>
-                      <span className="mt-0.5 block text-[13px] leading-snug text-neutral-500">{txt(ARRIVEE[s.key] ? tr(ARRIVEE[s.key].court, langue) : DESCRIPTIONS[s.key] ? tr(DESCRIPTIONS[s.key], langue) : undefined)}</span>
+                      <span className="block text-[0.9375rem] font-semibold leading-snug">{txt(tr(s, langue))}</span>
+                      <span className="mt-0.5 block text-[0.8125rem] leading-snug text-neutral-500">{txt(ARRIVEE[s.key] ? tr(ARRIVEE[s.key].court, langue) : DESCRIPTIONS[s.key] ? tr(DESCRIPTIONS[s.key], langue) : undefined)}</span>
                     </span>
                   </span>
                   <span className="mt-3 flex items-center justify-between gap-3 border-t border-neutral-100 pt-3">
                     {PRIX_AFFICHES.has(s.key) && TARIFS[s.key] ? <Prix mad={TARIFS[s.key].mad} /> : <span />}
-                    <span className={cn("inline-flex h-10 min-w-28 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold", sel ? "bg-neutral-900 text-white" : "border border-neutral-900")}>
+                    <span className={cn("inline-flex h-10 min-w-28 items-center justify-center gap-1.5 rounded-full px-4 text-[0.8125rem] font-semibold", sel ? "bg-neutral-900 text-white" : "border border-neutral-900")}>
                       {sel ? <Check className="h-4 w-4" /> : null}
                       {sel ? tt.choisi : tt.choisir}
                     </span>
@@ -390,7 +390,7 @@ export function CarteVoyageur({
     <div className={cn("pb-6", nbSelection > 0 && "pb-44")}>
       <div className="px-6 pb-5 pt-8 text-center">
         <h1 className="text-3xl font-semibold tracking-tight leading-none tracking-tight">{tt.titre}</h1>
-        <p className="mx-auto mt-3 max-w-[20rem] text-[14px] leading-relaxed text-neutral-600">{t.intro}</p>
+        <p className="mx-auto mt-3 max-w-[20rem] text-[0.875rem] leading-relaxed text-neutral-600">{t.intro}</p>
       </div>
 
       {envoye ? (
@@ -408,17 +408,17 @@ export function CarteVoyageur({
       {appartement ? null : (
         <div role="tablist" className="mx-5 grid grid-cols-2 gap-1 rounded-2xl bg-neutral-100 p-1">
           {([["bagages", tt.bagagerie, Luggage, nbSelection - (cuisine ? 1 : 0)], ["cuisine", tt.cuisine, ChefHat, cuisine ? 1 : 0]] as const).map(([cle, libelle, Icone, nb]) => (
-            <button key={cle} type="button" role="tab" aria-selected={volet === cle} onClick={() => { suivre(reservationId, "volet", cle, langue); setVolet(cle); }} className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold", volet === cle ? "bg-white shadow-sm" : "text-neutral-500")}>
+            <button key={cle} type="button" role="tab" aria-selected={volet === cle} onClick={() => { suivre(reservationId, "volet", cle, langue); setVolet(cle); }} className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-[0.875rem] font-semibold", volet === cle ? "bg-white shadow-sm" : "text-neutral-500")}>
               <Icone className="h-4 w-4" />
               {libelle}
-              {nb > 0 ? <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1 text-[11px] font-bold text-white">{nb}</span> : null}
+              {nb > 0 ? <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1 text-[0.6875rem] font-bold text-white">{nb}</span> : null}
             </button>
           ))}
         </div>
       )}
 
       <div className={cn(volet !== "bagages" && !appartement && "hidden")}>
-        <p className="mx-5 mt-4 rounded-xl bg-neutral-100 px-4 py-3 text-[13px] leading-snug text-neutral-700">{tt.regle}</p>
+        <p className="mx-5 mt-4 rounded-xl bg-neutral-100 px-4 py-3 text-[0.8125rem] leading-snug text-neutral-700">{tt.regle}</p>
         {groupes.map((g) => sectionCategorie(CATEGORIES_SERVICES.find((c) => c.key === g)!))}
       </div>
 
@@ -444,14 +444,14 @@ export function CarteVoyageur({
             <div className="rounded-t-3xl bg-neutral-900 px-5 pb-3 pt-4 text-white">
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-[12px] text-neutral-400">{tt.total} · {t.selection(Math.max(nbDemandes, nbSelection))}</p>
+                  <p className="text-[0.75rem] text-neutral-400">{tt.total} · {t.selection(Math.max(nbDemandes, nbSelection))}</p>
                   {total > 0 ? <Prix mad={total} eur={totalEur} clair /> : <p className="text-lg font-semibold">{cuisine && cuisiniereIncluse ? tt.inclus : "—"}</p>}
                 </div>
-                <button type="button" onClick={envoyer} disabled={enCours} className="h-12 shrink-0 rounded-full bg-white px-5 text-[14px] font-semibold text-neutral-900 disabled:opacity-60">
+                <button type="button" onClick={envoyer} disabled={enCours} className="h-12 shrink-0 rounded-full bg-white px-5 text-[0.875rem] font-semibold text-neutral-900 disabled:opacity-60">
                   {enCours ? t.envoi : tt.envoyer}
                 </button>
               </div>
-              <p className="mt-2 text-center text-[11px] leading-snug text-neutral-400">{tt.rienMaintenant}</p>
+              <p className="mt-2 text-center text-[0.6875rem] leading-snug text-neutral-400">{tt.rienMaintenant}</p>
             </div>
           </div>
         </div>
@@ -462,7 +462,7 @@ export function CarteVoyageur({
 
 function LienBureau({ libelle }: { libelle: string }) {
   return (
-    <a href={BUREAU_BAGAGES_MAPS} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-neutral-900 bg-white py-3 text-[13px] font-semibold">
+    <a href={BUREAU_BAGAGES_MAPS} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-neutral-900 bg-white py-3 text-[0.8125rem] font-semibold">
       <MapIcone className="h-4 w-4" /> {libelle}
     </a>
   );
@@ -502,14 +502,14 @@ function ChoixPanneau({
   return (
     <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-4">
       <div className="-mb-2 flex justify-end">
-        <button type="button" onClick={onRetirer} className="inline-flex items-center gap-1 text-[12px] font-medium text-neutral-500 underline underline-offset-4">
+        <button type="button" onClick={onRetirer} className="inline-flex items-center gap-1 text-[0.75rem] font-medium text-neutral-500 underline underline-offset-4">
           <X className="h-3.5 w-3.5" /> {t.retirer}
         </button>
       </div>
 
       <div>
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.jour}</p>
+          <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.jour}</p>
         </div>
         <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {jours.map((j) => {
@@ -525,7 +525,7 @@ function ChoixPanneau({
 
       {(
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{auDepart ? t.heurePrise : t.heure}</p>
+          <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{auDepart ? t.heurePrise : t.heure}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {auDepart && choix.heure === "11:00" && !autreHeure ? <span className="inline-flex h-9 items-center rounded-full border border-neutral-900 bg-neutral-900 px-3.5 text-xs text-white">11:00</span> : null}
             {CRENEAUX_RAPIDES.map((c) => (
@@ -558,7 +558,7 @@ function ChoixPanneau({
         <div className="space-y-4">
           {serviceKey === "bagages-depart-bureau" ? <LienBureau libelle={t.voirBureau} /> : null}
           <div className="flex items-center justify-between rounded-2xl bg-neutral-900 px-4 py-3 text-white">
-            <span className="text-[14px] font-semibold">{TARIFS_TEXTES[langue].total}</span>
+            <span className="text-[0.875rem] font-semibold">{TARIFS_TEXTES[langue].total}</span>
             <Prix mad={prixBagagesMad(serviceKey, nbBagages(choix))} droite clair />
           </div>
           <div className="relative">
@@ -572,12 +572,12 @@ function ChoixPanneau({
             </label>
           ) : null}
           <div>
-            <p className="text-[12px] leading-snug text-neutral-500">{t.tailleNote}</p>
+            <p className="text-[0.75rem] leading-snug text-neutral-500">{t.tailleNote}</p>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {([["petits", t.taillePetit, Backpack, "h-5 w-5"], ["moyens", t.tailleMoyen, Luggage, "h-6 w-6"], ["grands", t.tailleGrand, Luggage, "h-8 w-8"]] as const).map(([champ, libelle, Icone, taille]) => (
                 <div key={champ} className={cn("flex flex-col items-center rounded-2xl border px-2 py-3 transition-colors", choix[champ] > 0 ? "border-neutral-900 bg-white" : "border-neutral-200 bg-white")}>
                   <span className="flex h-9 items-center"><Icone className={taille} strokeWidth={1.5} /></span>
-                  <span className="mt-1 text-[12px] font-medium">{libelle}</span>
+                  <span className="mt-1 text-[0.75rem] font-medium">{libelle}</span>
                   <span className="mt-2 inline-flex items-center gap-1">
                     <button type="button" onClick={() => onPatch({ [champ]: Math.max(0, choix[champ] - 1) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300" aria-label="-">
                       <Minus className="h-3.5 w-3.5" />
@@ -594,17 +594,17 @@ function ChoixPanneau({
           <div className="rounded-2xl border border-neutral-200 bg-white p-3">
             <div className="flex items-start gap-3">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.6} />
-              <p className="text-[13px] leading-snug text-neutral-700">{auDepart ? t.conditionsDepartResume : t.conditionsResume}</p>
+              <p className="text-[0.8125rem] leading-snug text-neutral-700">{auDepart ? t.conditionsDepartResume : t.conditionsResume}</p>
             </div>
             <details className="mt-2 pl-8">
-              <summary className="cursor-pointer text-[12px] font-medium underline underline-offset-4">{t.conditionsLire}</summary>
-              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-neutral-600">
+              <summary className="cursor-pointer text-[0.75rem] font-medium underline underline-offset-4">{t.conditionsLire}</summary>
+              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[0.8125rem] leading-snug text-neutral-600">
                 {(auDepart ? t.conditionsDepart : t.conditions).map((c) => (
                   <li key={c}>{c}</li>
                 ))}
               </ul>
             </details>
-            <label className={cn("mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 text-[13px] font-medium", choix.accepte ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>
+            <label className={cn("mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 text-[0.8125rem] font-medium", choix.accepte ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>
               <input type="checkbox" checked={choix.accepte} onChange={(e) => onPatch({ accepte: e.target.checked })} className="h-4 w-4 accent-white" />
               {t.conditionsAccepte}
             </label>
@@ -613,7 +613,7 @@ function ChoixPanneau({
       ) : null}
 
       <div className="flex items-center justify-between">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.personnes}</p>
+        <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.personnes}</p>
         <div className="inline-flex items-center rounded-full border border-neutral-300 bg-white">
           <button type="button" onClick={() => onNb(Math.max(1, choix.nb - 1))} className="flex h-9 w-9 items-center justify-center" aria-label="-">
             <Minus className="h-3.5 w-3.5" />
@@ -627,7 +627,7 @@ function ChoixPanneau({
 
       <input value={choix.note} onChange={(e) => onNote(e.target.value)} maxLength={300} placeholder={t.note} className="h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm placeholder:text-neutral-400" />
 
-      <button type="button" onClick={onValider} disabled={!pret} className="h-12 w-full rounded-2xl bg-neutral-900 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-opacity disabled:opacity-30">
+      <button type="button" onClick={onValider} disabled={!pret} className="h-12 w-full rounded-2xl bg-neutral-900 text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-white transition-opacity disabled:opacity-30">
         {t.ajouter}
       </button>
     </div>
@@ -687,12 +687,12 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }:
             <li key={d.id} className="px-4 py-2.5">
               <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium">{sv ? txt(tr(sv, langue)) : d.serviceKey}</span>
+                  <span className="block truncate text-[0.9375rem] font-medium">{sv ? txt(tr(sv, langue)) : d.serviceKey}</span>
                   <span className="block text-xs text-neutral-500">
                     {jourCourt(d.jour, langue)} · {d.heure === HEURE_FLEXIBLE ? t.flexible : d.heure} · {t.pers(d.nbPersonnes)}
                   </span>
                 </span>
-                <span className={cn("shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em]", d.statut === "confirmee" ? "text-emerald-700" : d.statut === "refusee" ? "text-red-700" : "text-neutral-500")}>{t.statuts[d.statut]}</span>
+                <span className={cn("shrink-0 text-[0.625rem] font-semibold uppercase tracking-[0.14em]", d.statut === "confirmee" ? "text-emerald-700" : d.statut === "refusee" ? "text-red-700" : "text-neutral-500")}>{t.statuts[d.statut]}</span>
               </div>
               {SERVICES_CONSIGNE.has(d.serviceKey) && d.statut !== "refusee" ? (
                 <p className="mt-2 flex flex-wrap items-center justify-between gap-2 border border-neutral-900 px-3 py-2 text-xs">
@@ -705,13 +705,13 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }:
               {d.serviceKey === "bagages-depart-bureau" && d.statut !== "refusee" && d.bagageEtape !== "rendu" ? <LienBureau libelle={t.voirBureau} /> : null}
               {d.photoUrl ? (
                 <a href={d.photoUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block">
-                  <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t.photoBagages}</span>
+                  <span className="block text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t.photoBagages}</span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={d.photoUrl} alt={t.photoBagages} loading="lazy" className="mt-1 max-h-56 w-full border border-neutral-200 object-cover" />
                 </a>
               ) : null}
               {modifiable ? (
-                <div className="mt-1.5 flex gap-3 text-[11px] font-medium uppercase tracking-[0.14em]">
+                <div className="mt-1.5 flex gap-3 text-[0.6875rem] font-medium uppercase tracking-[0.14em]">
                   <button type="button" disabled={enCours} onClick={() => (enEdition ? setEdition(null) : ouvrirEdition(d))} className="underline underline-offset-4">
                     {enEdition ? t.fermer : t.modifier}
                   </button>
@@ -750,7 +750,7 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }:
                     </div>
                   ) : null}
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.personnes}</span>
+                    <span className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.personnes}</span>
                     <span className="inline-flex items-center border border-neutral-300 bg-white">
                       <button type="button" onClick={() => setBrouillon((b) => ({ ...b, nb: Math.max(1, b.nb - 1) }))} className="flex h-9 w-9 items-center justify-center" aria-label="-">
                         <Minus className="h-3.5 w-3.5" />
@@ -761,7 +761,7 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }:
                       </button>
                     </span>
                   </div>
-                  <button type="button" disabled={enCours} onClick={() => enregistrer(d)} className="h-10 w-full bg-neutral-900 text-[11px] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-50">
+                  <button type="button" disabled={enCours} onClick={() => enregistrer(d)} className="h-10 w-full bg-neutral-900 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-50">
                     {t.enregistrer}
                   </button>
                 </div>

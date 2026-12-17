@@ -70,7 +70,7 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
       {/* 2026-12-09 : même gabarit que « Sur place maintenant » et les jours de l'agenda (15 px
           gras, nombre en gris, calé à gauche) — avant, ce titre était plus petit, gris et décalé. */}
       <div className="flex items-baseline gap-2">
-        <h2 className="text-[15px] font-semibold">À régler avant l&apos;arrivée</h2>
+        <h2 className="text-[0.9375rem] font-semibold">À régler avant l&apos;arrivée</h2>
         <span className="text-sm tabular-nums text-muted-foreground">· {aSurveiller.length}</span>
       </div>
       <ListeEcheances

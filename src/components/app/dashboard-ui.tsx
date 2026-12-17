@@ -61,12 +61,12 @@ export function RowTitle({ children, sub }: { children: React.ReactNode; sub?: R
 // Petite pastille d'outil dans le détail d'une carte (Note, Numéro, Fiche du logement, Lien
 // services) : une seule forme, avec un libellé — plus d'icônes seules à deviner (2026-12-09).
 export const pastilleOutilClass =
-  "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:h-6 sm:px-2 sm:text-[11px]";
+  "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:h-6 sm:px-2 sm:text-[0.6875rem]";
 
 // Sous-titre de section (dans le corps d'une carte) : petites capitales grises.
 export function SectionLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <p className={cn("text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground", className)}>{children}</p>
+    <p className={cn("text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground", className)}>{children}</p>
   );
 }
 
@@ -121,7 +121,7 @@ export function BandeauChiffres({ items, className }: { items: ChiffreBandeau[];
             >
               {i.valeur}
             </dd>
-            <dt className="mt-0.5 text-xs leading-snug text-muted-foreground sm:text-[13px]">{i.label}</dt>
+            <dt className="mt-0.5 text-xs leading-snug text-muted-foreground sm:text-[0.8125rem]">{i.label}</dt>
           </div>
         );
       })}

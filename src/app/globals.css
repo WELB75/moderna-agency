@@ -301,6 +301,15 @@ html:has(.espace-admin) .btn-brand:hover {
   top: calc(3.5rem + env(safe-area-inset-top));
 }
 
+/* Taille du texte réglable (Kamel, 2026-12-17) : agit sur la taille de base, donc sur tout ce
+   qui est en rem. Les tailles de texte « en dur » de l'app sont écrites en rem pour suivre. */
+html[data-taille-texte="grand"] {
+  font-size: 112.5%;
+}
+html[data-taille-texte="tres-grand"] {
+  font-size: 125%;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

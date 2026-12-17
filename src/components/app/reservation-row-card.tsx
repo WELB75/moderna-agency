@@ -169,7 +169,7 @@ export function VillaVignette({
         </span>
       )}
       {photoUrl && numero ? (
-        <span className={cn("absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-background bg-foreground font-semibold text-background", size === "lg" ? "h-6 min-w-6 px-1.5 text-xs" : size === "md" ? "h-5 min-w-5 px-1 text-xs" : "h-4 min-w-4 px-1 text-[10px]")}>
+        <span className={cn("absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-background bg-foreground font-semibold text-background", size === "lg" ? "h-6 min-w-6 px-1.5 text-xs" : size === "md" ? "h-5 min-w-5 px-1 text-xs" : "h-4 min-w-4 px-1 text-[0.625rem]")}>
           {numero}
         </span>
       ) : null}

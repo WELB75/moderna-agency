@@ -3,6 +3,7 @@
 import { UserButton } from "@clerk/nextjs";
 import { Logo } from "@/components/app/logo";
 import { ThemeToggle } from "@/components/app/theme-toggle";
+import { TailleTexteToggle } from "@/components/app/taille-texte-toggle";
 import { GlobalSearchOverlay } from "@/components/app/global-search-overlay";
 
 // En-tête façon SuperHote v2 : barre de recherche globale (⌘K) à gauche, actions à droite
@@ -21,7 +22,8 @@ export function AppHeader() {
       <div className="flex min-w-0 flex-1">
         <GlobalSearchOverlay />
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1 md:gap-2">
+        <TailleTexteToggle />
         <ThemeToggle />
         <div className="md:hidden">
           <UserButton appearance={{ elements: { avatarBox: "h-8 w-8" } }} />

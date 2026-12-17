@@ -393,7 +393,7 @@ function Section({
             <li key={l.id} className="relative space-y-2 px-4 py-3">
               {l.cellules.map((c, i) => (
                 <div key={i} className={cn(i > 0 && "flex items-start justify-between gap-3 text-sm")}>
-                  {i > 0 ? <span className="shrink-0 pt-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">{colonnes[i]}</span> : null}
+                  {i > 0 ? <span className="shrink-0 pt-0.5 text-[0.6875rem] uppercase tracking-wide text-muted-foreground">{colonnes[i]}</span> : null}
                   {i > 0 ? <div className="min-w-0 text-right">{c}</div> : c}
                 </div>
               ))}
@@ -403,7 +403,7 @@ function Section({
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[640px] text-left">
             <thead>
-              <tr className="border-b text-[11px] uppercase tracking-wide text-muted-foreground">
+              <tr className="border-b text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
                 {colonnes.map((c) => (
                   <th key={c} className="px-4 py-2 font-medium">
                     {c}
@@ -456,7 +456,7 @@ function HebergementCell({ r, badge }: { r: Resa; badge?: string }) {
         <p className="flex items-center gap-1.5 text-sm font-medium md:truncate">
           <span className="md:truncate">{r.villaNom ?? "Logement non rattaché"}</span>
           {badge ? (
-            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-primary/10 px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase text-primary">
               <RefreshCcw className="h-2.5 w-2.5" />
               {badge}
             </span>

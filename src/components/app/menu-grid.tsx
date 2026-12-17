@@ -20,7 +20,7 @@ export function MenuGrid({ unreadChatCount = 0, role = "membre" }: { unreadChatC
             className="relative flex aspect-square flex-col items-start justify-between border border-border bg-muted/40 p-4 transition-colors hover:bg-muted"
           >
             {badgeCount > 0 ? (
-              <span className="absolute right-2.5 top-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
+              <span className="absolute right-2.5 top-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.6875rem] font-semibold text-primary-foreground">
                 {badgeCount}
               </span>
             ) : null}

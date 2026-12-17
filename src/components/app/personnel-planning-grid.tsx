@@ -119,7 +119,7 @@ export function PersonnelPlanningGrid({ jours, now }: { jours: JourPlanning[]; n
               <div className={cn("flex flex-col items-center text-center", vide ? "justify-center" : "pt-0.5")}>
                 <span
                   className={cn(
-                    "text-[11px] font-medium uppercase tracking-wide",
+                    "text-[0.6875rem] font-medium uppercase tracking-wide",
                     estAujourdhui ? "text-primary" : "text-muted-foreground"
                   )}
                 >
@@ -135,7 +135,7 @@ export function PersonnelPlanningGrid({ jours, now }: { jours: JourPlanning[]; n
                   {format(date, "d")}
                 </span>
                 {estAujourdhui ? (
-                  <span className="mt-1 text-[10px] font-medium leading-none text-primary">Aujourd&apos;hui</span>
+                  <span className="mt-1 text-[0.625rem] font-medium leading-none text-primary">Aujourd&apos;hui</span>
                 ) : null}
               </div>
 
@@ -255,11 +255,11 @@ function MissionCard({ mission: m }: { mission: Mission }) {
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
         <Link
           href={`/reservations/${m.reservationId}`}
-          className="group/villa inline-flex min-w-0 items-center gap-1.5 text-[15px] font-medium leading-snug text-foreground hover:underline underline-offset-4"
+          className="group/villa inline-flex min-w-0 items-center gap-1.5 text-[0.9375rem] font-medium leading-snug text-foreground hover:underline underline-offset-4"
         >
           <span className="break-words">{m.villaNom ?? "Logement non renseigné"}</span>
           {numero ? (
-            <span className="shrink-0 rounded-md border border-border px-1.5 py-px text-[11px] font-medium text-muted-foreground">
+            <span className="shrink-0 rounded-md border border-border px-1.5 py-px text-[0.6875rem] font-medium text-muted-foreground">
               n°{numero}
             </span>
           ) : null}

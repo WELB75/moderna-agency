@@ -210,10 +210,10 @@ export function LigneEcheance({
   );
   const delai = (
     <>
-      <span className={cn("block text-[12.5px] leading-tight tabular-nums", TEXTE[tone])} suppressHydrationWarning>
+      <span className={cn("block text-[0.78125rem] leading-tight tabular-nums", TEXTE[tone])} suppressHydrationWarning>
         {valeur}
       </span>
-      <span className="block text-[10.5px] leading-tight text-muted-foreground">{titre}</span>
+      <span className="block text-[0.65625rem] leading-tight text-muted-foreground">{titre}</span>
     </>
   );
 
@@ -248,9 +248,9 @@ export function LigneEcheance({
           plus étroite et plus serrée ; une information par ligne — logement, voyageur, puis la
           date d'arrivée sur SA ligne avec le délai à droite, puis les trois états l'un sous l'autre. */}
       <span className="contents sm:hidden">
-        <span className="truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
-        <span className="truncate text-[11px] leading-tight text-muted-foreground">{guestName}</span>
-        <span className="flex items-baseline justify-between gap-2 text-[11px] leading-tight">
+        <span className="truncate text-[0.8125rem] font-semibold leading-tight">{villaNom}</span>
+        <span className="truncate text-[0.6875rem] leading-tight text-muted-foreground">{guestName}</span>
+        <span className="flex items-baseline justify-between gap-2 text-[0.6875rem] leading-tight">
           <span className="whitespace-nowrap text-muted-foreground">{formatUtcDayMonthTime(checkIn)}</span>
           <span className={cn("shrink-0 tabular-nums", TEXTE[tone])} suppressHydrationWarning>
             {valeur}
@@ -263,11 +263,11 @@ export function LigneEcheance({
       <span className="hidden sm:contents xl:hidden">
         <span className="min-w-0 space-y-1">
           <span className="flex min-w-0 items-baseline gap-x-2">
-            <span className="min-w-0 truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
-            <span className="min-w-0 truncate text-[13px] leading-tight text-foreground">{guestName}</span>
+            <span className="min-w-0 truncate text-[0.8125rem] font-semibold leading-tight">{villaNom}</span>
+            <span className="min-w-0 truncate text-[0.8125rem] leading-tight text-foreground">{guestName}</span>
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="whitespace-nowrap text-[11px] leading-tight text-muted-foreground">
+            <span className="whitespace-nowrap text-[0.6875rem] leading-tight text-muted-foreground">
               arrivée {formatUtcDayMonthTime(checkIn)}
             </span>
             <span className="flex flex-wrap gap-x-3 gap-y-1">{badges}</span>
@@ -279,13 +279,13 @@ export function LigneEcheance({
       {/* ---- PC large (xl+) : une ligne, colonnes alignées ---- */}
       <span className="hidden xl:contents">
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-semibold leading-tight">{villaNom}</span>
+          <span className="block truncate text-[0.8125rem] font-semibold leading-tight">{villaNom}</span>
 
         </span>
         {/* Nom, et l'arrivée dessous, comme le type sous le nom de la villa : même structure. */}
         <span className="min-w-0">
-          <span className="block truncate text-[13px] leading-tight text-foreground">{guestName}</span>
-          <span className="block truncate text-[11px] leading-tight text-muted-foreground">arrivée {formatUtcDayMonthTime(checkIn)}</span>
+          <span className="block truncate text-[0.8125rem] leading-tight text-foreground">{guestName}</span>
+          <span className="block truncate text-[0.6875rem] leading-tight text-muted-foreground">arrivée {formatUtcDayMonthTime(checkIn)}</span>
         </span>
         {/* Chaque pastille dans sa colonne de largeur fixe (voir le commentaire de la grille). */}
         <span className="contents">{badges}</span>
@@ -295,7 +295,7 @@ export function LigneEcheance({
 
       {/* Qui a déjà scanné : les autres sont ceux à relancer. */}
       {nomsRecus.length > 0 ? (
-        <span className="text-[11px] leading-snug text-muted-foreground sm:col-start-2 sm:col-end-[-1]">
+        <span className="text-[0.6875rem] leading-snug text-muted-foreground sm:col-start-2 sm:col-end-[-1]">
           Ont scanné : <span className="text-foreground">{nomsRecus.join(", ")}</span>
         </span>
       ) : null}
@@ -333,7 +333,7 @@ const COULEUR_ICONE: Record<EtatBadge, string> = {
 // court complément utile (« 2/4 », « 250 € »).
 function Badge({ etat, Icone, label, court }: { etat: EtatBadge; Icone: LucideIcon; label: string; court: string | null }) {
   return (
-    <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 text-[11px] leading-4 tabular-nums sm:text-xs", TEXTE_ETAT[etat])} title={label}>
+    <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 text-[0.6875rem] leading-4 tabular-nums sm:text-xs", TEXTE_ETAT[etat])} title={label}>
       <Icone className={cn("h-4 w-4 shrink-0", COULEUR_ICONE[etat])} aria-hidden />
       <span className="sr-only">{label}</span>
       {court ? <span className="truncate">{court}</span> : null}

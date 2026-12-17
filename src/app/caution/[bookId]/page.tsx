@@ -161,7 +161,7 @@ export default async function PageCaution({
           <Logo size={32} />
           <Wordmark className="text-lg" />
         </div>
-        <div className="flex items-center gap-4 text-[12px] text-[#6b6460] sm:text-[13px] dark:text-[#9a9aa0]">
+        <div className="flex items-center gap-4 text-[0.75rem] text-[#6b6460] sm:text-[0.8125rem] dark:text-[#9a9aa0]">
           <span className="hidden items-center gap-1.5 sm:flex">
             <Lock className="h-3.5 w-3.5" />
             {t.securise}
@@ -169,7 +169,7 @@ export default async function PageCaution({
         </div>
       </header>
 
-      <nav aria-label="Language" className="mx-auto flex max-w-5xl flex-wrap justify-center gap-1.5 px-4 pb-4 text-[13px]">
+      <nav aria-label="Language" className="mx-auto flex max-w-5xl flex-wrap justify-center gap-1.5 px-4 pb-4 text-[0.8125rem]">
         {(Object.keys(NOMS) as Lang[]).map((l) => (
           <Link key={l} href={`${chemin}?lang=${l}`} className={`rounded-full border px-3 py-1 ${l === lang ? "border-[#660033] bg-[#660033] text-white" : "border-[#ece7e4] bg-white text-[#6b6460] dark:border-[#2a2a2d] dark:bg-[#18181b] dark:text-[#b4b4ba]"}`}>
             {NOMS[l]}
@@ -181,8 +181,8 @@ export default async function PageCaution({
         {formulaire && ctx ? (
           <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-8">
             <section className="min-w-0">
-              <h1 className="text-[26px] font-bold leading-tight tracking-[-0.02em] sm:text-[30px]">{t.bonjour(ctx.prenom)}</h1>
-              <p className="mt-2 text-[15px] leading-relaxed text-[#6b6460] dark:text-[#b4b4ba]">
+              <h1 className="text-[1.625rem] font-bold leading-tight tracking-[-0.02em] sm:text-[1.875rem]">{t.bonjour(ctx.prenom)}</h1>
+              <p className="mt-2 text-[0.9375rem] leading-relaxed text-[#6b6460] dark:text-[#b4b4ba]">
                 {t.intro} <strong className="font-semibold text-[#1c1917] dark:text-[#f4f4f5]">{t.introFort}</strong>
                 {t.introSuite}
               </p>
@@ -214,7 +214,7 @@ export default async function PageCaution({
               ) : (
                 <Message icone="attente" titre={t.attenteTitre} texte={t.attenteTexte} />
               )}
-              <p className="mt-2 text-center text-[13px]">
+              <p className="mt-2 text-center text-[0.8125rem]">
                 <a href={WHATSAPP} className="font-semibold text-[#660033] underline-offset-2 hover:underline dark:text-[#e0a3c0]">
                   {t.contact}
                 </a>
@@ -224,7 +224,7 @@ export default async function PageCaution({
         )}
       </main>
 
-      <footer className="px-4 pb-8 text-center text-[12px] text-[#6b6460] dark:text-[#9a9aa0]">{t.pied}</footer>
+      <footer className="px-4 pb-8 text-center text-[0.75rem] text-[#6b6460] dark:text-[#9a9aa0]">{t.pied}</footer>
     </div>
   );
 }
@@ -252,8 +252,8 @@ function CarteSejour({ ctx, lang }: { ctx: ContexteCaution; lang: Lang }) {
           ) : null}
         </div>
         <div className="min-w-0">
-          <p className="truncate text-[17px] font-semibold">{ctx.villaNom} · Marrakech</p>
-          <p className="mt-0.5 text-[14px] text-[#6b6460] dark:text-[#b4b4ba]">
+          <p className="truncate text-[1.0625rem] font-semibold">{ctx.villaNom} · Marrakech</p>
+          <p className="mt-0.5 text-[0.875rem] text-[#6b6460] dark:text-[#b4b4ba]">
             <span className="sm:hidden">
               {court(ctx.checkIn)} → {court(ctx.checkOut)}
             </span>
@@ -266,10 +266,10 @@ function CarteSejour({ ctx, lang }: { ctx: ContexteCaution; lang: Lang }) {
         </div>
       </div>
       <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-[#ece7e4] pt-4 dark:border-[#2a2a2d]">
-        <span className="text-[14px] text-[#6b6460] dark:text-[#b4b4ba]">{t.montant}</span>
-        <span className="text-[26px] font-bold text-[#660033] dark:text-[#e0a3c0]">{formatEuros(ctx.montantCentimes)}</span>
+        <span className="text-[0.875rem] text-[#6b6460] dark:text-[#b4b4ba]">{t.montant}</span>
+        <span className="text-[1.625rem] font-bold text-[#660033] dark:text-[#e0a3c0]">{formatEuros(ctx.montantCentimes)}</span>
       </div>
-      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#e7f5f2] px-3 py-1.5 text-[12.5px] font-semibold text-[#0f766e] dark:bg-emerald-950/50 dark:text-emerald-300">
+      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#e7f5f2] px-3 py-1.5 text-[0.78125rem] font-semibold text-[#0f766e] dark:bg-emerald-950/50 dark:text-emerald-300">
         <CheckCircle2 className="h-3.5 w-3.5" />
         {t.badge}
       </p>
@@ -282,21 +282,21 @@ function CarteAction({ ctx, lang, retour }: { ctx: ContexteCaution; lang: Lang; 
   const montant = formatEuros(ctx.montantCentimes);
   return (
     <div className="rounded-2xl border border-[#ece7e4] bg-white p-5 shadow-sm dark:border-[#2a2a2d] dark:bg-[#18181b]">
-      <p className="text-[17px] font-semibold">{t.carteTitre}</p>
+      <p className="text-[1.0625rem] font-semibold">{t.carteTitre}</p>
 
-      {retour === "annule" ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t.annule}</p> : null}
-      {retour === "erreur" ? <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-900 dark:bg-red-950/40 dark:text-red-200">{t.erreur}</p> : null}
+      {retour === "annule" ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t.annule}</p> : null}
+      {retour === "erreur" ? <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[0.8125rem] text-red-900 dark:bg-red-950/40 dark:text-red-200">{t.erreur}</p> : null}
 
       <form action={demarrerCaution.bind(null, ctx.beds24BookingId, lang)} className="mt-4 space-y-4">
-        <label className="flex cursor-pointer gap-3 text-[13px] leading-relaxed text-[#6b6460] dark:text-[#b4b4ba]">
+        <label className="flex cursor-pointer gap-3 text-[0.8125rem] leading-relaxed text-[#6b6460] dark:text-[#b4b4ba]">
           <input type="checkbox" name="consentement" required className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer accent-[#660033]" />
           <span>{t.consentement(montant)}</span>
         </label>
         <CautionBouton libelle={t.bouton(montant)} libelleEnCours={t.boutonEnCours} />
       </form>
 
-      <p className="mt-3 text-center text-[12px] leading-relaxed text-[#6b6460] dark:text-[#9a9aa0]">{t.redirection}</p>
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] text-[#6b6460] dark:text-[#9a9aa0]">
+      <p className="mt-3 text-center text-[0.75rem] leading-relaxed text-[#6b6460] dark:text-[#9a9aa0]">{t.redirection}</p>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[0.75rem] text-[#6b6460] dark:text-[#9a9aa0]">
         <span className="inline-flex items-center gap-1">
           <Lock className="h-3 w-3" /> SSL
         </span>
@@ -304,7 +304,7 @@ function CarteAction({ ctx, lang, retour }: { ctx: ContexteCaution; lang: Lang; 
         <span>Visa · Mastercard · Amex</span>
         <span>3D Secure</span>
       </div>
-      <p className="mt-4 border-t border-[#ece7e4] pt-4 text-center text-[14px] dark:border-[#2a2a2d]">
+      <p className="mt-4 border-t border-[#ece7e4] pt-4 text-center text-[0.875rem] dark:border-[#2a2a2d]">
         {t.question}{" "}
         <a href={WHATSAPP} className="font-semibold text-[#660033] underline-offset-2 hover:underline dark:text-[#e0a3c0]">
           {t.contact}
@@ -318,28 +318,28 @@ function Explications({ lang }: { lang: Lang }) {
   const t = TEXTES[lang];
   return (
     <>
-      <h2 className="mb-3 mt-8 text-[17px] font-semibold">{t.commentTitre}</h2>
+      <h2 className="mb-3 mt-8 text-[1.0625rem] font-semibold">{t.commentTitre}</h2>
       <ol className="space-y-3.5">
         {t.etapes.map((e, i) => (
           <li key={e.titre} className="flex gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f6eaf0] text-[14px] font-bold text-[#660033] dark:bg-[#3a1428] dark:text-[#e0a3c0]">{i + 1}</span>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f6eaf0] text-[0.875rem] font-bold text-[#660033] dark:bg-[#3a1428] dark:text-[#e0a3c0]">{i + 1}</span>
             <div>
-              <p className="text-[15px] font-semibold">{e.titre}</p>
-              <p className="text-[14px] leading-relaxed text-[#6b6460] dark:text-[#b4b4ba]">{e.texte}</p>
+              <p className="text-[0.9375rem] font-semibold">{e.titre}</p>
+              <p className="text-[0.875rem] leading-relaxed text-[#6b6460] dark:text-[#b4b4ba]">{e.texte}</p>
             </div>
           </li>
         ))}
       </ol>
 
-      <h2 className="mb-1 mt-8 text-[17px] font-semibold">{t.faqTitre}</h2>
+      <h2 className="mb-1 mt-8 text-[1.0625rem] font-semibold">{t.faqTitre}</h2>
       <div>
         {t.faq.map((f) => (
           <details key={f.q} className="group border-b border-[#ece7e4] py-3 dark:border-[#2a2a2d]">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[0.9375rem] font-semibold [&::-webkit-details-marker]:hidden">
               {f.q}
               <ChevronDown className="h-4 w-4 shrink-0 text-[#660033] transition-transform group-open:rotate-180 dark:text-[#e0a3c0]" />
             </summary>
-            <p className="mt-2 text-[14px] leading-relaxed text-[#6b6460] dark:text-[#b4b4ba]">{f.r}</p>
+            <p className="mt-2 text-[0.875rem] leading-relaxed text-[#6b6460] dark:text-[#b4b4ba]">{f.r}</p>
           </details>
         ))}
       </div>
