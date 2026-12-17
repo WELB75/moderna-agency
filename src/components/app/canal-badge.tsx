@@ -9,12 +9,12 @@ import { cn } from "@/lib/utils";
 // Pas de "use client" : composant sans état, utilisable côté serveur comme côté client.
 
 const SIZES = {
-  xs: { box: "h-4 w-4", icon: "h-2.5 w-2.5", text: "text-[8px]" },
-  sm: { box: "h-5 w-5", icon: "h-3 w-3", text: "text-[10px]" },
-  md: { box: "h-6 w-6", icon: "h-3.5 w-3.5", text: "text-[11px]" },
-  lg: { box: "h-7 w-7", icon: "h-4 w-4", text: "text-[13px]" },
-  xl: { box: "h-10 w-10", icon: "h-6 w-6", text: "text-[18px]" },
-  "2xl": { box: "h-11 w-11", icon: "h-6 w-6", text: "text-[20px]" },
+  xs: { box: "h-4 w-4", icon: "h-2.5 w-2.5", text: "text-[0.5rem]" },
+  sm: { box: "h-5 w-5", icon: "h-3 w-3", text: "text-[0.625rem]" },
+  md: { box: "h-6 w-6", icon: "h-3.5 w-3.5", text: "text-[0.6875rem]" },
+  lg: { box: "h-7 w-7", icon: "h-4 w-4", text: "text-[0.8125rem]" },
+  xl: { box: "h-10 w-10", icon: "h-6 w-6", text: "text-[1.125rem]" },
+  "2xl": { box: "h-11 w-11", icon: "h-6 w-6", text: "text-[1.25rem]" },
 } as const;
 
 export type CanalBadgeSize = keyof typeof SIZES;

@@ -278,7 +278,7 @@ export function CommentItem({
         <Badge
           variant="outline"
           className={cn(
-            "text-[10px]",
+            "text-[0.625rem]",
             comment.auteurType !== "proprietaire" && "border-orange-500/50 bg-orange-500/10 text-orange-700 dark:text-orange-400"
           )}
         >

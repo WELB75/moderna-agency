@@ -106,7 +106,7 @@ export function SidebarNav() {
           <span
             className={cn(
               "flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground",
-              collapsed ? "absolute -right-0.5 -top-1 h-4 min-w-4 text-[10px]" : "ml-auto"
+              collapsed ? "absolute -right-0.5 -top-1 h-4 min-w-4 text-[0.625rem]" : "ml-auto"
             )}
           >
             {badgeCount}
@@ -129,7 +129,7 @@ export function SidebarNav() {
         {!collapsed ? (
           <Link href="/dashboard" className="flex min-w-0 items-center gap-2">
             <Logo size={28} />
-            <Wordmark className="truncate text-[17px]" />
+            <Wordmark className="truncate text-[1.0625rem]" />
           </Link>
         ) : null}
         <button
@@ -185,7 +185,7 @@ export function SidebarNav() {
                 <span
                   className={cn(
                     "flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground",
-                    collapsed ? "absolute -right-0.5 -top-1 h-4 min-w-4 text-[10px]" : "ml-auto"
+                    collapsed ? "absolute -right-0.5 -top-1 h-4 min-w-4 text-[0.625rem]" : "ml-auto"
                   )}
                 >
                   {badgeSecondaire}
@@ -209,7 +209,7 @@ export function SidebarNav() {
                 {collapsed ? (
                   <div className="mx-auto mb-1.5 h-px w-6 bg-sidebar-border" />
                 ) : (
-                  <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">
+                  <p className="px-2.5 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground/80">
                     {group.label}
                   </p>
                 )}

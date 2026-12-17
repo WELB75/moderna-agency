@@ -137,8 +137,8 @@ export function TechnicianInterventionCard({
                     active ? "text-primary" : done ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
                   )}
                 />
-                <span className="text-[10px] font-medium leading-tight md:text-[9px]">{s.label}</span>
-                <span className="text-[10px] leading-tight text-muted-foreground md:text-[9px]" dir="rtl">
+                <span className="text-[0.625rem] font-medium leading-tight md:text-[0.5625rem]">{s.label}</span>
+                <span className="text-[0.625rem] leading-tight text-muted-foreground md:text-[0.5625rem]" dir="rtl">
                   {s.labelAr}
                 </span>
               </button>

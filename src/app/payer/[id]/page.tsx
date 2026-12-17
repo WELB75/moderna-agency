@@ -19,7 +19,7 @@ export default async function PublicPaymentPage({ params }: { params: Promise<{ 
         <div className="flex flex-col items-center gap-3 border-b border-[#ececec] px-5 pb-6 pt-8 sm:px-8 sm:pt-9 dark:border-[#2a2a2d]">
           <Logo size={52} />
           <div className="text-center">
-            <p className="text-[11px] uppercase tracking-wide text-[#71717a] dark:text-[#9a9aa0]">Paiement sécurisé</p>
+            <p className="text-[0.6875rem] uppercase tracking-wide text-[#71717a] dark:text-[#9a9aa0]">Paiement sécurisé</p>
             <h1 className="mt-1 text-xl font-semibold text-[#18181b] dark:text-[#f4f4f5]">{session.villaNom}</h1>
           </div>
         </div>
@@ -47,7 +47,7 @@ export default async function PublicPaymentPage({ params }: { params: Promise<{ 
         </div>
 
         <div className="border-t border-[#ececec] px-5 py-4 sm:px-8 dark:border-[#2a2a2d]">
-          <p className="text-[11px] leading-relaxed text-[#a1a1aa]">Superhosts · Marrakech · Paiement traité de façon sécurisée par Stripe.</p>
+          <p className="text-[0.6875rem] leading-relaxed text-[#a1a1aa]">Superhosts · Marrakech · Paiement traité de façon sécurisée par Stripe.</p>
         </div>
       </div>
     </div>

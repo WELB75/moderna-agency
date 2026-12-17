@@ -59,10 +59,10 @@ type Datum = {
 
 function StatutChip({ statut }: { statut: MoisBilan["statut"] }) {
   if (statut === "en_cours") {
-    return <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">En cours</span>;
+    return <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[0.6875rem] font-medium text-emerald-800">En cours</span>;
   }
   if (statut === "a_venir") {
-    return <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">À venir</span>;
+    return <span className="rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">À venir</span>;
   }
   return null;
 }
@@ -117,7 +117,7 @@ function CanauxDuMois({ parCanal }: { parCanal: Record<CanalBilan, number> }) {
   const presents = CANAUX.filter((c) => parCanal[c] > 0);
   if (presents.length === 0) return null;
   return (
-    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
+    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.6875rem] text-muted-foreground">
       {presents.map((c) => (
         <span key={c} className="inline-flex items-center gap-1">
           <CanalDot source={c} size="xs" />
@@ -144,7 +144,7 @@ function LigneSejour({ s }: { s: SejourBilan }) {
       <span className="shrink-0 text-right tabular-nums">
         {s.loyerConnu ? <>{eur(s.montant)}{s.depuisEncaissement ? <span className="ml-1 text-xs text-muted-foreground">(encaissé)</span> : null}</> : <span className="text-muted-foreground">montant non renseigné</span>}
         {s.nuitsDansLeMois < s.nuitsTotal ? (
-          <span className="block text-[11px] text-muted-foreground">
+          <span className="block text-[0.6875rem] text-muted-foreground">
             {s.nuitsDansLeMois} nuit{s.nuitsDansLeMois > 1 ? "s" : ""} sur {s.nuitsTotal} ce mois-ci
           </span>
         ) : null}
@@ -163,7 +163,7 @@ function LigneDepense({ d }: { d: DepenseBilan }) {
       </span>
       <span className="shrink-0 text-right tabular-nums">
         {eur(d.montantEur)}
-        {convertie ? <span className="block text-[11px] text-muted-foreground">{origine(d)}</span> : null}
+        {convertie ? <span className="block text-[0.6875rem] text-muted-foreground">{origine(d)}</span> : null}
       </span>
     </li>
   );
@@ -227,7 +227,7 @@ function LigneMois({ m }: { m: MoisBilan }) {
       </summary>
       <div className="space-y-3 border-t bg-muted/30 px-4 py-3 text-xs">
         <div className="space-y-1.5">
-          <p className="font-semibold uppercase tracking-wide text-[10px] text-muted-foreground">Séjours</p>
+          <p className="font-semibold uppercase tracking-wide text-[0.625rem] text-muted-foreground">Séjours</p>
           {m.sejours.length === 0 ? (
             <p className="text-muted-foreground">Aucun séjour ce mois-ci.</p>
           ) : (
@@ -239,7 +239,7 @@ function LigneMois({ m }: { m: MoisBilan }) {
           )}
         </div>
         <div className="space-y-1.5">
-          <p className="font-semibold uppercase tracking-wide text-[10px] text-muted-foreground">Dépenses pour le logement</p>
+          <p className="font-semibold uppercase tracking-wide text-[0.625rem] text-muted-foreground">Dépenses pour le logement</p>
           {m.depensesLignes.length === 0 ? (
             <p className="text-muted-foreground">Aucune dépense enregistrée ce mois-ci.</p>
           ) : (
@@ -347,7 +347,7 @@ export function BilanProprietaire({ mois }: { mois: MoisBilan[] }) {
       <div className="rounded-xl border bg-card text-sm">
         {/* pr-10 = padding de ligne (1rem) + chevron (1rem) + son écart (0.5rem), pour que les
             colonnes de l'en-tête tombent sur celles des lignes. */}
-        <div className="hidden gap-x-3 border-b py-2 pl-4 pr-10 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1.6fr)_4rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="hidden gap-x-3 border-b py-2 pl-4 pr-10 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1.6fr)_4rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <span>Mois</span>
           <span className="text-right">Nuits</span>
           <span className="text-right">Loyers</span>

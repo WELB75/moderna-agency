@@ -640,12 +640,12 @@ export function InboxClient({
                               <MessageTexte text={m.text} />
                               {t && !t.estFrancais ? (
                                 <div className="mt-2 border-t border-border pt-2">
-                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Traduction · {t.langue}</p>
+                                  <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Traduction · {t.langue}</p>
                                   <p className="whitespace-pre-wrap break-words text-foreground/90">{t.fr}</p>
                                 </div>
                               ) : null}
                               {m.at ? (
-                                <p className={cn("mt-1 text-right text-[11px] tabular-nums", m.fromContact ? "text-muted-foreground" : "text-primary-foreground/70")}>
+                                <p className={cn("mt-1 text-right text-[0.6875rem] tabular-nums", m.fromContact ? "text-muted-foreground" : "text-primary-foreground/70")}>
                                   {formatHeure(m.at)}
                                 </p>
                               ) : null}

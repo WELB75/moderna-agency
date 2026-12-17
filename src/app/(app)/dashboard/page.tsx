@@ -612,7 +612,7 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-primary dark:text-pink-300">
           <BedDouble className="h-3.5 w-3.5" />
         </span>
-        <h2 className="text-[15px] font-semibold">Sur place maintenant</h2>
+        <h2 className="text-[0.9375rem] font-semibold">Sur place maintenant</h2>
         <span className="text-sm text-muted-foreground">· {resas.length}</span>
       </div>
       <div className="divide-y divide-primary/15">
@@ -651,7 +651,7 @@ function SemaineNav({
         >
           <ChevronLeft className="h-4 w-4" />
         </Link>
-        <h2 className="px-1 text-sm font-semibold tracking-tight sm:text-[15px]">
+        <h2 className="px-1 text-sm font-semibold tracking-tight sm:text-[0.9375rem]">
           {offsetSemaines === 0
             ? "Cette semaine"
             : `${format(rangeStart, "d MMM", { locale: fr })} – ${format(rangeEnd, "d MMM yyyy", { locale: fr })}`}
@@ -771,7 +771,7 @@ function Agenda({
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 bg-muted/40 px-4 py-1.5 md:px-6">
                 {/* « Lundi · 7 décembre », ou « Aujourd'hui · vendredi 4 décembre » : le jour de la
                     semaine n'est plus écrit deux fois (« Lundi lundi 7 décembre »). */}
-                <h3 className="text-[15px] font-semibold first-letter:uppercase">{libelleJour(bloc.day, semaineCourante, false)}</h3>
+                <h3 className="text-[0.9375rem] font-semibold first-letter:uppercase">{libelleJour(bloc.day, semaineCourante, false)}</h3>
                 <span className="text-sm text-muted-foreground">
                   {format(bloc.day, semaineCourante && (isToday(bloc.day) || isTomorrow(bloc.day)) ? "EEEE d MMMM" : "d MMMM", { locale: fr })}
                 </span>

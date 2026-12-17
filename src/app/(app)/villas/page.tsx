@@ -98,7 +98,7 @@ export default async function VillasPage() {
                   )}
                 </div>
                 <div className="space-y-0.5 px-3 py-2.5 sm:px-3.5 sm:py-3">
-                  <p className="truncate text-sm font-semibold sm:text-[15px]">{villa.nom}</p>
+                  <p className="truncate text-sm font-semibold sm:text-[0.9375rem]">{villa.nom}</p>
                   <p className="truncate text-xs text-muted-foreground sm:text-sm">
                     {villa.type === "appartement" ? "Appartement" : "Villa"} n°{villa.numero}
                     {villa.domaineNom ? ` · ${villa.domaineNom}` : ""}

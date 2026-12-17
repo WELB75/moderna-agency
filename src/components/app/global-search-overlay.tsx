@@ -164,7 +164,7 @@ export function GlobalSearchOverlay() {
             <X className="h-4 w-4" />
           </button>
         ) : (
-          <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground sm:inline-block">
+          <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[0.6875rem] font-medium text-muted-foreground sm:inline-block">
             ⌘K
           </kbd>
         )}

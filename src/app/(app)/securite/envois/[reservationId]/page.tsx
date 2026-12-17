@@ -77,7 +77,7 @@ export default async function DossierSecuritePage({ params }: { params: Promise<
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Message envoyé {dernier ? `· ${format(new Date(dernier.createdAt), "EEE d MMM 'à' HH:mm", { locale: fr })} · ${dernier.mode === "manuel" ? "manuel" : "automatique"}` : ""}
             </p>
-            <p dir="rtl" className="whitespace-pre-wrap rounded-xl bg-emerald-500/10 p-3 text-right text-[15px] leading-relaxed">
+            <p dir="rtl" className="whitespace-pre-wrap rounded-xl bg-emerald-500/10 p-3 text-right text-[0.9375rem] leading-relaxed">
               {apercu}
             </p>
           </div>

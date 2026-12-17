@@ -21,7 +21,7 @@ export function DeclarationSyndicDocument({ d, prete = true }: { d: DeclarationS
 
     <p className="mt-10 text-center text-base font-bold uppercase underline sm:text-lg">Déclaration sur l&apos;honneur</p>
 
-    <div className="mt-10 space-y-4 text-[15px] leading-relaxed">
+    <div className="mt-10 space-y-4 text-[0.9375rem] leading-relaxed">
       <p>
         Je soussigné Copropriétaire M./Mme/Mlle : <span className="font-semibold">{DECLARANT_SYNDIC.nom}</span>
       </p>

@@ -225,9 +225,9 @@ export default async function AvisPage({ searchParams }: { searchParams: Promise
               <div className="flex h-40 items-end gap-1.5 rounded-xl border bg-card p-4">
                 {mois.map((m) => (
                   <div key={m.mois} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${m.mois} : ${m.n} avis, moyenne ${nombreFr(m.moyenne10)}/10`}>
-                    <span className={cn("text-[11px] tabular-nums", couleurNote10(m.moyenne10))}>{m.moyenne10 === null ? "" : nombreFr(m.moyenne10)}</span>
+                    <span className={cn("text-[0.6875rem] tabular-nums", couleurNote10(m.moyenne10))}>{m.moyenne10 === null ? "" : nombreFr(m.moyenne10)}</span>
                     <div className="w-full rounded-t bg-primary/70" style={{ height: `${(m.n / maxMois) * 70}%`, minHeight: m.n ? 3 : 0 }} />
-                    <span className="text-[11px] text-muted-foreground">{m.mois.slice(5)}</span>
+                    <span className="text-[0.6875rem] text-muted-foreground">{m.mois.slice(5)}</span>
                   </div>
                 ))}
               </div>

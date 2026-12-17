@@ -265,14 +265,14 @@ export function InterventionCard({
                 >
                   <p
                     className={cn(
-                      "text-[9px] font-medium leading-tight sm:text-[11px]",
+                      "text-[0.5625rem] font-medium leading-tight sm:text-[0.6875rem]",
                       i <= currentIndex ? "text-foreground" : "text-muted-foreground"
                     )}
                   >
                     {s.label}
                   </p>
                   {ts ? (
-                    <p className="text-[8px] leading-tight text-muted-foreground sm:text-[10px]">
+                    <p className="text-[0.5rem] leading-tight text-muted-foreground sm:text-[0.625rem]">
                       {format(new Date(ts), "d/MM HH:mm")}
                     </p>
                   ) : null}

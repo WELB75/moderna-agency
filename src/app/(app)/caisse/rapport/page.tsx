@@ -152,7 +152,7 @@ function MoyenTable({ titre, entries, devise }: { titre: string; entries: Entry[
     <div className="space-y-1.5">
       <p className="text-sm font-medium break-after-avoid">{titre}</p>
       <div className="overflow-x-auto rounded-md border print:overflow-visible print:rounded-none print:border-none">
-        <table className="w-full table-fixed text-[11px] print:text-[9px]">
+        <table className="w-full table-fixed text-[0.6875rem] print:text-[0.5625rem]">
           <colgroup>
             {COL_WIDTHS.map((w, i) => (
               <col key={i} style={{ width: w }} />
@@ -221,7 +221,7 @@ function TotauxDevise({ entries, devise }: { entries: Entry[]; devise: string })
     <div className="grid break-inside-avoid grid-cols-2 gap-x-6 gap-y-1 rounded-md border p-3 text-sm sm:grid-cols-4 print:grid-cols-4 print:p-2 print:text-xs">
       {lignes.map(([label, value]) => (
         <div key={label}>
-          <p className="text-xs text-muted-foreground print:text-[9px]">{label}</p>
+          <p className="text-xs text-muted-foreground print:text-[0.5625rem]">{label}</p>
           <p className="font-semibold">
             {value.toFixed(2)} {devise}
           </p>
@@ -252,11 +252,11 @@ function Synthese({
 
       {encaisseReservations ? (
         <div>
-          <p className="text-xs text-muted-foreground print:text-[9px]">
+          <p className="text-xs text-muted-foreground print:text-[0.5625rem]">
             Montant total des loyers perçus sur les réservations ({encaisseReservations.nb} séjours terminés dans la période)
           </p>
           <p className="text-lg font-semibold">{fmt(encaisseReservations.total, "EUR")}</p>
-          <p className="text-xs text-muted-foreground print:text-[9px]">
+          <p className="text-xs text-muted-foreground print:text-[0.5625rem]">
             Total facturé {fmt(encaisseReservations.facture, "EUR")} · reste à encaisser {fmt(encaisseReservations.reste, "EUR")} (tous canaux, convertis en euros)
           </p>
         </div>
@@ -288,12 +288,12 @@ function Synthese({
             <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4 print:grid-cols-4 print:text-xs">
               {lignes.map(([label, value]) => (
                 <div key={label}>
-                  <p className="text-xs text-muted-foreground print:text-[9px]">{label}</p>
+                  <p className="text-xs text-muted-foreground print:text-[0.5625rem]">{label}</p>
                   <p className="font-semibold">{fmt(value, devise)}</p>
                 </div>
               ))}
             </div>
-            <table className="w-full text-[11px] print:text-[9px]">
+            <table className="w-full text-[0.6875rem] print:text-[0.5625rem]">
               <thead>
                 <tr className="border-b text-left">
                   <th className="p-1 font-medium">Moyen de paiement</th>

@@ -248,7 +248,7 @@ function DayCard({
               : "bg-[#DCD3C3] text-[#2B1F33] dark:bg-white/10 dark:text-white/80"
           )}
         >
-          <span className="text-[9px] font-semibold uppercase opacity-80">{format(date, "MMM", { locale: fr })}</span>
+          <span className="text-[0.5625rem] font-semibold uppercase opacity-80">{format(date, "MMM", { locale: fr })}</span>
           <span className="text-base font-bold">{format(date, "d")}</span>
         </div>
         <div className="min-w-0">
@@ -435,7 +435,7 @@ function MissionRow({
         </div>
         <span
           className={cn(
-            "absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white",
+            "absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full text-[0.5625rem] font-bold text-white",
             ringClass,
             e.role === "menage" ? "bg-orange-500" : "bg-violet-500"
           )}
@@ -456,7 +456,7 @@ function MissionRow({
             className="font-semibold"
           />
           {aConfirmer ? (
-            <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+            <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[0.625rem] font-semibold text-amber-700 dark:text-amber-400">
               À confirmer
             </span>
           ) : null}

@@ -223,7 +223,7 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                       )}
                     >
                       {s.kind !== "outil" ? (
-                        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
                           {s.kind === "client" ? "Client" : "Agent IA"}
                         </p>
                       ) : null}
@@ -298,7 +298,7 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                             h.type === "reponse" && "ml-0 bg-muted"
                           )}
                         >
-                          <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
                             {h.type === "offre" ? `Agent IA → ${h.candidatNom}` : `${h.candidatNom} → Agent IA`}
                           </p>
                           <p className="whitespace-pre-wrap">{h.texte}</p>
@@ -359,7 +359,7 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                         )}
                       >
                         {s.kind !== "outil" ? (
-                          <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
                             {s.kind === "client" ? "Technicien" : "Agent IA"}
                           </p>
                         ) : null}
@@ -369,7 +369,7 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                   )}
                   {audios.length > 0 ? (
                     <div className="space-y-1.5 pt-2">
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Audio</p>
+                      <p className="text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">Audio</p>
                       {audios.map((url, i) => (
                         <audio key={i} controls src={url} className="w-full" />
                       ))}
@@ -415,20 +415,20 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                       )}
                     >
                       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        <span className="text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
                           {entrant ? `${fil.nom ?? "Contact"} → Agent IA` : `Agent IA → ${fil.nom ?? "Contact"}`}
                         </span>
-                        <Badge variant="outline" className="px-1 py-0 text-[11px]">
+                        <Badge variant="outline" className="px-1 py-0 text-[0.6875rem]">
                           {m.canal === "vocal" ? "vocal" : m.canal === "template" ? "modèle" : "texte"}
                         </Badge>
                         {/* Le statut n'a de sens que sortant : un message reçu est par définition arrivé. */}
                         {entrant ? null : (
-                          <Badge variant="outline" className={cn("px-1 py-0 text-[11px]", statut.className)}>
+                          <Badge variant="outline" className={cn("px-1 py-0 text-[0.6875rem]", statut.className)}>
                             {statut.label}
                           </Badge>
                         )}
                         {m.contexte ? (
-                          <span className="text-[11px] text-muted-foreground">{m.contexte}</span>
+                          <span className="text-[0.6875rem] text-muted-foreground">{m.contexte}</span>
                         ) : null}
                       </div>
                       <p className="whitespace-pre-wrap" dir="auto">
@@ -440,7 +440,7 @@ export async function MessagesAgentIa({ ongletParam }: { ongletParam: string | u
                         <audio controls preload="none" src={m.audioUrl} className="mt-2 h-8 w-full max-w-xs" />
                       ) : null}
                       {m.erreur ? <p className="mt-1 text-xs text-destructive">{m.erreur}</p> : null}
-                      <p className="mt-1 text-[11px] text-muted-foreground">
+                      <p className="mt-1 text-[0.6875rem] text-muted-foreground">
                         {format(new Date(m.createdAt), "d MMM HH:mm", { locale: fr })}
                         {m.renvoyeAt
                           ? ` · vocal renvoyé ${format(new Date(m.renvoyeAt), "d MMM HH:mm", { locale: fr })}`

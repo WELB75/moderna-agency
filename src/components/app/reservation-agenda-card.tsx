@@ -144,7 +144,7 @@ export function ReservationAgendaCard({
               </span>
               {/* 2026-12-17 : logement et voyageur côte à côte, sur téléphone aussi (une ligne au lieu de deux). */}
               <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 @min-[50rem]:gap-3">
-                <p className="max-w-[50%] shrink-0 truncate text-[15px] font-semibold leading-tight @min-[50rem]:max-w-[45%]">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
+                <p className="max-w-[50%] shrink-0 truncate text-[0.9375rem] font-semibold leading-tight @min-[50rem]:max-w-[45%]">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
                 <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
                   <span className="truncate">{r.guestName}</span>
                   {r.guestPhone ? (
@@ -188,10 +188,10 @@ export function ReservationAgendaCard({
       <summary className="grid cursor-pointer list-none grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-3 py-2 sm:gap-x-3 marker:content-none select-none sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:gap-y-0.5 sm:px-4 [&::-webkit-details-marker]:hidden">
         {/* Heure + sens */}
         <div className="col-start-1 row-start-1 flex w-12 flex-col items-center gap-0.5 sm:row-end-3">
-          <span className="text-[15px] font-semibold tabular-nums leading-none">{format(target, "HH:mm")}</span>
+          <span className="text-[0.9375rem] font-semibold tabular-nums leading-none">{format(target, "HH:mm")}</span>
           <span
             className={cn(
-              "inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] font-semibold",
+              "inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[0.625rem] font-semibold",
               isBloque
                 ? "bg-yellow-400/15 text-yellow-700 dark:text-yellow-400"
                 : isIn && !surPlace
@@ -221,12 +221,12 @@ export function ReservationAgendaCard({
               <span className="shrink-0 text-xs text-muted-foreground">· imm. {r.numeroImmeuble}</span>
             ) : null}
             {isProprietaire ? (
-              <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[11px]">
+              <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[0.6875rem]">
                 Propriétaire
               </Badge>
             ) : null}
             {r.aRelancer ? (
-              <Badge variant="destructive" className="h-4 shrink-0 px-1.5 text-[11px]">
+              <Badge variant="destructive" className="h-4 shrink-0 px-1.5 text-[0.6875rem]">
                 À relancer
               </Badge>
             ) : null}
@@ -285,7 +285,7 @@ export function ReservationAgendaCard({
               Fait · {formatUtcTime((surPlace ? r.checkoutValideAt : valideAt)!)}
             </span>
           ) : (
-            <Countdown target={target} className="rounded-full max-sm:h-5 max-sm:px-1.5 max-sm:text-[11px]" />
+            <Countdown target={target} className="rounded-full max-sm:h-5 max-sm:px-1.5 max-sm:text-[0.6875rem]" />
           )}
         </div>
         <ChevronDown className="col-start-4 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5 sm:row-end-3" aria-hidden />

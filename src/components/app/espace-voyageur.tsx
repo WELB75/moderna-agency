@@ -320,11 +320,11 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
       }}
     >
       <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
-        <div className="flex items-center justify-between px-5 pt-4 pb-2 text-[11px] font-medium uppercase tracking-[0.2em]">
+        <div className="flex items-center justify-between px-5 pt-4 pb-2 text-[0.6875rem] font-medium uppercase tracking-[0.2em]">
           <span className="text-neutral-500">Superhosts</span>
           <label className="relative flex items-center gap-1.5 rounded-full border border-neutral-300 py-1.5 pl-3 pr-2 normal-case tracking-normal">
             <Globe className="h-3.5 w-3.5 text-neutral-500" />
-            <select value={langue} onChange={(e) => changerLangue(e.target.value as Langue)} aria-label="Language" className="bg-transparent text-[13px] font-medium text-neutral-900 outline-none">
+            <select value={langue} onChange={(e) => changerLangue(e.target.value as Langue)} aria-label="Language" className="bg-transparent text-[0.8125rem] font-medium text-neutral-900 outline-none">
               {LANGUES_ENVOI.map((l) => (
                 <option key={l.code} value={l.code}>
                   {l.libelle}
@@ -343,13 +343,13 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
                 type="button"
                 onClick={() => changerOnglet(o)}
                 className={cn(
-                  "relative flex min-w-0 flex-col items-center gap-1 border-b-2 px-0.5 pb-2 pt-1.5 text-[11px] font-medium transition-colors",
+                  "relative flex min-w-0 flex-col items-center gap-1 border-b-2 px-0.5 pb-2 pt-1.5 text-[0.6875rem] font-medium transition-colors",
                   onglet === o ? "border-neutral-900 text-neutral-900" : "border-transparent text-neutral-400"
                 )}
               >
                 <Icone className="h-5 w-5" strokeWidth={1.6} />
                 <span className="max-w-full truncate">{t.onglets[o]}</span>
-                {badge > 0 ? <span className="absolute right-2 top-0 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#660033] px-1 text-[10px] font-bold text-white">{badge}</span> : null}
+                {badge > 0 ? <span className="absolute right-2 top-0 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#660033] px-1 text-[0.625rem] font-bold text-white">{badge}</span> : null}
               </button>
             );
           })}
@@ -370,9 +370,9 @@ type Textes = (typeof T)["fr"];
 function Titre({ sur, titre, texte }: { sur?: string; titre: string; texte?: string }) {
   return (
     <div className="px-6 pb-6 pt-8 text-center">
-      {sur ? <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-500">{sur}</p> : null}
+      {sur ? <p className="text-[0.6875rem] font-medium uppercase tracking-[0.3em] text-neutral-500">{sur}</p> : null}
       <h1 className="mt-2 text-3xl font-semibold tracking-tight leading-none tracking-tight">{titre}</h1>
-      {texte ? <p className="mx-auto mt-3 max-w-[20rem] text-[14px] leading-relaxed text-neutral-600">{texte}</p> : null}
+      {texte ? <p className="mx-auto mt-3 max-w-[20rem] text-[0.875rem] leading-relaxed text-neutral-600">{texte}</p> : null}
     </div>
   );
 }
@@ -380,18 +380,18 @@ function Titre({ sur, titre, texte }: { sur?: string; titre: string; texte?: str
 function Pastille({ statut, t }: { statut: StatutDoc; t: Textes }) {
   if (statut === "fait")
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+      <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-emerald-700">
         <CheckCircle2 className="h-3.5 w-3.5" /> {t.fait}
       </span>
     );
   if (statut === "en_cours")
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700">
+      <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-amber-700">
         <Clock className="h-3.5 w-3.5" /> {t.enCours}
       </span>
     );
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#660033]">
+    <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-[#660033]">
       <Circle className="h-3.5 w-3.5" /> {t.aFaire}
     </span>
   );
@@ -402,10 +402,10 @@ function LigneDocument({ lien, statut, titre, texte, detail, t }: { lien: string
     <a href={lien} className="flex items-center gap-4 border-b border-neutral-200 px-6 py-4 last:border-b-0 active:bg-neutral-50">
       <div className="min-w-0 flex-1">
         <p className="text-base font-medium leading-tight">{titre}</p>
-        <p className="mt-1 text-[13px] leading-snug text-neutral-500">{texte}</p>
+        <p className="mt-1 text-[0.8125rem] leading-snug text-neutral-500">{texte}</p>
         <p className="mt-1.5">
           <Pastille statut={statut} t={t} />
-          {detail ? <span className="ml-2 text-[11px] text-neutral-400">{detail}</span> : null}
+          {detail ? <span className="ml-2 text-[0.6875rem] text-neutral-400">{detail}</span> : null}
         </p>
       </div>
       <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
@@ -447,7 +447,7 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
           <div className="flex items-center gap-2 bg-[#660033] px-5 py-3 text-white">
             <KeyRound className="h-4 w-4" />
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em]">{t.vosCodes}</p>
+              <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em]">{t.vosCodes}</p>
               <p className="text-xs text-white/80">{t.vosCodesTexte}</p>
             </div>
           </div>
@@ -471,12 +471,12 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
       ) : null}
       <div className="mx-6 mt-6 grid grid-cols-2 border border-neutral-900">
         <div className="border-r border-neutral-900 p-4">
-          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.arrivee}</p>
+          <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.arrivee}</p>
           <p className="mt-1 text-lg font-semibold leading-tight">{fmtJour(d.arrivee, langue)}</p>
           <p className="text-xs text-neutral-500">{t.des}</p>
         </div>
         <div className="p-4">
-          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.depart}</p>
+          <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.depart}</p>
           <p className="mt-1 text-lg font-semibold leading-tight">{fmtJour(d.depart, langue)}</p>
           <p className="text-xs text-neutral-500">{t.avant}</p>
         </div>
@@ -496,8 +496,8 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
           <Plane className="h-5 w-5 shrink-0 text-[#660033]" />
           <span className="min-w-0 flex-1">
             <span className="block text-base font-semibold">{t.volTard}</span>
-            <span className="mt-1 block text-[13px] leading-snug text-neutral-600">{t.volTardTexte}</span>
-            <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">{t.volTardBtn}</span>
+            <span className="mt-1 block text-[0.8125rem] leading-snug text-neutral-600">{t.volTardTexte}</span>
+            <span className="mt-2 block text-[0.6875rem] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">{t.volTardBtn}</span>
           </span>
         </button>
       ) : null}
@@ -506,13 +506,13 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
         <Plane className="h-5 w-5 shrink-0 text-neutral-500" />
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">{t.avant15}</span>
-          <span className="mt-1 block text-[13px] leading-snug text-neutral-600">{t.avant15Texte}</span>
-          <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">{t.avant15Btn}</span>
+          <span className="mt-1 block text-[0.8125rem] leading-snug text-neutral-600">{t.avant15Texte}</span>
+          <span className="mt-2 block text-[0.6875rem] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">{t.avant15Btn}</span>
         </span>
       </button>
 
       <div className="px-6 pt-10 pb-3">
-        <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-500">{t.aFaireAvant}</p>
+        <p className="text-[0.6875rem] font-medium uppercase tracking-[0.3em] text-neutral-500">{t.aFaireAvant}</p>
       </div>
       {aFaire ? (
         <ListeDocuments d={d} t={t} seulementAFaire />
@@ -566,21 +566,21 @@ function Horaires({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
   return (
     <section className="mx-6 mt-4 border border-neutral-900">
       <div className="px-5 pb-3 pt-4">
-        <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-neutral-500">{t.vosHoraires}</p>
-        <p className="mt-1 text-[13px] leading-snug text-neutral-600">{t.vosHorairesTexte}</p>
+        <p className="text-[0.625rem] font-medium uppercase tracking-[0.3em] text-neutral-500">{t.vosHoraires}</p>
+        <p className="mt-1 text-[0.8125rem] leading-snug text-neutral-600">{t.vosHorairesTexte}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 border-t border-neutral-200 px-5 py-4">
         <label className="block">
-          <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heureArrivee}</span>
+          <span className="mb-1 block text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heureArrivee}</span>
           {select(arrivee, HEURES_ARRIVEE, setArrivee)}
         </label>
         <label className="block">
-          <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heureDepart}</span>
+          <span className="mb-1 block text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heureDepart}</span>
           {select(depart, HEURES_DEPART, setDepart)}
         </label>
         {info ? <p className="col-span-2 text-xs text-neutral-700">{info}</p> : null}
         {change ? (
-          <button type="button" onClick={enregistrer} disabled={enCours} className="col-span-2 h-11 bg-neutral-900 text-[11px] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-50">
+          <button type="button" onClick={enregistrer} disabled={enCours} className="col-span-2 h-11 bg-neutral-900 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-50">
             {t.enregistrer}
           </button>
         ) : null}
@@ -602,10 +602,10 @@ function Code({ label, valeur, icone: Icone, t, grand }: { label: string; valeur
     <div className="flex items-center gap-3 px-5 py-3.5">
       <Icone className="h-4 w-4 shrink-0 text-neutral-500" />
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{label}</p>
+        <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{label}</p>
         <p className={cn("truncate font-mono tracking-wider", grand ? "text-xl font-semibold" : "text-base")}>{valeur}</p>
       </div>
-      <button type="button" onClick={copier} className="inline-flex h-8 items-center gap-1 border border-neutral-300 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em]">
+      <button type="button" onClick={copier} className="inline-flex h-8 items-center gap-1 border border-neutral-300 px-2.5 text-[0.625rem] font-semibold uppercase tracking-[0.14em]">
         <Copy className="h-3 w-3" />
         {copie ? t.copie : t.copier}
       </button>
@@ -626,19 +626,19 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
       {d.domaine && (d.domaine.adresse || d.domaine.nom) ? (
         <section className="mx-6 border border-neutral-900">
           <div className="px-5 py-4">
-            <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.adresse}</p>
+            <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.adresse}</p>
             {d.domaine.nom ? <p className="mt-1 text-lg font-semibold leading-tight">{d.domaine.nom}</p> : null}
             {d.domaine.adresse ? <p className="mt-1 text-sm text-neutral-600">{d.domaine.adresse}</p> : null}
           </div>
           {d.domaine.mapsUrl || d.domaine.wazeUrl ? (
             <div className="grid grid-cols-2 divide-x divide-neutral-900 border-t border-neutral-900">
               {d.domaine.mapsUrl ? (
-                <a href={d.domaine.mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                <a href={d.domaine.mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 py-3 text-[0.6875rem] font-semibold uppercase tracking-[0.14em]">
                   <MapPin className="h-3.5 w-3.5" /> Google Maps
                 </a>
               ) : null}
               {d.domaine.wazeUrl ? (
-                <a href={d.domaine.wazeUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                <a href={d.domaine.wazeUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 py-3 text-[0.6875rem] font-semibold uppercase tracking-[0.14em]">
                   <Navigation className="h-3.5 w-3.5" /> Waze
                 </a>
               ) : null}
@@ -650,7 +650,7 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
       <section className="mx-6 mt-6 border border-neutral-900">
         <div className="flex items-center gap-2 border-b border-neutral-900 px-5 py-3">
           <Lock className="h-3.5 w-3.5 text-neutral-500" />
-          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.codes}</p>
+          <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.codes}</p>
         </div>
         {d.acces.visible && codes.length > 0 ? (
           <div className="divide-y divide-neutral-200">
@@ -659,7 +659,7 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
             ))}
           </div>
         ) : (
-          <p className="px-5 py-4 text-[14px] leading-relaxed text-neutral-600">
+          <p className="px-5 py-4 text-[0.875rem] leading-relaxed text-neutral-600">
             {d.acces.aDesCodes && !d.acces.visible ? t.codesDes(fmtDateHeure(d.acces.visibleDes, langue)) : t.codesApres}
           </p>
         )}
@@ -670,7 +670,7 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
           <BookOpen className="h-5 w-5 shrink-0 text-neutral-500" />
           <div className="min-w-0 flex-1">
             <p className="text-base font-medium leading-tight">{t.guide}</p>
-            <p className="mt-1 text-[13px] text-neutral-500">{t.guideTexte}</p>
+            <p className="mt-1 text-[0.8125rem] text-neutral-500">{t.guideTexte}</p>
           </div>
           <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
         </a>
@@ -695,20 +695,20 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
 
   return (
     <div>
-      {d.extras.retourPaiement === "ok" ? <p className="mx-6 mt-6 border border-emerald-700 px-5 py-3 text-center text-[14px] text-emerald-800">{t.merciPaiement}</p> : null}
+      {d.extras.retourPaiement === "ok" ? <p className="mx-6 mt-6 border border-emerald-700 px-5 py-3 text-center text-[0.875rem] text-emerald-800">{t.merciPaiement}</p> : null}
       {d.extras.retourPaiement === "annule" ? <p className="mx-6 mt-6 border border-neutral-300 px-5 py-3 text-center text-sm text-neutral-600">{t.paiementAnnule}</p> : null}
 
       {d.extras.aPayer.length > 0 ? (
         <section className="mx-5 mt-6 overflow-hidden rounded-2xl border border-neutral-900">
           <div className="px-5 py-4">
-            <p className="text-[17px] font-semibold tracking-tight">{t.aRegler}</p>
-            <p className="mt-1 text-[13px] text-neutral-500">{t.aReglerTexte}</p>
+            <p className="text-[1.0625rem] font-semibold tracking-tight">{t.aRegler}</p>
+            <p className="mt-1 text-[0.8125rem] text-neutral-500">{t.aReglerTexte}</p>
           </div>
           <ul className="divide-y divide-neutral-200 border-t border-neutral-200 text-sm">
             {d.extras.aPayer.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 px-5 py-3">
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-medium">{nomService(l.serviceLabel, langue, d.villaType === "appartement")}</span>
+                  <span className="block truncate text-[0.9375rem] font-medium">{nomService(l.serviceLabel, langue, d.villaType === "appartement")}</span>
                   <span className="block text-xs text-neutral-500">{fmtJour(l.jour, langue)}</span>
                 </span>
                 <span className="shrink-0"><Prix mad={l.montantMad} droite /></span>
@@ -719,7 +719,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
             <div className="min-w-0 flex-1">
               <Prix mad={total} eur={d.extras.aPayer.reduce((s, l) => s + eurDepuisMad(l.montantMad), 0)} clair />
             </div>
-            <button type="button" onClick={payer} disabled={enCours} className="h-12 shrink-0 rounded-full bg-white px-6 text-[14px] font-semibold text-neutral-900 disabled:opacity-60">
+            <button type="button" onClick={payer} disabled={enCours} className="h-12 shrink-0 rounded-full bg-white px-6 text-[0.875rem] font-semibold text-neutral-900 disabled:opacity-60">
               {enCours ? t.paiementEnCours : t.payer}
             </button>
           </div>
@@ -781,7 +781,7 @@ function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
           sous le contact de Mohamed »). Affichée en texte, ouverte dans WhatsApp : jamais de lien
           tel: (appel hors forfait, voir plus bas). */}
       <a href={toWhatsAppUrl(NUMERO_AGENCE.whatsapp, "")} target="_blank" rel="noreferrer" className="mx-6 mb-4 block border border-neutral-900 px-5 py-3 text-center">
-        <span className="block text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.numeroAgence}</span>
+        <span className="block text-[0.6875rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.numeroAgence}</span>
         <span className="mt-0.5 block text-lg font-semibold tracking-tight tabular-nums">{NUMERO_AGENCE.affiche}</span>
       </a>
       <div className="mx-6 divide-y divide-neutral-900 border border-neutral-900">

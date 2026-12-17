@@ -170,7 +170,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
         <section className="space-y-1.5" aria-label="Récapitulatif par canal">
           <h2 className="text-sm font-semibold">Par canal</h2>
           <div className="overflow-x-auto rounded-xl border print:overflow-visible print:rounded-none">
-            <table className="w-full text-sm print:text-[10px]">
+            <table className="w-full text-sm print:text-[0.625rem]">
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs print:bg-transparent">
                   <th className="p-2 font-medium print:p-1">Canal</th>
@@ -200,7 +200,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-muted-foreground print:text-[9px]">
+          <p className="text-xs text-muted-foreground print:text-[0.5625rem]">
             Airbnb et Booking.com encaissent le voyageur ; « Net » est le total moins leur commission, à rapprocher de leurs versements. « Direct » est encaissé par l&apos;agence.
             {canaux.some((c) => c.commissionIncomplete) ? " * Commission non transmise par la plateforme pour au moins un séjour : le net est surévalué d'autant." : ""}
           </p>
@@ -213,7 +213,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
         <section className="space-y-2" aria-label="Extras encaissés sur place">
           <h2 className="text-sm font-semibold">Extras encaissés sur place · {extrasEncaisses.length}</h2>
           {nonReverses.length > 0 ? (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm print:border-none print:bg-transparent print:p-0 print:text-[10px]">
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm print:border-none print:bg-transparent print:p-0 print:text-[0.625rem]">
               <p className="font-medium text-amber-800 dark:text-amber-300 print:text-foreground">Encaissés mais pas encore reçus par le propriétaire</p>
               <ul className="mt-1 space-y-0.5">
                 {nonReverses.map((r) => (
@@ -224,12 +224,12 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
               </ul>
             </div>
           ) : (
-            <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-800 print:border-none print:bg-transparent print:p-0 print:text-[10px] dark:text-emerald-300">
+            <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-800 print:border-none print:bg-transparent print:p-0 print:text-[0.625rem] dark:text-emerald-300">
               Tous les extras de la période ont été reçus par le propriétaire.
             </p>
           )}
           <div className="overflow-x-auto rounded-xl border print:overflow-visible print:rounded-none">
-            <table className="w-full text-xs print:text-[9px]">
+            <table className="w-full text-xs print:text-[0.5625rem]">
               <thead>
                 <tr className="border-b bg-muted/50 text-left print:bg-transparent">
                   <th className="p-2 font-medium print:p-1">Départ</th>
@@ -300,7 +300,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
 
           <section className="hidden space-y-4 md:block print:block" aria-label="Détail par séjour">
             <div className="overflow-x-auto rounded-xl border print:overflow-visible print:rounded-none print:border-none">
-              <table className="w-full text-xs print:text-[10px]">
+              <table className="w-full text-xs print:text-[0.625rem]">
                 <thead>
                   <tr className="border-b bg-muted/50 text-left print:bg-transparent">
                     <th className="p-2 font-medium print:p-1">Départ</th>
@@ -362,7 +362,7 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
         </>
       )}
 
-      <p className="text-xs text-muted-foreground print:text-[9px]">
+      <p className="text-xs text-muted-foreground print:text-[0.5625rem]">
         Montants en euros (dirhams convertis à {rapport.madParEur.toFixed(2)} MAD pour 1 €). Extra pompe à chaleur = piscine chauffée. Pour Airbnb et Booking.com, la location et le ménage sont ceux de la plateforme, avant commission ; « Taxe de séjour » = taxes et frais que la plateforme fait payer au voyageur en plus (ce n&apos;est pas un revenu de l&apos;agence). Détail des frais de l&apos;agence (ménage, cuisine, dépenses) et prix net après commission : rapport par réservation.
       </p>
       <p className="print:hidden">
@@ -398,13 +398,13 @@ function Cartouche({ label, valeur, fort, alerte }: { label: React.ReactNode; va
     return (
       <div className="min-w-0 px-3 py-3 sm:px-4 print:p-2">
         <dd className={`text-base font-semibold leading-tight tabular-nums sm:text-xl ${alerte ? "text-amber-700 dark:text-amber-400" : ""}`}>{valeur}</dd>
-        <dt className="mt-0.5 text-xs text-muted-foreground print:text-[9px]">{label}</dt>
+        <dt className="mt-0.5 text-xs text-muted-foreground print:text-[0.5625rem]">{label}</dt>
       </div>
     );
   }
   return (
     <div className="min-w-0 print:p-1">
-      <dt className="text-xs text-muted-foreground print:text-[9px]">{label}</dt>
+      <dt className="text-xs text-muted-foreground print:text-[0.5625rem]">{label}</dt>
       <dd className="text-sm font-semibold tabular-nums">{valeur}</dd>
     </div>
   );

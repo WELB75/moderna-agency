@@ -61,7 +61,7 @@ export default async function CalendrierPage({
                 key={v.key}
                 href={`/calendrier?vue=${v.key}`}
                 className={cn(
-                  "inline-flex h-8 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] font-semibold transition-colors sm:px-3",
+                  "inline-flex h-8 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[0.8125rem] font-semibold transition-colors sm:px-3",
                   vue === v.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >

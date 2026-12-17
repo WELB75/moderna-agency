@@ -175,7 +175,7 @@ function LigneMois({ m, ouvert, basculer }: { m: MoisIndicateurs; ouvert: boolea
                   return (
                     <li key={r.id}>
                       <Link href={`/reservations/${r.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm hover:bg-muted/60">
-                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white" style={{ background: meta.brand }} title={meta.label}>
+                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[0.6875rem] font-semibold text-white" style={{ background: meta.brand }} title={meta.label}>
                           {meta.letter}
                         </span>
                         <span className="min-w-0 flex-1 truncate">

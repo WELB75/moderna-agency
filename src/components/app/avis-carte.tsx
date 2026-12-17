@@ -66,7 +66,7 @@ export function CarteAvis({ avis, afficherLogement = true, admin = false }: { av
       {avis.detail.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {avis.detail.map((d) => (
-            <span key={d.cle} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] tabular-nums">
+            <span key={d.cle} className="rounded-md bg-muted px-1.5 py-0.5 text-[0.6875rem] tabular-nums">
               {LIBELLE_CATEGORIE[d.cle as CategorieAvis] ?? d.cle} <span className={cn("font-medium", couleurNote10(d.note10))}>{nombreFr(d.note10)}</span>
             </span>
           ))}
