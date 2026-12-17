@@ -31,6 +31,9 @@ export function EditNotesButton({
   onSaved?: (notes: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [noteDepliee, setNoteDepliee] = useState(false);
+  const noteCompacte = (notes ?? "").replace(/\n\s*\n+/g, "\n").trim();
+  const noteLongue = noteCompacte.split("\n").length > 3 || noteCompacte.length > 240;
   const [value, setValue] = useState(notes ?? "");
   const [isPending, startTransition] = useTransition();
   // Options facturées (piscine chauffée, cuisinière, ménage...) : lues à l'ouverture, car la
@@ -83,6 +86,9 @@ export function EditNotesButton({
   return (
     <>
       {variant === "note" && notes ? (
+        // 2026-12-17 (Kamel : « on perd trop d'espace ») : lignes vides retirées et note longue
+        // coupée à 3 lignes, avec « Voir plus ». Un clic sur la note l'ouvre toujours en édition.
+        <div className="space-y-0.5">
         <button
           type="button"
           onPointerDown={stop}
@@ -95,12 +101,27 @@ export function EditNotesButton({
           className="group/note flex w-full items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-2.5 py-2 text-left text-sm transition-colors hover:bg-amber-500/10"
         >
           <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span className="min-w-0 flex-1 whitespace-pre-line break-words">{notes}</span>
+          <span className={`min-w-0 flex-1 whitespace-pre-line break-words ${noteDepliee ? "" : "line-clamp-3"}`}>{noteCompacte}</span>
           <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground group-hover/note:text-foreground">
             <Pencil className="h-3 w-3" />
             Modifier
           </span>
         </button>
+        {noteLongue ? (
+          <button
+            type="button"
+            onPointerDown={stop}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setNoteDepliee((d) => !d);
+            }}
+            className="px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            {noteDepliee ? "Réduire" : "Voir plus"}
+          </button>
+        ) : null}
+        </div>
       ) : variant === "pastille" || variant === "note" ? (
         <button
           type="button"
