@@ -63,12 +63,13 @@ const TONES = {
 
 function DayStat({ icon: Icon, label, count, tone }: { icon: LucideIcon; label: string; count: number; tone: keyof typeof TONES }) {
   return (
-    <Link href="/calendrier?vue=jour" className="group/stat flex min-w-0 items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/50 sm:px-3.5">
+    <Link href="/calendrier?vue=jour" className="group/stat flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2 transition-colors hover:bg-muted/50 sm:px-3.5">
       {/* Un zéro s'efface (gris) : l'œil va d'abord aux cases où il se passe quelque chose. */}
       <span className={cn("text-xl font-semibold leading-none tabular-nums tracking-tight", count === 0 && "text-muted-foreground/50")}>{count}</span>
-      <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+      {/* 2026-12-17 : en texte « Grand », le libellé passe sous le chiffre au lieu d'être coupé (« Arrivé… »). */}
+      <span className="flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
         <Icon className={cn("h-3.5 w-3.5 shrink-0", TONES[tone])} aria-hidden />
-        <span className="truncate">{label}</span>
+        <span>{label}</span>
       </span>
     </Link>
   );
