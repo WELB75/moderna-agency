@@ -138,14 +138,14 @@ export function ReservationAgendaCard({
           // dessous, disposition empilée du téléphone. La grille passe sur un <div> intérieur : un
           // conteneur ne peut pas se mesurer lui-même.
           <summary className="@container block cursor-pointer list-none marker:content-none select-none [&::-webkit-details-marker]:hidden">
-            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
-              <span className="col-start-1 row-start-1 flex h-9 min-w-9 items-center justify-center rounded-xl bg-primary px-2 text-base font-semibold @min-[50rem]:h-7 @min-[50rem]:min-w-7 @min-[50rem]:rounded-lg @min-[50rem]:text-sm tabular-nums text-primary-foreground shadow-sm">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 @min-[50rem]:gap-y-1.5 @min-[50rem]:px-4 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
+              <span className="col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg bg-primary px-1.5 text-sm font-semibold @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7 tabular-nums text-primary-foreground shadow-sm">
                 {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
               </span>
-              {/* 2026-12-17 : sur une ligne large, logement et voyageur côte à côte (une ligne par séjour). */}
-              <div className="col-start-2 row-start-1 min-w-0 @min-[50rem]:flex @min-[50rem]:items-center @min-[50rem]:gap-3">
-                <p className="truncate text-[15px] font-semibold leading-tight @min-[50rem]:max-w-[45%] @min-[50rem]:shrink-0">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
-                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground @min-[50rem]:mt-0">
+              {/* 2026-12-17 : logement et voyageur côte à côte, sur téléphone aussi (une ligne au lieu de deux). */}
+              <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 @min-[50rem]:gap-3">
+                <p className="max-w-[50%] shrink-0 truncate text-[15px] font-semibold leading-tight @min-[50rem]:max-w-[45%]">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
+                <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
                   <span className="truncate">{r.guestName}</span>
                   {r.guestPhone ? (
                     <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />
@@ -158,20 +158,20 @@ export function ReservationAgendaCard({
                 </p>
               </div>
               {/* Départ : jour et heure, puis le temps qu'il reste. */}
-              <div className="col-start-1 col-end-3 row-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm @min-[50rem]:col-start-3 @min-[50rem]:col-end-4 @min-[50rem]:row-start-1">
+              <div className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs @min-[50rem]:gap-x-4 @min-[50rem]:text-sm @min-[50rem]:col-start-3 @min-[50rem]:col-end-4 @min-[50rem]:row-start-1">
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <PlaneTakeoff className="h-4 w-4 text-primary dark:text-pink-300" />
+                  <PlaneTakeoff className="h-3.5 w-3.5 text-primary dark:text-pink-300" />
                   <span className="font-medium first-letter:uppercase">{format(target, "EEE d MMM", { locale: fr })}</span>
                   <span className="tabular-nums text-muted-foreground">{format(target, "HH:mm")}</span>
                 </span>
                 <span className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
                   <Hourglass className="h-3.5 w-3.5" />
-                  <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-sm font-normal text-muted-foreground" />
+                  <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground @min-[50rem]:text-sm" />
                 </span>
               </div>
               {/* Colonne de largeur fixe, toujours là sur une ligne large (vide s'il n'y a rien à encaisser) : le
                   départ tombe au même endroit sur toutes les lignes. En disposition empilée, vide = masquée. */}
-              <div className="col-start-1 col-end-4 row-start-3 flex empty:hidden @min-[50rem]:col-start-4 @min-[50rem]:col-end-5 @min-[50rem]:row-start-1 @min-[50rem]:justify-end @min-[50rem]:empty:flex">
+              <div className="col-start-2 col-end-4 row-start-3 flex pt-0.5 empty:hidden @min-[50rem]:pt-0 @min-[50rem]:col-start-4 @min-[50rem]:col-end-5 @min-[50rem]:row-start-1 @min-[50rem]:justify-end @min-[50rem]:empty:flex">
                 {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal @min-[50rem]:whitespace-nowrap" /> : null}
               </div>
               <ChevronDown className="col-start-3 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 @min-[50rem]:col-start-5" aria-hidden />
@@ -185,7 +185,7 @@ export function ReservationAgendaCard({
           heure, photo, texte (états dessous), compte à rebours, chevron. Placement en
           col-start / col-end et row-start / row-end uniquement : col-span et row-span écrivent le
           raccourci grid-column / grid-row et écrasent le col-start voisin selon l'écran. */}
-      <summary className="grid cursor-pointer list-none grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 py-2 marker:content-none select-none sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:gap-y-0.5 sm:px-4 [&::-webkit-details-marker]:hidden">
+      <summary className="grid cursor-pointer list-none grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-3 py-2 sm:gap-x-3 marker:content-none select-none sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:gap-y-0.5 sm:px-4 [&::-webkit-details-marker]:hidden">
         {/* Heure + sens */}
         <div className="col-start-1 row-start-1 flex w-12 flex-col items-center gap-0.5 sm:row-end-3">
           <span className="text-[15px] font-semibold tabular-nums leading-none">{format(target, "HH:mm")}</span>
@@ -253,7 +253,7 @@ export function ReservationAgendaCard({
           </p>
         </div>
           {statuts.length > 0 || r.notes || suivreDocuments || montrerAEncaisser || numeroManquant ? (
-            <p className="col-start-3 col-end-5 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:col-end-4">
+            <p className="col-start-3 col-end-5 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:col-end-4">
               {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal sm:hidden" /> : null}
               {/* Fiche police + contrat : un seul compte à rebours jusqu'à la limite J-1 (24 h
                   avant l'arrivée), au lieu de deux mentions "Fiche police" / "Contrat" sans
@@ -285,7 +285,7 @@ export function ReservationAgendaCard({
               Fait · {formatUtcTime((surPlace ? r.checkoutValideAt : valideAt)!)}
             </span>
           ) : (
-            <Countdown target={target} className="rounded-full" />
+            <Countdown target={target} className="rounded-full max-sm:h-5 max-sm:px-1.5 max-sm:text-[11px]" />
           )}
         </div>
         <ChevronDown className="col-start-4 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5 sm:row-end-3" aria-hidden />

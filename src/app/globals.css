@@ -397,6 +397,14 @@ svg.lucide[stroke-width="2"] {
     transform: translateY(-1.5px) rotate(-5deg);
   }
 }
+/* 2026-12-17 (Kamel : « rends ça plus fluide ») : sur téléphone, les tirets ne défilent plus.
+   L'animation de background-position redessine chaque piste à chaque image et saccadait le
+   défilement de l'accueil. L'avion (transform, peu coûteux) garde son tangage. */
+@media (hover: none), (max-width: 767px) {
+  .piste-vol-tirets {
+    animation: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .piste-vol-tirets,
   .piste-vol-avion {

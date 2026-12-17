@@ -765,7 +765,9 @@ function Agenda({
           // cartes dépliées se refermaient — Kamel, 2026-12-04 : « ça enregistre, mais il faut
           // revenir, recommencer, recliquer ».
           <div key={format(bloc.day, "yyyy-MM-dd")} className="space-y-1.5">
-            <div className="sticky top-safe-header z-10 -mx-4 bg-background md:-mx-6">
+            {/* 2026-12-17 (Kamel : « quand je scrolle, la date freeze ») : la date du jour ne reste plus
+                collée en haut sur téléphone, seulement sur ordinateur. */}
+            <div className="-mx-4 bg-background md:sticky md:top-safe-header md:z-10 md:-mx-6">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 bg-muted/40 px-4 py-1.5 md:px-6">
                 {/* « Lundi · 7 décembre », ou « Aujourd'hui · vendredi 4 décembre » : le jour de la
                     semaine n'est plus écrit deux fois (« Lundi lundi 7 décembre »). */}
@@ -780,7 +782,7 @@ function Agenda({
                 </span>
                 {cash.total > 0 ? (
                   <span
-                    className="basis-full text-xs text-amber-700 dark:text-amber-400"
+                    className="basis-full truncate text-xs text-amber-700 md:whitespace-normal dark:text-amber-400"
                     title={cash.detail}
                   >
                     Prévoir {cash.total} MAD en liquide pour le ménage/la cuisine · {cash.detail}
