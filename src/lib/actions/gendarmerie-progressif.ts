@@ -1,5 +1,6 @@
 "use server";
 
+import { noterActivite } from "@/lib/activite-voyageur";
 import { notifierSecuriteSiPret } from "@/lib/securite-auto";
 import { revalidatePath } from "next/cache";
 import { asc, eq, sql } from "drizzle-orm";
@@ -196,9 +197,30 @@ export async function enregistrerOccupantPublic(
   }
 
   const etat = await verifierCompletion(formId, langue);
+  await noterProgressionFiche(formId);
   revalidatePath("/dashboard");
   revalidatePath(`/g/${formId}`);
   return etat;
+}
+
+// Journal d'activité de l'espace voyageur : la fiche avance (passeports reçus / attendus).
+async function noterProgressionFiche(formId: string): Promise<void> {
+  try {
+    const db = getDb();
+    const [f] = await db.select({ reservationId: gendarmerieForms.reservationId, statut: gendarmerieForms.statut, nbAdultesPrevu: gendarmerieForms.nbAdultesPrevu }).from(gendarmerieForms).where(eq(gendarmerieForms.id, formId)).limit(1);
+    if (!f?.reservationId) return;
+    const occ = await db.select({ nom: gendarmerieOccupants.nom, prenom: gendarmerieOccupants.prenom, numeroPiece: gendarmerieOccupants.numeroPiece }).from(gendarmerieOccupants).where(eq(gendarmerieOccupants.formId, formId));
+    const n = new Set(occ.map((o) => (o.numeroPiece || `${o.prenom ?? ""} ${o.nom ?? ""}`).trim().toLowerCase())).size;
+    await noterActivite({
+      reservationId: f.reservationId,
+      type: "fiche_police",
+      cle: "fiche_police",
+      titre: f.statut === "complete" ? "Fiche de police terminée" : "Fiche de police en cours",
+      detail: `${n}${f.nbAdultesPrevu ? ` / ${f.nbAdultesPrevu}` : ""} voyageur${n > 1 ? "s" : ""} enregistré${n > 1 ? "s" : ""}`,
+    });
+  } catch (e) {
+    console.error("[gendarmerie-progressif] journal activité :", e);
+  }
 }
 
 // Photos des passeports des enfants (pas de fiche pour eux) : ajoutées à tout moment par n'importe

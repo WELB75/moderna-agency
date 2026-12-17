@@ -1,3 +1,4 @@
+import { noterActivite } from "@/lib/activite-voyageur";
 import type Stripe from "stripe";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -126,6 +127,13 @@ export async function enregistrerPaiementExtras(checkoutSessionId: string): Prom
     .update(demandesServices)
     .set({ paiementStatut: "payee", payeeAt: new Date(), stripePaymentIntentId: idDe(session.payment_intent), updatedAt: new Date() })
     .where(and(inArray(demandesServices.id, ids), eq(demandesServices.reservationId, reservationId), eq(demandesServices.paiementStatut, "a_payer")));
+  await noterActivite({
+    reservationId,
+    type: "paiement",
+    cle: `paiement-${checkoutSessionId}`,
+    titre: "Extras réglés en ligne",
+    detail: `${ids.length} prestation${ids.length > 1 ? "s" : ""} payée${ids.length > 1 ? "s" : ""} par carte${session.amount_total ? ` (${(session.amount_total / 100).toLocaleString("fr-FR")} ${String(session.currency ?? "").toUpperCase()})` : ""}`,
+  });
   return { payee: true, reservationId };
 }
 

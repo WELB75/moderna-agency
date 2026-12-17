@@ -1,0 +1,185 @@
+import { sql } from "drizzle-orm";
+import { getDb } from "@/db";
+
+// Journal de tout ce que le voyageur fait dans son espace /sejour/[id] (Kamel, 2026-12-17 : « à
+// chaque fois que le client choisit, ajoute ou modifie quelque chose, nous on le sait directement
+// dans le tableau de bord »). Une ligne par évènement ; `cle` (facultative) permet de mettre à jour
+// la même ligne quand le voyageur revient sur le même sujet (fiche police qui avance, service
+// modifié...) au lieu d'empiler des doublons. `vu_at` vide = nouveauté pour l'équipe.
+// Tables créées à la volée (CREATE TABLE IF NOT EXISTS), comme reservation_lignes : rien à lancer
+// sur Neon avant le déploiement.
+
+export type TypeActivite = "coordonnees" | "avantage" | "fiche_police" | "service" | "proposition" | "horaires" | "paiement";
+
+export type ActiviteVoyageur = {
+  id: string;
+  reservationId: string;
+  type: TypeActivite;
+  titre: string;
+  detail: string | null;
+  createdAt: string; // ISO
+  vu: boolean;
+};
+
+export type ReponseProposition = "accepte" | "refuse";
+
+let tablesPretes: Promise<void> | null = null;
+
+export function assurerTablesVoyageur(): Promise<void> {
+  if (!tablesPretes) {
+    tablesPretes = (async () => {
+      const db = getDb();
+      // Requêtes séparées : l'API HTTP de Neon n'accepte qu'une instruction par requête.
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS activite_voyageur (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          reservation_id uuid NOT NULL,
+          cle text,
+          type text NOT NULL,
+          titre text NOT NULL,
+          detail text,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          vu_at timestamptz
+        )
+      `);
+      await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS activite_voyageur_cle_idx ON activite_voyageur (reservation_id, cle) WHERE cle IS NOT NULL`);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS activite_voyageur_resa_idx ON activite_voyageur (reservation_id, created_at DESC)`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS voyageur_coordonnees (
+          reservation_id uuid PRIMARY KEY,
+          whatsapp text NOT NULL,
+          email text,
+          veut_avantage boolean NOT NULL DEFAULT false,
+          avantage_pour text,
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )
+      `);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS voyageur_propositions (
+          reservation_id uuid NOT NULL,
+          cle text NOT NULL,
+          proposee_at timestamptz NOT NULL DEFAULT now(),
+          reponse text,
+          repondue_at timestamptz,
+          PRIMARY KEY (reservation_id, cle)
+        )
+      `);
+    })().catch((e) => {
+      tablesPretes = null;
+      throw e;
+    });
+  }
+  return tablesPretes;
+}
+
+// Ne doit jamais faire échouer l'action du voyageur : erreurs avalées et tracées.
+export async function noterActivite(entree: { reservationId: string; type: TypeActivite; titre: string; detail?: string | null; cle?: string | null }): Promise<void> {
+  try {
+    await assurerTablesVoyageur();
+    const db = getDb();
+    const cle = entree.cle ?? null;
+    const detail = entree.detail?.slice(0, 1500) ?? null;
+    if (cle) {
+      await db.execute(sql`
+        INSERT INTO activite_voyageur (reservation_id, cle, type, titre, detail)
+        VALUES (${entree.reservationId}, ${cle}, ${entree.type}, ${entree.titre}, ${detail})
+        ON CONFLICT (reservation_id, cle) WHERE cle IS NOT NULL
+        DO UPDATE SET titre = EXCLUDED.titre, detail = EXCLUDED.detail, type = EXCLUDED.type, created_at = now(), vu_at = NULL
+      `);
+    } else {
+      await db.execute(sql`
+        INSERT INTO activite_voyageur (reservation_id, type, titre, detail)
+        VALUES (${entree.reservationId}, ${entree.type}, ${entree.titre}, ${detail})
+      `);
+    }
+  } catch (e) {
+    console.error("[activite-voyageur] écriture impossible :", e);
+  }
+}
+
+type Ligne = { id: string; reservation_id: string; type: TypeActivite; titre: string; detail: string | null; created_at: string | Date; vu_at: string | Date | null };
+
+function lignes(res: unknown): Ligne[] {
+  const r = res as { rows?: Ligne[] } | Ligne[];
+  return Array.isArray(r) ? r : (r.rows ?? []);
+}
+
+function versActivite(l: Ligne): ActiviteVoyageur {
+  return { id: l.id, reservationId: l.reservation_id, type: l.type, titre: l.titre, detail: l.detail, createdAt: new Date(l.created_at).toISOString(), vu: l.vu_at != null };
+}
+
+export async function activiteDeLaReservation(reservationId: string): Promise<ActiviteVoyageur[]> {
+  try {
+    await assurerTablesVoyageur();
+    const res = await getDb().execute(sql`SELECT * FROM activite_voyageur WHERE reservation_id = ${reservationId} ORDER BY created_at DESC LIMIT 100`);
+    return lignes(res).map(versActivite);
+  } catch (e) {
+    console.error("[activite-voyageur] lecture impossible :", e);
+    return [];
+  }
+}
+
+// Nouveautés (non vues) de toutes les réservations, pour le tableau de bord.
+export async function nouveautesVoyageur(limite = 60): Promise<(ActiviteVoyageur & { guestName: string; villaNom: string | null; checkIn: string })[]> {
+  try {
+    await assurerTablesVoyageur();
+    const res = await getDb().execute(sql`
+      SELECT a.*, r.guest_name, v.nom AS villa_nom, r.check_in
+      FROM activite_voyageur a
+      JOIN reservations r ON r.id = a.reservation_id
+      LEFT JOIN villas v ON v.id = r.villa_id
+      WHERE a.vu_at IS NULL AND r.status <> 'annulee'
+      ORDER BY a.created_at DESC
+      LIMIT ${limite}
+    `);
+    return (lignes(res) as (Ligne & { guest_name: string; villa_nom: string | null; check_in: string | Date })[]).map((l) => ({
+      ...versActivite(l),
+      guestName: l.guest_name,
+      villaNom: l.villa_nom,
+      checkIn: new Date(l.check_in).toISOString(),
+    }));
+  } catch (e) {
+    console.error("[activite-voyageur] nouveautés impossibles :", e);
+    return [];
+  }
+}
+
+export type CoordonneesVoyageur = { whatsapp: string; email: string | null; veutAvantage: boolean; avantagePour: string | null };
+
+export async function lireCoordonnees(reservationId: string): Promise<CoordonneesVoyageur | null> {
+  try {
+    await assurerTablesVoyageur();
+    const res = await getDb().execute(sql`SELECT whatsapp, email, veut_avantage, avantage_pour FROM voyageur_coordonnees WHERE reservation_id = ${reservationId}`);
+    const l = (res as unknown as { rows?: Record<string, unknown>[] }).rows?.[0] ?? (Array.isArray(res) ? (res[0] as Record<string, unknown>) : undefined);
+    if (!l) return null;
+    return { whatsapp: String(l.whatsapp), email: (l.email as string | null) ?? null, veutAvantage: Boolean(l.veut_avantage), avantagePour: (l.avantage_pour as string | null) ?? null };
+  } catch (e) {
+    console.error("[activite-voyageur] coordonnées illisibles :", e);
+    return null;
+  }
+}
+
+export type Proposition = { cle: string; reponse: ReponseProposition | null };
+
+export async function lirePropositions(reservationId: string): Promise<Proposition[]> {
+  try {
+    await assurerTablesVoyageur();
+    const res = await getDb().execute(sql`SELECT cle, reponse FROM voyageur_propositions WHERE reservation_id = ${reservationId}`);
+    const r = res as unknown as { rows?: { cle: string; reponse: ReponseProposition | null }[] } | { cle: string; reponse: ReponseProposition | null }[];
+    return (Array.isArray(r) ? r : (r.rows ?? [])).map((x) => ({ cle: x.cle, reponse: x.reponse }));
+  } catch {
+    return [];
+  }
+}
+
+// Propositions faites au voyageur, avec leur réponse, pour la fiche réservation côté équipe.
+export async function lirePropositionsEquipe(reservationId: string): Promise<{ cle: string; reponse: ReponseProposition | null; reponduLe: string | null }[]> {
+  try {
+    await assurerTablesVoyageur();
+    const res = await getDb().execute(sql`SELECT cle, reponse, repondue_at FROM voyageur_propositions WHERE reservation_id = ${reservationId} ORDER BY proposee_at`);
+    const r = res as unknown as { rows?: { cle: string; reponse: ReponseProposition | null; repondue_at: string | Date | null }[] } | { cle: string; reponse: ReponseProposition | null; repondue_at: string | Date | null }[];
+    return (Array.isArray(r) ? r : (r.rows ?? [])).map((x) => ({ cle: x.cle, reponse: x.reponse, reponduLe: x.repondue_at ? new Date(x.repondue_at).toISOString() : null }));
+  } catch {
+    return [];
+  }
+}
