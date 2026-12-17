@@ -126,10 +126,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ vill
     status: 200,
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      // Copie CDN par villa : 10 min de fraîcheur, resservie jusqu'à 30 min de plus pendant que
-      // la fonction se rafraîchit en arrière-plan. Derrière, la base n'est plus consultée qu'une
-      // fois toutes les 30 min pour l'ensemble des villas (voir src/lib/ical-export.ts).
-      "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=1800",
+      // Copie CDN par villa : 60 min de fraîcheur (10 min jusqu'au 2026-12-17), resservie jusqu'à
+      // 30 min de plus pendant que la fonction se rafraîchit en arrière-plan. Plan Hobby : à 10 min,
+      // les robots Airbnb/Booking.com relançaient la fonction ~1 500 fois par jour pour un flux qui
+      // n'est qu'un filet de sécurité (Beds24 pousse déjà les disponibilités). Derrière, la base
+      // n'est consultée qu'une fois toutes les 30 min pour l'ensemble des villas (src/lib/ical-export.ts).
+      "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=1800",
     },
   });
 }
