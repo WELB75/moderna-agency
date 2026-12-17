@@ -1,0 +1,295 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { AlertTriangle, Check, ChevronRight, X } from "lucide-react";
+import { enregistrerCoordonnees, repondreProposition } from "@/lib/actions/espace-voyageur";
+import { PROPOSITIONS } from "@/lib/propositions-voyageur";
+import type { Langue } from "@/lib/sejour/langue";
+import { cn } from "@/lib/utils";
+
+// Briques de l'espace voyageur ajoutées le 2026-12-17 : coordonnées obligatoires (WhatsApp, e-mail
+// pour la réduction), bandeau « fiche de police obligatoire », propositions avec réponse tracée.
+// Textes en français et en anglais ; les autres langues retombent sur l'anglais.
+const TX = {
+  fr: {
+    avantDeCommencer: "Avant de commencer",
+    introTitre: "Faisons connaissance",
+    introTexte: "Pour préparer votre arrivée, nous avons besoin de votre numéro WhatsApp. C'est là que nous vous écrirons pendant votre séjour.",
+    whatsapp: "Votre numéro WhatsApp",
+    whatsappAide: "Avec l'indicatif du pays, par exemple +33 6 12 34 56 78",
+    whatsappErreur: "Numéro invalide : indiquez-le avec l'indicatif du pays (+33…, +212…).",
+    obligatoire: "Obligatoire",
+    email: "Votre e-mail",
+    emailFacultatif: "Facultatif, sauf pour la réduction",
+    emailErreur: "Adresse e-mail invalide.",
+    emailAvantage: "Indiquez votre e-mail pour recevoir votre réduction.",
+    avantageTitre: "-10 % sur votre prochain séjour",
+    avantageTexte: "Pour vous ou un proche, ou sur un service de votre choix (petit-déjeuner, déjeuner, excursion, navette aéroport…). Réservé aux séjours réservés en direct avec nous.",
+    avantageVeux: "Oui, je veux ma réduction",
+    avantagePour: "Pour quoi ?",
+    pourMoi: "Mon prochain séjour",
+    pourProche: "Le séjour d'un proche",
+    pourService: "Un service de mon choix",
+    continuer: "Continuer",
+    enregistrer: "Enregistrer",
+    enregistre: "Coordonnées enregistrées.",
+    ficheTitre: "Fiche de police obligatoire",
+    ficheTexte: (recus: number, attendus: number | null) => (attendus ? `${recus}/${attendus} passeports reçus. Chaque adulte doit être enregistré avant l'arrivée.` : "Chaque adulte doit être enregistré avant l'arrivée."),
+    ficheBtn: "Remplir la fiche",
+    pourVotreSejour: "Pour votre séjour",
+    pourVotreSejourTexte: "Dites-nous ce qui vous intéresse, nous préparons le reste.",
+    oui: "Ça m'intéresse",
+    non: "Non merci",
+    interesse: "Vous êtes intéressé",
+    refuse: "Vous avez refusé",
+    choisir: "Choisir les jours",
+    changer: "Changer d'avis",
+    mesCoordonnees: "Vos coordonnées",
+  },
+  en: {
+    avantDeCommencer: "Before you start",
+    introTitre: "Let's get acquainted",
+    introTexte: "To prepare your arrival we need your WhatsApp number. It is where we will write to you during your stay.",
+    whatsapp: "Your WhatsApp number",
+    whatsappAide: "With the country code, for example +33 6 12 34 56 78",
+    whatsappErreur: "Invalid number: enter it with the country code (+33…, +212…).",
+    obligatoire: "Required",
+    email: "Your email",
+    emailFacultatif: "Optional, except for the discount",
+    emailErreur: "Invalid email address.",
+    emailAvantage: "Enter your email to receive your discount.",
+    avantageTitre: "10% off your next stay",
+    avantageTexte: "For you or a friend, or on a service of your choice (breakfast, lunch, excursion, airport shuttle…). For stays booked directly with us.",
+    avantageVeux: "Yes, I want my discount",
+    avantagePour: "For what?",
+    pourMoi: "My next stay",
+    pourProche: "A friend's or relative's stay",
+    pourService: "A service of my choice",
+    continuer: "Continue",
+    enregistrer: "Save",
+    enregistre: "Details saved.",
+    ficheTitre: "Police registration form required",
+    ficheTexte: (recus: number, attendus: number | null) => (attendus ? `${recus}/${attendus} passports received. Every adult must be registered before arrival.` : "Every adult must be registered before arrival."),
+    ficheBtn: "Fill in the form",
+    pourVotreSejour: "For your stay",
+    pourVotreSejourTexte: "Tell us what you are interested in, we take care of the rest.",
+    oui: "I'm interested",
+    non: "No thanks",
+    interesse: "You are interested",
+    refuse: "You declined",
+    choisir: "Choose the days",
+    changer: "Change my mind",
+    mesCoordonnees: "Your details",
+  },
+};
+
+export function textesProfil(langue: Langue) {
+  return langue === "fr" ? TX.fr : TX.en;
+}
+
+export type CoordonneesDonnees = { whatsapp: string; email: string | null; veutAvantage: boolean; avantagePour: string | null };
+
+const POUR = ["pourMoi", "pourProche", "pourService"] as const;
+
+export function FormulaireCoordonnees({
+  reservationId,
+  langue,
+  initial,
+  bloquant,
+  onFini,
+}: {
+  reservationId: string;
+  langue: Langue;
+  initial: CoordonneesDonnees | null;
+  bloquant: boolean;
+  onFini: () => void;
+}) {
+  const x = textesProfil(langue);
+  const [whatsapp, setWhatsapp] = useState(initial?.whatsapp ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [veut, setVeut] = useState(initial?.veutAvantage ?? false);
+  const [pour, setPour] = useState<string[]>(initial?.avantagePour ? initial.avantagePour.split(" / ") : []);
+  const [erreurs, setErreurs] = useState<{ whatsapp?: string; email?: string }>({});
+  const [info, setInfo] = useState<string | null>(null);
+  const [enCours, startTransition] = useTransition();
+
+  function valider() {
+    startTransition(async () => {
+      const libelles = pour.map((p) => x[p as (typeof POUR)[number]]);
+      const r = await enregistrerCoordonnees(reservationId, { whatsapp, email, veutAvantage: veut, avantagePour: libelles.join(" / ") });
+      if (r.ok) {
+        setErreurs({});
+        setInfo(x.enregistre);
+        onFini();
+        return;
+      }
+      if (r.erreur === "WHATSAPP") setErreurs({ whatsapp: x.whatsappErreur });
+      else if (r.erreur === "EMAIL") setErreurs({ email: x.emailErreur });
+      else if (r.erreur === "EMAIL_AVANTAGE") setErreurs({ email: x.emailAvantage });
+      else setInfo(r.erreur);
+    });
+  }
+
+  return (
+    <section className={cn("mx-6", bloquant ? "mt-6" : "mt-4 border border-neutral-900")}>
+      <div className={cn(!bloquant && "px-5 pt-4")}>
+        <p className="text-[0.625rem] font-medium uppercase tracking-[0.3em] text-neutral-500">{bloquant ? x.avantDeCommencer : x.mesCoordonnees}</p>
+        {bloquant ? <h2 className="mt-2 text-2xl font-semibold tracking-tight">{x.introTitre}</h2> : null}
+        {bloquant ? <p className="mt-2 text-[0.9375rem] leading-snug text-neutral-600">{x.introTexte}</p> : null}
+      </div>
+      <div className={cn("space-y-4", bloquant ? "mt-6" : "px-5 pb-5 pt-3")}>
+        <label className="block">
+          <span className="mb-1 flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            {x.whatsapp}
+            <span className="text-[#660033]">{x.obligatoire}</span>
+          </span>
+          <input
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={whatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)}
+            placeholder="+33 6 12 34 56 78"
+            className={cn("h-12 w-full border bg-white px-3 text-base", erreurs.whatsapp ? "border-red-600" : "border-neutral-300")}
+          />
+          <span className={cn("mt-1 block text-xs", erreurs.whatsapp ? "text-red-700" : "text-neutral-500")}>{erreurs.whatsapp ?? x.whatsappAide}</span>
+        </label>
+
+        <label className="block">
+          <span className="mb-1 flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            {x.email}
+            <span className="font-normal normal-case tracking-normal text-neutral-400">{veut ? x.obligatoire : x.emailFacultatif}</span>
+          </span>
+          <input
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="nom@exemple.com"
+            className={cn("h-12 w-full border bg-white px-3 text-base", erreurs.email ? "border-red-600" : "border-neutral-300")}
+          />
+          {erreurs.email ? <span className="mt-1 block text-xs text-red-700">{erreurs.email}</span> : null}
+        </label>
+
+        <div className={cn("border px-4 py-4", veut ? "border-[#660033] bg-[#660033]/[0.03]" : "border-neutral-300")}>
+          <p className="text-base font-semibold">{x.avantageTitre}</p>
+          <p className="mt-1 text-[0.8125rem] leading-snug text-neutral-600">{x.avantageTexte}</p>
+          <label className="mt-3 flex cursor-pointer items-center gap-3">
+            <input type="checkbox" checked={veut} onChange={(e) => setVeut(e.target.checked)} className="h-5 w-5 accent-[#660033]" />
+            <span className="text-[0.9375rem] font-medium">{x.avantageVeux}</span>
+          </label>
+          {veut ? (
+            <div className="mt-3 border-t border-neutral-200 pt-3">
+              <p className="mb-2 text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{x.avantagePour}</p>
+              <div className="space-y-2">
+                {POUR.map((p) => (
+                  <label key={p} className="flex cursor-pointer items-center gap-3">
+                    <input type="checkbox" checked={pour.includes(p)} onChange={(e) => setPour(e.target.checked ? [...pour, p] : pour.filter((q) => q !== p))} className="h-4 w-4 accent-[#660033]" />
+                    <span className="text-sm">{x[p]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {info ? <p className="text-xs text-neutral-700">{info}</p> : null}
+        <button type="button" onClick={valider} disabled={enCours || !whatsapp.trim()} className="h-12 w-full bg-neutral-900 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40">
+          {bloquant ? x.continuer : x.enregistrer}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+// Fiche de police : visible en haut de chaque onglet tant qu'elle n'est pas terminée.
+export function BandeauFiche({ langue, lien, recus, attendus }: { langue: Langue; lien: string; recus: number; attendus: number | null }) {
+  const x = textesProfil(langue);
+  return (
+    <a href={lien} className="mx-6 mt-4 flex items-center gap-3 border-2 border-red-700 bg-red-50 px-4 py-3">
+      <AlertTriangle className="h-5 w-5 shrink-0 text-red-700" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.9375rem] font-semibold text-red-800">{x.ficheTitre}</span>
+        <span className="block text-xs leading-snug text-red-900/80">{x.ficheTexte(recus, attendus)}</span>
+      </span>
+      <span className="shrink-0 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-red-800">{x.ficheBtn}</span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-red-700" />
+    </a>
+  );
+}
+
+export type PropositionAffichee = { cle: string; serviceKey: string | null; reponse: "accepte" | "refuse" | null };
+
+export function PropositionsVoyageur({
+  reservationId,
+  langue,
+  propositions,
+  versExtras,
+}: {
+  reservationId: string;
+  langue: Langue;
+  propositions: PropositionAffichee[];
+  versExtras: () => void;
+}) {
+  const x = textesProfil(langue);
+  const [reponses, setReponses] = useState<Record<string, "accepte" | "refuse" | null>>(Object.fromEntries(propositions.map((p) => [p.cle, p.reponse])));
+  const [, startTransition] = useTransition();
+  if (propositions.length === 0) return null;
+
+  function repondre(cle: string, reponse: "accepte" | "refuse" | "aucune") {
+    setReponses((r) => ({ ...r, [cle]: reponse === "aucune" ? null : reponse }));
+    startTransition(async () => {
+      await repondreProposition(reservationId, cle, reponse);
+    });
+    if (reponse === "accepte") versExtras();
+  }
+
+  return (
+    <section className="mx-6 mt-8">
+      <p className="text-[0.6875rem] font-medium uppercase tracking-[0.3em] text-neutral-500">{x.pourVotreSejour}</p>
+      <p className="mt-1 text-[0.8125rem] text-neutral-600">{x.pourVotreSejourTexte}</p>
+      <div className="mt-3 divide-y divide-neutral-200 border border-neutral-900">
+        {propositions.map((p) => {
+          const def = PROPOSITIONS.find((d) => d.cle === p.cle);
+          if (!def) return null;
+          const texte = langue === "fr" ? def.fr : def.en;
+          const rep = reponses[p.cle] ?? null;
+          return (
+            <div key={p.cle} className="px-4 py-3.5">
+              <p className="text-base font-semibold leading-tight">{texte.titre}</p>
+              <p className="mt-0.5 text-[0.8125rem] leading-snug text-neutral-600">{texte.texte}</p>
+              {rep === null ? (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => repondre(p.cle, "accepte")} className="h-10 bg-neutral-900 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-white">
+                    {x.oui}
+                  </button>
+                  <button type="button" onClick={() => repondre(p.cle, "refuse")} className="h-10 border border-neutral-300 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-neutral-700">
+                    {x.non}
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium", rep === "accepte" ? "text-emerald-800" : "text-neutral-500")}>
+                    {rep === "accepte" ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                    {rep === "accepte" ? x.interesse : x.refuse}
+                  </span>
+                  <span className="flex items-center gap-3">
+                    {rep === "accepte" ? (
+                      <button type="button" onClick={versExtras} className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] underline underline-offset-4">
+                        {x.choisir}
+                      </button>
+                    ) : null}
+                    <button type="button" onClick={() => repondre(p.cle, "aucune")} className="text-[0.6875rem] uppercase tracking-[0.12em] text-neutral-500 underline underline-offset-4">
+                      {x.changer}
+                    </button>
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

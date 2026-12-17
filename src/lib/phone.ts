@@ -39,3 +39,12 @@ export function phonesMatch(a: string | null | undefined, b: string | null | und
   const tailB = b.replace(/\D/g, "").slice(-9);
   return tailA.length === 9 && tailA === tailB;
 }
+
+// Numéro international obligatoire (« +33 6 12 34 56 78 » ou « 0033... ») : un numéro local sans
+// indicatif ne permet pas de savoir de quel pays il vient.
+export function normaliserWhatsApp(brut: string): string | null {
+  let n = brut.replace(/[\s.\-()]/g, "");
+  if (n.startsWith("00")) n = `+${n.slice(2)}`;
+  return /^\+[1-9]\d{7,14}$/.test(n) ? n : null;
+}
+

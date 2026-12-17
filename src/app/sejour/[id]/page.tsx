@@ -16,6 +16,9 @@ import { stripeConfigure } from "@/lib/caution/stripe";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
 import { nowInMorocco } from "@/lib/now";
 import { typeVillaCuisine } from "@/lib/services-catalogue";
+import { lireCoordonnees, lirePropositions } from "@/lib/activite-voyageur";
+import { marquerPropositionsVues } from "@/lib/actions/espace-voyageur";
+import { PROPOSITIONS } from "@/lib/propositions-voyageur";
 
 export const metadata: Metadata = {
   title: "Votre séjour — Superhosts",
@@ -177,6 +180,29 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
   const codesVisibles = now.getTime() >= visibleDes.getTime() && now.getTime() <= finSejour.getTime();
   const aDesCodes = Boolean(resa.codeWifi || resa.codeBoitier || resa.codePorteEntree);
 
+  const coordonnees = await lireCoordonnees(resa.id);
+  // Propositions montrées au voyageur : seulement celles qui ont un sens pour ce logement, pas déjà
+  // demandées dans Extras, et tant que le séjour n'est pas fini. Chaque proposition affichée est
+  // enregistrée comme « proposée » (l'équipe sait qu'elle a été vue).
+  const reponses = new Map((await lirePropositions(resa.id)).map((p) => [p.cle, p.reponse]));
+  const dejaDemande = (cle: string) => {
+    const cles: Record<string, (k: string) => boolean> = {
+      cuisiniere: (k) => k.startsWith("cuisiniere"),
+      "bagages-arrivee": (k) => k === "bagages-aeroport" || k === "bagages-bureau",
+    };
+    const test = cles[cle] ?? ((k: string) => k === cle);
+    return demandes.some((d) => d.statut !== "refusee" && test(d.serviceKey));
+  };
+  const sejourFini = now.toISOString().slice(0, 10) > depart;
+  const propositions = sejourFini
+    ? []
+    : PROPOSITIONS.filter((p) => !(p.villaSeulement && resa.villaType === "appartement") && !(p.cle === "cuisiniere" && resa.repasInclus) && !dejaDemande(p.cle)).map((p) => ({
+        cle: p.cle,
+        serviceKey: p.serviceKey,
+        reponse: reponses.get(p.cle) ?? null,
+      }));
+  await marquerPropositionsVues(resa.id, propositions.map((p) => p.cle));
+
   const voyageurs = (resa.nbAdultes ?? 0) + (resa.nbEnfants ?? 0) || resa.guestsCount || 0;
 
   const donnees: DonneesEspaceVoyageur = {
@@ -235,6 +261,8 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       !demandes.some((d) => SERVICES_BAGAGES_DEPART.has(d.serviceKey) && d.statut !== "refusee"),
     contact: resa.villaType === "appartement" ? CONTACT_APPARTEMENT : CONTACT_VILLA,
     ongletInitial: ongletDemande,
+    coordonnees,
+    propositions,
   };
 
   return <EspaceVoyageur donnees={donnees} />;

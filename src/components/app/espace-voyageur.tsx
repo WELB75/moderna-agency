@@ -36,6 +36,7 @@ import { toWhatsAppUrl } from "@/lib/phone";
 import { cibleDuLien, suivre } from "@/lib/sejour/suivi";
 import { cn } from "@/lib/utils";
 import { copierTexte } from "@/lib/copier";
+import { BandeauFiche, FormulaireCoordonnees, PropositionsVoyageur, type CoordonneesDonnees, type PropositionAffichee } from "@/components/app/espace-voyageur-profil";
 
 // Espace voyageur unifié (2026-12-05) — une seule adresse /sejour/[id] pour tout le séjour, sur le
 // modèle de la Guest Page SuperHote : réservation, arrivée (adresse, codes d'accès et WiFi affichés
@@ -82,6 +83,10 @@ export type DonneesEspaceVoyageur = {
   contact: { whatsapp: string; telephone: string; nom: string; role: string };
   ongletInitial: Onglet;
   proposerBagagesDepart: boolean;
+  // Coordonnées données par le voyageur (null = pas encore : l'espace reste bloqué sur le
+  // formulaire, WhatsApp obligatoire) et propositions faites avec leur réponse.
+  coordonnees: CoordonneesDonnees | null;
+  propositions: PropositionAffichee[];
 };
 
 const T = {
@@ -264,6 +269,7 @@ function fmtNb(n: number): string {
 export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) {
   const [langue, setLangue] = useState<Langue>("en");
   const [onglet, setOnglet] = useState<Onglet>(donnees.ongletInitial);
+  const [coordEnregistrees, setCoordEnregistrees] = useState(Boolean(donnees.coordonnees));
   const t = pourLogement(T[langue], donnees.villaType === "appartement", langue);
 
   // Même clé que ServicesVoyageur, pour que la langue soit la même partout.
@@ -311,6 +317,30 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
   const { caution } = donnees.documents;
   const avecLangue = caution ? { ...donnees, documents: { ...donnees.documents, caution: { ...caution, lien: `${caution.lien}?lang=${langue}` } } } : donnees;
 
+  // Tant que le WhatsApp n'est pas donné, l'espace ne montre que le formulaire de coordonnées.
+  if (!coordEnregistrees) {
+    return (
+      <div className="mx-auto min-h-screen w-full max-w-xl bg-white pb-16 font-sans text-neutral-900">
+        <div className="flex items-center justify-between px-5 pt-4 pb-2 text-[0.6875rem] font-medium uppercase tracking-[0.2em]">
+          <span className="text-neutral-500">Superhosts</span>
+          <label className="relative flex items-center gap-1.5 rounded-full border border-neutral-300 py-1.5 pl-3 pr-2 normal-case tracking-normal">
+            <Globe className="h-3.5 w-3.5 text-neutral-500" />
+            <select value={langue} onChange={(e) => changerLangue(e.target.value as Langue)} aria-label="Language" className="bg-transparent text-[0.8125rem] font-medium text-neutral-900 outline-none">
+              {LANGUES_ENVOI.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <FormulaireCoordonnees reservationId={donnees.reservationId} langue={langue} initial={null} bloquant onFini={() => setCoordEnregistrees(true)} />
+      </div>
+    );
+  }
+
+  const fichePasFaite = donnees.documents.fiche && donnees.documents.fiche.statut !== "fait" ? donnees.documents.fiche : null;
+
   return (
     <div
       className="mx-auto min-h-screen w-full max-w-xl bg-white pb-24 font-sans text-neutral-900"
@@ -356,11 +386,12 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
         </nav>
       </header>
 
+      {fichePasFaite && onglet !== "documents" ? <BandeauFiche langue={langue} lien={fichePasFaite.lien} recus={fichePasFaite.recus} attendus={fichePasFaite.attendus} /> : null}
       {onglet === "sejour" ? <OngletSejour d={avecLangue} t={t} langue={langue} aller={changerOnglet} /> : null}
       {onglet === "arrivee" ? <OngletArrivee d={donnees} t={t} langue={langue} /> : null}
       {onglet === "extras" ? <OngletExtras d={donnees} t={t} langue={langue} /> : null}
       {onglet === "documents" ? <OngletDocuments d={avecLangue} t={t} /> : null}
-      {onglet === "contact" ? <OngletContact d={donnees} t={t} /> : null}
+      {onglet === "contact" ? <OngletContact d={donnees} t={t} langue={langue} /> : null}
     </div>
   );
 }
@@ -490,6 +521,8 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
       </div>
 
       <Horaires d={d} t={t} />
+
+      <PropositionsVoyageur reservationId={d.reservationId} langue={langue} propositions={d.propositions} versExtras={() => aller("extras")} />
 
       {d.proposerBagagesDepart ? (
         <button type="button" onClick={() => aller("extras")} className="mx-6 mt-4 flex w-[calc(100%-3rem)] items-center gap-4 border-2 border-[#660033] px-5 py-4 text-left">
@@ -770,7 +803,7 @@ function OngletDocuments({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
 // Ligne générale de l'agence (la même que sur la page d'accueil du site).
 const NUMERO_AGENCE = { whatsapp: "+212668730909", affiche: "+212 6 68 73 09 09" };
 
-function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
+function OngletContact({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; langue: Langue }) {
   return (
     <div>
       <Titre sur={t.onglets.contact} titre={t.contactTitre} texte={t.contactTexte} />
@@ -802,6 +835,7 @@ function OngletContact({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
           <ChevronRight className="h-4 w-4 text-neutral-400" />
         </a>
       </div>
+      <FormulaireCoordonnees reservationId={d.reservationId} langue={langue} initial={d.coordonnees} bloquant={false} onFini={() => undefined} />
       <p className="mx-6 mt-6 text-center text-xs text-neutral-500">{t.urgence}</p>
     </div>
   );

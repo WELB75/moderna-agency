@@ -1,3 +1,5 @@
+import { nouveautesVoyageur } from "@/lib/activite-voyageur";
+import { NouveautesVoyageur } from "@/components/app/nouveautes-voyageur";
 import { extrasRecusParDevise } from "@/lib/compta-reservation-format";
 import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "@/components/app/link";
@@ -513,6 +515,8 @@ export default async function DashboardPage({
   );
   const toutesMaintenances = DASHBOARD_DOMAINES.flatMap((d) => maintenanceByDomaine.get(d)!);
 
+  const nouveautesVoyageurs = await nouveautesVoyageur();
+
   // « Tâches du jour » retiré de l'accueil (Kamel, 2026-12-09 : « on l'utilise pas, supprime-la ») :
   // le bloc et sa lecture des séjours voisins ne sont plus calculés.
 
@@ -581,6 +585,8 @@ export default async function DashboardPage({
           resserré — moins de vide entre les blocs, lignes et cartes plus basses. */}
       <div className="flex flex-col gap-4">
         <div className="space-y-4">
+          <NouveautesVoyageur nouveautes={nouveautesVoyageurs} />
+
           <SurPlaceMaintenant reservations={toutesSurPlace} />
 
           <div className="space-y-3">

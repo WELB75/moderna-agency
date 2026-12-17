@@ -9,6 +9,21 @@ import { demandesServices } from "@/db/schema-services";
 import { CRENEAUX, HEURE_FLEXIBLE, prixBagagesMad, MARQUEUR_CONDITIONS_BAGAGES, SERVICES_BAGAGES, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
 import { assurerColonnesExtras, creerSessionPaiementExtras, enregistrerPaiementExtras } from "@/lib/extras-paiement";
 import { notifyPhoneWhatsApp, notifyStaffWhatsApp } from "@/lib/whatsapp";
+import { noterActivite } from "@/lib/activite-voyageur";
+import { synchroniserNotesVoyageur } from "@/lib/notes-voyageur";
+
+// Phrase lisible d'un lot de demandes pour le journal d'activité : « Piscine chauffée : 3 jours
+// (12/12, 13/12, 14/12) ».
+function resumeParService(l: { serviceLabel: string; jour: string; nbPersonnes: number }[]): string {
+  const parService = new Map<string, { serviceLabel: string; jour: string; nbPersonnes: number }[]>();
+  for (const x of l) parService.set(x.serviceLabel, [...(parService.get(x.serviceLabel) ?? []), x]);
+  return [...parService.entries()]
+    .map(([label, ds]) => {
+      const jours = [...new Set(ds.map((d) => d.jour))].sort();
+      return `${label} : ${jours.length} jour${jours.length > 1 ? "s" : ""} (${jours.map((j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`).join(", ")}), ${Math.max(...ds.map((d) => d.nbPersonnes))} pers.`;
+    })
+    .join(" ; ");
+}
 
 // Mohamed, villa manager : reçoit chaque demande de l'espace voyageur sur WhatsApp, en plus des
 // numéros de l'équipe (Kamel, 2026-12-05 : « quand ils ont fini tout ça, il faudrait que ça envoie
@@ -84,6 +99,13 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
   }
 
   await db.insert(demandesServices).values(lignes);
+  await noterActivite({
+    reservationId,
+    type: "service",
+    titre: lignes.length > 1 ? `Demande de ${lignes.length} services` : "Nouvelle demande de service",
+    detail: resumeParService(lignes.map((l) => ({ serviceLabel: l.serviceLabel, jour: l.jour, nbPersonnes: l.nbPersonnes ?? 1 }))),
+  });
+  await synchroniserNotesVoyageur(reservationId);
 
   try {
     const resume = lignes
@@ -135,6 +157,8 @@ export async function annulerDemandeVoyageur(reservationId: string, demandeId: s
   if (d.statut === "terminee") return { ok: false, erreur: "Cette prestation est déjà terminée." };
   if (d.paiementStatut === "payee") return { ok: false, erreur: "Prestation déjà réglée : contactez-nous pour l'annuler." };
   await getDb().delete(demandesServices).where(eq(demandesServices.id, demandeId));
+  await noterActivite({ reservationId, type: "service", titre: "Demande annulée par le voyageur", detail: `${d.serviceLabel} le ${d.jour.slice(8, 10)}/${d.jour.slice(5, 7)}` });
+  await synchroniserNotesVoyageur(reservationId);
   if (d.statut === "confirmee") await prevenirEquipe(reservationId, `Annulation par le voyageur : ${d.serviceLabel} le ${d.jour.slice(8, 10)}/${d.jour.slice(5, 7)}`);
   revalidatePath(`/sejour/${reservationId}`);
   revalidatePath("/demandes");
@@ -160,6 +184,13 @@ export async function modifierDemandeVoyageur(reservationId: string, demandeId: 
     .update(demandesServices)
     .set({ jour: patch.jour, heure: patch.heure, nbPersonnes: nb, statut: "demandee", updatedAt: new Date() })
     .where(eq(demandesServices.id, demandeId));
+  await noterActivite({
+    reservationId,
+    type: "service",
+    titre: "Demande modifiée par le voyageur",
+    detail: `${d.serviceLabel} : ${d.jour.slice(8, 10)}/${d.jour.slice(5, 7)} ${d.heure} (${d.nbPersonnes} pers.) devient ${patch.jour.slice(8, 10)}/${patch.jour.slice(5, 7)} ${patch.heure} (${nb} pers.), à reconfirmer`,
+  });
+  await synchroniserNotesVoyageur(reservationId);
   await prevenirEquipe(reservationId, `Modification par le voyageur : ${d.serviceLabel} → le ${patch.jour.slice(8, 10)}/${patch.jour.slice(5, 7)}${patch.heure === HEURE_FLEXIBLE ? "" : ` à ${patch.heure}`} (${nb} pers.), à reconfirmer`);
   revalidatePath(`/sejour/${reservationId}`);
   revalidatePath("/demandes");
@@ -205,7 +236,10 @@ export async function changerStatutDemandeService(
     .set(maj)
     .where(eq(demandesServices.id, demandeId))
     .returning({ reservationId: demandesServices.reservationId });
-  if (row) revalidatePath(`/sejour/${row.reservationId}`);
+  if (row) {
+    revalidatePath(`/sejour/${row.reservationId}`);
+    await synchroniserNotesVoyageur(row.reservationId);
+  }
   revalidatePath("/demandes");
 }
 
@@ -278,6 +312,7 @@ export async function definirHeuresVoyageur(reservationId: string, checkInTime: 
     villaNom: resa.villaNom,
     resume: `Heures choisies par le voyageur : arrivée ${checkInTime}, départ ${checkOutTime}`,
   });
+  await noterActivite({ reservationId, type: "horaires", cle: "horaires", titre: "Horaires choisis", detail: `Arrivée ${checkInTime.replace(":", "h")}, départ ${checkOutTime.replace(":", "h")}` });
   try {
     const message = `Heures choisies par le voyageur — ${resa.guestName}${resa.villaNom ? `, ${resa.villaNom}` : ""} : arrivée ${checkInTime.replace(":", "h")}, départ ${checkOutTime.replace(":", "h")}.`;
     await Promise.all([notifyPhoneWhatsApp(WHATSAPP_VILLA_MANAGER, message), notifyStaffWhatsApp(message)]);

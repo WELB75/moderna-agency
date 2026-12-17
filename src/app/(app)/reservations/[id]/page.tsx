@@ -25,6 +25,8 @@ import { cautionDeLaReservation } from "@/lib/caution/store";
 import { cautionDemandable, formatEuros } from "@/lib/caution/regles";
 import { chargerContexteCaution } from "@/lib/caution/service";
 import { chargerComptaReservation } from "@/lib/compta-reservation";
+import { activiteDeLaReservation, lireCoordonnees, lirePropositionsEquipe } from "@/lib/activite-voyageur";
+import { ActiviteVoyageurCard } from "@/components/app/activite-voyageur-card";
 import { ComptaReservationCard } from "@/components/app/compta-reservation-card";
 
 // Fiche complète d'une réservation, identique à sa carte du tableau de bord (ménage/cuisine
@@ -195,6 +197,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     .where(eq(reservations.id, r.id))
     .limit(1);
   const journal = await journalDeLaReservation(r.id);
+  const [activiteVoyageur, coordonneesVoyageur, propositionsVoyageur] = await Promise.all([activiteDeLaReservation(r.id), lireCoordonnees(r.id), lirePropositionsEquipe(r.id)]);
   // Preuve que le client a bien ouvert les liens qu'on lui a envoyés (IP, ville, heure).
   const liensConsultes = await preuvesParLien(r.id);
   // Refermer sur Beds24 : seulement ce qui a été créé dans l'app (à la main ou par l'agent IA :
@@ -307,6 +310,8 @@ export default async function ReservationDetailPage({ params }: { params: Promis
           detail={cautionCarte.detail}
         />
       ) : null}
+
+      <ActiviteVoyageurCard reservationId={r.id} activite={activiteVoyageur} coordonnees={coordonneesVoyageur} propositions={propositionsVoyageur} />
 
       <PreuveOuvertureCard reservationId={r.id} liens={liensConsultes} />
 
