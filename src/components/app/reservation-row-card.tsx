@@ -148,10 +148,10 @@ export function VillaVignette({
   numero: string | null;
   nom: string | null;
   type: "villa" | "appartement" | null;
-  // "lg" : 64px (fiche réservation) ; "md" : 44px (ligne d'agenda du tableau de bord).
-  size?: "lg" | "md";
+  // "lg" : 64px (fiche réservation) ; "md" : 44px ; "sm" : 36px (ligne d'agenda du tableau de bord).
+  size?: "lg" | "md" | "sm";
 }) {
-  const box = size === "lg" ? "h-16 w-16 text-xl" : "h-11 w-11 text-base";
+  const box = size === "lg" ? "h-16 w-16 text-xl" : size === "md" ? "h-11 w-11 text-base" : "h-9 w-9 text-sm";
   const label = nom ? `${nom}${numero ? ` (n°${numero})` : ""}` : "Logement non renseigné";
   return (
     <span className="relative inline-flex shrink-0" title={label}>
@@ -169,7 +169,7 @@ export function VillaVignette({
         </span>
       )}
       {photoUrl && numero ? (
-        <span className={cn("absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-background bg-foreground font-semibold text-background", size === "lg" ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-xs")}>
+        <span className={cn("absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-background bg-foreground font-semibold text-background", size === "lg" ? "h-6 min-w-6 px-1.5 text-xs" : size === "md" ? "h-5 min-w-5 px-1 text-xs" : "h-4 min-w-4 px-1 text-[10px]")}>
           {numero}
         </span>
       ) : null}

@@ -125,7 +125,7 @@ export function ReservationAgendaCard({
       className={cn(
         "group transition-opacity",
         // Sur place : ligne nue dans le panneau teinté (dashboard/page.tsx) ; agenda : carte grise.
-        surPlace ? "open:bg-card/60" : "rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,26,23,0.04)]",
+        surPlace ? "open:bg-card/60" : "rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(15,26,23,0.04)]",
         isDone && "opacity-70 open:opacity-100"
       )}
       summary={
@@ -138,8 +138,8 @@ export function ReservationAgendaCard({
           // dessous, disposition empilée du téléphone. La grille passe sur un <div> intérieur : un
           // conteneur ne peut pas se mesurer lui-même.
           <summary className="@container block cursor-pointer list-none marker:content-none select-none [&::-webkit-details-marker]:hidden">
-            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
-              <span className="col-start-1 row-start-1 flex h-11 min-w-11 items-center justify-center rounded-2xl bg-primary px-2 text-lg font-semibold tabular-nums text-primary-foreground shadow-sm">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
+              <span className="col-start-1 row-start-1 flex h-9 min-w-9 items-center justify-center rounded-xl bg-primary px-2 text-base font-semibold tabular-nums text-primary-foreground shadow-sm">
                 {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
               </span>
               <div className="col-start-2 row-start-1 min-w-0">
@@ -184,10 +184,10 @@ export function ReservationAgendaCard({
           heure, photo, texte (états dessous), compte à rebours, chevron. Placement en
           col-start / col-end et row-start / row-end uniquement : col-span et row-span écrivent le
           raccourci grid-column / grid-row et écrasent le col-start voisin selon l'écran. */}
-      <summary className="grid cursor-pointer list-none grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3 marker:content-none select-none sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:gap-y-0.5 sm:px-4 [&::-webkit-details-marker]:hidden">
+      <summary className="grid cursor-pointer list-none grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 py-2 marker:content-none select-none sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:gap-y-0.5 sm:px-4 [&::-webkit-details-marker]:hidden">
         {/* Heure + sens */}
-        <div className="col-start-1 row-start-1 flex w-14 flex-col items-center gap-1 sm:row-end-3">
-          <span className="text-base font-semibold tabular-nums leading-none">{format(target, "HH:mm")}</span>
+        <div className="col-start-1 row-start-1 flex w-12 flex-col items-center gap-0.5 sm:row-end-3">
+          <span className="text-[15px] font-semibold tabular-nums leading-none">{format(target, "HH:mm")}</span>
           <span
             className={cn(
               "inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] font-semibold",
@@ -209,7 +209,7 @@ export function ReservationAgendaCard({
         {/* Logement (la fiche s'ouvre depuis le détail, pas depuis le résumé : sur téléphone, on
             tape naturellement sur la photo pour déplier la carte, pas pour changer de page) */}
         <span className="col-start-2 row-start-1 sm:row-end-3">
-          <VillaVignette photoUrl={r.villaPhotoUrl} numero={r.villaNumero} nom={r.villaNom} type={r.villaType} size="md" />
+          <VillaVignette photoUrl={r.villaPhotoUrl} numero={r.villaNumero} nom={r.villaNom} type={r.villaType} size="sm" />
         </span>
 
         {/* Texte principal */}
@@ -289,7 +289,7 @@ export function ReservationAgendaCard({
         </div>
         <ChevronDown className="col-start-4 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5 sm:row-end-3" aria-hidden />
         {/* Piste de vol : l'avion s'approche de Marrakech à mesure que l'arrivée approche. */}
-        {isIn && !surPlace ? <PisteVol arrivee={new Date(r.checkIn)} jaune={isBloque || isProprietaire} className="col-span-full row-start-3 mt-1.5" /> : null}
+        {isIn && !surPlace ? <PisteVol arrivee={new Date(r.checkIn)} jaune={isBloque || isProprietaire} className="col-span-full row-start-3" /> : null}
       </summary>
         </>
         )
@@ -297,7 +297,7 @@ export function ReservationAgendaCard({
     >
 
       {/* ---- Détail ---- */}
-      <div className="space-y-3 border-t border-border px-3 pb-3 pt-3 sm:px-4">
+      <div className="space-y-2.5 border-t border-border px-3 pb-2.5 pt-2.5 sm:px-4">
         {/* Repères : logement, client, dates à gauche ; voyageurs, codes, plateforme à droite ;
             alertes (client connu, cash, note, récap) en dessous. */}
         <div className="space-y-3">
@@ -379,7 +379,7 @@ export function ReservationAgendaCard({
             « Valider le check-in », que la colonne de droite (documents, paiement, extras)
             creusait. Une seule colonne quand il n'y a pas de bloc paiement (séjour
             propriétaire), sinon la moitié droite reste vide. */}
-        <div className={cn("grid items-start gap-x-6 gap-y-4", !isProprietaire && "lg:grid-cols-2")}>
+        <div className={cn("grid items-start gap-x-6 gap-y-3", !isProprietaire && "lg:grid-cols-2")}>
           {/* Équipe + validation */}
           <div className="space-y-3">
             <SectionLabel>Équipe</SectionLabel>
