@@ -55,7 +55,7 @@ const isPublicRoute = createRouteMatcher([
 // voir (elle affiche l'adresse du compte), mais elle échappe au contrôle d'équipe ci-dessous.
 const isPageAccesRefuse = createRouteMatcher(["/acces-refuse"]);
 
-export default clerkMiddleware(async (auth, req) => {
+const __proxyClerk = clerkMiddleware(async (auth, req) => {
   if (isPublicRoute(req)) return;
   await auth.protect();
   if (isPageAccesRefuse(req)) return;
@@ -80,6 +80,17 @@ export default clerkMiddleware(async (auth, req) => {
   }
   return NextResponse.redirect(new URL("/acces-refuse", req.url));
 });
+
+// MESURE TEMPORAIRE (branche de test, jamais en production) : CPU du proxy par requête.
+export default async function proxy(...args: Parameters<typeof __proxyClerk>) {
+  const c0 = process.cpuUsage();
+  const t0 = Date.now();
+  const res = await __proxyClerk(...args);
+  const c = process.cpuUsage(c0);
+  const chemin = args[0].nextUrl.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ":id");
+  console.log(`[mesure proxy] ${args[0].method} ${chemin} cpu=${Math.round((c.user + c.system) / 1000)}ms mur=${Date.now() - t0}ms rsc=${args[0].headers.has("rsc") ? 1 : 0}`);
+  return res;
+}
 
 export const config = {
   // Les flux iCal (/api/ical/export/...) sont publics et relus sans arrêt par Airbnb/Booking : ils
