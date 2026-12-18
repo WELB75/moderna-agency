@@ -91,6 +91,9 @@ export type DevisPourMessage = {
   devise: string;
   remise: Remise | null;
   valideJusqu: string | null;
+  // Pour le futur client : annonce Airbnb (photos, description) et position du logement.
+  lienAnnonce?: string | null;
+  lienPosition?: string | null;
 };
 
 function dateLongue(iso: string, lang: "fr" | "en"): string {
@@ -116,8 +119,12 @@ export function messageDevis(d: DevisPourMessage, lang: "fr" | "en"): string {
       : "";
   const lieu = d.villaNom ? (lang === "fr" ? ` à ${d.villaNom}` : ` at ${d.villaNom}`) : "";
   const validite = d.valideJusqu ? (lang === "fr" ? `Ce devis est valable jusqu'au ${dateLongue(d.valideJusqu, "fr")}.\n\n` : `This quote is valid until ${dateLongue(d.valideJusqu, "en")}.\n\n`) : "";
+  const liens =
+    d.lienAnnonce || d.lienPosition
+      ? `${d.lienAnnonce ? `${lang === "fr" ? "Photos et description du logement" : "Photos and description"} : ${d.lienAnnonce}\n` : ""}${d.lienPosition ? `${lang === "fr" ? "Localisation" : "Location"} : ${d.lienPosition}\n` : ""}\n`
+      : "";
   if (lang === "en") {
-    return `Hello ${prenom},\n\nHere is your quote ${d.numero}${lieu}${sejour ? `, ${sejour}` : ""}:\n\n${detail}\n${remise}\nTotal: ${total}\n\n${validite}Just reply here to confirm and we take care of the rest.\n\nModerna Agency`;
+    return `Hello ${prenom},\n\nHere is your quote ${d.numero}${lieu}${sejour ? `, ${sejour}` : ""}:\n\n${detail}\n${remise}\nTotal: ${total}\n\n${liens}${validite}Just reply here to confirm and we take care of the rest.\n\nModerna Agency`;
   }
-  return `Bonjour ${prenom},\n\nVoici votre devis ${d.numero}${lieu}${sejour ? `, ${sejour}` : ""} :\n\n${detail}\n${remise}\nTotal : ${total}\n\n${validite}Il suffit de répondre ici pour confirmer, et on s'occupe du reste.\n\nModerna Agency`;
+  return `Bonjour ${prenom},\n\nVoici votre devis ${d.numero}${lieu}${sejour ? `, ${sejour}` : ""} :\n\n${detail}\n${remise}\nTotal : ${total}\n\n${liens}${validite}Il suffit de répondre ici pour confirmer, et on s'occupe du reste.\n\nModerna Agency`;
 }

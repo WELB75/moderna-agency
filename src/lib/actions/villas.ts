@@ -302,3 +302,24 @@ export async function updateVillaDirectIcalUrls(formData: FormData) {
   revalidatePath("/villas");
   revalidatePath(`/villas/${villaId}`);
 }
+
+async function majLienVilla(formData: FormData, champ: "annonce" | "position", nomChamp: string, libelle: string) {
+  await auth.protect();
+  const villaId = String(formData.get("villaId") ?? "").trim();
+  const valeur = String(formData.get(nomChamp) ?? "").trim();
+  if (!villaId) throw new Error("Villa introuvable.");
+  if (valeur && !/^https?:\/\//i.test(valeur)) throw new Error("Collez un lien complet, qui commence par https://");
+  const { enregistrerLien } = await import("@/lib/villa-liens");
+  await enregistrerLien(villaId, champ, valeur || null);
+  const nom = await nomVilla(villaId);
+  await tracer({ categorie: "logement", action: `logement_${champ === "annonce" ? "lien_annonce" : "position"}`, libelle: `${libelle} modifié`, resume: nom, villaId, villaNom: nom });
+  revalidatePath(`/villas/${villaId}`);
+}
+
+export async function updateVillaLienAnnonce(formData: FormData) {
+  await majLienVilla(formData, "annonce", "lienAnnonce", "Lien de l'annonce Airbnb");
+}
+
+export async function updateVillaPositionUrl(formData: FormData) {
+  await majLienVilla(formData, "position", "positionUrl", "Position du logement");
+}
