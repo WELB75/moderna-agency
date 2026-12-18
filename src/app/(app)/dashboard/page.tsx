@@ -1,3 +1,4 @@
+import { synchroniserMenageWimiliim, VILLA_WIMILIIM_ID } from "@/lib/equipe-villa-wimiliim";
 import { nouveautesVoyageur } from "@/lib/activite-voyageur";
 import { NouveautesVoyageur } from "@/components/app/nouveautes-voyageur";
 import { extrasRecusParDevise } from "@/lib/compta-reservation-format";
@@ -240,6 +241,8 @@ export default async function DashboardPage({
   const reservationIds = upcoming.map((r) => r.id);
   // Villa Sofya : équipe ménage/cuisine fixe (voir equipe-villa-sofya.ts), posée avant la lecture des affectations.
   await synchroniserEquipeSofya(db, upcoming.filter((r) => r.villaId === VILLA_SOFYA_ID).map((r) => r.id));
+  // Villa Wimiliim : Aicha, femme de ménage fixe (voir equipe-villa-wimiliim.ts).
+  await synchroniserMenageWimiliim(db, upcoming.filter((r) => r.villaId === VILLA_WIMILIIM_ID).map((r) => r.id));
   const villaIdsForContrats = Array.from(new Set(upcoming.map((r) => r.villaId).filter((id): id is string => Boolean(id))));
   const [relatedFiches, relatedContrats, relatedAffectations, recapRows] = await Promise.all([
     reservationIds.length > 0

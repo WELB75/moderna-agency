@@ -1,3 +1,4 @@
+import { synchroniserMenageWimiliim, VILLA_WIMILIIM_ID } from "@/lib/equipe-villa-wimiliim";
 import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import Link from "@/components/app/link";
@@ -126,6 +127,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
   }
 
   if (r.villaId === VILLA_SOFYA_ID) await synchroniserEquipeSofya(db, [r.id]);
+  if (r.villaId === VILLA_WIMILIIM_ID) await synchroniserMenageWimiliim(db, [r.id]);
   const affectations = await db
     .select({
       id: personnelAffectations.id,
