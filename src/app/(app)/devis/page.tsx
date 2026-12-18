@@ -2,6 +2,7 @@ import Link from "@/components/app/link";
 import { Button } from "@/components/ui/button";
 import { getTarification } from "@/lib/pricelabs/sync";
 import { appliquerPrixDirect } from "@/lib/pricelabs/direct";
+import { listerCatalogueExtras } from "@/lib/extras-catalogue";
 import { DevisRapide } from "@/components/app/devis-rapide";
 
 // Page "Devis rapide", entrée de menu juste sous "Nouvelle réservation" — auparavant un bloc en
@@ -9,7 +10,7 @@ import { DevisRapide } from "@/components/app/devis-rapide";
 // prises, lus depuis le cache en base (Kamel, 2026-10-17).
 export default async function DevisPage() {
   // Prix directs : certains logements ont une fourchette propre en direct (lib/prix-direct.ts).
-  const villas = await appliquerPrixDirect(await getTarification());
+  const [villas, catalogue] = await Promise.all([appliquerPrixDirect(await getTarification()), listerCatalogueExtras()]);
 
   return (
     <div className="space-y-5">
@@ -30,7 +31,7 @@ export default async function DevisPage() {
           </Button>
         </div>
       </div>
-      <DevisRapide villas={villas} />
+      <DevisRapide villas={villas} catalogue={catalogue} />
     </div>
   );
 }
