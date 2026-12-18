@@ -29,6 +29,7 @@ import { definirHeuresVoyageur, demarrerPaiementExtras } from "@/lib/actions/ser
 import { LANGUES_ENVOI } from "@/lib/langues-envoi";
 import { Prix } from "@/components/app/prix";
 import { eurDepuisMad, SERVICE_PAR_CLE } from "@/lib/services-catalogue";
+import type { ExtraVoyageur } from "@/lib/extras-voyageur";
 import { estLangue, LOCALE, tr, type Langue } from "@/lib/sejour/langue";
 import { ESPACE_DE, ESPACE_ES, ESPACE_IT, ESPACE_PT } from "@/lib/sejour/textes-espace";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
@@ -75,6 +76,7 @@ export type DonneesEspaceVoyageur = {
     caution: { lien: string; statut: StatutDoc; montant: string | null } | null;
   };
   extras: {
+    catalogue: ExtraVoyageur[];
     demandes: { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: "demandee" | "confirmee" | "refusee" | "terminee" }[];
     aPayer: { id: string; serviceLabel: string; jour: string; montantMad: number }[];
     payees: { id: string; serviceLabel: string; jour: string; montantMad: number }[];
@@ -786,7 +788,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
         </details>
       ) : null}
 
-      <CarteVoyageur appartement={d.villaType === "appartement"} ouvrirDepart={d.proposerBagagesDepart} reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} />
+      <CarteVoyageur appartement={d.villaType === "appartement"} ouvrirDepart={d.proposerBagagesDepart} reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} catalogueExtras={d.extras.catalogue} />
     </div>
   );
 }

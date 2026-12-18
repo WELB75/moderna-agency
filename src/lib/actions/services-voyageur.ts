@@ -11,6 +11,8 @@ import { assurerColonnesExtras, creerSessionPaiementExtras, enregistrerPaiementE
 import { notifyPhoneWhatsApp, notifyStaffWhatsApp } from "@/lib/whatsapp";
 import { noterActivite } from "@/lib/activite-voyageur";
 import { synchroniserNotesVoyageur } from "@/lib/notes-voyageur";
+import { listerCatalogueExtras } from "@/lib/extras-catalogue";
+import { PREFIXE_EXTRA } from "@/lib/extras-voyageur";
 
 // Phrase lisible d'un lot de demandes pour le journal d'activité : « Piscine chauffée : 3 jours
 // (12/12, 13/12, 14/12) ».
@@ -73,9 +75,12 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
   const debut = new Date(resa.checkIn).toISOString().slice(0, 10);
   const fin = new Date(resa.checkOut).toISOString().slice(0, 10);
 
+  // Extras du catalogue commun : la clé « extra-<id> » est vérifiée contre le catalogue actif.
+  const extrasCatalogue = demandes.some((d) => d.serviceKey.startsWith(PREFIXE_EXTRA)) ? await listerCatalogueExtras() : [];
   const lignes: (typeof demandesServices.$inferInsert)[] = [];
   for (const d of demandes) {
-    const service = SERVICE_PAR_CLE.get(d.serviceKey);
+    const extra = d.serviceKey.startsWith(PREFIXE_EXTRA) ? extrasCatalogue.find((e) => `${PREFIXE_EXTRA}${e.id}` === d.serviceKey) : undefined;
+    const service = extra ? { key: d.serviceKey, categorie: "conciergerie" as const, fr: extra.nom } : SERVICE_PAR_CLE.get(d.serviceKey);
     if (!service) return { ok: false, erreur: "Service inconnu." };
     if (resa.villaType === "appartement" && (service.categorie === "villa" || service.key === "piscine-chauffee")) return { ok: false, erreur: `Service non disponible en appartement (${service.fr}).` };
     if (!JOUR_RE.test(d.jour) || d.jour < debut || d.jour > fin) return { ok: false, erreur: `Choisissez un jour pendant votre séjour (${service.fr}).` };
