@@ -1,5 +1,7 @@
-import { sql } from "drizzle-orm";
+import { and, inArray, like, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { demandesServices } from "@/db/schema-services";
+import { resumerCommandeCuisine, type CommandeCuisine } from "@/lib/nouveautes-voyageur-resume";
 
 // Journal de tout ce que le voyageur fait dans son espace /sejour/[id] (Kamel, 2026-12-17 : « à
 // chaque fois que le client choisit, ajoute ou modifie quelque chose, nous on le sait directement
@@ -14,6 +16,9 @@ export type TypeActivite = "coordonnees" | "avantage" | "fiche_police" | "servic
 export type ActiviteVoyageur = {
   id: string;
   reservationId: string;
+  // Clé de mise à jour (« coordonnees », « proposition-piscine-chauffee »...), vide pour un
+  // évènement libre : sert au tableau de bord à reconnaître l'évènement sans lire sa phrase.
+  cle: string | null;
   type: TypeActivite;
   titre: string;
   detail: string | null;
@@ -97,7 +102,7 @@ export async function noterActivite(entree: { reservationId: string; type: TypeA
   }
 }
 
-type Ligne = { id: string; reservation_id: string; type: TypeActivite; titre: string; detail: string | null; created_at: string | Date; vu_at: string | Date | null };
+type Ligne = { id: string; reservation_id: string; cle: string | null; type: TypeActivite; titre: string; detail: string | null; created_at: string | Date; vu_at: string | Date | null };
 
 function lignes(res: unknown): Ligne[] {
   const r = res as { rows?: Ligne[] } | Ligne[];
@@ -105,7 +110,7 @@ function lignes(res: unknown): Ligne[] {
 }
 
 function versActivite(l: Ligne): ActiviteVoyageur {
-  return { id: l.id, reservationId: l.reservation_id, type: l.type, titre: l.titre, detail: l.detail, createdAt: new Date(l.created_at).toISOString(), vu: l.vu_at != null };
+  return { id: l.id, reservationId: l.reservation_id, cle: l.cle ?? null, type: l.type, titre: l.titre, detail: l.detail, createdAt: new Date(l.created_at).toISOString(), vu: l.vu_at != null };
 }
 
 export async function activiteDeLaReservation(reservationId: string): Promise<ActiviteVoyageur[]> {
@@ -120,11 +125,13 @@ export async function activiteDeLaReservation(reservationId: string): Promise<Ac
 }
 
 // Nouveautés (non vues) de toutes les réservations, pour le tableau de bord.
-export async function nouveautesVoyageur(limite = 60): Promise<(ActiviteVoyageur & { guestName: string; villaNom: string | null; checkIn: string })[]> {
+export type NouveauteVoyageur = ActiviteVoyageur & { guestName: string; villaNom: string | null; villaType: "villa" | "appartement" | null; checkIn: string };
+
+export async function nouveautesVoyageur(limite = 60): Promise<NouveauteVoyageur[]> {
   try {
     await assurerTablesVoyageur();
     const res = await getDb().execute(sql`
-      SELECT a.*, r.guest_name, v.nom AS villa_nom, r.check_in
+      SELECT a.*, r.guest_name, v.nom AS villa_nom, v.type AS villa_type, r.check_in
       FROM activite_voyageur a
       JOIN reservations r ON r.id = a.reservation_id
       LEFT JOIN villas v ON v.id = r.villa_id
@@ -132,16 +139,46 @@ export async function nouveautesVoyageur(limite = 60): Promise<(ActiviteVoyageur
       ORDER BY a.created_at DESC
       LIMIT ${limite}
     `);
-    return (lignes(res) as (Ligne & { guest_name: string; villa_nom: string | null; check_in: string | Date })[]).map((l) => ({
+    return (lignes(res) as (Ligne & { guest_name: string; villa_nom: string | null; villa_type: "villa" | "appartement" | null; check_in: string | Date })[]).map((l) => ({
       ...versActivite(l),
       guestName: l.guest_name,
       villaNom: l.villa_nom,
+      villaType: l.villa_type ?? null,
       checkIn: new Date(l.check_in).toISOString(),
     }));
   } catch (e) {
     console.error("[activite-voyageur] nouveautés impossibles :", e);
     return [];
   }
+}
+
+// Commande de cuisinière en cours (non refusée) de chaque réservation demandée, déjà regroupée
+// pour l'affichage : jours, heures, menu, courses, précision (Kamel, 2026-12-18 : « si les clients
+// choisissent la cuisinière qu'on puisse avoir les infos directement »). Une seule requête.
+export async function commandesCuisine(reservationIds: string[]): Promise<Map<string, CommandeCuisine>> {
+  const commandes = new Map<string, CommandeCuisine>();
+  if (reservationIds.length === 0) return commandes;
+  try {
+    const lignes = await getDb()
+      .select({
+        reservationId: demandesServices.reservationId,
+        serviceKey: demandesServices.serviceKey,
+        jour: demandesServices.jour,
+        heure: demandesServices.heure,
+        nbPersonnes: demandesServices.nbPersonnes,
+        note: demandesServices.note,
+        statut: demandesServices.statut,
+      })
+      .from(demandesServices)
+      .where(and(inArray(demandesServices.reservationId, reservationIds), like(demandesServices.serviceKey, "cuisiniere%"), ne(demandesServices.statut, "refusee")));
+    for (const id of new Set(lignes.map((l) => l.reservationId))) {
+      const commande = resumerCommandeCuisine(lignes.filter((l) => l.reservationId === id));
+      if (commande) commandes.set(id, commande);
+    }
+  } catch (e) {
+    console.error("[activite-voyageur] commandes cuisinière illisibles :", e);
+  }
+  return commandes;
 }
 
 export type CoordonneesVoyageur = { whatsapp: string; email: string | null; veutAvantage: boolean; avantagePour: string | null };
