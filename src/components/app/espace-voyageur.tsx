@@ -88,6 +88,8 @@ export type DonneesEspaceVoyageur = {
   proposerBagagesDepart: boolean;
   // Coordonnées données par le voyageur (null = pas encore : l'espace reste bloqué sur le
   // formulaire, WhatsApp obligatoire) et propositions faites avec leur réponse.
+  // Vrai quand la réservation de test vient d'être remise à zéro (lien ?reset=1).
+  reinitialise: boolean;
   piscineAnimee: boolean;
   piscineTemperature: { valeur: number; releveeLe: string } | null;
   coordonnees: CoordonneesDonnees | null;
@@ -281,6 +283,16 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
   const aDesQuestions = donnees.propositions.some((p) => p.reponse === null) || (donnees.documents.fiche != null && donnees.documents.fiche.statut !== "fait");
   const [assistantOuvert, setAssistantOuvert] = useState(false);
   useEffect(() => {
+    if (donnees.reinitialise) {
+      // Test remis à zéro : on oublie « plus tard » et on retire ?reset=1 pour que les
+      // rechargements suivants (après chaque étape) ne remettent pas tout à zéro.
+      try {
+        sessionStorage.removeItem(`assistant-ferme-${donnees.reservationId}`);
+        const u = new URL(window.location.href);
+        u.searchParams.delete("reset");
+        window.history.replaceState(null, "", u.toString());
+      } catch {}
+    }
     if (!aDesQuestions || !donnees.coordonnees) return;
     try {
       if (sessionStorage.getItem(`assistant-ferme-${donnees.reservationId}`)) return;

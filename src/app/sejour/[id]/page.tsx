@@ -19,6 +19,7 @@ import { nowInMorocco } from "@/lib/now";
 import { typeVillaCuisine } from "@/lib/services-catalogue";
 import { lireCoordonnees, lirePropositions } from "@/lib/activite-voyageur";
 import { marquerPropositionsVues } from "@/lib/actions/espace-voyageur";
+import { reinitialiserReservationTest } from "@/lib/test-voyageur";
 import { temperaturePiscine } from "@/lib/piscine-temperature";
 import { codePromoDeLaReservation } from "@/lib/fidelisation";
 import { PROPOSITIONS } from "@/lib/propositions-voyageur";
@@ -59,6 +60,9 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
 
   await assurerColonnesExtras();
   const db = getDb();
+
+  // Lien de test (?reset=1) : remet la réservation de test à zéro avant d'afficher la page.
+  const reinitialise = sp.reset === "1" && (await reinitialiserReservationTest(id));
 
   const [resa] = await db
     .select({
@@ -270,6 +274,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     contact: resa.villaType === "appartement" ? CONTACT_APPARTEMENT : CONTACT_VILLA,
     ongletInitial: ongletDemande,
     // Animation « eau chauffée » sur la proposition de piscine chauffée : villas 16, 13 et 3 (Kamel, 2026-12-18).
+    reinitialise,
     piscineAnimee,
     piscineTemperature,
     coordonnees,
