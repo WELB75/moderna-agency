@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { VolReservation } from "@/lib/vols";
 import { etatVol, hhmmMaroc, progressionVol, retardArriveeMin, arriveeMs } from "@/lib/vol-etat";
 import { useVolEnDirect } from "@/components/app/use-vol-en-direct";
+import { TableauVol } from "@/components/app/tableau-vol";
 
 // Piste de vol d'une arrivée (Kamel, 2026-12-10) : « la petite ligne d'avion quand il vole » —
 // l'avion avance vers Marrakech à mesure que l'arrivée approche : celui qui arrive demain est
@@ -37,7 +38,8 @@ export function PisteVol({ arrivee, className, jaune = false, reservationId, vol
   const heureArrivee = reel ? hhmmMaroc(new Date(arriveeMs(reel)).toISOString()) : null;
 
   return (
-    <div className={cn("flex items-center gap-2", className)} aria-hidden suppressHydrationWarning>
+    <div className={className} suppressHydrationWarning>
+    <div className="flex items-center gap-2" aria-hidden>
       <div className="relative h-4 min-w-0 flex-1">
         {/* Le chemin déjà fait : trait plein. */}
         <div className={cn("absolute left-0 top-1/2 h-px -translate-y-1/2", pose ? "bg-emerald-500/70" : jaune ? "bg-amber-500/70" : "bg-primary/60 dark:bg-pink-300/60")} style={{ width: `${avancement * 100}%` }} />
@@ -53,6 +55,8 @@ export function PisteVol({ arrivee, className, jaune = false, reservationId, vol
         RAK
         {heureArrivee ? <span className={cn("font-mono tracking-normal", retard !== null && retard >= 15 ? "text-amber-600 dark:text-amber-400" : "")}>{heureArrivee}{retard !== null && retard >= 15 ? ` +${retard}` : ""}</span> : null}
       </span>
+    </div>
+    {reel && vol ? <TableauVol vol={reel} numero={vol.numero} compact className="mt-2" /> : null}
     </div>
   );
 }

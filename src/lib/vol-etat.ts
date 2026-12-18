@@ -72,3 +72,38 @@ export function libelleRetard(min: number | null): string {
   if (Math.abs(min) < 5) return "à l'heure";
   return min > 0 ? `${min} min de retard` : `${-min} min d'avance`;
 }
+
+// « 2 h 15 », « 45 min » : durée d'un retard pour le tableau d'affichage.
+export function dureeRetard(min: number): string {
+  const m = Math.abs(Math.round(min));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h === 0) return `${r} min`;
+  return r === 0 ? `${h} h` : `${h} h ${deux(r)}`;
+}
+
+export type TonTableau = "ok" | "retard" | "vol" | "pose" | "annule";
+export type EtatTableau = { ton: TonTableau; libelle: string; retardMin: number | null };
+
+// Ce qu'affiche le tableau « comme à l'aéroport » : RETARDÉ dès 15 min d'écart à l'arrivée.
+export function etatTableau(v: VolDonnees): EtatTableau {
+  const e = etatVol(v);
+  const retard = retardArriveeMin(v);
+  const long = retard !== null && retard >= 15;
+  if (e === "annule") return { ton: "annule", libelle: "ANNULÉ", retardMin: retard };
+  if (e === "atterri") return { ton: "pose", libelle: `ATTERRI ${hhmmMaroc(v.posee ?? v.arrReel)}`, retardMin: retard };
+  if (e === "deroute") return { ton: "annule", libelle: "DÉROUTÉ", retardMin: retard };
+  if (e === "en_vol" || e === "decolle") return { ton: long ? "retard" : "vol", libelle: long ? `EN VOL · RETARD ${dureeRetard(retard!)}` : "EN VOL", retardMin: retard };
+  if (long) return { ton: "retard", libelle: `RETARDÉ ${dureeRetard(retard!)}`, retardMin: retard };
+  return { ton: "ok", libelle: "À L'HEURE", retardMin: retard };
+}
+
+// « 00:35 » ou « 00:35 · 19/12 » quand la nouvelle heure tombe un autre jour que l'horaire prévu.
+export function heureAvecJour(iso: string | null, refIso: string | null): string {
+  const h = hhmmMaroc(iso);
+  if (!iso || !refIso) return h;
+  const a = new Date(iso);
+  const b = new Date(refIso);
+  if (a.getUTCDate() === b.getUTCDate() && a.getUTCMonth() === b.getUTCMonth()) return h;
+  return `${h} · ${deux(a.getUTCDate())}/${deux(a.getUTCMonth() + 1)}`;
+}
