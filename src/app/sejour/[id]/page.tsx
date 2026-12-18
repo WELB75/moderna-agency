@@ -14,6 +14,7 @@ import { formatEuros } from "@/lib/caution/regles";
 import { etatPageCaution } from "@/lib/caution/service";
 import { stripeConfigure } from "@/lib/caution/stripe";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
+import { extrasPourVoyageur } from "@/lib/extras-voyageur";
 import { nowInMorocco } from "@/lib/now";
 import { typeVillaCuisine } from "@/lib/services-catalogue";
 import { lireCoordonnees, lirePropositions } from "@/lib/activite-voyageur";
@@ -253,6 +254,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
           : null,
     },
     extras: {
+      catalogue: await extrasPourVoyageur().catch(() => []),
       demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut, photoUrl: d.photoUrl, bagageEtape: d.bagageEtape })),
       aPayer: demandes
         .filter((d) => d.statut === "confirmee" && d.paiementStatut === "a_payer" && d.montantMad && d.montantMad > 0)

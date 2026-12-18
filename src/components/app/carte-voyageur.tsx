@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { ChevronDown,
   Backpack, Bike, Cake, CalendarCheck, Camera, Check, ChefHat, ClipboardList, Coffee, Compass, Droplets, Flame, Flower2, Footprints, Gift, Hand, Heart, Landmark, Luggage, Map as MapIcone,
   Minus, Mountain, Music, Palette, PartyPopper, Plane, Plus, Scissors, ShieldCheck, ShoppingBasket, Sparkles, Sunrise, Tent, Utensils, Waves, Wind, Wine, X, Car,
@@ -17,6 +17,7 @@ import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
+import type { ExtraVoyageur } from "@/lib/extras-voyageur";
 
 // La carte de l'espace voyageur, version 2 (Kamel, 2026-12-05 : « refais ça propre, revois le
 // design et l'ergonomie surtout en version mobile »). Tout sur une seule page qui défile, pensée
@@ -222,6 +223,34 @@ const ICONES: Record<string, typeof Plane> = {
 };
 
 
+// Icônes minimalistes des catégories du catalogue, choisies d'après le nom (le catalogue est libre :
+// une catégorie nouvelle retombe sur l'étincelle).
+function iconeCategorie(nom: string): typeof Plane {
+  const n = nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/agafay|desert|camp/.test(n)) return Tent;
+  if (/atelier/.test(n)) return Palette;
+  if (/voiture|location/.test(n)) return Car;
+  if (/massage|hammam|spa|bien-etre/.test(n)) return Droplets;
+  if (/montgolfi/.test(n)) return Sunrise;
+  if (/parapente/.test(n)) return Wind;
+  if (/quad|buggy|dromadaire/.test(n)) return Bike;
+  if (/transfert|chauffeur|aeroport/.test(n)) return Plane;
+  if (/equitation|cheval/.test(n)) return Footprints;
+  return Sparkles;
+}
+const CATEGORIES_EN: Record<string, string> = {
+  Agafay: "Agafay desert", Ateliers: "Workshops", "Location de voiture": "Car rental", "Massage & hammam": "Massage & hammam", "Montgolfière": "Hot air balloon",
+  Parapente: "Paragliding", "Quad, buggy & dromadaire": "Quad, buggy & camel", Transferts: "Transfers", "Équitation": "Horse riding", Autres: "Other",
+};
+const TXT_EXTRAS: Record<Langue, { onglet: string; intro: string; retour: string }> = {
+  fr: { onglet: "Extras", intro: "Choisissez une catégorie, puis la prestation, le jour et l'heure. Nous confirmons chaque demande.", retour: "Toutes les catégories" },
+  en: { onglet: "Extras", intro: "Pick a category, then the activity, day and time. We confirm every request.", retour: "All categories" },
+  de: { onglet: "Extras", intro: "Wählen Sie eine Kategorie, dann Aktivität, Tag und Uhrzeit. Wir bestätigen jede Anfrage.", retour: "Alle Kategorien" },
+  es: { onglet: "Extras", intro: "Elija una categoría, luego la actividad, el día y la hora. Confirmamos cada solicitud.", retour: "Todas las categorías" },
+  it: { onglet: "Extra", intro: "Scegliete una categoria, poi l'attività, il giorno e l'orario. Confermiamo ogni richiesta.", retour: "Tutte le categorie" },
+  pt: { onglet: "Extras", intro: "Escolha uma categoria, depois a atividade, o dia e a hora. Confirmamos cada pedido.", retour: "Todas as categorias" },
+};
+
 function joursDuSejour(arrivee: string, depart: string): string[] {
   const jours: string[] = [];
   const fin = Date.parse(`${depart}T00:00:00Z`);
@@ -245,6 +274,7 @@ export function CarteVoyageur({
   typeVilla,
   ouvrirDepart = false,
   appartement = false,
+  catalogueExtras = [],
 }: {
   reservationId: string;
   arrivee: string;
@@ -258,6 +288,8 @@ export function CarteVoyageur({
   ouvrirDepart?: boolean;
   // Appartement : ni cuisinière ni piscine chauffée, et on ne parle pas de « villa ».
   appartement?: boolean;
+  // Extras du catalogue commun (/extras/catalogue), sans prix : nom et catégorie seulement.
+  catalogueExtras?: ExtraVoyageur[];
 }) {
   const t = pourLogement(T[langue], appartement, langue);
   const txt = (s: string | undefined) => (s && appartement ? texteAppartement(s, langue) : s);
@@ -266,11 +298,45 @@ export function CarteVoyageur({
   const [cuisine, setCuisine] = useState<CommandeCuisine | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null); // prestation dépliée
   // Deux volets seulement : la bagagerie et la cuisinière.
-  const [volet, setVolet] = useState<"bagages" | "cuisine">("bagages");
+  const [volet, setVolet] = useState<"bagages" | "cuisine" | "extras">(ouvrirDepart || catalogueExtras.length === 0 ? "bagages" : "extras");
+  const [categorieExtras, setCategorieExtras] = useState<string | null>(null);
+  const tx = TXT_EXTRAS[langue];
   const tt = TARIFS_TEXTES[langue];
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
   const [enCours, startTransition] = useTransition();
+
+  // Les choix en cours restent enregistrés sur cet appareil (Kamel, 2026-12-18 : « quand le client choisit
+  // ça reste enregistré ») : fermer la page ou recharger ne les efface pas. Envoyés, ils deviennent des
+  // demandes de la réservation (« Mes demandes »).
+  const cleBrouillon = `extras-brouillon-${reservationId}`;
+  const [brouillonLu, setBrouillonLu] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => {
+      try {
+        const brut = JSON.parse(localStorage.getItem(cleBrouillon) ?? "{}") as Record<string, Choix>;
+        const valides: Record<string, Choix> = {};
+        for (const [k, c] of Object.entries(brut)) {
+          const connu = k.startsWith("extra-") ? catalogueExtras.some((e) => e.key === k) : SERVICE_PAR_CLE.has(k);
+          if (connu && c && Array.isArray(c.jours)) valides[k] = { ...c, jours: c.jours.filter((j) => jours.includes(j)) };
+        }
+        if (Object.keys(valides).length > 0) setChoix((actuel) => ({ ...valides, ...actuel }));
+      } catch {
+        /* brouillon illisible : on repart de zéro */
+      }
+      setBrouillonLu(true);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [cleBrouillon, catalogueExtras, jours]);
+  useEffect(() => {
+    if (!brouillonLu) return;
+    try {
+      if (Object.keys(choix).length > 0) localStorage.setItem(cleBrouillon, JSON.stringify(choix));
+      else localStorage.removeItem(cleBrouillon);
+    } catch {
+      /* stockage indisponible (navigation privée) : pas de brouillon, rien de bloquant */
+    }
+  }, [choix, brouillonLu, cleBrouillon]);
 
   function ouvrir(key: string) {
     if (ouvert !== key) suivre(reservationId, "service", key, langue);
@@ -299,6 +365,8 @@ export function CarteVoyageur({
   const pretes = Object.entries(choix).filter(([k, c]) => choixPret(k, c));
   const nbDemandes = pretes.length + (cuisine ? lignesCommande(cuisine).length : 0);
   const nbSelection = Object.keys(choix).length + (cuisine ? 1 : 0);
+  const nbExtrasChoisis = Object.keys(choix).filter((k) => k.startsWith("extra-")).length;
+  const nbBagagesChoisis = Object.keys(choix).length - nbExtrasChoisis;
   // Activités, expériences, conciergerie, événements : sans prix affiché (Kamel, 2026-12-05 : « mets
   // juste les titres avec la description [...] ça nous contactera directement ») — seul le total de
   // la cuisinière est chiffré.
@@ -314,7 +382,7 @@ export function CarteVoyageur({
     if (incomplets.length > 0) {
       setErreur(SERVICES_BAGAGES_DEPART.has(incomplets[0][0]) ? t.manqueDepart : SERVICES_BAGAGES.has(incomplets[0][0]) ? t.manqueBagages : t.manque);
       setOuvert(incomplets[0][0]);
-      setVolet("bagages");
+      setVolet(incomplets[0][0].startsWith("extra-") ? "extras" : "bagages");
       setTimeout(() => document.getElementById(`presta-${incomplets[0][0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
       return;
     }
@@ -384,6 +452,67 @@ export function CarteVoyageur({
       </section>
     );
   };
+  const sectionExtras = () => {
+    const categories = [...new Set(catalogueExtras.map((e) => e.categorie))];
+    const nomCategorie = (c: string) => (langue === "fr" ? c : (CATEGORIES_EN[c] ?? c));
+    const choisis = (c: string) => catalogueExtras.filter((e) => e.categorie === c && choix[e.key]).length;
+    if (categorieExtras === null || !categories.includes(categorieExtras)) {
+      return (
+        <section className="mx-5 mt-2">
+          <p className="rounded-xl bg-neutral-100 px-4 py-3 text-[0.8125rem] leading-snug text-neutral-700">{tx.intro}</p>
+          <ul className="mt-4 grid grid-cols-2 gap-3">
+            {categories.map((c) => {
+              const Icone = iconeCategorie(c);
+              const n = choisis(c);
+              return (
+                <li key={c}>
+                  <button type="button" onClick={() => { suivre(reservationId, "volet", `extras-${c}`, langue); setCategorieExtras(c); }} className="relative flex h-full min-h-28 w-full flex-col items-center justify-center gap-2.5 rounded-2xl border border-neutral-200 bg-white px-3 py-5 text-center shadow-sm active:bg-neutral-50">
+                    <Icone className="h-7 w-7 text-neutral-900" strokeWidth={1.3} />
+                    <span className="text-[0.8125rem] font-semibold leading-snug">{nomCategorie(c)}</span>
+                    {n > 0 ? <span className="absolute right-2.5 top-2.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1 text-[0.6875rem] font-bold text-white">{n}</span> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      );
+    }
+    const Icone = iconeCategorie(categorieExtras);
+    const prestations = catalogueExtras.filter((e) => e.categorie === categorieExtras);
+    return (
+      <section className="mx-5 mt-2">
+        <button type="button" onClick={() => { setCategorieExtras(null); setOuvert(null); }} className="inline-flex h-10 items-center gap-1.5 text-[0.8125rem] font-medium text-neutral-600">
+          <ChevronDown className="h-4 w-4 rotate-90" />
+          {tx.retour}
+        </button>
+        <h2 className="mt-1 flex items-center gap-2.5 text-[1.0625rem] font-semibold tracking-tight">
+          <Icone className="h-5 w-5" strokeWidth={1.4} />
+          {nomCategorie(categorieExtras)}
+        </h2>
+        <ul className="mt-3 space-y-3">
+          {prestations.map((e) => {
+            const sel = Boolean(choix[e.key]);
+            const estOuvert = ouvert === e.key;
+            return (
+              <li key={e.key} id={`presta-${e.key}`} className={cn("scroll-mt-32 overflow-hidden rounded-2xl border bg-white", sel ? "border-neutral-900 ring-1 ring-neutral-900" : "border-neutral-200 shadow-sm")}>
+                <button type="button" onClick={() => ouvrir(e.key)} aria-expanded={sel && estOuvert} className="flex w-full items-center justify-between gap-3 p-4 text-left active:bg-neutral-50">
+                  <span className="min-w-0 flex-1 text-[0.9375rem] font-semibold leading-snug">{e.nom}</span>
+                  <span className={cn("inline-flex h-10 min-w-28 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-[0.8125rem] font-semibold", sel ? "bg-neutral-900 text-white" : "border border-neutral-900")}>
+                    {sel ? <Check className="h-4 w-4" /> : null}
+                    {sel ? tt.choisi : tt.choisir}
+                  </span>
+                </button>
+                {sel && estOuvert ? (
+                  <ChoixPanneau serviceKey={e.key} choix={choix[e.key]} jours={jours} langue={langue} t={t} onJour={(j) => basculerJour(e.key, j)} onHeure={(h) => maj(e.key, { heure: h })} onNb={(n) => maj(e.key, { nb: n })} onNote={(n) => maj(e.key, { note: n })} onPatch={(p) => maj(e.key, p)} onRetirer={() => retirer(e.key)} onValider={() => setOuvert(null)} />
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  };
   const groupes = ouvrirDepart ? ["depart", "arrivee"] : ["arrivee", "depart"];
 
   return (
@@ -403,12 +532,12 @@ export function CarteVoyageur({
         </div>
       ) : null}
 
-      {demandes.length > 0 ? <MesDemandes reservationId={reservationId} demandes={demandes} jours={jours} langue={langue} t={t} appartement={appartement} /> : null}
+      {demandes.length > 0 ? <MesDemandes reservationId={reservationId} demandes={demandes} jours={jours} langue={langue} t={t} appartement={appartement} extras={catalogueExtras} /> : null}
 
       {appartement ? null : (
-        <div role="tablist" className="mx-5 grid grid-cols-2 gap-1 rounded-2xl bg-neutral-100 p-1">
-          {([["bagages", tt.bagagerie, Luggage, nbSelection - (cuisine ? 1 : 0)], ["cuisine", tt.cuisine, ChefHat, cuisine ? 1 : 0]] as const).map(([cle, libelle, Icone, nb]) => (
-            <button key={cle} type="button" role="tab" aria-selected={volet === cle} onClick={() => { suivre(reservationId, "volet", cle, langue); setVolet(cle); }} className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-[0.875rem] font-semibold", volet === cle ? "bg-white shadow-sm" : "text-neutral-500")}>
+        <div role="tablist" className="mx-5 grid grid-cols-3 gap-1 rounded-2xl bg-neutral-100 p-1">
+          {([["extras", tx.onglet, Sparkles, nbExtrasChoisis], ["bagages", tt.bagagerie, Luggage, nbBagagesChoisis], ["cuisine", tt.cuisine, ChefHat, cuisine ? 1 : 0]] as const).map(([cle, libelle, Icone, nb]) => (
+            <button key={cle} type="button" role="tab" aria-selected={volet === cle} onClick={() => { suivre(reservationId, "volet", cle, langue); setVolet(cle); }} className={cn("flex h-12 items-center justify-center gap-1.5 rounded-xl text-[0.8125rem] font-semibold", volet === cle ? "bg-white shadow-sm" : "text-neutral-500")}>
               <Icone className="h-4 w-4" />
               {libelle}
               {nb > 0 ? <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1 text-[0.6875rem] font-bold text-white">{nb}</span> : null}
@@ -428,6 +557,11 @@ export function CarteVoyageur({
           <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} typeVilla={typeVilla} commande={cuisine} onChange={setCuisine} />
         </div>
       )}
+
+      {/* Extras du catalogue : icônes par catégorie, puis les prestations. Masqué plutôt que démonté. */}
+      <div className={cn("mt-4", volet !== "extras" && !appartement && "hidden", appartement && catalogueExtras.length === 0 && "hidden")}>
+        {catalogueExtras.length > 0 ? sectionExtras() : null}
+      </div>
 
       {/* Autres catégories */}
       {AUTRES_SERVICES_VISIBLES ? (
@@ -636,7 +770,7 @@ function ChoixPanneau({
 
 // Mes demandes : chaque ligne se modifie (jour, heure, personnes) ou s'annule directement depuis
 // l'espace tant qu'elle n'est pas terminée ; une demande confirmée modifiée repasse en attente.
-function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }: { reservationId: string; demandes: DemandeExistante[]; jours: string[]; langue: Langue; t: Textes; appartement: boolean }) {
+function MesDemandes({ reservationId, demandes, jours, langue, t, appartement, extras }: { reservationId: string; demandes: DemandeExistante[]; jours: string[]; langue: Langue; t: Textes; appartement: boolean; extras: ExtraVoyageur[] }) {
   const txt = (s: string) => (appartement ? texteAppartement(s, langue) : s);
   const router = useRouter();
   const [edition, setEdition] = useState<string | null>(null);
@@ -687,7 +821,7 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement }:
             <li key={d.id} className="px-4 py-2.5">
               <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.9375rem] font-medium">{sv ? txt(tr(sv, langue)) : d.serviceKey}</span>
+                  <span className="block truncate text-[0.9375rem] font-medium">{sv ? txt(tr(sv, langue)) : (extras.find((e) => e.key === d.serviceKey)?.nom ?? d.serviceKey)}</span>
                   <span className="block text-xs text-neutral-500">
                     {jourCourt(d.jour, langue)} · {d.heure === HEURE_FLEXIBLE ? t.flexible : d.heure} · {t.pers(d.nbPersonnes)}
                   </span>
