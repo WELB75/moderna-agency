@@ -8,7 +8,7 @@ import { Prix } from "@/components/app/prix";
 import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
 import { LOCALE, tr, type Langue } from "@/lib/sejour/langue";
 import { CUISINE_DE, CUISINE_ES, CUISINE_IT, CUISINE_PT } from "@/lib/sejour/textes-cuisine";
-import { IconePetitDej } from "@/components/app/icones-petit-dejeuner";
+import { IconeCarteRepas } from "@/components/app/icones-carte-repas";
 
 // La cuisinière, dans l'espace voyageur (Kamel, 2026-12-05) :
 // - pas de prix quand elle est incluse dans le loyer (ex. Villa 16), sinon 30 € / jour pour tout
@@ -217,26 +217,44 @@ function Stepper({ valeur, onChange, max }: { valeur: number; onChange: (n: numb
   );
 }
 
-// Une ligne « article + quantité ». L'icône (petit-déjeuner) et la ligne d'explication (msemen,
-// baghrir, harcha, zaalouk…) n'apparaissent que si l'article en a.
-function LigneQuantite({ article, valeur, onChange, langue, max, icone }: { article: ArticleCarte; valeur: number; onChange: (n: number) => void; langue: Langue; max?: number; icone?: boolean }) {
-  const teinte = valeur > 0 ? "text-neutral-900" : "text-neutral-400";
+// Toute la carte des repas suit le même dessin (Kamel, 2026-12-18 : « il faut que ça reste
+// cohérent ») : des listes en pleine largeur dans leur carte, un bandeau gris par rubrique, et sur
+// chaque ligne l'icône, le nom, puis le compteur ou le rond de choix à droite.
+const LISTE = "divide-y divide-neutral-200 border-t border-neutral-200";
+
+function Bandeau({ titre, sous, droite }: { titre: string; sous?: string; droite?: React.ReactNode }) {
+  return (
+    <header className="flex items-end justify-between gap-3 bg-neutral-50 px-4 py-2">
+      <div className="min-w-0">
+        <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-700">{titre}</p>
+        {sous ? <p className="mt-0.5 text-xs text-neutral-500">{sous}</p> : null}
+      </div>
+      {droite}
+    </header>
+  );
+}
+
+const teinteIcone = (actif: boolean) => (actif ? "text-neutral-900" : "text-neutral-400");
+
+// Une ligne « article + quantité », avec sa ligne d'explication si l'article en a une (msemen,
+// baghrir, harcha, zaalouk…).
+function LigneQuantite({ article, valeur, onChange, langue, max }: { article: ArticleCarte; valeur: number; onChange: (n: number) => void; langue: Langue; max?: number }) {
   const compteur = <Stepper valeur={valeur} onChange={onChange} max={max} />;
   if (!article.detail) {
     return (
-      <li className={cn("flex items-center gap-3 py-2", icone ? "px-4" : "px-3")}>
-        {icone ? <IconePetitDej cle={article.key} className={cn("h-6 w-6 shrink-0", teinte)} /> : null}
+      <li className="flex items-center gap-3 px-4 py-2">
+        <IconeCarteRepas cle={article.key} className={cn("h-6 w-6 shrink-0", teinteIcone(valeur > 0))} />
         <span className={cn("min-w-0 flex-1 py-1.5 text-sm leading-snug", valeur > 0 && "font-medium")}>{tr(article, langue)}</span>
         {compteur}
       </li>
     );
   }
   // Avec explication : le compteur flotte à droite et le texte l'habille. Sur téléphone la colonne
-  // de texte est étroite ; l'explication passe ainsi sous le compteur dès sa deuxième ligne, sans
+  // de texte est étroite ; l'explication passe ainsi sous le compteur quand elle est longue, sans
   // jamais le chevaucher, quelle que soit la langue.
   return (
-    <li className={cn("relative flow-root py-2.5", icone ? "pl-13 pr-4" : "px-3")}>
-      {icone ? <IconePetitDej cle={article.key} className={cn("absolute left-4 top-[1.0625rem] h-6 w-6", teinte)} /> : null}
+    <li className="relative flow-root py-2.5 pl-13 pr-4">
+      <IconeCarteRepas cle={article.key} className={cn("absolute left-4 top-[1.0625rem] h-6 w-6", teinteIcone(valeur > 0))} />
       <span className="float-right ml-3">{compteur}</span>
       <span className={cn("block text-sm leading-snug", valeur > 0 && "font-medium")}>{tr(article, langue)}</span>
       <span className="mt-0.5 block text-xs leading-snug text-neutral-500">{tr(article.detail, langue)}</span>
@@ -247,7 +265,7 @@ function LigneQuantite({ article, valeur, onChange, langue, max, icone }: { arti
 function ListeQuantites({ articles, valeurs, onChange, langue, maxTotal }: { articles: ArticleCarte[]; valeurs: Record<string, number>; onChange: (v: Record<string, number>) => void; langue: Langue; maxTotal?: number }) {
   const total = Object.values(valeurs).reduce((s, n) => s + n, 0);
   return (
-    <ul className="divide-y divide-neutral-200 border border-neutral-200 bg-white">
+    <ul className={LISTE}>
       {articles.map((a) => {
         const v = valeurs[a.key] ?? 0;
         return <LigneQuantite key={a.key} article={a} valeur={v} onChange={(n) => onChange({ ...valeurs, [a.key]: n })} langue={langue} max={maxTotal !== undefined ? v + Math.max(0, maxTotal - total) : undefined} />;
@@ -257,24 +275,15 @@ function ListeQuantites({ articles, valeurs, onChange, langue, maxTotal }: { art
 }
 
 // Le petit-déjeuner, rangé par familles (crêpes et galettes, œufs et fromage, petits pots, thé et
-// jus au verre), chaque article avec son icône.
+// jus au verre). Pleine largeur dans la carte du repas (-mx-4 -mb-4) : sur téléphone, chaque pixel
+// compte pour que le nom tienne à côté du compteur.
 function ListePetitDej({ valeurs, onChange, langue }: { valeurs: Record<string, number>; onChange: (v: Record<string, number>) => void; langue: Langue }) {
   return (
-    // Pleine largeur dans la carte du repas (-mx-4 -mb-4) : sur téléphone, chaque pixel compte pour
-    // que le nom tienne sur une ligne à côté du compteur.
-    <div className="-mx-4 -mb-4 border-t border-neutral-200 bg-white">
-      {GROUPES_PETIT_DEJ.map((g, i) => (
-        <section key={g.key} className={cn(i > 0 && "border-t border-neutral-200")}>
-          <header className="bg-neutral-50 px-4 py-2">
-            <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-700">{tr(g, langue)}</p>
-            {g.sous ? <p className="mt-0.5 text-xs text-neutral-500">{tr(g.sous, langue)}</p> : null}
-          </header>
-          <ul className="divide-y divide-neutral-200 border-t border-neutral-200">
-            {g.articles.map((cle) => {
-              const a = CARTE_REPAS.petitDejeuner.find((x) => x.key === cle);
-              return a ? <LigneQuantite key={cle} article={a} valeur={valeurs[cle] ?? 0} onChange={(n) => onChange({ ...valeurs, [cle]: n })} langue={langue} icone /> : null;
-            })}
-          </ul>
+    <div className="-mx-4 -mb-4 divide-y divide-neutral-200 border-t border-neutral-200 bg-white">
+      {GROUPES_PETIT_DEJ.map((g) => (
+        <section key={g.key}>
+          <Bandeau titre={tr(g, langue)} sous={g.sous ? tr(g.sous, langue) : undefined} />
+          <ListeQuantites articles={g.articles.flatMap((cle) => CARTE_REPAS.petitDejeuner.find((x) => x.key === cle) ?? [])} valeurs={valeurs} onChange={onChange} langue={langue} />
         </section>
       ))}
     </div>
@@ -466,60 +475,66 @@ export function CarteCuisiniere({
           </BlocRepas>
 
           <BlocRepas titre={t.dejeuner} repas={b.dejeuner} jours={jours} heures={HEURES_DEJEUNER} langue={langue} t={t} onChange={(r) => maj({ dejeuner: { ...b.dejeuner, ...r } })}>
-            <div>
-              <Etiquette sous={t.platTexte}>{t.plat}</Etiquette>
-              {b.dejeuner.jours.length > 1 ? (
-                <div className="mt-2 grid grid-cols-2 gap-1.5">
-                  {[false, true].map((parJour) => (
-                    <button key={String(parJour)} type="button" onClick={() => maj({ dejeuner: { ...b.dejeuner, parJour } })} className={cn("h-9 border text-xs", b.dejeuner.parJour === parJour ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
-                      {parJour ? t.platParJour : t.memePlat}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              <div className="mt-2 space-y-1.5">
+            <div className="-mx-4 -mb-4 divide-y divide-neutral-200 border-t border-neutral-200 bg-white">
+              <section>
+                <Bandeau titre={t.plat} sous={t.platTexte} />
+                {b.dejeuner.jours.length > 1 ? (
+                  <div className="grid grid-cols-2 gap-1.5 border-t border-neutral-200 px-4 py-3">
+                    {[false, true].map((parJour) => (
+                      <button key={String(parJour)} type="button" onClick={() => maj({ dejeuner: { ...b.dejeuner, parJour } })} className={cn("h-9 border text-xs", b.dejeuner.parJour === parJour ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+                        {parJour ? t.platParJour : t.memePlat}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 {b.dejeuner.parJour && b.dejeuner.jours.length > 1 ? (
-                  b.dejeuner.jours.map((j) => (
-                    <div key={j} className="flex items-center gap-2">
-                      <span className="w-16 shrink-0 text-xs capitalize text-neutral-600">{jourCourt(j, langue)}</span>
-                      {selectPlat(b.dejeuner.platParJour[j] ?? null, (v) => maj({ dejeuner: { ...b.dejeuner, platParJour: { ...b.dejeuner.platParJour, [j]: v } } }))}
-                    </div>
-                  ))
+                  <div className="space-y-1.5 border-t border-neutral-200 px-4 py-3">
+                    {b.dejeuner.jours.map((j) => {
+                      const plat = b.dejeuner.platParJour[j] ?? null;
+                      return (
+                        <div key={j} className="flex items-center gap-2">
+                          <span className="w-14 shrink-0 text-xs capitalize text-neutral-600">{jourCourt(j, langue)}</span>
+                          {plat ? <IconeCarteRepas cle={plat} className="h-6 w-6 shrink-0 text-neutral-900" /> : <span className="h-6 w-6 shrink-0" />}
+                          {selectPlat(plat, (v) => maj({ dejeuner: { ...b.dejeuner, platParJour: { ...b.dejeuner.platParJour, [j]: v } } }))}
+                        </div>
+                      );
+                    })}
+                  </div>
                 ) : (
-                  <ul className="divide-y divide-neutral-200 border border-neutral-200 bg-white">
+                  <ul className={LISTE}>
                     {CARTE_REPAS.platsPrincipaux.map((p) => {
                       const sel = b.dejeuner.platCommun === p.key;
                       return (
                         <li key={p.key}>
-                          <button type="button" onClick={() => maj({ dejeuner: { ...b.dejeuner, platCommun: p.key } })} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
-                            <span className={cn("inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-400")}>{sel ? <Check className="h-3 w-3" /> : null}</span>
-                            <span className={cn("text-sm", sel && "font-medium")}>{tr(p, langue)}</span>
+                          <button type="button" onClick={() => maj({ dejeuner: { ...b.dejeuner, platCommun: p.key } })} aria-pressed={sel} className="flex min-h-[3.375rem] w-full items-center gap-3 px-4 py-2 text-left">
+                            <IconeCarteRepas cle={p.key} className={cn("h-6 w-6 shrink-0", teinteIcone(sel))} />
+                            <span className={cn("min-w-0 flex-1 text-sm leading-snug", sel && "font-medium")}>{tr(p, langue)}</span>
+                            <span className={cn("inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border", sel ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-400")}>{sel ? <Check className="h-3.5 w-3.5" /> : null}</span>
                           </button>
                         </li>
                       );
                     })}
                   </ul>
                 )}
-              </div>
-            </div>
-            <div>
-              <div className="flex items-end justify-between">
-                <Etiquette sous={t.accompTexte(b.nb)}>{t.accomp}</Etiquette>
-                <span className={cn("text-xs tabular-nums", nbAccomp === b.nb ? "text-emerald-700" : "text-neutral-500")}>
-                  {nbAccomp}/{b.nb}
-                </span>
-              </div>
-              <div className="mt-2">
+              </section>
+              <section>
+                <Bandeau
+                  titre={t.accomp}
+                  sous={t.accompTexte(b.nb)}
+                  droite={
+                    <span className={cn("shrink-0 text-xs tabular-nums", nbAccomp === b.nb ? "text-emerald-700" : "text-neutral-500")}>
+                      {nbAccomp}/{b.nb}
+                    </span>
+                  }
+                />
                 <ListeQuantites articles={CARTE_REPAS.accompagnements} valeurs={b.dejeuner.accompagnements} onChange={(v) => maj({ dejeuner: { ...b.dejeuner, accompagnements: v } })} langue={langue} maxTotal={b.nb} />
-              </div>
+              </section>
             </div>
           </BlocRepas>
 
-          <div className="px-1">
-            <Etiquette sous={t.boissonsTexte}>{t.boissons}</Etiquette>
-            <div className="mt-2">
-              <ListeQuantites articles={CARTE_REPAS.boissons} valeurs={b.boissons} onChange={(v) => maj({ boissons: v })} langue={langue} />
-            </div>
+          <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+            <Bandeau titre={t.boissons} sous={t.boissonsTexte} />
+            <ListeQuantites articles={CARTE_REPAS.boissons} valeurs={b.boissons} onChange={(v) => maj({ boissons: v })} langue={langue} />
           </div>
 
           <input value={b.note} onChange={(e) => maj({ note: e.target.value })} maxLength={300} placeholder={t.note} className="h-10 w-full border border-neutral-300 bg-white px-3 text-sm placeholder:text-neutral-400" />
