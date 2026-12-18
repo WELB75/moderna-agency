@@ -2,6 +2,7 @@ import Link from "@/components/app/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { devisParId } from "@/lib/devis-db";
+import { liensDeLaVilla } from "@/lib/villa-liens";
 import { DevisFiche } from "@/components/app/devis-fiche";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,7 @@ export default async function DevisFichePage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const devis = await devisParId(id);
   if (!devis) notFound();
+  const liens = await liensDeLaVilla(devis.villaId);
   return (
     <div className="space-y-5">
       {/* En impression, tout le menu et l'en-tête de l'app disparaissent : seul le devis reste. */}
@@ -20,7 +22,7 @@ export default async function DevisFichePage({ params }: { params: Promise<{ id:
           Suivi des devis
         </Link>
       </div>
-      <DevisFiche devis={devis} />
+      <DevisFiche devis={devis} liens={liens} />
     </div>
   );
 }

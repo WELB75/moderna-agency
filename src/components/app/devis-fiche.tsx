@@ -27,14 +27,14 @@ const LIBELLE_ACTION: Record<StatutDevis, string> = {
   expire: "",
 };
 
-export function DevisFiche({ devis }: { devis: Devis }) {
+export function DevisFiche({ devis, liens }: { devis: Devis; liens?: { annonce: string | null; position: string | null } }) {
   const router = useRouter();
   const [enCours, startTransition] = useTransition();
   const [lang, setLang] = useState<"fr" | "en">("fr");
 
   const totaux = calculerTotauxDevis(devis.lignes, devis.devise, devis.remise);
   const message = messageDevis(
-    { numero: devis.numero, clientNom: devis.clientNom, villaNom: devis.villaNom, debut: devis.debut, fin: devis.fin, nuits: devis.nuits, lignes: devis.lignes, devise: devis.devise, remise: devis.remise, valideJusqu: devis.valideJusqu },
+    { numero: devis.numero, clientNom: devis.clientNom, villaNom: devis.villaNom, debut: devis.debut, fin: devis.fin, nuits: devis.nuits, lignes: devis.lignes, devise: devis.devise, remise: devis.remise, valideJusqu: devis.valideJusqu, lienAnnonce: liens?.annonce, lienPosition: liens?.position },
     lang
   );
 
@@ -108,6 +108,23 @@ export function DevisFiche({ devis }: { devis: Devis }) {
               ) : null}
             </div>
           </div>
+
+          {liens?.annonce || liens?.position ? (
+            <div className="space-y-1 rounded-md border p-3 text-sm">
+              {liens.annonce ? (
+                <p>
+                  <span className="text-muted-foreground">Photos et description du logement : </span>
+                  <a href={liens.annonce} className="break-all underline underline-offset-2">{liens.annonce}</a>
+                </p>
+              ) : null}
+              {liens.position ? (
+                <p>
+                  <span className="text-muted-foreground">Localisation : </span>
+                  <a href={liens.position} className="break-all underline underline-offset-2">{liens.position}</a>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <table className="w-full text-sm">
             <thead>

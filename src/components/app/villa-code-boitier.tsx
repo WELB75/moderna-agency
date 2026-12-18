@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { KeyRound, DoorClosedLocked, BedDouble, Wifi, BookOpen, Pencil, type LucideIcon } from "lucide-react";
+import { KeyRound, DoorClosedLocked, BedDouble, Wifi, BookOpen, MapPin, Home, Pencil, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +21,8 @@ import {
   updateVillaCodeChambreMaster,
   updateVillaCodeWifi,
   updateVillaGuideBienvenueUrl,
+  updateVillaLienAnnonce,
+  updateVillaPositionUrl,
 } from "@/lib/actions/villas";
 
 // Certaines villas ont deux codes distincts (boîte à clés ET porte d'entrée) : un même
@@ -176,6 +178,37 @@ export function VillaGuideBienvenueUrl({ villaId, guideBienvenueUrl }: { villaId
       value={guideBienvenueUrl}
       action={updateVillaGuideBienvenueUrl}
       icon={BookOpen}
+    />
+  );
+}
+
+// Liens pour les futurs voyageurs : joints au devis (WhatsApp et PDF).
+export function VillaLienAnnonce({ villaId, lienAnnonce }: { villaId: string; lienAnnonce: string | null }) {
+  return (
+    <VillaCodeField
+      villaId={villaId}
+      fieldName="lienAnnonce"
+      label="Annonce Airbnb (photos et description)"
+      dialogDescription="Lien de l'annonce du logement : le futur client y voit les photos et la description. Il est ajouté aux devis."
+      placeholder="Ex. https://www.airbnb.fr/rooms/..."
+      value={lienAnnonce}
+      action={updateVillaLienAnnonce}
+      icon={Home}
+    />
+  );
+}
+
+export function VillaPositionUrl({ villaId, positionUrl }: { villaId: string; positionUrl: string | null }) {
+  return (
+    <VillaCodeField
+      villaId={villaId}
+      fieldName="positionUrl"
+      label="Position du logement (Google Maps)"
+      dialogDescription="Lien Google Maps partageable de la localisation du logement. Il est ajouté aux devis."
+      placeholder="Ex. https://maps.app.goo.gl/..."
+      value={positionUrl}
+      action={updateVillaPositionUrl}
+      icon={MapPin}
     />
   );
 }
