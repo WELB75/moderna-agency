@@ -1,5 +1,5 @@
-import type { VolDonnees } from "@/lib/flightaware";
-import { arriveeMs, etatVol, hhmmMaroc, retardArriveeMin } from "@/lib/vol-etat";
+import type { VolDonnees } from "./flightaware";
+import { arriveeMs, etatVol, hhmmMaroc, retardArriveeMin } from "./vol-etat.ts";
 
 // Message pour le chauffeur qui récupère le client à l'aéroport (Kamel, 2026-12-18). Français ou
 // darija marocaine (jamais arabe littéraire). Jamais envoyé tout seul : l'envoi automatique au

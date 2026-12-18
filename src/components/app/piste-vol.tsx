@@ -32,7 +32,7 @@ export function PisteVol({ arrivee, className, jaune = false, reservationId, vol
   const reste = arrivee.getTime() - now.getTime();
   const pose = etatReel ? etatReel === "atterri" : reste <= 0;
   // 4 % au départ pour que l'avion reste entier dans la carte, 100 % une fois posé.
-  const avancement = pose ? 1 : reel ? Math.min(0.96, Math.max(0.04, progressionVol(reel, Date.now()))) : Math.min(0.96, Math.max(0.04, 1 - reste / FENETRE_MS));
+  const avancement = pose ? 1 : reel ? Math.min(0.96, Math.max(0.04, progressionVol(reel, now.getTime()))) : Math.min(0.96, Math.max(0.04, 1 - reste / FENETRE_MS));
   const retard = reel ? retardArriveeMin(reel) : null;
   const heureArrivee = reel ? hhmmMaroc(new Date(arriveeMs(reel)).toISOString()) : null;
 

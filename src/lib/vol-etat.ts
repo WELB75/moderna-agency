@@ -1,4 +1,4 @@
-import type { VolDonnees } from "@/lib/flightaware";
+import type { VolDonnees } from "./flightaware";
 
 // Lecture d'un vol FlightAware pour l'affichage (sans dépendance serveur : utilisable côté navigateur).
 // Heure du Maroc = UTC depuis le 20/09/2026 : on lit donc les composants UTC (voir lib/now.ts).
