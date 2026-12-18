@@ -269,7 +269,7 @@ export function PropositionsVoyageur({
           const rep = reponses[p.cle] ?? null;
           return (
             <div key={p.cle} className="px-4 py-3.5">
-              {p.cle === "piscine-chauffee" && piscineAnimee ? <PiscineAnimee temperature={piscineTemperature} langue={langue} /> : null}
+              {p.cle === "piscine-chauffee" && piscineAnimee ? <PiscineAnimee temperature={piscineTemperature} langue={langue} reponse={reponses[p.cle] ?? null} /> : null}
               <p className="text-base font-semibold leading-tight">{texte.titre}</p>
               <p className="mt-0.5 text-[0.8125rem] leading-snug text-neutral-600">{texte.texte}</p>
               {rep === null ? (
@@ -334,7 +334,7 @@ export function CartePromo({ promo, langue }: { promo: { code: string; pourcenta
 
 // Petite scène animée pour la piscine chauffée : eau qui ondule, vapeur et bulles qui montent.
 // Purement décorative ; coupée si le voyageur a demandé moins d'animations.
-function PiscineAnimee({ temperature, langue }: { temperature: { valeur: number; releveeLe: string } | null; langue: Langue }) {
+function PiscineAnimee({ temperature, langue, reponse }: { temperature: { valeur: number; releveeLe: string } | null; langue: Langue; reponse: "accepte" | "refuse" | null }) {
   const fr = langue === "fr";
   const nombre = (n: number) => n.toLocaleString(fr ? "fr-FR" : "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
@@ -365,19 +365,31 @@ function PiscineAnimee({ temperature, langue }: { temperature: { valeur: number;
         ))}
       </div>
     </div>
-    {temperature ? (
-      <div className="border border-t-0 border-neutral-900 bg-[#f3fafc] px-4 py-3">
-        <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{fr ? "Température actuelle" : "Current temperature"}</p>
-        <p className="mt-0.5 text-2xl font-semibold tabular-nums">{nombre(temperature.valeur)} °C</p>
-        <p className="mt-1 text-[0.8125rem] leading-snug text-neutral-600">
-          {fr ? "Elle augmente de jour en jour pour se stabiliser à 30 °C." : "It rises day by day until it settles at 30 °C."}
-        </p>
+    <div className="grid grid-cols-2 border border-t-0 border-neutral-900 text-center">
+      <div className={cn("px-3 py-3", reponse === "refuse" ? "bg-white opacity-60" : "bg-[#eaf7fb]")}>
+        <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-[#0f6f8a]">{fr ? "Avec l'option chauffée" : "With the heated option"}</p>
+        <p className="mt-0.5 text-2xl font-semibold tabular-nums text-[#0f6f8a]">26 – 30 °C</p>
+        {temperature ? (
+          <p className="mt-0.5 text-xs text-neutral-700">
+            {fr ? "Actuellement" : "Right now"} <span className="font-semibold tabular-nums">{nombre(temperature.valeur)} °C</span>
+          </p>
+        ) : null}
       </div>
-    ) : (
-      <p className="border border-t-0 border-neutral-900 bg-[#f3fafc] px-4 py-3 text-[0.8125rem] leading-snug text-neutral-600">
-        {fr ? "La température monte de jour en jour pour se stabiliser à 30 °C." : "The temperature rises day by day until it settles at 30 °C."}
-      </p>
-    )}
+      <div className={cn("border-l border-neutral-900 px-3 py-3", reponse === "refuse" ? "bg-neutral-100" : "bg-white")}>
+        <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-neutral-500">{fr ? "Sans l'option" : "Without the option"}</p>
+        <p className="mt-0.5 text-2xl font-semibold tabular-nums text-neutral-500">16 – 19 °C</p>
+        <p className="mt-0.5 text-xs text-neutral-500">{fr ? "Eau non chauffée" : "Unheated water"}</p>
+      </div>
+    </div>
+    <p className="border border-t-0 border-neutral-900 bg-[#f3fafc] px-4 py-2.5 text-[0.8125rem] leading-snug text-neutral-700">
+      {reponse === "refuse"
+        ? fr
+          ? "Sans l'option, nous éteignons la pompe à chaleur et la température de l'eau retombe à 16 – 19 °C. Vous pouvez changer d'avis à tout moment."
+          : "Without the option we switch the heat pump off and the water drops back to 16 – 19 °C. You can change your mind at any time."
+        : fr
+          ? "Pour profiter de l'eau à cette température, choisissez l'option piscine chauffée. Sans elle, nous éteignons la pompe à chaleur et l'eau retombe en température."
+          : "To enjoy the water at this temperature, choose the heated pool option. Without it we switch the heat pump off and the water cools down."}
+    </p>
     </div>
   );
 }
