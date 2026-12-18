@@ -79,7 +79,7 @@ export async function enregistrerCoordonnees(
       let c = await codePromoDeLaReservation(reservationId);
       if (!c) {
         const [v] = await db.select({ nom: villas.nom }).from(reservations).leftJoin(villas, eq(reservations.villaId, villas.id)).where(eq(reservations.id, reservationId)).limit(1);
-        c = await insererCodePromo({ guestName: resa.guestName, guestPhone: whatsapp, reservationOrigineId: reservationId, villaNom: v?.nom ?? null, creePar: "Espace voyageur" });
+        c = await insererCodePromo({ guestName: resa.guestName, guestPhone: whatsapp, reservationOrigineId: reservationId, villaNom: v?.nom ?? null, creePar: "Espace voyageur", pourcentage: 5 });
         await noterActivite({ reservationId, type: "avantage", cle: "code-promo", titre: `Code promo -${c.pourcentage} % remis`, detail: `${c.code} (envoyé à l'écran du voyageur, e-mail ${email})` });
       }
       code = c.code;
