@@ -5,7 +5,7 @@
 //
 // - admin : tout, y compris la page Accès (Kamel, Fouad, Imad + comptes passés admin).
 // - manager : tout le back-office sauf les pages sensibles (Accès, Journal, Statistiques,
-//   Comptabilité, Propriétaires, Mémoire de l'agent : administrateurs seulement, Kamel 2026-12-12).
+//   Comptabilité, Propriétaires, Mémoire de l'agent, Data : administrateurs seulement, Kamel 2026-12-12).
 //   Le périmètre villas / appartements d'un compte est géré à part (lib/perimetre-logements.ts). « membre » (ancien rôle par défaut) est
 //   conservé en base et traité exactement comme manager.
 // - prestataire : le terrain uniquement — tableau de bord, à faire, calendrier, hébergements
@@ -19,7 +19,7 @@ export type RoleAcces = "admin" | "manager" | "membre" | "prestataire" | "propri
 
 export const ROLES: { code: Exclude<RoleAcces, "membre">; label: string; description: string }[] = [
   { code: "admin", label: "Administrateur", description: "Tout le back-office, et la gestion des accès." },
-  { code: "manager", label: "Manager", description: "Le back-office, sans les pages sensibles (Accès, Journal, Statistiques, Comptabilité, Propriétaires, Mémoire de l'agent, Caisse société)." },
+  { code: "manager", label: "Manager", description: "Le back-office, sans les pages sensibles (Accès, Journal, Statistiques, Comptabilité, Propriétaires, Mémoire de l'agent, Data, Caisse société)." },
   { code: "prestataire", label: "Prestataire", description: "Le terrain : tableau de bord, calendrier, ménages, états des lieux, maintenance, sécurité, tutos. Pas de finances ni de messages." },
   { code: "proprietaire", label: "Propriétaire", description: "Son espace propriétaire uniquement : calendrier, bilans et interventions de ses logements." },
 ];
@@ -62,7 +62,8 @@ const CHEMINS_PROPRIETAIRE = ["/mon-espace"];
 
 // Pages réservées aux administrateurs (Kamel, Fouad, Imad) : « le journal, les statistiques, tout
 // ce qui est sensible, c'est que pour les admins » (Kamel, 2026-12-12).
-export const CHEMINS_ADMIN_SEULEMENT = ["/acces", "/journal", "/statistiques", "/comptabilite", "/proprietaires", "/memoire-agent"];
+// 2026-12-18 : « /data » (fichier de tous les clients, avec export) rejoint la liste.
+export const CHEMINS_ADMIN_SEULEMENT = ["/acces", "/journal", "/statistiques", "/comptabilite", "/proprietaires", "/memoire-agent", "/data"];
 
 // Toujours accessibles à un compte autorisé, quel que soit son rôle (page d'attente, déconnexion…).
 const CHEMINS_COMMUNS = ["/acces-refuse", "/sign-in", "/sign-up"];
