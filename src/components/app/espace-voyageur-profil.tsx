@@ -234,12 +234,14 @@ export function PropositionsVoyageur({
   langue,
   propositions,
   piscineAnimee = false,
+  piscineTemperature = null,
   versExtras,
 }: {
   reservationId: string;
   langue: Langue;
   propositions: PropositionAffichee[];
   piscineAnimee?: boolean;
+  piscineTemperature?: { valeur: number; releveeLe: string } | null;
   versExtras: () => void;
 }) {
   const x = textesProfil(langue);
@@ -267,7 +269,7 @@ export function PropositionsVoyageur({
           const rep = reponses[p.cle] ?? null;
           return (
             <div key={p.cle} className="px-4 py-3.5">
-              {p.cle === "piscine-chauffee" && piscineAnimee ? <PiscineAnimee /> : null}
+              {p.cle === "piscine-chauffee" && piscineAnimee ? <PiscineAnimee temperature={piscineTemperature} langue={langue} /> : null}
               <p className="text-base font-semibold leading-tight">{texte.titre}</p>
               <p className="mt-0.5 text-[0.8125rem] leading-snug text-neutral-600">{texte.texte}</p>
               {rep === null ? (
@@ -332,9 +334,12 @@ export function CartePromo({ promo, langue }: { promo: { code: string; pourcenta
 
 // Petite scène animée pour la piscine chauffée : eau qui ondule, vapeur et bulles qui montent.
 // Purement décorative ; coupée si le voyageur a demandé moins d'animations.
-function PiscineAnimee() {
+function PiscineAnimee({ temperature, langue }: { temperature: { valeur: number; releveeLe: string } | null; langue: Langue }) {
+  const fr = langue === "fr";
+  const nombre = (n: number) => n.toLocaleString(fr ? "fr-FR" : "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
-    <div aria-hidden className="piscine-anim relative mb-3 h-24 overflow-hidden" style={{ background: "linear-gradient(180deg,#e8f6fa 0%,#bfe6ef 45%,#7cc6d8 100%)" }}>
+    <div className="mb-3">
+    <div aria-hidden className="piscine-anim relative h-24 overflow-hidden" style={{ background: "linear-gradient(180deg,#e8f6fa 0%,#bfe6ef 45%,#7cc6d8 100%)" }}>
       <style>{`
         @keyframes pa-vapeur { 0% { transform: translateY(0) scaleX(1); opacity: 0 } 25% { opacity: .55 } 100% { transform: translateY(-46px) scaleX(1.6); opacity: 0 } }
         @keyframes pa-onde { from { transform: translateX(0) } to { transform: translateX(-50%) } }
@@ -359,6 +364,20 @@ function PiscineAnimee() {
           <span key={x} className="absolute rounded-full bg-white/70" style={{ left: `${x}%`, bottom: 4, width: 5, height: 5, animation: `pa-bulle ${2.4 + i * 0.5}s ease-in ${i * 0.7}s infinite` }} />
         ))}
       </div>
+    </div>
+    {temperature ? (
+      <div className="border border-t-0 border-neutral-900 bg-[#f3fafc] px-4 py-3">
+        <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{fr ? "Température actuelle" : "Current temperature"}</p>
+        <p className="mt-0.5 text-2xl font-semibold tabular-nums">{nombre(temperature.valeur)} °C</p>
+        <p className="mt-1 text-[0.8125rem] leading-snug text-neutral-600">
+          {fr ? "Elle augmente de jour en jour pour se stabiliser à 30 °C." : "It rises day by day until it settles at 30 °C."}
+        </p>
+      </div>
+    ) : (
+      <p className="border border-t-0 border-neutral-900 bg-[#f3fafc] px-4 py-3 text-[0.8125rem] leading-snug text-neutral-600">
+        {fr ? "La température monte de jour en jour pour se stabiliser à 30 °C." : "The temperature rises day by day until it settles at 30 °C."}
+      </p>
+    )}
     </div>
   );
 }

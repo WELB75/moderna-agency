@@ -323,3 +323,18 @@ export async function updateVillaLienAnnonce(formData: FormData) {
 export async function updateVillaPositionUrl(formData: FormData) {
   await majLienVilla(formData, "position", "positionUrl", "Position du logement");
 }
+
+export async function updateVillaTemperaturePiscine(formData: FormData) {
+  await auth.protect();
+  const villaId = String(formData.get("villaId") ?? "").trim();
+  const brut = String(formData.get("temperaturePiscine") ?? "").trim().replace(",", ".");
+  if (!villaId) throw new Error("Villa introuvable.");
+  const valeur = brut === "" ? null : Number(brut);
+  if (valeur !== null && (!Number.isFinite(valeur) || valeur < 5 || valeur > 40)) throw new Error("Température invalide (entre 5 et 40).");
+  const { enregistrerTemperaturePiscine } = await import("@/lib/piscine-temperature");
+  await enregistrerTemperaturePiscine(villaId, valeur);
+  const nom = await nomVilla(villaId);
+  await tracer({ categorie: "logement", action: "logement_temperature_piscine", libelle: "Température de la piscine modifiée", resume: `${nom} : ${valeur ?? "effacée"}`, villaId, villaNom: nom });
+  revalidatePath(`/villas/${villaId}`);
+  revalidatePath("/sejour/[id]", "page");
+}

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { KeyRound, DoorClosedLocked, BedDouble, Wifi, BookOpen, MapPin, Home, Pencil, type LucideIcon } from "lucide-react";
+import { KeyRound, DoorClosedLocked, BedDouble, Wifi, BookOpen, MapPin, Home, Waves, Pencil, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,7 @@ import {
   updateVillaGuideBienvenueUrl,
   updateVillaLienAnnonce,
   updateVillaPositionUrl,
+  updateVillaTemperaturePiscine,
 } from "@/lib/actions/villas";
 
 // Certaines villas ont deux codes distincts (boîte à clés ET porte d'entrée) : un même
@@ -209,6 +210,21 @@ export function VillaPositionUrl({ villaId, positionUrl }: { villaId: string; po
       value={positionUrl}
       action={updateVillaPositionUrl}
       icon={MapPin}
+    />
+  );
+}
+
+export function VillaTemperaturePiscine({ villaId, temperature }: { villaId: string; temperature: number | null }) {
+  return (
+    <VillaCodeField
+      villaId={villaId}
+      fieldName="temperaturePiscine"
+      label="Température de la piscine (°C)"
+      dialogDescription="Température actuelle de la piscine chauffée, affichée au voyageur dans son espace (avec « elle monte de jour en jour jusqu'à 30 °C »). Laisser vide pour ne rien afficher."
+      placeholder="Ex. 26,2"
+      value={temperature != null ? String(temperature).replace(".", ",") : null}
+      action={updateVillaTemperaturePiscine}
+      icon={Waves}
     />
   );
 }

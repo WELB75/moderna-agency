@@ -1,3 +1,4 @@
+import { temperaturePiscine } from "@/lib/piscine-temperature";
 import { liensPropresDeLaVilla } from "@/lib/villa-liens";
 import Link from "@/components/app/link";
 import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
@@ -36,6 +37,7 @@ import { VillaPhotoUploader } from "@/components/app/villa-photo-uploader";
 import {
   VillaCodeBoitier,
   VillaLienAnnonce,
+  VillaTemperaturePiscine,
   VillaPositionUrl,
   VillaCodePorteEntree,
   VillaCodeChambreMaster,
@@ -110,6 +112,7 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
     .limit(1);
   if (!villa || !typeVisible(await perimetreDuCompte(), villa.type)) notFound();
   const liensVilla = await liensPropresDeLaVilla(villa.id);
+  const tempPiscine = ["16", "13", "3"].includes(String(villa.numero ?? "").trim()) && villa.type === "villa" ? await temperaturePiscine(villa.id) : undefined;
   const typeLabel = villa.type === "appartement" ? "Appartement" : "Villa";
 
   const allDomaines = await db.select({ id: domaines.id, nom: domaines.nom }).from(domaines).orderBy(domaines.nom);
@@ -312,6 +315,7 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
         <VillaGuideBienvenueUrl villaId={villa.id} guideBienvenueUrl={villa.guideBienvenueUrl} />
         <VillaLienAnnonce villaId={villa.id} lienAnnonce={liensVilla.annonce} />
         <VillaPositionUrl villaId={villa.id} positionUrl={liensVilla.position} />
+        {tempPiscine !== undefined ? <VillaTemperaturePiscine villaId={villa.id} temperature={tempPiscine?.valeur ?? null} /> : null}
         <VillaBaseConnaissances villaId={villa.id} baseConnaissances={villa.baseConnaissances} />
         <VillaProprietaire
           villaId={villa.id}

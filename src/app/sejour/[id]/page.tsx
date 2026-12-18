@@ -18,6 +18,7 @@ import { nowInMorocco } from "@/lib/now";
 import { typeVillaCuisine } from "@/lib/services-catalogue";
 import { lireCoordonnees, lirePropositions } from "@/lib/activite-voyageur";
 import { marquerPropositionsVues } from "@/lib/actions/espace-voyageur";
+import { temperaturePiscine } from "@/lib/piscine-temperature";
 import { codePromoDeLaReservation } from "@/lib/fidelisation";
 import { PROPOSITIONS } from "@/lib/propositions-voyageur";
 
@@ -207,6 +208,9 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
 
   const voyageurs = (resa.nbAdultes ?? 0) + (resa.nbEnfants ?? 0) || resa.guestsCount || 0;
 
+  const piscineAnimee = resa.villaType === "villa" && ["16", "13", "3"].includes(String(resa.villaNumero ?? "").trim());
+  const piscineTemperature = piscineAnimee ? await temperaturePiscine(resa.villaId) : null;
+
   const donnees: DonneesEspaceVoyageur = {
     reservationId: resa.id,
     prenom: resa.guestName.trim().split(/\s+/)[0] ?? "",
@@ -264,7 +268,8 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     contact: resa.villaType === "appartement" ? CONTACT_APPARTEMENT : CONTACT_VILLA,
     ongletInitial: ongletDemande,
     // Animation « eau chauffée » sur la proposition de piscine chauffée : villas 16, 13 et 3 (Kamel, 2026-12-18).
-    piscineAnimee: resa.villaType === "villa" && ["16", "13", "3"].includes(String(resa.villaNumero ?? "").trim()),
+    piscineAnimee,
+    piscineTemperature,
     coordonnees,
     codePromo: codePromo ? { code: codePromo.code, pourcentage: codePromo.pourcentage, expireAt: codePromo.expireAt.toISOString() } : null,
     propositions,
