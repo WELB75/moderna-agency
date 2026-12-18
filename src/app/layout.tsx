@@ -23,6 +23,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Superhosts",
   description: "Superhosts — gestion des locations : réservations, check-in/check-out, caisse et inventaires",
+  // App ajoutée à l'écran d'accueil d'un iPhone : plein écran, sous le nom « Superhosts » — c'est la
+  // condition pour y recevoir les notifications (voir app/manifest.ts).
+  appleWebApp: { capable: true, title: "Superhosts", statusBarStyle: "default" },
 };
 
 // Titre des écrans Clerk : sans ça, Clerk affiche le nom technique de l'application

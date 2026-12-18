@@ -1,0 +1,241 @@
+"use client";
+
+import { useCallback, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Bell, BellRing, CalendarCheck, MessageSquare, Smartphone, TriangleAlert, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
+import Link from "@/components/app/link";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { abonnerPush, desabonnerPush, envoyerTestPush, marquerVues } from "@/lib/actions/notifications";
+import { quandNotif, type CategorieNotif } from "@/lib/notifications-regles";
+import type { NotificationApp } from "@/lib/notifications";
+import { cn } from "@/lib/utils";
+
+// Cloche de l'en-tête (Kamel, 2026-12-18) : les dernières notifications du compte, et le bouton
+// pour les recevoir aussi sur l'écran de cet appareil. La liste arrive avec la page (une requête
+// dans le layout) ; elle se relit quand une notification est poussée pendant que l'app est ouverte
+// et quand on revient sur l'onglet — pas d'appel à intervalle régulier.
+
+const ICONES: Record<CategorieNotif, LucideIcon> = {
+  "espace-voyageur": Smartphone,
+  reservation: CalendarCheck,
+  message: MessageSquare,
+  urgence: TriangleAlert,
+};
+
+type EtatAppareil = "inconnu" | "actif" | "a-activer" | "refuse" | "ecran-accueil" | "indisponible";
+
+function cleEnOctets(cle: string): Uint8Array<ArrayBuffer> {
+  const base64 = (cle + "=".repeat((4 - (cle.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  const brut = atob(base64);
+  const octets = new Uint8Array(new ArrayBuffer(brut.length));
+  for (let i = 0; i < brut.length; i++) octets[i] = brut.charCodeAt(i);
+  return octets;
+}
+
+function nomAppareil(): string {
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua)) return "iPad";
+  if (/Android/.test(ua)) return "Android";
+  if (/Mac/.test(ua)) return "Mac";
+  if (/Windows/.test(ua)) return "Windows";
+  return "Navigateur";
+}
+
+async function etatDeCetAppareil(): Promise<EtatAppareil> {
+  const surIos = /iPhone|iPad/.test(navigator.userAgent);
+  const installee = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return surIos && !installee ? "ecran-accueil" : "indisponible";
+  if (Notification.permission === "denied") return "refuse";
+  const enregistrement = await navigator.serviceWorker.getRegistration("/");
+  const abonnement = await enregistrement?.pushManager.getSubscription();
+  return abonnement && Notification.permission === "granted" ? "actif" : "a-activer";
+}
+
+export function NotificationsCloche({ items, nonLues, clePublique }: { items: NotificationApp[]; nonLues: number; clePublique: string | null }) {
+  const router = useRouter();
+  const [ouvert, setOuvert] = useState(false);
+  // Dernière notification affichée au moment où la cloche a été ouverte : tant que c'est encore la
+  // plus récente, la pastille reste éteinte ; une nouvelle la rallume.
+  const [vuJusqua, setVuJusqua] = useState<string | null>(null);
+  const [etat, setEtat] = useState<EtatAppareil>("inconnu");
+  const [enCours, start] = useTransition();
+  const plusRecente = items[0]?.id ?? "aucune";
+  const compteur = vuJusqua === plusRecente ? 0 : nonLues;
+
+  useEffect(() => {
+    void etatDeCetAppareil().then(setEtat).catch(() => setEtat("indisponible"));
+  }, []);
+
+  // Relire la liste quand une notification est poussée pendant que l'app est ouverte, et au retour
+  // sur l'onglet (au plus une fois par minute).
+  useEffect(() => {
+    let dernier = Date.now();
+    const relire = () => {
+      dernier = Date.now();
+      router.refresh();
+    };
+    const surMessage = (e: MessageEvent) => {
+      if (e.data?.type === "notification-superhosts") relire();
+    };
+    const surRetour = () => {
+      if (document.visibilityState === "visible" && Date.now() - dernier > 60_000) relire();
+    };
+    navigator.serviceWorker?.addEventListener("message", surMessage);
+    document.addEventListener("visibilitychange", surRetour);
+    return () => {
+      navigator.serviceWorker?.removeEventListener("message", surMessage);
+      document.removeEventListener("visibilitychange", surRetour);
+    };
+  }, [router]);
+
+  const ouvrir = useCallback(
+    (o: boolean) => {
+      setOuvert(o);
+      if (o && compteur > 0) {
+        setVuJusqua(plusRecente);
+        void marquerVues().catch(() => undefined);
+      }
+    },
+    [compteur, plusRecente]
+  );
+
+  function activer() {
+    start(async () => {
+      try {
+        if (!clePublique) throw new Error("clé absente");
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          setEtat(permission === "denied" ? "refuse" : "a-activer");
+          return;
+        }
+        const enregistrement = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        await navigator.serviceWorker.ready;
+        const abonnement = (await enregistrement.pushManager.getSubscription()) ?? (await enregistrement.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cleEnOctets(clePublique) }));
+        const res = await abonnerPush(abonnement.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }, nomAppareil());
+        if (!res.ok) throw new Error(res.erreur);
+        setEtat("actif");
+        toast.success("Notifications activées sur cet appareil.");
+      } catch (e) {
+        console.error("Activation des notifications :", e);
+        toast.error("Activation impossible sur cet appareil.");
+      }
+    });
+  }
+
+  function desactiver() {
+    start(async () => {
+      try {
+        const enregistrement = await navigator.serviceWorker.getRegistration("/");
+        const abonnement = await enregistrement?.pushManager.getSubscription();
+        if (abonnement) {
+          await desabonnerPush(abonnement.endpoint);
+          await abonnement.unsubscribe();
+        }
+        setEtat("a-activer");
+      } catch {
+        toast.error("Désactivation impossible.");
+      }
+    });
+  }
+
+  function tester() {
+    start(async () => {
+      try {
+        const r = await envoyerTestPush();
+        if (r.recus > 0) toast.success("Notification d'essai envoyée.");
+        else toast.error("L'essai n'est pas parti : réactive les notifications sur cet appareil.");
+      } catch {
+        toast.error("Essai impossible.");
+      }
+    });
+  }
+
+  const maintenant = new Date();
+
+  return (
+    <Popover open={ouvert} onOpenChange={ouvrir}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" className="relative size-10 md:size-8" aria-label={compteur > 0 ? `Notifications : ${compteur} nouvelle${compteur > 1 ? "s" : ""}` : "Notifications"} title="Notifications">
+          <Bell className="h-[1.125rem] w-[1.125rem]" />
+          {compteur > 0 ? (
+            <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold leading-none text-primary-foreground ring-2 ring-background md:-right-1 md:-top-1">
+              {compteur > 9 ? "9+" : compteur}
+            </span>
+          ) : null}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={8} className="w-[min(calc(100vw-1.5rem),23rem)] gap-0 overflow-hidden rounded-2xl p-0">
+        <div className="flex items-baseline gap-2 px-4 pb-2 pt-3">
+          <h2 className="text-[0.9375rem] font-semibold">Notifications</h2>
+          {items.length > 0 ? <span className="text-sm tabular-nums text-muted-foreground">· {items.length}</span> : null}
+        </div>
+
+        {/* Cet appareil : une seule ligne, selon son état. */}
+        <div className="border-y bg-muted/40 px-4 py-2.5 text-[0.8125rem] leading-snug">
+          {etat === "actif" ? (
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+                <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="truncate">Actives sur cet appareil</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-3">
+                <button type="button" onClick={tester} disabled={enCours} className="font-medium underline-offset-4 hover:underline disabled:opacity-50">
+                  Tester
+                </button>
+                <button type="button" onClick={desactiver} disabled={enCours} className="text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50">
+                  Couper
+                </button>
+              </span>
+            </div>
+          ) : etat === "a-activer" ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground">Recevoir aussi les alertes sur l&apos;écran de cet appareil.</span>
+              <Button type="button" size="sm" onClick={activer} disabled={enCours || !clePublique} className="h-9 shrink-0 md:h-8">
+                Activer
+              </Button>
+            </div>
+          ) : etat === "ecran-accueil" ? (
+            <p className="text-muted-foreground">
+              Sur iPhone : ouvre Superhosts dans Safari, touche <span className="font-medium text-foreground">Partager</span> puis <span className="font-medium text-foreground">Sur l&apos;écran d&apos;accueil</span>. Ouvre ensuite l&apos;app depuis son icône et reviens ici pour activer.
+            </p>
+          ) : etat === "refuse" ? (
+            <p className="text-muted-foreground">Les notifications sont bloquées pour Superhosts sur cet appareil : autorise-les dans les réglages du téléphone ou du navigateur, puis reviens ici.</p>
+          ) : etat === "indisponible" ? (
+            <p className="text-muted-foreground">Ce navigateur ne sait pas afficher de notifications. La liste ci-dessous reste à jour.</p>
+          ) : (
+            <p className="text-muted-foreground">Vérification de cet appareil…</p>
+          )}
+        </div>
+
+        {items.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground">Rien de nouveau pour l&apos;instant.</p>
+        ) : (
+          <ul className="max-h-[min(60vh,26rem)] divide-y overflow-y-auto overscroll-contain">
+            {items.map((n) => {
+              const Icone = ICONES[n.categorie] ?? Bell;
+              return (
+                <li key={n.id}>
+                  <Link href={n.lien} onClick={() => setOuvert(false)} className={cn("flex items-start gap-2.5 px-4 py-2.5 transition-colors hover:bg-muted/60", n.nonLue && "bg-primary/[0.04]")}>
+                    <Icone className={cn("mt-0.5 h-4 w-4 shrink-0", n.categorie === "urgence" ? "text-red-600 dark:text-red-400" : "text-muted-foreground")} aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-2">
+                        <span className="min-w-0 truncate text-sm font-semibold">{n.titre}</span>
+                        <time dateTime={n.createdAt} className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+                          {quandNotif(n.createdAt, maintenant)}
+                        </time>
+                      </span>
+                      {n.corps ? <span className="mt-0.5 block text-[0.8125rem] leading-snug text-muted-foreground [overflow-wrap:anywhere] line-clamp-3">{n.corps}</span> : null}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}

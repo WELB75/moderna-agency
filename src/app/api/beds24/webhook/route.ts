@@ -1,9 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { runBeds24Sync } from "@/lib/beds24/sync";
 import { analyserNuitsIsolees } from "@/lib/beds24/nuits-isolees";
 import { invaliderCalendriersParc } from "@/lib/beds24/client";
-import { invaliderInstantane } from "@/lib/inbox-pastille";
+import { invaliderInstantane, lireAttente } from "@/lib/inbox-pastille";
+import { calculerAttente } from "@/lib/inbox-attente";
 
 export const maxDuration = 60;
 
@@ -41,6 +42,12 @@ async function handle(req: NextRequest) {
   // Beds24 n'a pas de webhook dédié aux messages : celui-ci part aussi quand un voyageur écrit à
   // propos d'une réservation, donc on fait recalculer la pastille "Messages" au prochain appel.
   await invaliderInstantane();
+  // ... et on relit la boîte de réception une fois la réponse partie : c'est ce relevé qui
+  // déclenche la notification « message à répondre » (lib/inbox-pastille.ts). Sans lui, l'alerte
+  // n'arriverait que lorsque quelqu'un a déjà l'app ouverte.
+  after(async () => {
+    await lireAttente(calculerAttente, true).catch((e) => console.error("Webhook Beds24 : boîte de réception :", e));
+  });
   const result = await runBeds24Sync();
   // Nouvelle réservation = peut-être une nuit isolée créée à côté : on la débloque tout de suite
   // (voir lib/beds24/nuits-isolees.ts), sans attendre le cron ni la synchro PriceLabs.

@@ -1,6 +1,7 @@
 "use server";
 
 import { auth, currentUser } from "@clerk/nextjs/server";
+import { notifierReservation } from "@/lib/notifications-evenements";
 import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
 import { format, subDays } from "date-fns";
@@ -238,6 +239,9 @@ export async function createReservation(formData: FormData) {
     token = null;
   }
   }
+
+  // Notification de l'app pour le reste de l'équipe (pas pour celui qui vient de la saisir).
+  await notifierReservation(reservation.id, "nouvelle", { sauf: (await auth()).userId });
 
   revalidatePath("/dashboard");
   revalidatePath("/villas");
@@ -563,6 +567,7 @@ export async function annulerReservation(reservationId: string, motif: string): 
     beds24Statut: "non_concerne",
     beds24Detail: "Annulation locale uniquement : rien n'a été annulé sur Beds24 ni sur la plateforme.",
   });
+  await notifierReservation(reservationId, "annulee", { sauf: (await auth()).userId });
 
   revalidatePath("/calendrier");
   revalidatePath("/dashboard");

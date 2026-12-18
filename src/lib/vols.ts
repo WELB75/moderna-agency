@@ -3,7 +3,8 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { assurerTableVols } from "@/lib/vols-db";
 import { chercherVol, type VolDonnees } from "@/lib/flightaware";
-import { arriveeMs, departMs, etatVol } from "@/lib/vol-etat";
+import { arriveeMs, departMs, etatVol, retardArriveeMin } from "@/lib/vol-etat";
+import { notifierRetardVol } from "@/lib/notifications-evenements";
 
 export type VolReservation = { reservationId: string; numero: string; donnees: VolDonnees | null; erreur: string | null; majLe: string | null };
 
@@ -55,6 +56,9 @@ export async function actualiserVol(reservationId: string, arriveeResa: Date, fo
   const { donnees, erreur } = await chercherVol(actuel.numero, arriveeResa.toISOString().slice(0, 10));
   const garde = donnees ?? actuel.donnees; // une erreur passagère ne fait pas disparaître le dernier état connu
   await getDb().execute(sql`UPDATE vols_reservation SET donnees = ${garde ? JSON.stringify(garde) : null}::jsonb, erreur = ${erreur}, maj_le = now() WHERE reservation_id = ${reservationId}`);
+  // Retard d'au moins 30 min ou annulation, tant que l'avion n'a pas atterri : notification de l'app
+  // (une par palier de retard, voir notifications-regles.ts).
+  if (donnees && etatVol(donnees) !== "atterri") await notifierRetardVol(reservationId, actuel.numero, retardArriveeMin(donnees), donnees.annule);
   return { ...actuel, donnees: garde, erreur, majLe: new Date().toISOString() };
 }
 
