@@ -263,6 +263,8 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       !demandes.some((d) => SERVICES_BAGAGES_DEPART.has(d.serviceKey) && d.statut !== "refusee"),
     contact: resa.villaType === "appartement" ? CONTACT_APPARTEMENT : CONTACT_VILLA,
     ongletInitial: ongletDemande,
+    // Animation « eau chauffée » sur la proposition de piscine chauffée : villas 16, 13 et 3 (Kamel, 2026-12-18).
+    piscineAnimee: resa.villaType === "villa" && ["16", "13", "3"].includes(String(resa.villaNumero ?? "").trim()),
     coordonnees,
     codePromo: codePromo ? { code: codePromo.code, pourcentage: codePromo.pourcentage, expireAt: codePromo.expireAt.toISOString() } : null,
     propositions,

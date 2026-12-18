@@ -40,6 +40,7 @@ import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-docum
 import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
+import { volsParReservation } from "@/lib/vols";
 import { RowIcon, RowTitle } from "@/components/app/dashboard-ui";
 import { type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import { BedDouble, Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
@@ -510,6 +511,9 @@ export default async function DashboardPage({
   // Plus d'onglets par domaine (Kamel, 2026-12-15 : « tout en une seule info ») : tous les domaines
   // sont regroupés dans une même vue, triée par date comme avant.
   const toutesResas = DASHBOARD_DOMAINES.flatMap((d) => upcomingByDomaine.get(d)!);
+  // Vols FlightAware déjà connus (lecture seule d'une petite table) : les cartes d'arrivée en tirent la vraie position de l'avion.
+  const volsConnus = await volsParReservation(toutesResas.map((r) => r.id)).catch(() => new Map());
+  for (const r of toutesResas) Object.assign(r, { vol: volsConnus.get(r.id) ?? null });
   const toutesSurPlace = DASHBOARD_DOMAINES.flatMap((d) => surPlaceByDomaine.get(d)!).sort(
     (a, b) => new Date(a.checkOut).getTime() - new Date(b.checkOut).getTime()
   );

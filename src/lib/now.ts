@@ -1,4 +1,5 @@
 const TIMEZONE = "Africa/Casablanca";
+const RETOUR_GMT_MS = Date.UTC(2026, 8, 20, 1, 0, 0); // 20/09/2026 02:00 (UTC+1) = 01:00 UTC
 
 /**
  * L'heure actuelle à Marrakech, représentée comme un Date "UTC" dont les
@@ -8,6 +9,11 @@ const TIMEZONE = "Africa/Casablanca";
  * `new Date()` réel (vrai UTC) créerait un décalage d'1h avec le Maroc.
  */
 export function nowInMorocco(): Date {
+  // Le Maroc est revenu à l'heure GMT (UTC+0) le 20/09/2026 à 2 h, pour de bon (décret 2.26.530).
+  // Les serveurs dont la base des fuseaux est plus ancienne croient encore à UTC+1 : l'heure
+  // « marocaine » avançait alors d'une heure de trop (avion, retards, arrivées passées).
+  const maintenant = Date.now();
+  if (maintenant >= RETOUR_GMT_MS) return new Date(maintenant);
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: TIMEZONE,
     year: "numeric",

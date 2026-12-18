@@ -52,6 +52,7 @@ import { SejourProprietaireButton } from "@/components/app/sejour-proprietaire-b
 
 export type ReservationRow = {
   id: string;
+  vol?: import("@/lib/vols").VolReservation | null; // vol suivi par FlightAware (arrivées)
   guestName: string;
   checkIn: Date;
   checkOut: Date;
