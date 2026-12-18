@@ -79,7 +79,7 @@ export function DevisListe({ devis }: { devis: Devis[] }) {
                       <PastilleStatutDevis statut={d.statut} />
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {d.villaNom ?? "Sans logement"}
+                      {d.villaNom ?? (d.lignes.every((l) => l.type === "extra" || l.type === "libre") ? "Extras seuls" : "Sans logement")}
                       {d.debut && d.fin ? ` · du ${dateCourte(d.debut)} au ${dateCourte(d.fin)}` : ""}
                       {d.valideJusqu ? ` · valable jusqu'au ${dateCourte(d.valideJusqu)}` : ""}
                       {d.crePar ? ` · par ${d.crePar}` : ""}

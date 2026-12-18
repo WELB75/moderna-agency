@@ -9,7 +9,7 @@ import { DevisNouveau, type MenageParLogement } from "@/components/app/devis-nou
 export const dynamic = "force-dynamic";
 
 // Création d'un devis complet : nuitées + ménage + extras du catalogue commun (Kamel, 2026-12-15).
-export default async function NouveauDevisPage({ searchParams }: { searchParams: Promise<{ villa?: string; debut?: string; fin?: string; code?: string }> }) {
+export default async function NouveauDevisPage({ searchParams }: { searchParams: Promise<{ villa?: string; debut?: string; fin?: string; code?: string; mode?: string }> }) {
   const p = await searchParams;
   const [villas, catalogue] = await Promise.all([appliquerPrixDirect(await getTarification()), listerCatalogueExtras()]);
 
@@ -38,13 +38,13 @@ export default async function NouveauDevisPage({ searchParams }: { searchParams:
           Devis
         </Link>
         <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Nouveau devis</h1>
-        <p className="text-sm text-muted-foreground">Nuitées, ménage et extras du catalogue, avec remise et durée de validité.</p>
+        <p className="text-sm text-muted-foreground">Logement + extras, ou extras seuls : nuitées, ménage et extras du catalogue, avec remise et durée de validité.</p>
       </div>
       <DevisNouveau
         villas={villas}
         catalogue={catalogue}
         menage={menage}
-        initial={{ villa: p.villa ?? "", debut: date(p.debut), fin: date(p.fin), code: (p.code ?? "").toUpperCase().slice(0, 30) }}
+        initial={{ villa: p.villa ?? "", debut: date(p.debut), fin: date(p.fin), code: (p.code ?? "").toUpperCase().slice(0, 30), extrasSeuls: p.mode === "extras" }}
       />
     </div>
   );

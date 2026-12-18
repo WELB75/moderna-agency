@@ -23,6 +23,9 @@ export default async function DevisPage() {
             <Link href="/devis/nouveau">Nouveau devis</Link>
           </Button>
           <Button asChild size="sm" variant="outline">
+            <Link href="/devis/nouveau?mode=extras">Devis extras seuls</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
             <Link href="/devis/liste">Suivi des devis</Link>
           </Button>
         </div>
