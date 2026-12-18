@@ -2,6 +2,7 @@ import "server-only";
 
 // Client FlightAware AeroAPI (clé FLIGHTAWARE_API_KEY, jamais côté navigateur). FlightAware ne
 // renvoie que les vols récents ou prévus dans ~2 jours : au-delà, on garde la piste simulée.
+import { variantesNumeroVol } from "@/lib/flightaware-variantes";
 const BASE = "https://aeroapi.flightaware.com/aeroapi";
 
 export type VolDonnees = {
@@ -26,18 +27,6 @@ export type VolDonnees = {
   terminalArrivee: string | null;
   recuLe: string;
 };
-
-// Identifiants à essayer pour un même numéro : easyJet Europe s'appelle EJU/EC/U2 selon la source,
-// FlightAware le suit sous EZY (EJU6008 → EZY6008, vérifié le 18/12/2026).
-export function variantesNumeroVol(saisie: string): string[] {
-  const n = saisie.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const m = n.match(/^([A-Z0-9]{2,3}?)(\d{1,4})$/);
-  if (!m) return n ? [n] : [];
-  const [, pref, num] = m;
-  const familleEasyJet = ["EJU", "EZY", "U2", "EC", "EZS", "EJA"];
-  const liste = familleEasyJet.includes(pref) ? [`${pref}${num}`, ...familleEasyJet.map((p) => `${p}${num}`)] : [n];
-  return [...new Set(liste)];
-}
 
 type FaVol = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
