@@ -8,7 +8,7 @@ import { Building2, CalendarDays, FilePlus2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { DisponibiliteCalendar } from "@/components/app/disponibilite-calendar";
 import { useEstMobile } from "@/lib/use-est-mobile";
@@ -16,6 +16,8 @@ import type { TarificationVilla } from "@/lib/pricelabs/sync";
 import { joursVilla } from "@/lib/pricelabs/jours";
 import { Input } from "@/components/ui/input";
 import { verifierCodePromo, type VerificationCode } from "@/lib/actions/fidelisation";
+import { convertirPourDevis } from "@/lib/devis-conversion";
+import type { EntreeCatalogue } from "@/lib/extras-catalogue";
 import { appliquerRemise } from "@/lib/fidelisation-regles";
 
 // Devis rapide — sorti du Calendrier (vue planning) pour devenir une page à part, juste sous
@@ -85,7 +87,10 @@ export function evaluerSejour(villa: TarificationVilla, debut: string, fin: stri
 // Du / Au étaient de simples dates du navigateur. Ils ouvrent maintenant le calendrier du
 // logement choisi : prix PriceLabs de chaque nuit sous la date, nuits déjà prises barrées et non
 // sélectionnables (mêmes données que la grille planning ci-dessous).
-export function DevisRapide({ villas }: { villas: TarificationVilla[] }) {
+export function DevisRapide({ villas, catalogue = [] }: { villas: TarificationVilla[]; catalogue?: EntreeCatalogue[] }) {
+  // Extras du catalogue ajoutés au devis rapide (quantité modifiable) : convertis dans la devise du
+  // logement, euros vers dirhams x11 et dirhams vers euros /10 (lib/devis-conversion.ts).
+  const [extrasChoisis, setExtrasChoisis] = useState<{ id: string; quantite: number }[]>([]);
   const [villaId, setVillaId] = useState("");
   const [debut, setDebut] = useState("");
   const [fin, setFin] = useState("");
@@ -274,8 +279,68 @@ export function DevisRapide({ villas }: { villas: TarificationVilla[] }) {
                   <span className="text-base font-semibold text-emerald-700">{formatPrix(appliquerRemise(devis.total, verification.pourcentage).totalRemise, villa!.currency)}</span>
                 </div>
               ) : null}
+              {catalogue.length > 0 ? (
+                <div className="space-y-2 border-t pt-3">
+                  <p className="text-sm font-medium">Extras</p>
+                  {extrasChoisis.map((x) => {
+                    const e = catalogue.find((c) => c.id === x.id);
+                    if (!e) return null;
+                    const prix = convertirPourDevis(e.prix, e.devise, villa!.currency ?? "EUR");
+                    return (
+                      <div key={x.id} className="flex items-center gap-2 text-sm">
+                        <span className="min-w-0 flex-1 truncate">{e.nom}</span>
+                        <Input
+                          value={x.quantite}
+                          inputMode="numeric"
+                          aria-label="Quantité"
+                          className="h-8 w-14 text-right"
+                          onChange={(ev) => setExtrasChoisis((l) => l.map((y) => (y.id === x.id ? { ...y, quantite: Math.min(999, Math.max(1, Math.trunc(Number(ev.target.value)) || 1)) } : y)))}
+                        />
+                        <span className="w-24 text-right font-medium">{formatPrix(prix * x.quantite, villa!.currency)}</span>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setExtrasChoisis((l) => l.filter((y) => y.id !== x.id))} aria-label="Retirer">
+                          ×
+                        </Button>
+                      </div>
+                    );
+                  })}
+                  <Select value="" onValueChange={(id) => setExtrasChoisis((l) => (l.some((y) => y.id === id) ? l : [...l, { id, quantite: 1 }]))}>
+                    <SelectTrigger className="w-full sm:w-80">
+                      <SelectValue placeholder="Ajouter un extra" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[...new Set(catalogue.map((c) => c.categorie ?? "Autres"))].sort((a, b) => a.localeCompare(b, "fr")).map((cat) => (
+                        <SelectGroup key={cat}>
+                          <SelectLabel>{cat}</SelectLabel>
+                          {catalogue
+                            .filter((c) => (c.categorie ?? "Autres") === cat)
+                            .map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.nom} · {formatPrix(convertirPourDevis(c.prix, c.devise, villa!.currency ?? "EUR"), villa!.currency)}
+                              </SelectItem>
+                            ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {extrasChoisis.length > 0 ? (
+                    <div className="flex justify-between text-sm">
+                      <span className="font-medium">Total avec extras</span>
+                      <span className="text-base font-semibold">
+                        {formatPrix(
+                          (verification?.ok ? appliquerRemise(devis.total, verification.pourcentage).totalRemise : devis.total) +
+                            extrasChoisis.reduce((t, x) => {
+                              const e = catalogue.find((c) => c.id === x.id);
+                              return e ? t + convertirPourDevis(e.prix, e.devise, villa!.currency ?? "EUR") * x.quantite : t;
+                            }, 0),
+                          villa!.currency
+                        )}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <Button asChild variant="outline" size="sm" className="mt-1">
-                <Link href={`/devis/nouveau?villa=${villa!.id}&debut=${debut}&fin=${fin}${verification?.ok ? `&code=${encodeURIComponent(verification.code)}` : ""}`}>
+                <Link href={`/devis/nouveau?villa=${villa!.id}&debut=${debut}&fin=${fin}${verification?.ok ? `&code=${encodeURIComponent(verification.code)}` : ""}${extrasChoisis.length > 0 ? `&extras=${extrasChoisis.map((x) => `${x.id}:${x.quantite}`).join(",")}` : ""}`}>
                   <FilePlus2 className="h-3.5 w-3.5" />
                   Établir un devis complet pour ce séjour
                 </Link>

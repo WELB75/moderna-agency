@@ -9,7 +9,7 @@ import { DevisNouveau, type MenageParLogement } from "@/components/app/devis-nou
 export const dynamic = "force-dynamic";
 
 // Création d'un devis complet : nuitées + ménage + extras du catalogue commun (Kamel, 2026-12-15).
-export default async function NouveauDevisPage({ searchParams }: { searchParams: Promise<{ villa?: string; debut?: string; fin?: string; code?: string; mode?: string }> }) {
+export default async function NouveauDevisPage({ searchParams }: { searchParams: Promise<{ villa?: string; debut?: string; fin?: string; code?: string; mode?: string; extras?: string }> }) {
   const p = await searchParams;
   const [villas, catalogue] = await Promise.all([appliquerPrixDirect(await getTarification()), listerCatalogueExtras()]);
 
@@ -44,7 +44,14 @@ export default async function NouveauDevisPage({ searchParams }: { searchParams:
         villas={villas}
         catalogue={catalogue}
         menage={menage}
-        initial={{ villa: p.villa ?? "", debut: date(p.debut), fin: date(p.fin), code: (p.code ?? "").toUpperCase().slice(0, 30), extrasSeuls: p.mode === "extras" }}
+        initial={{ villa: p.villa ?? "", debut: date(p.debut), fin: date(p.fin), code: (p.code ?? "").toUpperCase().slice(0, 30), extrasSeuls: p.mode === "extras",
+          extras: (p.extras ?? "")
+            .split(",")
+            .map((x) => x.split(":"))
+            .filter(([id]) => /^[0-9a-f-]{36}$/i.test(id ?? ""))
+            .map(([id, q]) => ({ id, quantite: Math.min(999, Math.max(1, Math.trunc(Number(q)) || 1)) }))
+            .slice(0, 30),
+        }}
       />
     </div>
   );

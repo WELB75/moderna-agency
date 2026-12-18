@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { DisponibiliteCalendar } from "@/components/app/disponibilite-calendar";
+import { convertirPourDevis } from "@/lib/devis-conversion";
 import { evaluerSejour } from "@/components/app/devis-rapide";
 import { useEstMobile } from "@/lib/use-est-mobile";
 import { joursVilla } from "@/lib/pricelabs/jours";
@@ -49,7 +50,7 @@ export function DevisNouveau({
   villas: TarificationVilla[];
   catalogue: EntreeCatalogue[];
   menage: MenageParLogement;
-  initial: { villa: string; debut: string; fin: string; code: string; extrasSeuls?: boolean };
+  initial: { villa: string; debut: string; fin: string; code: string; extrasSeuls?: boolean; extras?: { id: string; quantite: number }[] };
 }) {
   const router = useRouter();
   const estMobile = useEstMobile();
@@ -99,12 +100,23 @@ export function DevisNouveau({
   const [menagePrixManuel, setMenagePrixManuel] = useState<string | null>(null);
   const menagePrix = menagePrixManuel ?? (menageDefaut != null ? String(menageDefaut) : "");
 
-  const [extras, setExtras] = useState<LigneExtra[]>([]);
-  const [compteur, setCompteur] = useState(1);
+  // Un extra du catalogue est converti dans la devise du devis (euros vers dirhams x11, dirhams vers
+  // euros /10, voir lib/devis-conversion.ts).
+  function ligneCatalogue(cle: number, e: EntreeCatalogue, quantite: number): LigneExtra {
+    return { cle, type: "extra", libelle: e.nom, quantite: String(quantite), prix: String(convertirPourDevis(e.prix, e.devise, devisDevise)), devise: devisDevise };
+  }
+  // Extras déjà choisis dans le devis rapide (?extras=id:quantité,...).
+  const [extras, setExtras] = useState<LigneExtra[]>(() =>
+    (initial.extras ?? []).flatMap((x, i) => {
+      const e = catalogue.find((c) => c.id === x.id);
+      return e ? [ligneCatalogue(i + 1, e, x.quantite)] : [];
+    })
+  );
+  const [compteur, setCompteur] = useState((initial.extras?.length ?? 0) + 1);
   function ajouterCatalogue(id: string) {
     const e = catalogue.find((c) => c.id === id);
     if (!e) return;
-    setExtras((l) => [...l, { cle: compteur, type: "extra", libelle: e.nom, quantite: "1", prix: String(e.prix), devise: e.devise }]);
+    setExtras((l) => [...l, ligneCatalogue(compteur, e, 1)]);
     setCompteur((c) => c + 1);
   }
   function ajouterLibre() {
@@ -112,7 +124,16 @@ export function DevisNouveau({
     setCompteur((c) => c + 1);
   }
   function majExtra(cle: number, patch: Partial<LigneExtra>) {
-    setExtras((l) => l.map((x) => (x.cle === cle ? { ...x, ...patch } : x)));
+    setExtras((l) =>
+      l.map((x) => {
+        if (x.cle !== cle) return x;
+        // Changer la devise d'une ligne convertit son prix (taux du devis).
+        if (patch.devise && patch.devise !== x.devise && nombre(x.prix) > 0 && patch.prix === undefined) {
+          return { ...x, ...patch, prix: String(convertirPourDevis(nombre(x.prix), x.devise, patch.devise)) };
+        }
+        return { ...x, ...patch };
+      })
+    );
   }
 
   // Remise : code de fidélité vérifié côté serveur, ou pourcentage libre.
