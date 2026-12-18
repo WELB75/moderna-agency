@@ -76,9 +76,13 @@ export function DevisFiche({ devis }: { devis: Devis }) {
       <Card>
         <CardContent className="space-y-5 p-6 md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-lg font-semibold">Moderna Agency</p>
-              <p className="text-sm text-muted-foreground">Conciergerie et locations, Marrakech</p>
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt="Moderna Agency" width={72} height={72} className="h-[72px] w-[72px] shrink-0" />
+              <div>
+                <p className="text-lg font-semibold">Moderna Agency</p>
+                <p className="text-sm text-muted-foreground">Conciergerie et locations, Marrakech</p>
+              </div>
             </div>
             <div className="text-right">
               <p className="text-lg font-semibold">Devis {devis.numero}</p>
