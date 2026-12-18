@@ -36,6 +36,7 @@ import { toWhatsAppUrl } from "@/lib/phone";
 import { cibleDuLien, suivre } from "@/lib/sejour/suivi";
 import { cn } from "@/lib/utils";
 import { copierTexte } from "@/lib/copier";
+import { AssistantSejour } from "@/components/app/espace-voyageur-assistant";
 import { BandeauFiche, CartePromo, FormulaireCoordonnees, PropositionsVoyageur, type CoordonneesDonnees, type PropositionAffichee } from "@/components/app/espace-voyageur-profil";
 
 // Espace voyageur unifié (2026-12-05) — une seule adresse /sejour/[id] pour tout le séjour, sur le
@@ -273,6 +274,18 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
   const [langue, setLangue] = useState<Langue>("en");
   const [onglet, setOnglet] = useState<Onglet>(donnees.ongletInitial);
   const [coordEnregistrees, setCoordEnregistrees] = useState(Boolean(donnees.coordonnees));
+  // Assistant « Préparez votre séjour » : s'ouvre tout seul tant qu'il reste des questions sans
+  // réponse, sauf si le voyageur l'a repoussé pendant cette visite.
+  const aDesQuestions = donnees.propositions.some((p) => p.reponse === null) || (donnees.documents.fiche != null && donnees.documents.fiche.statut !== "fait");
+  const [assistantOuvert, setAssistantOuvert] = useState(false);
+  useEffect(() => {
+    if (!aDesQuestions || !donnees.coordonnees) return;
+    try {
+      if (sessionStorage.getItem(`assistant-ferme-${donnees.reservationId}`)) return;
+    } catch {}
+    setAssistantOuvert(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const t = pourLogement(T[langue], donnees.villaType === "appartement", langue);
 
   // Même clé que ServicesVoyageur, pour que la langue soit la même partout.
@@ -389,6 +402,26 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
         </nav>
       </header>
 
+      {assistantOuvert ? (
+        <AssistantSejour
+          d={donnees}
+          langue={langue}
+          versExtras={() => changerOnglet("extras")}
+          onFermer={(recharger) => {
+            try {
+              sessionStorage.setItem(`assistant-ferme-${donnees.reservationId}`, "1");
+            } catch {}
+            setAssistantOuvert(false);
+            if (recharger) window.location.reload();
+          }}
+        />
+      ) : null}
+      {aDesQuestions && !assistantOuvert ? (
+        <button type="button" onClick={() => setAssistantOuvert(true)} className="mx-6 mt-4 flex w-[calc(100%-3rem)] items-center justify-between border-2 border-[#660033] px-4 py-3 text-left">
+          <span className="text-[0.9375rem] font-semibold">{langue === "fr" ? "Préparez votre séjour" : "Get your stay ready"}</span>
+          <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-[#660033]">{langue === "fr" ? "Continuer" : "Continue"}</span>
+        </button>
+      ) : null}
       {fichePasFaite && onglet !== "documents" ? <BandeauFiche langue={langue} lien={fichePasFaite.lien} recus={fichePasFaite.recus} attendus={fichePasFaite.attendus} /> : null}
       {onglet === "sejour" ? <OngletSejour d={avecLangue} t={t} langue={langue} aller={changerOnglet} /> : null}
       {onglet === "arrivee" ? <OngletArrivee d={donnees} t={t} langue={langue} /> : null}

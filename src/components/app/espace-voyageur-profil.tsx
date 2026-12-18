@@ -334,7 +334,7 @@ export function CartePromo({ promo, langue }: { promo: { code: string; pourcenta
 
 // Petite scène animée pour la piscine chauffée : eau qui ondule, vapeur et bulles qui montent.
 // Purement décorative ; coupée si le voyageur a demandé moins d'animations.
-function PiscineAnimee({ temperature, langue, reponse }: { temperature: { valeur: number; releveeLe: string } | null; langue: Langue; reponse: "accepte" | "refuse" | null }) {
+export function PiscineAnimee({ temperature, langue, reponse }: { temperature: { valeur: number; releveeLe: string } | null; langue: Langue; reponse: "accepte" | "refuse" | null }) {
   const fr = langue === "fr";
   const nombre = (n: number) => n.toLocaleString(fr ? "fr-FR" : "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
