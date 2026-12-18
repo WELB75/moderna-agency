@@ -23,7 +23,7 @@ import { pastilleOutilClass } from "@/components/app/dashboard-ui";
 // sur le déclencheur, le contenu, le champ et le bouton individuellement, plus preventDefault sur
 // le contenu (pas sur le déclencheur : PopoverTrigger vérifie defaultPrevented avant d'ouvrir, y
 // mettre preventDefault empêcherait le popover de s'ouvrir).
-export function EditGuestPhoneButton({ reservationId, guestPhone, variant = "icon" }: { reservationId: string; guestPhone: string | null; variant?: "icon" | "pastille" }) {
+export function EditGuestPhoneButton({ reservationId, guestPhone, variant = "icon", className }: { reservationId: string; guestPhone: string | null; variant?: "icon" | "pastille"; className?: string }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(guestPhone ?? "");
   const [isPending, startTransition] = useTransition();
@@ -54,7 +54,7 @@ export function EditGuestPhoneButton({ reservationId, guestPhone, variant = "ico
           onClick={(e) => e.stopPropagation()}
           className={
             variant === "pastille"
-              ? cn(pastilleOutilClass, !guestPhone && "border-red-500/40 bg-red-500/10 font-semibold text-red-700 hover:bg-red-500/15 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400")
+              ? cn(pastilleOutilClass, !guestPhone && "border-red-500/40 bg-red-500/10 font-semibold text-red-700 hover:bg-red-500/15 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400", className)
               : "shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           }
           aria-label="Corriger le numéro de téléphone"

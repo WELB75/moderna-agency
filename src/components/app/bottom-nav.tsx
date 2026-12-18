@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "@/components/app/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { MoreHorizontal, Plus } from "lucide-react";
@@ -41,6 +41,25 @@ export function BottomNav() {
   const surAccueilOuCalendrier = ["/dashboard", "/calendrier"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   const montrerNouvelleResa = role !== "proprietaire" && role !== "prestataire" && surAccueilOuCalendrier;
 
+  // 2026-12-18 (Kamel, devant une carte ouverte : « que ça se chevauche pas ») : le « + » passait
+  // par-dessus les boutons de la carte qu'on était en train de lire. Il s'efface dès qu'on descend
+  // dans la page et revient quand on remonte (ou en haut de page) : présent pour créer une
+  // réservation, absent pendant qu'on travaille sur une carte.
+  const [plusEfface, setPlusEfface] = useState(false);
+  useEffect(() => {
+    if (!montrerNouvelleResa) return;
+    let dernier = window.scrollY;
+    const suivre = () => {
+      const y = window.scrollY;
+      if (y < 64) setPlusEfface(false);
+      else if (y > dernier + 6) setPlusEfface(true);
+      else if (y < dernier - 24) setPlusEfface(false);
+      dernier = y;
+    };
+    window.addEventListener("scroll", suivre, { passive: true });
+    return () => window.removeEventListener("scroll", suivre);
+  }, [montrerNouvelleResa]);
+
   return (
     <>
       {montrerNouvelleResa ? (
@@ -48,7 +67,12 @@ export function BottomNav() {
           href="/reservations/nouvelle"
           aria-label="Nouvelle réservation"
           title="Nouvelle réservation"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] left-1/2 z-50 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_18px_rgba(102,0,51,0.35)] ring-4 ring-background transition-transform active:scale-95 md:hidden print:hidden"
+          tabIndex={plusEfface ? -1 : undefined}
+          aria-hidden={plusEfface || undefined}
+          className={cn(
+            "fixed bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] left-1/2 z-50 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_18px_rgba(102,0,51,0.35)] ring-4 ring-background transition-[transform,opacity] duration-200 active:scale-95 md:hidden print:hidden",
+            plusEfface && "pointer-events-none translate-y-6 scale-75 opacity-0"
+          )}
         >
           <Plus className="h-6 w-6" strokeWidth={2.25} />
         </Link>

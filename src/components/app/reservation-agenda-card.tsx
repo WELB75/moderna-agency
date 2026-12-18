@@ -66,6 +66,7 @@ import {
 import { deleteReservation } from "@/lib/actions/reservations";
 import { nowInMorocco, formatUtcTime } from "@/lib/now";
 import { normaliseCanal } from "@/lib/canal";
+import { apercuNote } from "@/lib/notes-apercu";
 import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
 import { cn } from "@/lib/utils";
 
@@ -118,6 +119,10 @@ export function ReservationAgendaCard({
   // afin d'envoyer le premier message via WhatsApp ») : affiché tant qu'il manque, sur l'arrivée
   // et pendant le séjour ; pas répété sur la carte de départ, ni pour un blocage.
   const numeroManquant = !r.guestPhone?.trim() && !isBloque && !isProprietaire && (isIn || surPlace);
+  // Résumé : seulement ce qui se prépare (note de l'équipe, services choisis), pas les coordonnées
+  // recopiées de l'espace voyageur (lib/notes-apercu.ts). La note complète reste dans le détail.
+  const noteResume = apercuNote(r.notes);
+  const faitAt = isDone ? (surPlace ? r.checkoutValideAt : valideAt) : null;
 
   return (
     <CarteRepliable
@@ -252,40 +257,57 @@ export function ReservationAgendaCard({
             {isIn && nuits > 0 ? <span className="hidden shrink-0 text-xs sm:inline">· {nuits} nuit{nuits > 1 ? "s" : ""}</span> : null}
           </p>
         </div>
-          {statuts.length > 0 || r.notes || suivreDocuments || montrerAEncaisser || numeroManquant ? (
-            <p className="col-start-3 col-end-5 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:col-end-4">
-              {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal sm:hidden" /> : null}
-              {/* Fiche police + contrat : un seul compte à rebours jusqu'à la limite J-1 (24 h
-                  avant l'arrivée), au lieu de deux mentions "Fiche police" / "Contrat" sans
-                  notion d'urgence. */}
-              {numeroManquant ? <StatutMini icon={MessageCircleWarning} label="Numéro WhatsApp à ajouter" tone="urgent" /> : null}
-              {suivreDocuments ? (
-                <EcheanceDocuments checkIn={new Date(r.checkIn)} ficheStatut={r.ficheStatut} contratStatut={r.contratStatut} progression={r.ficheProgression} />
-              ) : null}
-              {statuts.map((s) => (
-                <StatutMini key={s.label} {...s} />
-              ))}
-              {r.notes ? (
-                <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-amber-700 dark:text-amber-400">
-                  <Info className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{r.notes}</span>
-                </span>
-              ) : null}
-            </p>
-          ) : null}
+          {/* 2026-12-18 (Kamel, devant la carte sur téléphone : « c'est le bazar, j'aime quand c'est
+              droit ») : sur téléphone tout ce qui suit le nom tombe sur UN seul axe, celui du texte —
+              la somme à encaisser sur sa ligne, puis les états et le délai, puis la note. Avant, la
+              pastille du délai flottait à gauche sous l'heure et la photo, à mi-hauteur de trois
+              lignes d'états. Sur PC rien ne change : délai et somme restent à droite. */}
+          <div className="col-start-3 col-end-5 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:col-end-4 sm:gap-y-0.5">
+            {montrerAEncaisser ? (
+              <span className="flex basis-full empty:hidden sm:hidden">
+                <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal" />
+              </span>
+            ) : null}
+            {/* Fiche police + contrat : un seul compte à rebours jusqu'à la limite J-1 (24 h
+                avant l'arrivée), au lieu de deux mentions "Fiche police" / "Contrat" sans
+                notion d'urgence. */}
+            {numeroManquant ? <StatutMini icon={MessageCircleWarning} label="Numéro WhatsApp à ajouter" tone="urgent" /> : null}
+            {suivreDocuments ? (
+              <EcheanceDocuments checkIn={new Date(r.checkIn)} ficheStatut={r.ficheStatut} contratStatut={r.contratStatut} progression={r.ficheProgression} />
+            ) : null}
+            {statuts.map((s) => (
+              <StatutMini key={s.label} {...s} />
+            ))}
+            {/* Téléphone : le délai (ou « Fait ») en texte, dans la même ligne que les états. */}
+            {faitAt ? (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-emerald-700 sm:hidden dark:text-emerald-400">
+                <CircleCheck className="h-3 w-3 shrink-0" />
+                Fait · {formatUtcTime(faitAt)}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap sm:hidden">
+                <Hourglass className="h-3 w-3 shrink-0" />
+                <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground" />
+              </span>
+            )}
+            {noteResume ? (
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-amber-700 max-sm:basis-full dark:text-amber-400">
+                <Info className="h-3 w-3 shrink-0" />
+                <span className="truncate">{noteResume}</span>
+              </span>
+            ) : null}
+          </div>
 
-        {/* État / compte à rebours : sous l'heure et la photo sur téléphone, à droite sur PC */}
-        <div className="col-start-1 col-end-3 row-start-2 flex items-center gap-2 justify-self-center sm:col-start-4 sm:col-end-5 sm:row-start-1 sm:row-end-3 sm:justify-self-end">
-          {/* PC : la somme à encaisser juste avant le compte à rebours. Téléphone : dans la ligne
-              d'états (pas la place ici, sous l'heure et la photo). */}
-          {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="hidden sm:inline-flex" /> : null}
-          {isDone && (surPlace ? r.checkoutValideAt : valideAt) ? (
+        {/* État / compte à rebours, à droite sur PC (sur téléphone : dans la ligne d'états ci-dessus). */}
+        <div className="hidden items-center gap-2 sm:col-start-4 sm:col-end-5 sm:row-start-1 sm:row-end-3 sm:flex sm:justify-self-end">
+          {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} /> : null}
+          {faitAt ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               <CircleCheck className="h-3.5 w-3.5" />
-              Fait · {formatUtcTime((surPlace ? r.checkoutValideAt : valideAt)!)}
+              Fait · {formatUtcTime(faitAt)}
             </span>
           ) : (
-            <Countdown target={target} className="rounded-full max-sm:h-5 max-sm:px-1.5 max-sm:text-[0.6875rem]" />
+            <Countdown target={target} className="rounded-full" />
           )}
         </div>
         <ChevronDown className="col-start-4 row-start-1 h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:col-start-5 sm:row-end-3" aria-hidden />
@@ -298,61 +320,62 @@ export function ReservationAgendaCard({
     >
 
       {/* ---- Détail ---- */}
-      <div className="space-y-2.5 border-t border-border px-3 pb-2.5 pt-2.5 sm:px-4">
-        {/* Repères : logement, client, dates à gauche ; voyageurs, codes, plateforme à droite ;
-            alertes (client connu, cash, note, récap) en dessous. */}
+      {/* 2026-12-18 (Kamel : « j'aime quand c'est droit, que ça se chevauche pas, et surtout que ce
+          soit aéré ») : un même pas entre les blocs (16 px sur téléphone), et dans l'ordre —
+          les dates, les repères en texte simple (voyageurs, codes), puis les actions. */}
+      <div className="space-y-4 border-t border-border px-3 pb-3 pt-3 sm:space-y-3 sm:px-4">
         <div className="space-y-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-            {/* 2026-12-04 (Kamel : « minimaliste, économiser le plus d'espace possible ») : le nom du
-                logement et du voyageur ne sont plus répétés ici (déjà dans le résumé).
-                2026-12-09 (Kamel : « les boutons d'actions, les notes : tout clair et fluide ») : les
-                dates sur une ligne, puis les outils en pastilles AVEC leur libellé — avant, le
-                crayon (numéro) et le post-it (note) étaient deux icônes seules, à deviner. */}
-            <div className="min-w-0 space-y-2">
-              <p className="text-sm text-muted-foreground">
-                {isIn ? (
-                  <>
-                    Du {format(new Date(r.checkIn), "d MMM 'à' HH:mm", { locale: fr })} au {format(new Date(r.checkOut), "d MMM 'à' HH:mm", { locale: fr })}
-                    {nuits > 0 ? ` · ${nuits} nuit${nuits > 1 ? "s" : ""}` : ""}
-                  </>
-                ) : (
-                  <>Arrivé le {format(new Date(r.checkIn), "d MMM", { locale: fr })} · départ le {format(target, "d MMM 'à' HH:mm", { locale: fr })}</>
-                )}
-              </p>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {/* La note existante s'affiche (et se modifie) juste dessous : ici seulement pour en créer une. */}
-                {r.notes ? null : <EditNotesButton reservationId={r.id} notes={r.notes} variant="pastille" />}
-                <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} variant="pastille" />
-                {r.villaId ? (
-                  <Link href={`/villas/${r.villaId}`} className={pastilleOutilClass}>
-                    <Home className="h-3 w-3" />
-                    Fiche du logement
-                  </Link>
-                ) : null}
-                {!isBloque && !isProprietaire ? <CopierLienServices reservationId={r.id} /> : null}
-                {/* Changer le type après coup : seulement sur une réservation en direct, ou pour annuler. */}
-                {r.canal === "Blocage · Propriétaire" ? (
-                  <SejourProprietaireButton reservationId={r.id} estProprietaire />
-                ) : !isBloque && !isProprietaire && normaliseCanal(r.canal) === "direct" ? (
-                  <SejourProprietaireButton reservationId={r.id} estProprietaire={false} />
-                ) : null}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+          {/* 2026-12-04 (Kamel : « minimaliste, économiser le plus d'espace possible ») : le nom du
+              logement et du voyageur ne sont plus répétés ici (déjà dans le résumé). */}
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+            <p className="text-sm text-muted-foreground">
+              {isIn ? (
+                <>
+                  Du {format(new Date(r.checkIn), "d MMM 'à' HH:mm", { locale: fr })} au {format(new Date(r.checkOut), "d MMM 'à' HH:mm", { locale: fr })}
+                  {nuits > 0 ? ` · ${nuits} nuit${nuits > 1 ? "s" : ""}` : ""}
+                </>
+              ) : (
+                <>Arrivé le {format(new Date(r.checkIn), "d MMM", { locale: fr })} · départ le {format(target, "d MMM 'à' HH:mm", { locale: fr })}</>
+              )}
+            </p>
+            {/* Repères à lire, pas à toucher : en texte, sans cadre. Avant, c'étaient des pastilles
+                mêlées aux boutons, de trois hauteurs différentes. */}
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm empty:hidden sm:justify-end">
               {r.nbAdultes !== null || r.nbEnfants !== null ? (
-                <Badge variant="outline" className="gap-1 text-xs font-medium">
-                  <Users className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                   {r.nbAdultes ?? 0} adulte{(r.nbAdultes ?? 0) > 1 ? "s" : ""}
                   {r.nbEnfants ? ` · ${r.nbEnfants} enfant${r.nbEnfants > 1 ? "s" : ""}` : ""}
-                </Badge>
+                </span>
               ) : null}
-              {r.codeBoitier ? <CodeBadge icon={KeyRound} title="Code du boîtier à clés" value={r.codeBoitier} /> : null}
-              {r.codePorteEntree ? (
-                <CodeBadge icon={DoorClosedLocked} title="Code de la poignée tactile de la porte d'entrée" value={r.codePorteEntree} />
-              ) : null}
-              {r.codeChambreMaster ? <CodeBadge icon={BedDouble} title="Code de la porte de la chambre master" value={r.codeChambreMaster} /> : null}
-              {r.lienPlateforme ? <LienPlateforme lien={r.lienPlateforme} /> : null}
-            </div>
+              {r.codeBoitier ? <CodeRepere icon={KeyRound} title="Code du boîtier à clés" value={r.codeBoitier} /> : null}
+              {r.codePorteEntree ? <CodeRepere icon={DoorClosedLocked} title="Code de la poignée tactile de la porte d'entrée" value={r.codePorteEntree} /> : null}
+              {r.codeChambreMaster ? <CodeRepere icon={BedDouble} title="Code de la porte de la chambre master" value={r.codeChambreMaster} /> : null}
+            </p>
+          </div>
+
+          {/* Actions : une seule forme. Sur téléphone, deux colonnes de même largeur et de même
+              hauteur (36 px, faciles au doigt) — les boutons tombent droit les uns sous les autres ;
+              sur PC, les petites pastilles à la suite. 2026-12-09 (Kamel) : toujours avec leur libellé. */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5 max-sm:[&>*]:h-9 max-sm:[&>*]:w-full max-sm:[&>*]:min-w-0 max-sm:[&>*]:justify-center max-sm:[&>*]:text-[0.8125rem] max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+            {/* La note existante s'affiche (et se modifie) juste dessous : ici seulement pour en créer une. */}
+            {r.notes ? null : <EditNotesButton reservationId={r.id} notes={r.notes} variant="pastille" />}
+            {/* Numéro manquant : libellé long, donc toute la largeur sur téléphone. */}
+            <EditGuestPhoneButton reservationId={r.id} guestPhone={r.guestPhone} variant="pastille" className={r.guestPhone ? undefined : "max-sm:col-span-2"} />
+            {r.villaId ? (
+              <Link href={`/villas/${r.villaId}`} className={pastilleOutilClass}>
+                <Home className="h-3 w-3" />
+                Fiche du logement
+              </Link>
+            ) : null}
+            {!isBloque && !isProprietaire ? <CopierLienServices reservationId={r.id} /> : null}
+            {/* Changer le type après coup : seulement sur une réservation en direct, ou pour annuler. */}
+            {r.canal === "Blocage · Propriétaire" ? (
+              <SejourProprietaireButton reservationId={r.id} estProprietaire />
+            ) : !isBloque && !isProprietaire && normaliseCanal(r.canal) === "direct" ? (
+              <SejourProprietaireButton reservationId={r.id} estProprietaire={false} />
+            ) : null}
+            {r.lienPlateforme ? <LienPlateforme lien={r.lienPlateforme} /> : null}
           </div>
 
           {(isIn && r.clientConnu) || (!isIn && r.cashAPrevoir > 0) || r.notes || r.recap ? (
@@ -380,7 +403,7 @@ export function ReservationAgendaCard({
             « Valider le check-in », que la colonne de droite (documents, paiement, extras)
             creusait. Une seule colonne quand il n'y a pas de bloc paiement (séjour
             propriétaire), sinon la moitié droite reste vide. */}
-        <div className={cn("grid items-start gap-x-6 gap-y-3", !isProprietaire && "lg:grid-cols-2")}>
+        <div className={cn("grid items-start gap-x-6 gap-y-5 sm:gap-y-3", !isProprietaire && "lg:grid-cols-2")}>
           {/* Équipe + validation */}
           <div className="space-y-3">
             <SectionLabel>Équipe</SectionLabel>
@@ -446,9 +469,9 @@ export function ReservationAgendaCard({
                 pas top » (Kamel, 2026-12-07). Un départ propriétaire n'a aucun message à
                 envoyer : pas de titre dans ce cas. */}
             {isIn || !isProprietaire ? (
-              <div className="space-y-2 pt-2">
+              <div className="space-y-2 pt-3 sm:pt-2">
                 <SectionLabel>Messages</SectionLabel>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-1.5">
                   {isIn ? (
                     <>
                       {r.villaId ? (
@@ -544,7 +567,8 @@ export function ReservationAgendaCard({
         {/* Outils d'exception (maintenance, prolonger, corriger l'heure, supprimer) : un pied de
             carte fin, aligné à droite, et non une barre pleine largeur comme avant — ce sont des
             actions rares, elles n'ont pas à occuper la même place que le travail du jour. */}
-        <div className="flex flex-wrap items-center justify-end gap-1 border-t border-border pt-2">
+        {/* Téléphone : rangée répartie sur la largeur (plus de boutons qui retombent en escalier à droite). */}
+        <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 border-t border-border pt-2.5 sm:justify-end sm:pt-2 max-sm:[&>*]:px-1.5">
           {r.villaId ? <BoutonMaintenance villaId={r.villaId} /> : null}
           <ProlongerSejourDialog reservationId={r.id} checkOut={new Date(r.checkOut)} />
           <EditReservationTimeDialog reservationId={r.id} checkIn={new Date(r.checkIn)} checkOut={new Date(r.checkOut)} />
@@ -602,11 +626,13 @@ function StatutMini({ label, tone, icon: Icon }: StatutMiniProps) {
   );
 }
 
-function CodeBadge({ icon: Icon, title, value }: { icon: LucideIcon; title: string; value: string }) {
+// Code d'accès dans les repères du détail : icône + valeur en gras, sans cadre.
+function CodeRepere({ icon: Icon, title, value }: { icon: LucideIcon; title: string; value: string }) {
   return (
-    <Badge variant="outline" className="gap-1 text-xs font-semibold tracking-wide" title={title}>
-      <Icon className="h-3 w-3" />
+    <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums tracking-wide" title={title}>
+      <Icon className="h-3.5 w-3.5 font-normal text-muted-foreground" aria-hidden />
       {value}
-    </Badge>
+      <span className="sr-only"> ({title})</span>
+    </span>
   );
 }

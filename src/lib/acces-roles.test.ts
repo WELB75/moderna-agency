@@ -14,7 +14,7 @@ test("manager et membre : tout sauf les pages réservées aux admins", () => {
   for (const r of ["manager", "membre"] as const) {
     assert.equal(cheminAutorise(r, "/acces"), false);
     assert.equal(cheminAutorise(r, "/acces/whatsapp"), false);
-    for (const p of ["/comptabilite", "/journal", "/statistiques", "/proprietaires", "/proprietaires/villas", "/memoire-agent"]) assert.equal(cheminAutorise(r, p), false, p);
+    for (const p of ["/comptabilite", "/journal", "/statistiques", "/proprietaires", "/proprietaires/villas", "/memoire-agent", "/data", "/data/export"]) assert.equal(cheminAutorise(r, p), false, p);
     for (const p of ["/dashboard", "/caisse", "/calendrier", "/chat", "/villas"]) assert.equal(cheminAutorise(r, p), true, p);
     assert.equal(cheminAutorise(r, "/reservations/abc"), true);
   }

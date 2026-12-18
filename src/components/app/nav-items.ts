@@ -24,6 +24,7 @@ import {
   NotebookPen,
   Trophy,
   Store,
+  Database,
   type LucideIcon,
 } from "lucide-react";
 import { menuVisible, type RoleAcces } from "@/lib/acces-roles";
@@ -75,6 +76,7 @@ export const navGroups: NavGroup[] = [
       { href: "/statistiques", label: "Statistiques", icon: BarChart3 },
       { href: "/avis", label: "Avis", icon: Star },
       { href: "/clients", label: "Clients", icon: Users },
+      { href: "/data", label: "Data", icon: Database }, // fichier de tous les clients depuis le début (administrateurs)
       { href: "/proprietaires", label: "Propriétaires", icon: User },
       { href: "/acces", label: "Accès", icon: KeyRound }, // qui peut ouvrir le back-office (administrateurs)
     ],
