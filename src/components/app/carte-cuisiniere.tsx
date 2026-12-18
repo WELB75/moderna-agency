@@ -2,19 +2,20 @@
 
 import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBasket, X } from "lucide-react";
-import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, type ArticleCarte, type TypeVillaCuisine, eurDepuisMad } from "@/lib/services-catalogue";
+import { CARTE_REPAS, GROUPES_PETIT_DEJ, TARIF_CUISINIERE_JOUR_MAD, type ArticleCarte, type TypeVillaCuisine, eurDepuisMad } from "@/lib/services-catalogue";
 import { cn } from "@/lib/utils";
 import { Prix } from "@/components/app/prix";
 import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
 import { LOCALE, tr, type Langue } from "@/lib/sejour/langue";
 import { CUISINE_DE, CUISINE_ES, CUISINE_IT, CUISINE_PT } from "@/lib/sejour/textes-cuisine";
+import { IconePetitDej } from "@/components/app/icones-petit-dejeuner";
 
 // La cuisinière, dans l'espace voyageur (Kamel, 2026-12-05) :
 // - pas de prix quand elle est incluse dans le loyer (ex. Villa 16), sinon 30 € / jour pour tout
 //   le groupe, quel que soit le choix ;
 // - petit-déjeuner et déjeuner se choisissent SÉPARÉMENT, chacun avec ses jours et son heure
 //   (« petit-déjeuner à telle date, telle heure, déjeuner pareil ») ;
-// - il compose : quantités au petit-déjeuner (3 msemen, 2 baghrir, 5 jus d'orange…), UN seul plat
+// - il compose : quantités au petit-déjeuner (3 msemen, 2 baghrir, 5 verres de jus…), UN seul plat
 //   principal par jour (le même partout, ou un plat différent chaque jour), un accompagnement par
 //   personne, boissons libres ;
 // - les courses sont à sa charge, bien en évidence : il les fait lui-même, ou notre coursier s'en
@@ -77,11 +78,16 @@ export type LigneCommande = { serviceKey: string; jour: string; heure: string; n
 // Une ligne par repas et par jour, la composition dans la note (toujours en français : c'est
 // l'équipe qui la lit).
 export function lignesCommande(c: CommandeCuisine): LigneCommande[] {
-  const nom = (liste: ArticleCarte[], key: string) => liste.find((a) => a.key === key)?.fr ?? key;
+  const nom = (liste: ArticleCarte[], key: string, n = 1) => {
+    const a = liste.find((x) => x.key === key);
+    return (n > 1 ? a?.pluriel : undefined) ?? a?.fr ?? key;
+  };
+  // Dans l'ordre de la carte (et non l'ordre des clics), pour que l'équipe lise toujours la même liste.
   const quantites = (liste: ArticleCarte[], q: Record<string, number>) =>
     Object.entries(q)
       .filter(([, n]) => n > 0)
-      .map(([k, n]) => `${n} ${nom(liste, k)}`)
+      .sort(([a], [b]) => liste.findIndex((x) => x.key === a) - liste.findIndex((x) => x.key === b))
+      .map(([k, n]) => `${n} ${nom(liste, k, n)}`)
       .join(", ");
   const courses = `Courses : ${c.courses === "moi" ? "faites par les voyageurs" : "par notre coursier (courses + livraison à leur charge)"}`;
   const boissons = quantites(CARTE_REPAS.boissons, c.boissons);
@@ -121,7 +127,7 @@ const T = {
     tousLesJours: "Tout le séjour",
     personnes: "Personnes",
     composer: "Composez votre petit-déjeuner",
-    composerTexte: "Quantités par jour, par exemple 3 msemen, 2 baghrir, 2 thés à la menthe, 5 jus d'orange.",
+    composerTexte: "Quantités par jour, pour tout le groupe.",
     plat: "Plat principal",
     platTexte: "Un seul plat par jour, servi avec une entrée.",
     memePlat: "Le même chaque jour",
@@ -163,7 +169,7 @@ const T = {
     tousLesJours: "Whole stay",
     personnes: "Guests",
     composer: "Compose your breakfast",
-    composerTexte: "Quantities per day, for example 3 msemen, 2 baghrir, 2 mint teas, 5 orange juices.",
+    composerTexte: "Quantities per day, for the whole group.",
     plat: "Main dish",
     platTexte: "One dish per day, served with a starter.",
     memePlat: "Same dish every day",
@@ -211,20 +217,67 @@ function Stepper({ valeur, onChange, max }: { valeur: number; onChange: (n: numb
   );
 }
 
+// Une ligne « article + quantité ». L'icône (petit-déjeuner) et la ligne d'explication (msemen,
+// baghrir, harcha, zaalouk…) n'apparaissent que si l'article en a.
+function LigneQuantite({ article, valeur, onChange, langue, max, icone }: { article: ArticleCarte; valeur: number; onChange: (n: number) => void; langue: Langue; max?: number; icone?: boolean }) {
+  const teinte = valeur > 0 ? "text-neutral-900" : "text-neutral-400";
+  const compteur = <Stepper valeur={valeur} onChange={onChange} max={max} />;
+  if (!article.detail) {
+    return (
+      <li className={cn("flex items-center gap-3 py-2", icone ? "px-4" : "px-3")}>
+        {icone ? <IconePetitDej cle={article.key} className={cn("h-6 w-6 shrink-0", teinte)} /> : null}
+        <span className={cn("min-w-0 flex-1 py-1.5 text-sm leading-snug", valeur > 0 && "font-medium")}>{tr(article, langue)}</span>
+        {compteur}
+      </li>
+    );
+  }
+  // Avec explication : le compteur flotte à droite et le texte l'habille. Sur téléphone la colonne
+  // de texte est étroite ; l'explication passe ainsi sous le compteur dès sa deuxième ligne, sans
+  // jamais le chevaucher, quelle que soit la langue.
+  return (
+    <li className={cn("relative flow-root py-2.5", icone ? "pl-13 pr-4" : "px-3")}>
+      {icone ? <IconePetitDej cle={article.key} className={cn("absolute left-4 top-[1.0625rem] h-6 w-6", teinte)} /> : null}
+      <span className="float-right ml-3">{compteur}</span>
+      <span className={cn("block text-sm leading-snug", valeur > 0 && "font-medium")}>{tr(article, langue)}</span>
+      <span className="mt-0.5 block text-xs leading-snug text-neutral-500">{tr(article.detail, langue)}</span>
+    </li>
+  );
+}
+
 function ListeQuantites({ articles, valeurs, onChange, langue, maxTotal }: { articles: ArticleCarte[]; valeurs: Record<string, number>; onChange: (v: Record<string, number>) => void; langue: Langue; maxTotal?: number }) {
   const total = Object.values(valeurs).reduce((s, n) => s + n, 0);
   return (
     <ul className="divide-y divide-neutral-200 border border-neutral-200 bg-white">
       {articles.map((a) => {
         const v = valeurs[a.key] ?? 0;
-        return (
-          <li key={a.key} className="flex items-center justify-between gap-3 px-3 py-2">
-            <span className={cn("text-sm", v > 0 && "font-medium")}>{tr(a, langue)}</span>
-            <Stepper valeur={v} onChange={(n) => onChange({ ...valeurs, [a.key]: n })} max={maxTotal !== undefined ? v + Math.max(0, maxTotal - total) : undefined} />
-          </li>
-        );
+        return <LigneQuantite key={a.key} article={a} valeur={v} onChange={(n) => onChange({ ...valeurs, [a.key]: n })} langue={langue} max={maxTotal !== undefined ? v + Math.max(0, maxTotal - total) : undefined} />;
       })}
     </ul>
+  );
+}
+
+// Le petit-déjeuner, rangé par familles (crêpes et galettes, œufs et fromage, petits pots, thé et
+// jus au verre), chaque article avec son icône.
+function ListePetitDej({ valeurs, onChange, langue }: { valeurs: Record<string, number>; onChange: (v: Record<string, number>) => void; langue: Langue }) {
+  return (
+    // Pleine largeur dans la carte du repas (-mx-4 -mb-4) : sur téléphone, chaque pixel compte pour
+    // que le nom tienne sur une ligne à côté du compteur.
+    <div className="-mx-4 -mb-4 border-t border-neutral-200 bg-white">
+      {GROUPES_PETIT_DEJ.map((g, i) => (
+        <section key={g.key} className={cn(i > 0 && "border-t border-neutral-200")}>
+          <header className="bg-neutral-50 px-4 py-2">
+            <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-700">{tr(g, langue)}</p>
+            {g.sous ? <p className="mt-0.5 text-xs text-neutral-500">{tr(g.sous, langue)}</p> : null}
+          </header>
+          <ul className="divide-y divide-neutral-200 border-t border-neutral-200">
+            {g.articles.map((cle) => {
+              const a = CARTE_REPAS.petitDejeuner.find((x) => x.key === cle);
+              return a ? <LigneQuantite key={cle} article={a} valeur={valeurs[cle] ?? 0} onChange={(n) => onChange({ ...valeurs, [cle]: n })} langue={langue} icone /> : null;
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -407,7 +460,7 @@ export function CarteCuisiniere({
             <div>
               <Etiquette sous={t.composerTexte}>{t.composer}</Etiquette>
               <div className="mt-2">
-                <ListeQuantites articles={CARTE_REPAS.petitDejeuner} valeurs={b.petitDej.articles} onChange={(v) => maj({ petitDej: { ...b.petitDej, articles: v } })} langue={langue} />
+                <ListePetitDej valeurs={b.petitDej.articles} onChange={(v) => maj({ petitDej: { ...b.petitDej, articles: v } })} langue={langue} />
               </div>
             </div>
           </BlocRepas>
