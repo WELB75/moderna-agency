@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { DisponibiliteCalendar } from "@/components/app/disponibilite-calendar";
 import { evaluerSejour } from "@/components/app/devis-rapide";
@@ -49,7 +49,7 @@ export function DevisNouveau({
   villas: TarificationVilla[];
   catalogue: EntreeCatalogue[];
   menage: MenageParLogement;
-  initial: { villa: string; debut: string; fin: string; code: string };
+  initial: { villa: string; debut: string; fin: string; code: string; extrasSeuls?: boolean };
 }) {
   const router = useRouter();
   const estMobile = useEstMobile();
@@ -64,8 +64,12 @@ export function DevisNouveau({
   const [fin, setFin] = useState(initial.fin);
   const [calendrierOuvert, setCalendrierOuvert] = useState(false);
 
-  const villa = villas.find((v) => v.id === villaId) ?? null;
-  const devisDevise = (villa?.currency ?? "EUR").toUpperCase() === "MAD" ? "MAD" : (villa?.currency ?? "EUR").toUpperCase();
+  // Deux sortes de devis (Kamel, 2026-12-18) : logement + extras, ou extras seuls (sans logement
+  // ni dates, par exemple une excursion ou un transfert pour un client déjà sur place).
+  const [extrasSeuls, setExtrasSeuls] = useState(Boolean(initial.extrasSeuls));
+  const [deviseExtrasSeuls, setDeviseExtrasSeuls] = useState<"MAD" | "EUR">("MAD");
+  const villa = extrasSeuls ? null : (villas.find((v) => v.id === villaId) ?? null);
+  const devisDevise = extrasSeuls ? deviseExtrasSeuls : (villa?.currency ?? "EUR").toUpperCase() === "MAD" ? "MAD" : (villa?.currency ?? "EUR").toUpperCase();
 
   const calendrierVilla = useMemo(() => {
     if (!villa) return { nuitsPrises: new Set<string>(), libellesPrix: undefined, dernierJour: undefined };
@@ -82,7 +86,7 @@ export function DevisNouveau({
     return evaluerSejour(villa, debut, fin);
   }, [villa, debut, fin]);
 
-  const nuits = debut && fin && parseISO(fin) > parseISO(debut) ? Math.round((parseISO(fin).getTime() - parseISO(debut).getTime()) / 86400000) : 0;
+  const nuits = !extrasSeuls && debut && fin && parseISO(fin) > parseISO(debut) ? Math.round((parseISO(fin).getTime() - parseISO(debut).getTime()) / 86400000) : 0;
   // Prix de la nuit proposé : moyenne des prix PriceLabs de la période (modifiable à la main).
   const prixProposeNuit = sejour && sejour.statut === "disponible" && sejour.nuits > 0 ? Math.round((sejour.total / sejour.nuits) * 100) / 100 : null;
   const [prixNuitManuel, setPrixNuitManuel] = useState<string | null>(null);
@@ -138,7 +142,7 @@ export function DevisNouveau({
     if (nuits > 0 && nombre(prixNuit) > 0) {
       l.push({ type: "nuits", libelle: `Nuitées${villa ? ` · ${villa.nom}` : ""}`, quantite: nuits, prixUnitaire: nombre(prixNuit), devise: devisDevise });
     }
-    if (menageActif && nombre(menagePrix) > 0) {
+    if (!extrasSeuls && menageActif && nombre(menagePrix) > 0) {
       l.push({ type: "menage", libelle: "Ménage de fin de séjour", quantite: 1, prixUnitaire: nombre(menagePrix), devise: menageDeviseDefaut });
     }
     for (const e of extras) {
@@ -146,7 +150,7 @@ export function DevisNouveau({
       l.push({ type: e.type, libelle: e.libelle.trim(), quantite: nombre(e.quantite) || 1, prixUnitaire: nombre(e.prix), devise: e.devise });
     }
     return l;
-  }, [nuits, prixNuit, villa, devisDevise, menageActif, menagePrix, menageDeviseDefaut, extras]);
+  }, [nuits, prixNuit, villa, devisDevise, menageActif, menagePrix, menageDeviseDefaut, extras, extrasSeuls]);
 
   const remise = nombre(remisePct) > 0 ? { pourcentage: nombre(remisePct), code: verification?.ok ? verification.code : null } : null;
   const totaux = calculerTotauxDevis(lignes, devisDevise, remise);
@@ -160,8 +164,8 @@ export function DevisNouveau({
           clientEmail,
           villaId: villa?.id ?? null,
           villaNom: villa?.nom ?? null,
-          debut: debut || null,
-          fin: fin || null,
+          debut: extrasSeuls ? null : debut || null,
+          fin: extrasSeuls ? null : fin || null,
           nuits,
           devise: devisDevise,
           lignes,
@@ -201,6 +205,45 @@ export function DevisNouveau({
           </CardContent>
         </Card>
 
+        <div className="grid grid-cols-2 gap-2 rounded-lg border p-1" role="tablist" aria-label="Type de devis">
+          {[
+            { v: false, label: "Logement + extras" },
+            { v: true, label: "Extras seuls" },
+          ].map((o) => (
+            <button
+              key={String(o.v)}
+              type="button"
+              role="tab"
+              aria-selected={extrasSeuls === o.v}
+              onClick={() => setExtrasSeuls(o.v)}
+              className={`h-10 rounded-md text-sm font-medium ${extrasSeuls === o.v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+
+        {extrasSeuls ? (
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold">Devis d&apos;extras seuls</h2>
+                <p className="text-xs text-muted-foreground">Sans logement ni dates. Choisis la devise du devis ; chaque extra garde sa propre devise.</p>
+              </div>
+              <Select value={deviseExtrasSeuls} onValueChange={(d) => setDeviseExtrasSeuls(d as "MAD" | "EUR")}>
+                <SelectTrigger className="w-32">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="MAD">Dirhams (MAD)</SelectItem>
+                  <SelectItem value="EUR">Euros (€)</SelectItem>
+                </SelectContent>
+              </Select>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {!extrasSeuls ? (
         <Card>
           <CardContent className="space-y-3">
             <h2 className="text-base font-semibold">Séjour</h2>
@@ -269,11 +312,13 @@ export function DevisNouveau({
             {sejour?.statut === "invalide" ? <p className="text-sm text-muted-foreground">Période hors du calendrier de prix : saisis le prix de la nuit à la main.</p> : null}
           </CardContent>
         </Card>
+        ) : null}
 
         <Card>
           <CardContent className="space-y-4">
             <h2 className="text-base font-semibold">Lignes du devis</h2>
 
+            {!extrasSeuls ? (
             <div className="grid grid-cols-[1fr_5rem_7rem_4.5rem] items-end gap-2 text-sm">
               <div>
                 <p className="font-medium">Nuitées</p>
@@ -283,7 +328,9 @@ export function DevisNouveau({
               <Input value={prixNuit} onChange={(e) => setPrixNuitManuel(e.target.value)} inputMode="decimal" aria-label="Prix par nuit" placeholder="Prix / nuit" className="text-right" />
               <span className="pb-2 text-muted-foreground">{devisDevise}</span>
             </div>
+            ) : null}
 
+            {!extrasSeuls ? (
             <div className="grid grid-cols-[1fr_5rem_7rem_4.5rem] items-end gap-2 text-sm">
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={menageActif} onChange={(e) => setMenageActif(e.target.checked)} className="h-4 w-4 accent-primary" />
@@ -296,6 +343,7 @@ export function DevisNouveau({
               <Input value={menagePrix} onChange={(e) => setMenagePrixManuel(e.target.value)} inputMode="decimal" disabled={!menageActif} aria-label="Prix du ménage" className="text-right" />
               <span className="pb-2 text-muted-foreground">{menageDeviseDefaut}</span>
             </div>
+            ) : null}
 
             {extras.map((e) => (
               <div key={e.cle} className="grid grid-cols-[1fr_5rem_7rem_4.5rem_2rem] items-center gap-2 text-sm">
@@ -327,11 +375,18 @@ export function DevisNouveau({
                     <SelectValue placeholder="Ajouter un extra du catalogue" />
                   </SelectTrigger>
                   <SelectContent>
-                    {catalogue.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.nom} · {formaterMontant(c.prix, c.devise)}
-                        {c.societe ? ` · ${c.societe}` : ""}
-                      </SelectItem>
+                    {[...new Set(catalogue.map((c) => c.categorie ?? "Autres"))].sort((a, b) => a.localeCompare(b, "fr")).map((cat) => (
+                      <SelectGroup key={cat}>
+                        <SelectLabel>{cat}</SelectLabel>
+                        {catalogue
+                          .filter((c) => (c.categorie ?? "Autres") === cat)
+                          .map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.nom} · {formaterMontant(c.prix, c.devise)}
+                              {c.societe ? ` · ${c.societe}` : ""}
+                            </SelectItem>
+                          ))}
+                      </SelectGroup>
                     ))}
                   </SelectContent>
                 </Select>

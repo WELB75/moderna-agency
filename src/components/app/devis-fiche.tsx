@@ -96,7 +96,7 @@ export function DevisFiche({ devis }: { devis: Devis }) {
             </div>
             <div>
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Séjour</p>
-              <p className="font-medium">{devis.villaNom ?? "Logement à définir"}</p>
+              <p className="font-medium">{devis.villaNom ?? (devis.lignes.every((l) => l.type === "extra" || l.type === "libre") ? "Extras seuls" : "Logement à définir")}</p>
               {devis.debut && devis.fin ? (
                 <p className="text-muted-foreground">
                   Du {dateLongue(devis.debut)} au {dateLongue(devis.fin)} · {devis.nuits} nuit{devis.nuits > 1 ? "s" : ""}
