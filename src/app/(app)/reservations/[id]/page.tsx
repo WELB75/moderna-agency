@@ -28,6 +28,8 @@ import { chargerComptaReservation } from "@/lib/compta-reservation";
 import { activiteDeLaReservation, lireCoordonnees, lirePropositionsEquipe } from "@/lib/activite-voyageur";
 import { ActiviteVoyageurCard } from "@/components/app/activite-voyageur-card";
 import { ComptaReservationCard } from "@/components/app/compta-reservation-card";
+import { SuiviVol } from "@/components/app/suivi-vol";
+import { volDeLaReservation } from "@/lib/vols";
 
 // Fiche complète d'une réservation, identique à sa carte du tableau de bord (ménage/cuisine
 // éditables, validation check-in/out, documents...), mais accessible directement par id — pour
@@ -266,6 +268,8 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     console.error("Fiche réservation : lecture du détail financier impossible", err);
   }
 
+  const volInitial = await volDeLaReservation(r.id);
+
   return (
     <div className="max-w-2xl space-y-4">
       <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground md:min-h-0">
@@ -281,6 +285,15 @@ export default async function ReservationDetailPage({ params }: { params: Promis
       </div>
 
       <ReservationRowCard r={row} kind="both" />
+
+      <SuiviVol
+          reservationId={r.id}
+          clientNom={row.guestName}
+          villaNom={row.villaNom ?? "la villa"}
+          nbVoyageurs={r.nbAdultes != null || r.nbEnfants != null ? (r.nbAdultes ?? 0) + (r.nbEnfants ?? 0) || null : null}
+          volInitial={volInitial}
+          arriveeIso={new Date(r.checkIn).toISOString()}
+        />
 
       {compta ? (
         <ComptaReservationCard

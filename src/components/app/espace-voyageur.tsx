@@ -85,6 +85,7 @@ export type DonneesEspaceVoyageur = {
   proposerBagagesDepart: boolean;
   // Coordonnées données par le voyageur (null = pas encore : l'espace reste bloqué sur le
   // formulaire, WhatsApp obligatoire) et propositions faites avec leur réponse.
+  piscineAnimee: boolean;
   coordonnees: CoordonneesDonnees | null;
   codePromo: { code: string; pourcentage: number; expireAt: string } | null;
   propositions: PropositionAffichee[];
@@ -525,7 +526,7 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
 
       {d.codePromo ? <CartePromo promo={d.codePromo} langue={langue} /> : null}
 
-      <PropositionsVoyageur reservationId={d.reservationId} langue={langue} propositions={d.propositions} versExtras={() => aller("extras")} />
+      <PropositionsVoyageur reservationId={d.reservationId} langue={langue} propositions={d.propositions} piscineAnimee={d.piscineAnimee} versExtras={() => aller("extras")} />
 
       {d.proposerBagagesDepart ? (
         <button type="button" onClick={() => aller("extras")} className="mx-6 mt-4 flex w-[calc(100%-3rem)] items-center gap-4 border-2 border-[#660033] px-5 py-4 text-left">

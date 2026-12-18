@@ -233,11 +233,13 @@ export function PropositionsVoyageur({
   reservationId,
   langue,
   propositions,
+  piscineAnimee = false,
   versExtras,
 }: {
   reservationId: string;
   langue: Langue;
   propositions: PropositionAffichee[];
+  piscineAnimee?: boolean;
   versExtras: () => void;
 }) {
   const x = textesProfil(langue);
@@ -265,6 +267,7 @@ export function PropositionsVoyageur({
           const rep = reponses[p.cle] ?? null;
           return (
             <div key={p.cle} className="px-4 py-3.5">
+              {p.cle === "piscine-chauffee" && piscineAnimee ? <PiscineAnimee /> : null}
               <p className="text-base font-semibold leading-tight">{texte.titre}</p>
               <p className="mt-0.5 text-[0.8125rem] leading-snug text-neutral-600">{texte.texte}</p>
               {rep === null ? (
@@ -324,5 +327,38 @@ export function CartePromo({ promo, langue }: { promo: { code: string; pourcenta
       </div>
       <p className="mt-2 text-[0.8125rem] leading-snug text-neutral-600">{x.codeTexte(promo.pourcentage, date)}</p>
     </section>
+  );
+}
+
+// Petite scène animée pour la piscine chauffée : eau qui ondule, vapeur et bulles qui montent.
+// Purement décorative ; coupée si le voyageur a demandé moins d'animations.
+function PiscineAnimee() {
+  return (
+    <div aria-hidden className="piscine-anim relative mb-3 h-24 overflow-hidden" style={{ background: "linear-gradient(180deg,#e8f6fa 0%,#bfe6ef 45%,#7cc6d8 100%)" }}>
+      <style>{`
+        @keyframes pa-vapeur { 0% { transform: translateY(0) scaleX(1); opacity: 0 } 25% { opacity: .55 } 100% { transform: translateY(-46px) scaleX(1.6); opacity: 0 } }
+        @keyframes pa-onde { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+        @keyframes pa-bulle { 0% { transform: translateY(0); opacity: 0 } 20% { opacity: .8 } 100% { transform: translateY(-34px); opacity: 0 } }
+        @media (prefers-reduced-motion: reduce) { .piscine-anim * { animation: none !important } }
+      `}</style>
+      {[12, 30, 50, 70, 88].map((x, i) => (
+        <span
+          key={x}
+          className="absolute rounded-full bg-white/80 blur-[3px]"
+          style={{ left: `${x}%`, top: 38, width: 18, height: 10, animation: `pa-vapeur ${3.2 + (i % 3) * 0.7}s ease-out ${i * 0.55}s infinite` }}
+        />
+      ))}
+      <div className="absolute inset-x-0 bottom-0 h-12">
+        <svg className="absolute bottom-0 h-full" style={{ width: "200%", animation: "pa-onde 7s linear infinite" }} viewBox="0 0 800 48" preserveAspectRatio="none">
+          <path d="M0 20 Q50 4 100 20 T200 20 T300 20 T400 20 T500 20 T600 20 T700 20 T800 20 V48 H0Z" fill="#3aa8c4" fillOpacity=".55" />
+        </svg>
+        <svg className="absolute bottom-0 h-3/4" style={{ width: "200%", animation: "pa-onde 4.5s linear infinite" }} viewBox="0 0 800 48" preserveAspectRatio="none">
+          <path d="M0 22 Q50 8 100 22 T200 22 T300 22 T400 22 T500 22 T600 22 T700 22 T800 22 V48 H0Z" fill="#1f8fb0" fillOpacity=".7" />
+        </svg>
+        {[18, 46, 74].map((x, i) => (
+          <span key={x} className="absolute rounded-full bg-white/70" style={{ left: `${x}%`, bottom: 4, width: 5, height: 5, animation: `pa-bulle ${2.4 + i * 0.5}s ease-in ${i * 0.7}s infinite` }} />
+        ))}
+      </div>
+    </div>
   );
 }
