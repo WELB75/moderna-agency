@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 // Cloche de l'en-tête (Kamel, 2026-12-18) : les dernières notifications du compte, et le bouton
 // pour les recevoir aussi sur l'écran de cet appareil. La liste arrive avec la page (une requête
 // dans le layout) ; elle se relit quand une notification est poussée pendant que l'app est ouverte
-// et quand on revient sur l'onglet — pas d'appel à intervalle régulier.
+// — aucun appel à intervalle régulier.
 
 const ICONES: Record<CategorieNotif, LucideIcon> = {
   "espace-voyageur": Smartphone,
@@ -69,26 +69,15 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
     void etatDeCetAppareil().then(setEtat).catch(() => setEtat("indisponible"));
   }, []);
 
-  // Relire la liste quand une notification est poussée pendant que l'app est ouverte, et au retour
-  // sur l'onglet (au plus une fois par minute).
+  // Relire la liste quand une notification est poussée pendant que l'app est ouverte (message du
+  // service worker). Pas de relecture au retour sur l'onglet : elle rechargerait toute la page
+  // (toutes ses requêtes) pour une pastille — la liste arrive déjà à jour à chaque navigation.
   useEffect(() => {
-    let dernier = Date.now();
-    const relire = () => {
-      dernier = Date.now();
-      router.refresh();
-    };
     const surMessage = (e: MessageEvent) => {
-      if (e.data?.type === "notification-superhosts") relire();
-    };
-    const surRetour = () => {
-      if (document.visibilityState === "visible" && Date.now() - dernier > 60_000) relire();
+      if (e.data?.type === "notification-superhosts") router.refresh();
     };
     navigator.serviceWorker?.addEventListener("message", surMessage);
-    document.addEventListener("visibilitychange", surRetour);
-    return () => {
-      navigator.serviceWorker?.removeEventListener("message", surMessage);
-      document.removeEventListener("visibilitychange", surRetour);
-    };
+    return () => navigator.serviceWorker?.removeEventListener("message", surMessage);
   }, [router]);
 
   const ouvrir = useCallback(

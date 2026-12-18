@@ -70,6 +70,21 @@ export function assurerTablesNotifications(): Promise<void> {
   return tablesPretes;
 }
 
+// Les tables ne sont créées que si une requête échoue parce qu'elles manquent (première
+// utilisation) : en temps normal, aucune instruction CREATE ne part — la cloche est lue à chaque
+// page, six allers-retours de plus à chaque démarrage à froid se seraient sentis.
+async function avecTables<T>(requete: () => Promise<T>): Promise<T> {
+  try {
+    return await requete();
+  } catch (e) {
+    const err = e as { code?: string; message?: string; cause?: { code?: string; message?: string } };
+    const manquante = err?.code === "42P01" || err?.cause?.code === "42P01" || /does not exist|n'existe pas/i.test(`${err?.message ?? ""} ${err?.cause?.message ?? ""}`);
+    if (!manquante) throw e;
+    await assurerTablesNotifications();
+    return requete();
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Clés VAPID
 
@@ -78,10 +93,9 @@ let cles: Promise<{ publique: string; privee: string }> | null = null;
 function clesVapid(): Promise<{ publique: string; privee: string }> {
   if (!cles) {
     cles = (async () => {
-      await assurerTablesNotifications();
       const db = getDb();
       const lire = async () => {
-        const r = lignes<{ cle: string; valeur: string }>(await db.execute(sql`SELECT cle, valeur FROM push_config WHERE cle IN ('vapid_publique', 'vapid_privee')`));
+        const r = lignes<{ cle: string; valeur: string }>(await avecTables(() => db.execute(sql`SELECT cle, valeur FROM push_config WHERE cle IN ('vapid_publique', 'vapid_privee')`)));
         const publique = r.find((x) => x.cle === "vapid_publique")?.valeur;
         const privee = r.find((x) => x.cle === "vapid_privee")?.valeur;
         return publique && privee ? { publique, privee } : null;
@@ -117,17 +131,15 @@ export async function clePubliqueVapid(): Promise<string | null> {
 export type AbonnementPush = { endpoint: string; p256dh: string; auth: string };
 
 export async function enregistrerAbonnement(userId: string, email: string, a: AbonnementPush, appareil: string | null): Promise<void> {
-  await assurerTablesNotifications();
-  await getDb().execute(sql`
+  await avecTables(() => getDb().execute(sql`
     INSERT INTO push_abonnements (endpoint, clerk_user_id, email, p256dh, auth, appareil)
     VALUES (${a.endpoint}, ${userId}, ${normaliserEmail(email)}, ${a.p256dh}, ${a.auth}, ${appareil?.slice(0, 200) ?? null})
     ON CONFLICT (endpoint) DO UPDATE SET clerk_user_id = EXCLUDED.clerk_user_id, email = EXCLUDED.email, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, appareil = EXCLUDED.appareil
-  `);
+  `));
 }
 
 export async function supprimerAbonnement(userId: string, endpoint: string): Promise<void> {
-  await assurerTablesNotifications();
-  await getDb().execute(sql`DELETE FROM push_abonnements WHERE endpoint = ${endpoint} AND clerk_user_id = ${userId}`);
+  await avecTables(() => getDb().execute(sql`DELETE FROM push_abonnements WHERE endpoint = ${endpoint} AND clerk_user_id = ${userId}`));
 }
 
 type LigneAbonnement = { endpoint: string; clerk_user_id: string; email: string; p256dh: string; auth: string };
@@ -155,7 +167,7 @@ type Charge = { titre: string; corps: string; lien: string; tag: string };
 async function pousser(abonnements: LigneAbonnement[], charge: Charge): Promise<number> {
   if (abonnements.length === 0) return 0;
   const { publique, privee } = await clesVapid();
-  const options = { vapidDetails: { subject: "https://admin.superhosts.ma", publicKey: publique, privateKey: privee }, TTL: 12 * 3600, urgency: "high" as const, timeout: 5000 };
+  const options = { vapidDetails: { subject: "https://admin.superhosts.ma", publicKey: publique, privateKey: privee }, TTL: 12 * 3600, urgency: "high" as const, timeout: 3000 };
   const perimes: string[] = [];
   const resultats = await Promise.allSettled(
     abonnements.map((a) =>
@@ -177,15 +189,16 @@ async function pousser(abonnements: LigneAbonnement[], charge: Charge): Promise<
 // Renvoie true si elle vient d'être créée (false : même clé déjà notifiée, ou erreur).
 export async function notifier(n: NotifAEnvoyer): Promise<boolean> {
   try {
-    await assurerTablesNotifications();
     const db = getDb();
     const cree = lignes<{ id: string }>(
-      await db.execute(sql`
-        INSERT INTO notifications (categorie, titre, corps, lien, type_logement, reservation_id, cle, auteur_user_id)
-        VALUES (${n.categorie}, ${n.titre.slice(0, 120)}, ${n.corps.slice(0, 400)}, ${n.lien}, ${n.typeLogement ?? null}, ${n.reservationId ?? null}, ${n.cle ?? null}, ${n.sauf ?? null})
-        ON CONFLICT (cle) WHERE cle IS NOT NULL DO NOTHING
-        RETURNING id
-      `)
+      await avecTables(() =>
+        db.execute(sql`
+          INSERT INTO notifications (categorie, titre, corps, lien, type_logement, reservation_id, cle, auteur_user_id)
+          VALUES (${n.categorie}, ${n.titre.slice(0, 120)}, ${n.corps.slice(0, 400)}, ${n.lien}, ${n.typeLogement ?? null}, ${n.reservationId ?? null}, ${n.cle ?? null}, ${n.sauf ?? null})
+          ON CONFLICT (cle) WHERE cle IS NOT NULL DO NOTHING
+          RETURNING id
+        `)
+      )
     );
     if (cree.length === 0) return false;
     try {
@@ -204,8 +217,7 @@ export async function notifier(n: NotifAEnvoyer): Promise<boolean> {
 
 // Envoi d'essai sur les appareils d'un seul compte (bouton « Tester » de la cloche).
 export async function pousserTest(userId: string): Promise<{ appareils: number; recus: number }> {
-  await assurerTablesNotifications();
-  const abonnements = lignes<LigneAbonnement>(await getDb().execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements WHERE clerk_user_id = ${userId}`));
+  const abonnements = lignes<LigneAbonnement>(await avecTables(() => getDb().execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements WHERE clerk_user_id = ${userId}`)));
   const recus = await pousser(abonnements, { titre: "Superhosts", corps: "Les notifications sont actives sur cet appareil.", lien: "/dashboard", tag: "test" });
   return { appareils: abonnements.length, recus };
 }
@@ -219,16 +231,17 @@ const JOURS_GARDES = 14;
 // sa dernière ouverture de la cloche. Une seule requête.
 export async function notificationsDuCompte(userId: string, role: RoleAcces | null, perimetre: Perimetre, limite = 30): Promise<{ items: NotificationApp[]; nonLues: number }> {
   try {
-    await assurerTablesNotifications();
     const r = lignes<{ id: string; categorie: CategorieNotif; titre: string; corps: string; lien: string; type_logement: string | null; auteur_user_id: string | null; created_at: string | Date; non_lue: boolean }>(
-      await getDb().execute(sql`
-        SELECT n.id, n.categorie, n.titre, n.corps, n.lien, n.type_logement, n.auteur_user_id, n.created_at,
-               (n.created_at > COALESCE((SELECT vu_at FROM notifications_vues WHERE clerk_user_id = ${userId}), to_timestamp(0))) AS non_lue
-        FROM notifications n
-        WHERE n.created_at > now() - make_interval(days => ${JOURS_GARDES})
-        ORDER BY n.created_at DESC
-        LIMIT ${limite * 2}
-      `)
+      await avecTables(() =>
+        getDb().execute(sql`
+          SELECT n.id, n.categorie, n.titre, n.corps, n.lien, n.type_logement, n.auteur_user_id, n.created_at,
+                 (n.created_at > COALESCE((SELECT vu_at FROM notifications_vues WHERE clerk_user_id = ${userId}), to_timestamp(0))) AS non_lue
+          FROM notifications n
+          WHERE n.created_at > now() - make_interval(days => ${JOURS_GARDES})
+          ORDER BY n.created_at DESC
+          LIMIT ${limite * 2}
+        `)
+      )
     );
     const items = r
       .filter((l) => peutRecevoir(role, perimetre, { typeLogement: l.type_logement }))
@@ -242,6 +255,5 @@ export async function notificationsDuCompte(userId: string, role: RoleAcces | nu
 }
 
 export async function marquerNotificationsVues(userId: string): Promise<void> {
-  await assurerTablesNotifications();
-  await getDb().execute(sql`INSERT INTO notifications_vues (clerk_user_id, vu_at) VALUES (${userId}, now()) ON CONFLICT (clerk_user_id) DO UPDATE SET vu_at = now()`);
+  await avecTables(() => getDb().execute(sql`INSERT INTO notifications_vues (clerk_user_id, vu_at) VALUES (${userId}, now()) ON CONFLICT (clerk_user_id) DO UPDATE SET vu_at = now()`));
 }
