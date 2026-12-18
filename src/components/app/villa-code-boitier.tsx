@@ -220,7 +220,7 @@ export function VillaTemperaturePiscine({ villaId, temperature }: { villaId: str
       villaId={villaId}
       fieldName="temperaturePiscine"
       label="Température de la piscine (°C)"
-      dialogDescription="Température actuelle de la piscine chauffée, affichée au voyageur dans son espace (avec « elle monte de jour en jour jusqu'à 30 °C »). Laisser vide pour ne rien afficher."
+      dialogDescription="Température actuelle de la piscine chauffée, affichée au voyageur dans son espace comme la température dont il profite avec l'option piscine chauffée (26 à 30 °C ; 16 à 19 °C sans l'option). Laisser vide pour ne pas afficher de chiffre."
       placeholder="Ex. 26,2"
       value={temperature != null ? String(temperature).replace(".", ",") : null}
       action={updateVillaTemperaturePiscine}
