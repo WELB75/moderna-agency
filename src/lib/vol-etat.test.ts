@@ -35,3 +35,16 @@ test("messages", () => {
   assert.match(ar, /22:30/); assert.match(ar, /مراكش/);
   assert.match(messageChauffeur("fr", { ...c, vol: null }), /EJU6008/);
 });
+
+import { dureeRetard, etatTableau, heureAvecJour } from "./vol-etat.ts";
+test("tableau d'affichage", () => {
+  assert.equal(dureeRetard(135), "2 h 15");
+  assert.equal(dureeRetard(45), "45 min");
+  const retarde = { ...base, depEstime: "2026-12-18T20:38:00Z", arrEstime: "2026-12-19T00:35:00Z" };
+  const e = etatTableau(retarde);
+  assert.equal(e.ton, "retard");
+  assert.equal(e.libelle, "RETARDÉ 2 h 15");
+  assert.equal(heureAvecJour(retarde.arrEstime, retarde.arrPrevu), "00:35 · 19/12");
+  assert.equal(etatTableau({ ...base, arrEstime: "2026-12-18T22:25:00Z" }).libelle, "À L'HEURE");
+  assert.equal(etatTableau({ ...base, annule: true }).ton, "annule");
+});

@@ -11,6 +11,7 @@ import { etatVol, hhmmFuseau, hhmmMaroc, LIBELLE_ETAT, libelleRetard, progressio
 import { messageChauffeur, type LangueMessage } from "@/lib/message-chauffeur-vol";
 import { CHAUFFEUR_TELEPHONE } from "@/lib/chauffeur";
 import { useVolEnDirect } from "@/components/app/use-vol-en-direct";
+import { TableauVol } from "@/components/app/tableau-vol";
 
 const ETAPES: { cle: EtatVol[]; libelle: string }[] = [
   { cle: ["programme"], libelle: "Programmé" },
@@ -127,6 +128,7 @@ export function SuiviVol({ reservationId, clientNom, villaNom, nbVoyageurs, volI
 
       {d && etat ? (
         <div className="mt-4">
+          <TableauVol vol={d} numero={vol!.numero} className="mb-4" />
           {/* Piste : Hambourg à gauche, Marrakech à droite, l'avion suit le vrai avancement. */}
           <div className="flex items-end justify-between text-xs font-semibold tracking-[0.12em] text-muted-foreground">
             <span className="flex items-center gap-1"><PlaneTakeoff className="h-3.5 w-3.5" />{d.origine.iata}</span>
