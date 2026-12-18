@@ -53,9 +53,12 @@ export function EditReservationTimeDialog({
           size="sm"
           className="h-8 text-xs text-muted-foreground sm:h-6"
           onClick={(e) => e.stopPropagation()}
+          title="Corriger l'heure d'arrivée ou de départ"
         >
           <Pencil className="h-3 w-3" />
-          Corriger l&apos;heure
+          {/* Téléphone : libellé court, pour que le pied de carte tienne sur une seule ligne. */}
+          <span className="sm:hidden">Heure</span>
+          <span className="max-sm:hidden">Corriger l&apos;heure</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
