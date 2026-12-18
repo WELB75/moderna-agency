@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { AlertTriangle, Check, ChevronRight, X } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { enregistrerCoordonnees, repondreProposition } from "@/lib/actions/espace-voyageur";
+import { chercherPays, decouperNumero, drapeau, numeroInternational, paysDuNavigateur, paysParIso, type PaysTel } from "@/lib/pays-telephone";
 import { PROPOSITIONS } from "@/lib/propositions-voyageur";
 import type { Langue } from "@/lib/sejour/langue";
 import { cn } from "@/lib/utils";
@@ -16,8 +17,8 @@ const TX = {
     introTitre: "Faisons connaissance",
     introTexte: "Pour préparer votre arrivée, nous avons besoin de votre numéro WhatsApp. C'est là que nous vous écrirons pendant votre séjour.",
     whatsapp: "Votre numéro WhatsApp",
-    whatsappAide: "Avec l'indicatif du pays, par exemple +33 6 12 34 56 78",
-    whatsappErreur: "Numéro invalide : indiquez-le avec l'indicatif du pays (+33…, +212…).",
+    whatsappAide: "Choisissez votre pays, puis tapez votre numéro.",
+    whatsappErreur: "Numéro invalide : vérifiez le pays et le numéro.",
     obligatoire: "Obligatoire",
     email: "Votre e-mail",
     emailFacultatif: "Facultatif, sauf pour la réduction",
@@ -55,8 +56,8 @@ const TX = {
     introTitre: "Let's get acquainted",
     introTexte: "To prepare your arrival we need your WhatsApp number. It is where we will write to you during your stay.",
     whatsapp: "Your WhatsApp number",
-    whatsappAide: "With the country code, for example +33 6 12 34 56 78",
-    whatsappErreur: "Invalid number: enter it with the country code (+33…, +212…).",
+    whatsappAide: "Choose your country, then type your number.",
+    whatsappErreur: "Invalid number: check the country and the number.",
     obligatoire: "Required",
     email: "Your email",
     emailFacultatif: "Optional, except for the discount",
@@ -113,7 +114,25 @@ export function FormulaireCoordonnees({
   onFini: () => void;
 }) {
   const x = textesProfil(langue);
-  const [whatsapp, setWhatsapp] = useState(initial?.whatsapp ?? "");
+  const decoupe = initial?.whatsapp ? decouperNumero(initial.whatsapp) : null;
+  const [pays, setPays] = useState<PaysTel>(decoupe?.pays ?? paysParIso("FR"));
+  const [numero, setNumero] = useState(decoupe?.national ?? "");
+  const [paysOuvert, setPaysOuvert] = useState(false);
+  const [recherche, setRecherche] = useState("");
+  const whatsapp = numeroInternational(pays, numero);
+  // Sans numéro déjà connu, le pays vient de la langue du navigateur (fr-FR donne +33).
+  useEffect(() => {
+    if (!decoupe) setPays(paysDuNavigateur(navigator.language));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Un numéro collé avec son « + » change le pays tout seul.
+  function saisirNumero(valeur: string) {
+    const d = valeur.trim().startsWith("+") ? decouperNumero(valeur) : null;
+    if (d) {
+      setPays(d.pays);
+      setNumero(d.national);
+    } else setNumero(valeur.replace(/[^\d\s.-]/g, ""));
+  }
   const [email, setEmail] = useState(initial?.email ?? "");
   const [veut, setVeut] = useState(initial?.veutAvantage ?? false);
   const [pour, setPour] = useState<string[]>(initial?.avantagePour ? initial.avantagePour.split(" / ") : []);
@@ -151,15 +170,59 @@ export function FormulaireCoordonnees({
             {x.whatsapp}
             <span className="text-[#660033]">{x.obligatoire}</span>
           </span>
-          <input
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            value={whatsapp}
-            onChange={(e) => setWhatsapp(e.target.value)}
-            placeholder="+33 6 12 34 56 78"
-            className={cn("h-12 w-full border bg-white px-3 text-base", erreurs.whatsapp ? "border-red-600" : "border-neutral-300")}
-          />
+          <div className="relative flex">
+            <button
+              type="button"
+              onClick={() => {
+                setPaysOuvert((o) => !o);
+                setRecherche("");
+              }}
+              aria-label={langue === "fr" ? "Choisir le pays" : "Choose the country"}
+              className={cn("flex h-12 shrink-0 items-center gap-1.5 border border-r-0 bg-white px-3 text-base", erreurs.whatsapp ? "border-red-600" : "border-neutral-300")}
+            >
+              <span className="text-xl leading-none">{drapeau(pays.iso)}</span>
+              <span className="tabular-nums">+{pays.indicatif}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-neutral-500" />
+            </button>
+            <input
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              value={numero}
+              onChange={(e) => saisirNumero(e.target.value)}
+              placeholder="6 12 34 56 78"
+              className={cn("h-12 w-full min-w-0 border bg-white px-3 text-base", erreurs.whatsapp ? "border-red-600" : "border-neutral-300")}
+            />
+            {paysOuvert ? (
+              <div className="absolute left-0 top-full z-20 mt-1 w-full max-w-sm border border-neutral-900 bg-white shadow-lg">
+                <input
+                  autoFocus
+                  value={recherche}
+                  onChange={(e) => setRecherche(e.target.value)}
+                  placeholder={langue === "fr" ? "Tapez un pays : France, Belgique…" : "Type a country: France, Belgium…"}
+                  className="h-11 w-full border-b border-neutral-300 px-3 text-base outline-none"
+                />
+                <ul className="max-h-60 overflow-y-auto" role="listbox">
+                  {chercherPays(recherche).map((p) => (
+                    <li key={p.iso}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPays(p);
+                          setPaysOuvert(false);
+                        }}
+                        className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm active:bg-neutral-100", p.iso === pays.iso && "bg-neutral-100 font-medium")}
+                      >
+                        <span className="text-xl leading-none">{drapeau(p.iso)}</span>
+                        <span className="min-w-0 flex-1 truncate">{langue === "fr" ? p.fr : p.en}</span>
+                        <span className="tabular-nums text-neutral-500">+{p.indicatif}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
           <span className={cn("mt-1 block text-xs", erreurs.whatsapp ? "text-red-700" : "text-neutral-500")}>{erreurs.whatsapp ?? x.whatsappAide}</span>
         </label>
 
@@ -203,7 +266,7 @@ export function FormulaireCoordonnees({
         </div>
 
         {info ? <p className="text-xs text-neutral-700">{info}</p> : null}
-        <button type="button" onClick={valider} disabled={enCours || !whatsapp.trim()} className="h-12 w-full bg-neutral-900 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40">
+        <button type="button" onClick={valider} disabled={enCours || !numero.trim()} className="h-12 w-full bg-neutral-900 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40">
           {bloquant ? x.continuer : x.enregistrer}
         </button>
       </div>
