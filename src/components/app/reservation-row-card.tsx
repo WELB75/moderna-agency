@@ -24,6 +24,7 @@ import { ContratStatusChip } from "@/components/app/contrat-status-chip";
 import { DeclarationSyndicChip } from "@/components/app/declaration-syndic-chip";
 import { PaymentSummary } from "@/components/app/payment-info";
 import { nettoyerTexteCollé } from "@/lib/texte-propre";
+import { DecomptePersonnel } from "@/components/app/decompte-personnel";
 import { PersonnelAffectationEditor, type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import type { PersonnelOption } from "@/lib/personnel-options";
 import { GuestWhatsAppButton } from "@/components/app/guest-whatsapp-button";
@@ -479,6 +480,17 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
             brahimPrevenuAt={r.brahimPrevenuAt}
           />
         ) : null}
+
+        <DecomptePersonnel
+          checkIn={r.checkIn}
+          checkOut={r.checkOut}
+          cuisine={showIn ? r.cuisineAssignes : []}
+          menageSejour={showIn ? r.menageSejourAssignes : []}
+          menageDepart={showOut ? r.menageDepartAssignes : []}
+          payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+          cuisineIncluse={r.repasInclusDansLoyer}
+          villa={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+        />
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           {/* Numéro déjà accessible en un clic via l'icône WhatsApp à côté du nom, en haut de la
