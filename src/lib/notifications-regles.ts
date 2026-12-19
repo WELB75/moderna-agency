@@ -27,6 +27,8 @@ export type NotifAEnvoyer = {
   cle?: string | null;
   // Compte à l'origine de l'évènement : inutile de le prévenir de ce qu'il vient de faire.
   sauf?: string | null;
+  // Son joué par l'app quand elle est ouverte à l'arrivée de la notification (lib/son-caisse.ts).
+  son?: "caisse";
 };
 
 // Qui reçoit quoi (« chacun selon son rôle ») :
