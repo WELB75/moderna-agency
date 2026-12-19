@@ -7,13 +7,14 @@ import type { RoleAcces } from "./acces-roles.ts";
 // reçoit selon son rôle ; les alertes WhatsApp / Telegram existantes restent en place.
 // Ce fichier : les règles, sans accès base (testé avec node --test). L'envoi est dans notifications.ts.
 
-export type CategorieNotif = "espace-voyageur" | "reservation" | "message" | "urgence";
+export type CategorieNotif = "espace-voyageur" | "reservation" | "message" | "urgence" | "annonce";
 
 export const LIBELLE_CATEGORIE: Record<CategorieNotif, string> = {
   "espace-voyageur": "Espace voyageur",
   reservation: "Réservations",
   message: "Messages voyageurs",
   urgence: "Urgences du jour",
+  annonce: "Annonces à l'équipe",
 };
 
 export type NotifAEnvoyer = {
@@ -104,6 +105,18 @@ export function notifDepuisMessage(m: AttenteMessage): NotifAEnvoyer {
     typeLogement: null,
     cle: `message-${m.key}-${m.lastAt}`,
   };
+}
+
+// Annonce à toute l'équipe, écrite par un administrateur depuis la cloche (Kamel, 2026-12-19 :
+// « envoie une notif test à tous les utilisateurs »). Sans logement : toute l'équipe la reçoit,
+// son auteur compris (c'est sa confirmation que l'envoi est bien parti). null si le texte est vide.
+export const LONGUEUR_MAX_ANNONCE = 200;
+
+export function notifAnnonce(texte: string, auteur?: string | null): NotifAEnvoyer | null {
+  const corps = (texte ?? "").replace(/\s+/g, " ").trim().slice(0, LONGUEUR_MAX_ANNONCE);
+  if (!corps) return null;
+  const prenom = (auteur ?? "").trim().split(/\s+/)[0] ?? "";
+  return { categorie: "annonce", titre: prenom ? `Annonce de ${prenom}` : "Annonce à l'équipe", corps, lien: "/dashboard", typeLogement: null };
 }
 
 // Heure compacte d'une notification dans la cloche : « 16:12 » aujourd'hui, « hier 23:59 », « 16/12 » avant.

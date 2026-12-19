@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BellRing, CalendarCheck, MessageSquare, Smartphone, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Bell, BellRing, CalendarCheck, Megaphone, MessageSquare, Send, Smartphone, TriangleAlert, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import Link from "@/components/app/link";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { abonnerPush, desabonnerPush, envoyerTestPush, marquerVues } from "@/lib/actions/notifications";
-import { quandNotif, type CategorieNotif } from "@/lib/notifications-regles";
+import { abonnerPush, desabonnerPush, envoyerAnnonceEquipe, envoyerTestPush, marquerVues } from "@/lib/actions/notifications";
+import { useRoleAcces } from "@/components/app/role-provider";
+import { LONGUEUR_MAX_ANNONCE, quandNotif, type CategorieNotif } from "@/lib/notifications-regles";
 import { jouerSonCaisse, preparerSonCaisse, reglerSonCaisse, sonCaisseActif } from "@/lib/son-caisse";
 import type { NotificationApp } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
@@ -24,6 +26,7 @@ const ICONES: Record<CategorieNotif, LucideIcon> = {
   reservation: CalendarCheck,
   message: MessageSquare,
   urgence: TriangleAlert,
+  annonce: Megaphone,
 };
 
 type EtatAppareil = "inconnu" | "actif" | "a-activer" | "refuse" | "ecran-accueil" | "indisponible";
@@ -75,6 +78,10 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   const [vuJusqua, setVuJusqua] = useState<string | null>(null);
   const [etat, setEtat] = useState<EtatAppareil>("inconnu");
   const [enCours, start] = useTransition();
+  // Annonce à toute l'équipe : réservée aux administrateurs (contrôle réel dans l'action serveur).
+  const admin = useRoleAcces() === "admin";
+  const [annonceOuverte, setAnnonceOuverte] = useState(false);
+  const [annonce, setAnnonce] = useState("");
   // Son de caisse à chaque nouvelle réservation (réglage de cet appareil, actif par défaut).
   const sonActif = useSyncExternalStore(suivreReglageSon, sonCaisseActif, () => true);
   const plusRecente = items[0]?.id ?? "aucune";
@@ -184,6 +191,27 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
     });
   }
 
+  function envoyerAnnonce() {
+    const texte = annonce.trim();
+    if (!texte) return;
+    start(async () => {
+      try {
+        const r = await envoyerAnnonceEquipe(texte);
+        if (!r.ok) {
+          toast.error(r.erreur ?? "Envoi impossible.");
+          return;
+        }
+        setAnnonce("");
+        setAnnonceOuverte(false);
+        const ou = r.appareils === 0 ? "aucun appareil n'a encore activé les notifications" : `${r.recus} appareil${r.recus > 1 ? "s" : ""} sur ${r.appareils} (${r.comptes} compte${r.comptes > 1 ? "s" : ""})`;
+        toast.success(`Annonce envoyée à l'équipe : ${ou}.`);
+        router.refresh();
+      } catch {
+        toast.error("Envoi impossible.");
+      }
+    });
+  }
+
   const maintenant = new Date();
 
   return (
@@ -202,7 +230,43 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
         <div className="flex items-baseline gap-2 px-4 pb-2 pt-3">
           <h2 className="text-[0.9375rem] font-semibold">Notifications</h2>
           {items.length > 0 ? <span className="text-sm tabular-nums text-muted-foreground">· {items.length}</span> : null}
+          {admin ? (
+            <button
+              type="button"
+              onClick={() => setAnnonceOuverte((o) => !o)}
+              aria-expanded={annonceOuverte}
+              className="ml-auto inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              <Megaphone className="h-3.5 w-3.5" aria-hidden />
+              Annonce
+            </button>
+          ) : null}
         </div>
+
+        {/* Annonce à toute l'équipe (administrateurs) : une ligne, qui ne s'ouvre qu'à la demande. */}
+        {admin && annonceOuverte ? (
+          <form
+            className="flex items-center gap-2 border-t px-4 py-2.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              envoyerAnnonce();
+            }}
+          >
+            <Input
+              value={annonce}
+              onChange={(e) => setAnnonce(e.target.value)}
+              maxLength={LONGUEUR_MAX_ANNONCE}
+              placeholder="Message à toute l'équipe"
+              aria-label="Message à toute l'équipe"
+              autoFocus
+              className="h-9 md:h-8"
+            />
+            <Button type="submit" size="sm" disabled={enCours || !annonce.trim()} className="h-9 shrink-0 gap-1.5 md:h-8">
+              <Send className="h-3.5 w-3.5" aria-hidden />
+              Envoyer
+            </Button>
+          </form>
+        ) : null}
 
         {/* Cet appareil : une seule ligne, selon son état. */}
         <div className="border-y bg-muted/40 px-4 py-2.5 text-[0.8125rem] leading-snug">

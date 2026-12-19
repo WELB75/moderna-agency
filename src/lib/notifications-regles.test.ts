@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { peutRecevoir, notifDepuisActivite, palierRetardVol, nouveauxMessages, notifDepuisMessage, quandNotif } from "./notifications-regles.ts";
+import { peutRecevoir, notifDepuisActivite, palierRetardVol, nouveauxMessages, notifDepuisMessage, notifAnnonce, quandNotif } from "./notifications-regles.ts";
 
 test("chacun selon son rôle : admin tout, manager son périmètre, prestataire et propriétaire rien", () => {
   assert.equal(peutRecevoir("admin", "tout", { typeLogement: "appartement" }), true);
@@ -79,4 +79,17 @@ test("heure compacte (heure du Maroc)", () => {
   assert.equal(quandNotif("2026-12-18T16:12:00Z", maintenant), "16:12");
   assert.equal(quandNotif("2026-12-17T23:59:00Z", maintenant), "hier 23:59");
   assert.equal(quandNotif("2026-12-10T10:00:00Z", maintenant), "10/12");
+});
+
+test("annonce à l'équipe : texte nettoyé, toute l'équipe, rien si vide", () => {
+  const n = notifAnnonce("  Test   Moderna\nMatalane ", "Kamel Paris")!;
+  assert.equal(n.categorie, "annonce");
+  assert.equal(n.titre, "Annonce de Kamel");
+  assert.equal(n.corps, "Test Moderna Matalane");
+  assert.equal(n.typeLogement, null, "sans logement : villas et appartements la reçoivent");
+  assert.equal(peutRecevoir("manager", "appartements", n), true);
+  assert.equal(peutRecevoir("proprietaire", "tout", n), false);
+  assert.equal(notifAnnonce("x", null)!.titre, "Annonce à l'équipe");
+  assert.equal(notifAnnonce("   \n ", "Kamel"), null);
+  assert.equal(notifAnnonce("a".repeat(500), "Kamel")!.corps.length, 200);
 });

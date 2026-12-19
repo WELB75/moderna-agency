@@ -188,6 +188,16 @@ async function pousser(abonnements: LigneAbonnement[], charge: Charge): Promise<
 // Enregistre la notification (cloche) et la pousse sur les téléphones abonnés qui y ont droit.
 // Renvoie true si elle vient d'être créée (false : même clé déjà notifiée, ou erreur).
 export async function notifier(n: NotifAEnvoyer): Promise<boolean> {
+  return (await notifierAvecBilan(n)).creee;
+}
+
+// Même chose, avec le bilan de l'envoi sur les téléphones : combien de comptes et d'appareils
+// étaient visés, et combien d'envois les services de notification (Apple, Google…) ont acceptés.
+// Sert à l'annonce à l'équipe, pour dire à son auteur où elle est partie. Ne lève jamais.
+export type BilanEnvoi = { creee: boolean; comptes: number; appareils: number; recus: number };
+
+export async function notifierAvecBilan(n: NotifAEnvoyer): Promise<BilanEnvoi> {
+  const bilan: BilanEnvoi = { creee: false, comptes: 0, appareils: 0, recus: 0 };
   try {
     const db = getDb();
     const cree = lignes<{ id: string }>(
@@ -200,18 +210,21 @@ export async function notifier(n: NotifAEnvoyer): Promise<boolean> {
         `)
       )
     );
-    if (cree.length === 0) return false;
+    if (cree.length === 0) return bilan;
+    bilan.creee = true;
     try {
       const [abonnements, roles] = await Promise.all([db.execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements`).then((r) => lignes<LigneAbonnement>(r)), rolesActuels()]);
       const destinataires = abonnements.filter((a) => a.clerk_user_id !== n.sauf && peutRecevoir(roleDe(a.email, roles), perimetreDesEmails([a.email]), n));
-      await pousser(destinataires, { titre: n.titre, corps: n.corps, lien: n.lien, tag: n.cle ?? cree[0].id, son: n.son });
+      bilan.appareils = destinataires.length;
+      bilan.comptes = new Set(destinataires.map((a) => a.clerk_user_id)).size;
+      bilan.recus = await pousser(destinataires, { titre: n.titre, corps: n.corps, lien: n.lien, tag: n.cle ?? cree[0].id, son: n.son });
     } catch (e) {
       console.error("[notifications] envoi sur les téléphones impossible :", e);
     }
-    return true;
+    return bilan;
   } catch (e) {
     console.error("[notifications] notification non créée :", e);
-    return false;
+    return bilan;
   }
 }
 
