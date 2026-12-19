@@ -18,6 +18,7 @@ import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
 import type { ExtraVoyageur } from "@/lib/extras-voyageur";
+import { TXT_ANNULATION } from "@/lib/sejour/textes-annulation";
 
 // La carte de l'espace voyageur, version 2 (Kamel, 2026-12-05 : « refais ça propre, revois le
 // design et l'ergonomie surtout en version mobile »). Tout sur une seule page qui défile, pensée
@@ -28,7 +29,7 @@ import type { ExtraVoyageur } from "@/lib/extras-voyageur";
 // (envoyerDemandesServices) : une ligne par prestation et par jour.
 
 type Statut = "demandee" | "confirmee" | "refusee" | "terminee";
-type DemandeExistante = { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: Statut; photoUrl?: string | null; bagageEtape?: string | null };
+type DemandeExistante = { id: string; serviceKey: string; jour: string; heure: string; nbPersonnes: number; statut: Statut; photoUrl?: string | null; bagageEtape?: string | null; verrouillee?: boolean };
 // La cuisinière a son propre composant (carte-cuisiniere.tsx) : une commande (repas, jours,
 // composition) transformée ici en une demande par jour. Les autres prestations : un jour, une heure.
 // Services bagages : en plus, numéro de vol, nombre de bagages par taille et acceptation des conditions.
@@ -212,7 +213,7 @@ const ARRIVEE: Record<string, { icone: typeof Plane; court: { fr: string; en: st
   "bagages-bureau": { icone: ShieldCheck, court: { fr: "Gardés dans un bureau sécurisé près de l'aéroport, puis ramenés à la villa.", en: "Kept in a secure office near the airport, then brought to the villa." } },
   "bagages-depart-bureau": { icone: ShieldCheck, court: { fr: "Pris à la villa, vous les récupérez au bureau à 2 min de l'aéroport.", en: "Collected at the villa, picked up at our office 2 min from the airport." } },
   "bagages-depart-terminal": { icone: Luggage, court: { fr: "Pris à la villa, remis au terminal avant votre vol.", en: "Collected at the villa, handed to you at the terminal." } },
-  "piscine-chauffee": { icone: Waves, court: { fr: "Chauffée 48 h avant votre arrivée.", en: "Heated 48 h before you arrive." } },
+  "piscine-chauffee": { icone: Waves, court: { fr: "Pompe à chaleur activée pour tout le séjour, lancée 72 h avant votre arrivée.", en: "Heat pump on for the whole stay, started 72 h before you arrive." } },
 };
 
 // Une icône par prestation (champ `icone` du catalogue), à la place des photos.
@@ -258,6 +259,7 @@ function joursDuSejour(arrivee: string, depart: string): string[] {
   return jours;
 }
 
+const jourCourtFr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 function jourCourt(iso: string, langue: Langue): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString(LOCALE[langue], { weekday: "short", day: "numeric", timeZone: "UTC" });
 }
@@ -343,8 +345,9 @@ export function CarteVoyageur({
     setOuvert((o) => (o === key ? null : key));
     // Bagages au départ : le dernier jour à 11h (heure du check-out), modifiable.
     const depart = SERVICES_BAGAGES_DEPART.has(key);
-    const vide = choixVide(depart ? [jours[jours.length - 1]] : jours.length === 1 ? [jours[0]] : [], personnesParDefaut);
-    setChoix((c) => (c[key] ? c : { ...c, [key]: depart && CRENEAUX.includes("11:00") ? { ...vide, heure: "11:00" } : vide }));
+    const vide = choixVide(depart ? [jours[jours.length - 1]] : jours.length === 1 || key === "piscine-chauffee" ? [jours[0]] : [], personnesParDefaut);
+    // Piscine chauffée : tout le séjour, un seul choix (pas de jours ni d'heure à donner).
+    setChoix((c) => (c[key] ? c : { ...c, [key]: key === "piscine-chauffee" ? { ...vide, heure: HEURE_FLEXIBLE } : depart && CRENEAUX.includes("11:00") ? { ...vide, heure: "11:00" } : vide }));
   }
   function retirer(key: string) {
     setChoix((c) => {
@@ -391,7 +394,7 @@ export function CarteVoyageur({
       try {
         const lignes = [
           ...(cuisine ? lignesCommande(cuisine) : []),
-          ...pretes.map(([serviceKey, c]) => ({ serviceKey, jour: c.jours[0], heure: c.heure, nbPersonnes: c.nb, note: SERVICES_BAGAGES.has(serviceKey) ? noteBagages(c, langue) : c.note, ...(SERVICES_BAGAGES.has(serviceKey) ? { nbBagages: nbBagages(c) } : {}) })),
+          ...pretes.map(([serviceKey, c]) => ({ serviceKey, jour: c.jours[0], heure: c.heure, nbPersonnes: c.nb, note: SERVICES_BAGAGES.has(serviceKey) ? noteBagages(c, langue) : serviceKey === "piscine-chauffee" ? [TXT_ANNULATION.fr.piscineNote(jourCourtFr(jours[0]), jourCourtFr(jours[jours.length - 1])), c.note.trim()].filter(Boolean).join(" · ") : c.note, ...(SERVICES_BAGAGES.has(serviceKey) ? { nbBagages: nbBagages(c) } : {}) })),
         ];
         const res = await envoyerDemandesServices(reservationId, lignes);
         if (!res.ok) {
@@ -633,6 +636,8 @@ function ChoixPanneau({
   const pret = choixPret(serviceKey, choix);
   const bagages = SERVICES_BAGAGES.has(serviceKey);
   const auDepart = SERVICES_BAGAGES_DEPART.has(serviceKey);
+  const sejourEntier = serviceKey === "piscine-chauffee";
+  const ta = TXT_ANNULATION[langue];
   return (
     <div className="space-y-4 border-t border-neutral-200 bg-neutral-50 px-4 py-4">
       <div className="-mb-2 flex justify-end">
@@ -641,6 +646,14 @@ function ChoixPanneau({
         </button>
       </div>
 
+      {sejourEntier ? (
+        <div className="rounded-2xl border border-neutral-200 bg-white p-3 text-[0.8125rem] leading-snug text-neutral-700">
+          <p className="font-medium text-neutral-900">{ta.piscineSejour(jourCourtFr(jours[0]), jourCourtFr(jours[jours.length - 1]))}</p>
+          <p className="mt-2 text-neutral-600">{ta.piscineRegle}</p>
+        </div>
+      ) : null}
+
+      {sejourEntier ? null : (
       <div>
         <div className="flex items-center justify-between">
           <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.jour}</p>
@@ -656,8 +669,9 @@ function ChoixPanneau({
           })}
         </div>
       </div>
+      )}
 
-      {(
+      {sejourEntier ? null : (
         <div>
           <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{auDepart ? t.heurePrise : t.heure}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -746,6 +760,7 @@ function ChoixPanneau({
         </div>
       ) : null}
 
+      {sejourEntier ? null : (
       <div className="flex items-center justify-between">
         <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.personnes}</p>
         <div className="inline-flex items-center rounded-full border border-neutral-300 bg-white">
@@ -758,6 +773,7 @@ function ChoixPanneau({
           </button>
         </div>
       </div>
+      )}
 
       <input value={choix.note} onChange={(e) => onNote(e.target.value)} maxLength={300} placeholder={t.note} className="h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm placeholder:text-neutral-400" />
 
@@ -815,7 +831,8 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement, e
       <ul className="divide-y divide-neutral-200 border-t border-neutral-200 text-sm">
         {demandes.map((d) => {
           const sv = SERVICE_PAR_CLE.get(d.serviceKey);
-          const modifiable = d.statut === "demandee" || d.statut === "confirmee";
+          const verrou = Boolean(d.verrouillee);
+          const modifiable = (d.statut === "demandee" || d.statut === "confirmee") && !verrou;
           const enEdition = edition === d.id;
           return (
             <li key={d.id} className="px-4 py-2.5">
@@ -844,6 +861,7 @@ function MesDemandes({ reservationId, demandes, jours, langue, t, appartement, e
                   <img src={d.photoUrl} alt={t.photoBagages} loading="lazy" className="mt-1 max-h-56 w-full border border-neutral-200 object-cover" />
                 </a>
               ) : null}
+              {verrou && (d.statut === "demandee" || d.statut === "confirmee") ? <p className="mt-1.5 text-[0.75rem] leading-snug text-neutral-500">{TXT_ANNULATION[langue].verrou}</p> : null}
               {modifiable ? (
                 <div className="mt-1.5 flex gap-3 text-[0.6875rem] font-medium uppercase tracking-[0.14em]">
                   <button type="button" disabled={enCours} onClick={() => (enEdition ? setEdition(null) : ouvrirEdition(d))} className="underline underline-offset-4">

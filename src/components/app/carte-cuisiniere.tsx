@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Prix } from "@/components/app/prix";
 import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
 import { LOCALE, tr, type Langue } from "@/lib/sejour/langue";
+import { TXT_ANNULATION } from "@/lib/sejour/textes-annulation";
 import { CUISINE_DE, CUISINE_ES, CUISINE_IT, CUISINE_PT } from "@/lib/sejour/textes-cuisine";
 import { IconeCarteRepas } from "@/components/app/icones-carte-repas";
 
@@ -35,8 +36,8 @@ export type CommandeCuisine = {
 };
 
 // Kamel, 2026-12-06 : petit-déjeuner à partir de 8h30 (8h trop tôt), déjeuner jusqu'à 17h.
-const HEURES_PETIT_DEJ = ["08:30", "09:00", "09:30", "10:00", "10:30", "11:00"];
-const HEURES_DEJEUNER = ["12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00"];
+export const HEURES_PETIT_DEJ = ["08:30", "09:00", "09:30", "10:00", "10:30", "11:00"];
+export const HEURES_DEJEUNER = ["12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00"];
 
 export function commandeVide(nb: number, jours: string[]): CommandeCuisine {
   const unJour = jours.length === 1 ? [jours[0]] : [];
@@ -410,6 +411,7 @@ export function CarteCuisiniere({
             {tt.coursesNonComprises}
           </li>
         </ul>
+        <p className="mt-3 rounded-xl bg-neutral-100 px-3 py-2.5 text-[0.75rem] leading-snug text-neutral-700">{TXT_ANNULATION[langue].regle}</p>
         {typeVilla ? <p className="mt-3 border-t border-neutral-100 pt-3 text-xs text-neutral-500">{tr(CARTE_REPAS.capacite[typeVilla], langue)}</p> : null}
       </header>
 

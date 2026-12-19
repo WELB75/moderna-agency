@@ -5,6 +5,8 @@ import { Check, ChevronLeft, X } from "lucide-react";
 import { envoyerDemandesServices } from "@/lib/actions/services-voyageur";
 import { repondreProposition } from "@/lib/actions/espace-voyageur";
 import { HEURE_FLEXIBLE } from "@/lib/services-catalogue";
+import { HEURES_PETIT_DEJ, HEURES_DEJEUNER } from "@/components/app/carte-cuisiniere";
+import { TXT_ANNULATION } from "@/lib/sejour/textes-annulation";
 import { PiscineAnimee } from "@/components/app/espace-voyageur-profil";
 import type { DonneesEspaceVoyageur } from "@/components/app/espace-voyageur";
 import type { Langue } from "@/lib/sejour/langue";
@@ -29,12 +31,13 @@ const TX = {
     ficheBtn: "Remplir la fiche maintenant",
     ficheApres: "Je le ferai plus tard",
     piscineTitre: "Piscine chauffée",
-    piscineTexte: "Choisissez les jours où vous voulez l'eau chauffée. Nous la chauffons 48 h avant votre arrivée.",
+    piscineTexte: "La pompe à chaleur est activée pour tout le séjour, pas jour par jour : elle demande 72 h pour être relancée, ce serait une perte d'énergie. Nous la lançons 72 h avant votre arrivée.",
     piscineOui: "Oui, chauffer la piscine",
     piscineNon: "Non merci",
     joursTitre: "Quels jours ?",
     cuisiniereTitre: "Une cuisinière à la villa",
-    cuisiniereTexte: "Petit-déjeuner, déjeuner ou les deux, préparés chez vous. Vous composerez le menu ensuite, dans Extras.",
+    cuisiniereTexte: "Choisissez petit-déjeuner, déjeuner ou les deux, puis l'heure. Vous composerez le menu ensuite, dans Extras.",
+    heureRepas: "Heure",
     formules: { "cuisiniere-petit-dejeuner": "Petit-déjeuner", "cuisiniere-dejeuner": "Déjeuner", "cuisiniere-complet": "Petit-déjeuner et déjeuner" } as Record<string, string>,
     cuisiniereOui: "Oui, réserver la cuisinière",
     cuisiniereNon: "Non merci",
@@ -54,7 +57,7 @@ const TX = {
     terminer: "Accéder à mon espace",
     ficheRappel: "Il vous reste à remplir la fiche de police (obligatoire).",
     bagagesSuite: "Pour vos bagages, il reste à indiquer leur nombre dans Extras.",
-    recapPiscine: (n: number) => `Piscine chauffée : ${n} jour${n > 1 ? "s" : ""}`,
+    recapPiscine: () => "Piscine chauffée : tout le séjour",
     recapCuisiniere: (f: string, n: number) => `Cuisinière (${f.toLowerCase()}) : ${n} jour${n > 1 ? "s" : ""}`,
     recapTransfert: "Transfert depuis l'aéroport",
     recapBagages: "Bagages livrés avant l'arrivée (à préciser)",
@@ -72,12 +75,13 @@ const TX = {
     ficheBtn: "Fill it in now",
     ficheApres: "I'll do it later",
     piscineTitre: "Heated pool",
-    piscineTexte: "Choose the days you want the water heated. We start heating 48 h before you arrive.",
+    piscineTexte: "The heat pump is on for the whole stay, not day by day: it needs 72 h to restart, which would waste energy. We start it 72 h before you arrive.",
     piscineOui: "Yes, heat the pool",
     piscineNon: "No thanks",
     joursTitre: "Which days?",
     cuisiniereTitre: "A cook at the villa",
-    cuisiniereTexte: "Breakfast, lunch or both, prepared at home. You will compose the menu afterwards, in Extras.",
+    cuisiniereTexte: "Choose breakfast, lunch or both, then the time. You will compose the menu afterwards, in Extras.",
+    heureRepas: "Time",
     formules: { "cuisiniere-petit-dejeuner": "Breakfast", "cuisiniere-dejeuner": "Lunch", "cuisiniere-complet": "Breakfast and lunch" } as Record<string, string>,
     cuisiniereOui: "Yes, book the cook",
     cuisiniereNon: "No thanks",
@@ -97,7 +101,7 @@ const TX = {
     terminer: "Go to my space",
     ficheRappel: "You still need to fill in the police form (required).",
     bagagesSuite: "For your luggage, you still need to give the number of bags in Extras.",
-    recapPiscine: (n: number) => `Heated pool: ${n} day${n > 1 ? "s" : ""}`,
+    recapPiscine: () => "Heated pool: whole stay",
     recapCuisiniere: (f: string, n: number) => `Cook (${f.toLowerCase()}): ${n} day${n > 1 ? "s" : ""}`,
     recapTransfert: "Airport transfer",
     recapBagages: "Luggage delivered before arrival (details to give)",
@@ -106,6 +110,7 @@ const TX = {
   },
 };
 
+const jourFr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 function joursEntre(debut: string, fin: string, inclureFin: boolean): string[] {
   const out: string[] = [];
   const d = new Date(`${debut}T00:00:00Z`);
@@ -182,11 +187,10 @@ export function AssistantSejour({
   const [recap, setRecap] = useState<string[]>([]);
   const [bagagesOui, setBagagesOui] = useState(false);
 
-  const nuits = joursEntre(d.arrivee, d.depart, false);
-  const [joursPiscine, setJoursPiscine] = useState<string[]>(nuits);
-  const joursCuisine = joursEntre(d.arrivee, d.depart, true).slice(1);
+    const joursCuisine = joursEntre(d.arrivee, d.depart, true).slice(1);
   const [joursCuis, setJoursCuis] = useState<string[]>(joursCuisine);
-  const [formule, setFormule] = useState("cuisiniere-complet");
+  const [repasChoisis, setRepasChoisis] = useState<Record<"cuisiniere-petit-dejeuner" | "cuisiniere-dejeuner", { actif: boolean; heure: string }>>({ "cuisiniere-petit-dejeuner": { actif: true, heure: "09:00" }, "cuisiniere-dejeuner": { actif: true, heure: "13:00" } });
+  const repasActifs = (Object.keys(repasChoisis) as (keyof typeof repasChoisis)[]).filter((k) => repasChoisis[k].actif);
   const [transfert, setTransfert] = useState<boolean | null>(null);
   const [vol, setVol] = useState("");
   const [heureVol, setHeureVol] = useState("");
@@ -322,13 +326,12 @@ export function AssistantSejour({
               <h2 className="mt-2 text-2xl font-semibold tracking-tight">{t.piscineTitre}</h2>
               <p className="mt-2 text-[0.9375rem] leading-snug text-neutral-600">{t.piscineTexte}</p>
               <div className="mt-4">{d.piscineAnimee ? <PiscineAnimee temperature={d.piscineTemperature} langue={langue} reponse={null} /> : null}</div>
-              <p className="mb-2 mt-4 text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.joursTitre}</p>
-              <Jours jours={nuits} choisis={joursPiscine} onChange={setJoursPiscine} langue={langue} />
+              <p className="mt-4 rounded-xl bg-neutral-100 px-4 py-3 text-[0.8125rem] leading-snug text-neutral-700">{TXT_ANNULATION[langue].piscineRegle}</p>
               {erreur ? <p className="mt-3 text-sm text-red-700">{erreur}</p> : null}
               <button
                 type="button"
-                disabled={enCours || joursPiscine.length === 0}
-                onClick={() => envoyer(joursPiscine.map((jour) => ({ serviceKey: "piscine-chauffee", jour, heure: HEURE_FLEXIBLE, nbPersonnes: d.personnesParDefaut })), "piscine-chauffee", t.recapPiscine(joursPiscine.length))}
+                disabled={enCours}
+                onClick={() => envoyer([{ serviceKey: "piscine-chauffee", jour: d.arrivee, heure: HEURE_FLEXIBLE, nbPersonnes: d.personnesParDefaut, note: TXT_ANNULATION.fr.piscineNote(jourFr(d.arrivee), jourFr(d.depart)) }], "piscine-chauffee", t.recapPiscine())}
                 className={cn(primaire, "mt-6")}
               >
                 {t.piscineOui}
@@ -344,23 +347,43 @@ export function AssistantSejour({
               <h2 className="mt-2 text-2xl font-semibold tracking-tight">{t.cuisiniereTitre}</h2>
               <p className="mt-2 text-[0.9375rem] leading-snug text-neutral-600">{t.cuisiniereTexte}</p>
               <div className="mt-4 grid gap-2">
-                {Object.entries(t.formules).map(([cle, libelle]) => (
-                  <button key={cle} type="button" onClick={() => setFormule(cle)} className={cn("h-11 border px-4 text-left text-sm font-medium", formule === cle ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300")}>
-                    {libelle}
-                  </button>
-                ))}
+                {(["cuisiniere-petit-dejeuner", "cuisiniere-dejeuner"] as const).map((cle) => {
+                  const r = repasChoisis[cle];
+                  const heures = cle === "cuisiniere-petit-dejeuner" ? HEURES_PETIT_DEJ : HEURES_DEJEUNER;
+                  return (
+                    <div key={cle} className={cn("border", r.actif ? "border-neutral-900" : "border-neutral-300")}>
+                      <button type="button" onClick={() => setRepasChoisis((x) => ({ ...x, [cle]: { ...x[cle], actif: !x[cle].actif } }))} className={cn("flex h-11 w-full items-center justify-between px-4 text-left text-sm font-medium", r.actif ? "bg-neutral-900 text-white" : "")}>
+                        {t.formules[cle]}
+                        {r.actif ? <Check className="h-4 w-4" /> : null}
+                      </button>
+                      {r.actif ? (
+                        <div className="px-3 py-3">
+                          <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.heureRepas}</p>
+                          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                            {heures.map((h) => (
+                              <button key={h} type="button" onClick={() => setRepasChoisis((x) => ({ ...x, [cle]: { ...x[cle], heure: h } }))} className={cn("h-9 shrink-0 rounded-full border px-3.5 text-xs", r.heure === h ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white")}>
+                                {h}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
+              <p className="mt-4 rounded-xl bg-neutral-100 px-4 py-3 text-[0.8125rem] leading-snug text-neutral-700">{TXT_ANNULATION[langue].regle}</p>
               <p className="mb-2 mt-5 text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">{t.joursTitre}</p>
               <Jours jours={joursCuisine} choisis={joursCuis} onChange={setJoursCuis} langue={langue} />
               {erreur ? <p className="mt-3 text-sm text-red-700">{erreur}</p> : null}
               <button
                 type="button"
-                disabled={enCours || joursCuis.length === 0}
+                disabled={enCours || joursCuis.length === 0 || repasActifs.length === 0}
                 onClick={() =>
                   envoyer(
-                    joursCuis.map((jour) => ({ serviceKey: formule, jour, heure: HEURE_FLEXIBLE, nbPersonnes: d.personnesParDefaut, note: t.menuANoter })),
+                    joursCuis.flatMap((jour) => repasActifs.map((k) => ({ serviceKey: k, jour, heure: repasChoisis[k].heure, nbPersonnes: d.personnesParDefaut, note: t.menuANoter }))),
                     "cuisiniere",
-                    t.recapCuisiniere(t.formules[formule], joursCuis.length)
+                    t.recapCuisiniere(repasActifs.map((k) => `${t.formules[k].toLowerCase()} ${repasChoisis[k].heure}`).join(" + "), joursCuis.length)
                   )
                 }
                 className={cn(primaire, "mt-6")}
