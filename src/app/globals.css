@@ -480,8 +480,20 @@ svg.lucide[stroke-width="2"] {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 /* Domaine : étiquette pleine, couleurs inversées par rapport au fond, pour rester repérable au
-   milieu des points (Kamel, 2026-08-13 : « qu'on voit toujours les domaines »). */
+   milieu des points (Kamel, 2026-08-13 : « qu'on voit toujours les domaines »). Posée juste
+   au-dessus de l'emplacement exact, lui-même marqué d'un petit point de la même couleur. */
+.carte-personnel .cp-domaine-point {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  box-shadow: 0 0 0 2px var(--background);
+}
 .carte-personnel .cp-domaine {
+  transform: translate(-50%, calc(-100% - 9px));
   padding: 5px 10px;
   background: var(--foreground);
   color: var(--background);

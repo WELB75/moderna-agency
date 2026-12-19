@@ -71,13 +71,15 @@ function iconePoint(occupe: boolean, actif: boolean): L.DivIcon {
   return icone;
 }
 
-// iconSize [0,0] + contenu centré en CSS (translate -50 %) : l'étiquette prend la largeur de son
-// texte au lieu d'être enfermée dans une boîte fixe.
+// iconSize [0,0] + contenu placé en CSS : l'étiquette prend la largeur de son texte au lieu d'être
+// enfermée dans une boîte fixe. Elle se pose AU-DESSUS de l'emplacement exact (marqué d'un petit
+// point), pas dessus : centrée, elle cachait les personnes les plus proches du domaine — celles
+// qu'on cherche justement.
 const ICONES_DOMAINE = new Map<string, L.DivIcon>();
 function iconeDomaine(label: string): L.DivIcon {
   let icone = ICONES_DOMAINE.get(label);
   if (!icone) {
-    icone = L.divIcon({ className: "cp-marqueur", html: `<span class="cp-domaine">${echapperHtml(label)}</span>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+    icone = L.divIcon({ className: "cp-marqueur", html: `<span class="cp-domaine-point"></span><span class="cp-domaine">${echapperHtml(label)}</span>`, iconSize: [0, 0], iconAnchor: [0, 0] });
     ICONES_DOMAINE.set(label, icone);
   }
   return icone;
@@ -271,6 +273,10 @@ function BoutonWhatsApp({ phone, nom }: { phone: string; nom: string }) {
 // zoome au doigt) ; sur ordinateur elle se cale à droite, les boutons +/- restant à gauche
 // (Kamel, 2026-08-17 : « ça touche le + et le - »).
 function FicheSelection({ personne, domaineRoutes, onClose }: { personne: CarteStaff; domaineRoutes: DomaineRouteState[]; onClose: () => void }) {
+  // Domaine le plus proche en premier (même ordre que la distance affichée dans la liste).
+  const lignes = personne.distances.map((dist) => ({ dist, trajet: domaineRoutes.find((r) => r.domaineId === dist.domaineId) }));
+  const enCalcul = lignes.some((l) => l.trajet?.loading);
+  const aucunTrajet = !enCalcul && lignes.every((l) => !l.trajet?.route);
   return (
     <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex justify-end">
       <div className="pointer-events-auto w-full rounded-2xl border bg-background/95 p-3.5 shadow-lg backdrop-blur-sm sm:w-72">
@@ -295,27 +301,29 @@ function FicheSelection({ personne, domaineRoutes, onClose }: { personne: CarteS
           </button>
         </div>
         <ul className="mt-3 space-y-2 border-t pt-3">
-          {domaineRoutes.map((d) => (
-            <li key={d.domaineId} className="flex items-center gap-2 text-xs">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: d.color }} />
-              <span className="min-w-0 flex-1 truncate">{domaineLabel(d.domaineNom)}</span>
-              {d.loading ? (
+          {lignes.map(({ dist, trajet }) => (
+            <li key={dist.domaineId} className="flex items-center gap-2 text-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: trajet?.color }} />
+              <span className="min-w-0 flex-1 truncate">{domaineLabel(dist.domaineNom)}</span>
+              {trajet?.loading ? (
                 <span className="text-muted-foreground">calcul…</span>
-              ) : d.error || !d.route ? (
-                <span className="text-muted-foreground">indisponible</span>
-              ) : (
+              ) : trajet?.route ? (
                 <>
-                  <span className="font-medium tabular-nums">{formatDuration(d.route.durationSec)}</span>
-                  <span className="w-14 text-right tabular-nums text-muted-foreground">{formatKm(d.route.distanceM / 1000)}</span>
+                  <span className="font-medium tabular-nums">{formatDuration(trajet.route.durationSec)}</span>
+                  <span className="w-14 text-right tabular-nums text-muted-foreground">{formatKm(trajet.route.distanceM / 1000)}</span>
                 </>
+              ) : (
+                // Pas de trajet calculé (service d'itinéraires en panne) : on garde au moins la
+                // distance à vol d'oiseau, plutôt qu'un « indisponible » qui ne dit rien.
+                <span className="tabular-nums text-muted-foreground">{formatKm(dist.km)}</span>
               )}
             </li>
           ))}
         </ul>
         <p className="mt-3 flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
-          <MopedIcon className="h-3 w-3 shrink-0" />
+          {aucunTrajet ? null : <MopedIcon className="h-3 w-3 shrink-0" />}
           <span className="truncate">
-            À moto
+            {aucunTrajet ? "À vol d'oiseau, trajets indisponibles" : "À moto"}
             {personne.positionMajAt ? ` · position ${formatDistanceToNow(personne.positionMajAt, { locale: fr, addSuffix: true })}` : ""}
           </span>
         </p>
