@@ -30,7 +30,7 @@ self.addEventListener("push", (event) => {
         data: { lien },
       });
       // L'app est ouverte quelque part : sa cloche se met à jour sans attendre, et elle joue le son.
-      for (const f of fenetres) f.postMessage({ type: "notification-superhosts", son });
+      for (const f of fenetres) f.postMessage({ type: "notification-superhosts", son, tag: typeof charge.tag === "string" ? charge.tag : null });
     })()
   );
 });

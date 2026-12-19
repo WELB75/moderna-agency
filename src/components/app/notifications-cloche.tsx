@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BellRing, CalendarCheck, MessageSquare, Smartphone, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Bell, BellRing, CalendarCheck, Megaphone, MessageSquare, Send, Smartphone, TriangleAlert, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import Link from "@/components/app/link";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { abonnerPush, desabonnerPush, envoyerTestPush, marquerVues } from "@/lib/actions/notifications";
-import { quandNotif, type CategorieNotif } from "@/lib/notifications-regles";
+import { abonnerPush, desabonnerPush, envoyerAnnonceEquipe, envoyerTestPush, marquerVues } from "@/lib/actions/notifications";
+import { useRoleAcces } from "@/components/app/role-provider";
+import { LONGUEUR_MAX_ANNONCE, quandNotif, type CategorieNotif } from "@/lib/notifications-regles";
 import { jouerSonCaisse, preparerSonCaisse, reglerSonCaisse, sonCaisseActif } from "@/lib/son-caisse";
 import type { NotificationApp } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
@@ -24,6 +26,7 @@ const ICONES: Record<CategorieNotif, LucideIcon> = {
   reservation: CalendarCheck,
   message: MessageSquare,
   urgence: TriangleAlert,
+  annonce: Megaphone,
 };
 
 type EtatAppareil = "inconnu" | "actif" | "a-activer" | "refuse" | "ecran-accueil" | "indisponible";
@@ -56,6 +59,46 @@ async function etatDeCetAppareil(): Promise<EtatAppareil> {
   return abonnement && Notification.permission === "granted" ? "actif" : "a-activer";
 }
 
+// Un appareil peut se croire abonné alors que le serveur ne le connaît plus (ligne supprimée,
+// adresse d'envoi renouvelée par le navigateur) : la cloche afficherait « Actives » et rien
+// n'arriverait. Une fois par jour et par appareil, l'abonnement du navigateur est donc renvoyé au
+// serveur, sans rien afficher.
+const CLE_SYNCHRO = "superhosts-push-synchro";
+async function resynchroniserAbonnement(): Promise<void> {
+  try {
+    const derniere = Number(window.localStorage.getItem(CLE_SYNCHRO) ?? 0);
+    if (Date.now() - derniere < 24 * 3600_000) return;
+    const enregistrement = await navigator.serviceWorker.getRegistration("/");
+    const abonnement = await enregistrement?.pushManager.getSubscription();
+    if (!abonnement) return;
+    const res = await abonnerPush(abonnement.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }, nomAppareil());
+    if (res.ok) window.localStorage.setItem(CLE_SYNCHRO, String(Date.now()));
+  } catch {
+    /* stockage ou réseau indisponible : on réessaiera à la prochaine ouverture */
+  }
+}
+
+// Attend que la notification d'essai arrive vraiment sur cet appareil : le service worker prévient
+// l'app à chaque notification affichée (public/sw.js). `tag` absent : ancien service worker.
+function attendreEssai(delaiMs: number): { promesse: Promise<boolean>; annuler: () => void } {
+  let finir: (recue: boolean) => void = () => undefined;
+  const promesse = new Promise<boolean>((resolve) => {
+    const surMessage = (e: MessageEvent) => {
+      if (e.data?.type !== "notification-superhosts") return;
+      if (e.data.tag != null && e.data.tag !== "test") return;
+      finir(true);
+    };
+    const minuterie = setTimeout(() => finir(false), delaiMs);
+    finir = (recue) => {
+      clearTimeout(minuterie);
+      navigator.serviceWorker?.removeEventListener("message", surMessage);
+      resolve(recue);
+    };
+    navigator.serviceWorker?.addEventListener("message", surMessage);
+  });
+  return { promesse, annuler: () => finir(false) };
+}
+
 // Le réglage du son vit dans le stockage du navigateur : la cloche le suit (autre onglet compris).
 const REGLAGE_SON_CHANGE = "superhosts-son-caisse-change";
 function suivreReglageSon(prevenir: () => void): () => void {
@@ -75,13 +118,22 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   const [vuJusqua, setVuJusqua] = useState<string | null>(null);
   const [etat, setEtat] = useState<EtatAppareil>("inconnu");
   const [enCours, start] = useTransition();
+  // Annonce à toute l'équipe : réservée aux administrateurs (contrôle réel dans l'action serveur).
+  const admin = useRoleAcces() === "admin";
+  const [annonceOuverte, setAnnonceOuverte] = useState(false);
+  const [annonce, setAnnonce] = useState("");
   // Son de caisse à chaque nouvelle réservation (réglage de cet appareil, actif par défaut).
   const sonActif = useSyncExternalStore(suivreReglageSon, sonCaisseActif, () => true);
   const plusRecente = items[0]?.id ?? "aucune";
   const compteur = vuJusqua === plusRecente ? 0 : nonLues;
 
   useEffect(() => {
-    void etatDeCetAppareil().then(setEtat).catch(() => setEtat("indisponible"));
+    void etatDeCetAppareil()
+      .then((e) => {
+        setEtat(e);
+        if (e === "actif") void resynchroniserAbonnement();
+      })
+      .catch(() => setEtat("indisponible"));
   }, []);
 
   // Relire la liste quand une notification est poussée pendant que l'app est ouverte (message du
@@ -91,6 +143,8 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
     const surMessage = (e: MessageEvent) => {
       if (e.data?.type !== "notification-superhosts") return;
       if (e.data.son === "caisse" && sonCaisseActif()) jouerSonCaisse();
+      // L'essai de la cloche ne crée rien dans la liste : inutile de la relire.
+      if (e.data.tag === "test") return;
       router.refresh();
     };
     navigator.serviceWorker?.addEventListener("message", surMessage);
@@ -175,11 +229,51 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   function tester() {
     start(async () => {
       try {
-        const r = await envoyerTestPush();
-        if (r.recus > 0) toast.success("Notification d'essai envoyée.");
-        else toast.error("L'essai n'est pas parti : réactive les notifications sur cet appareil.");
+        const enregistrement = await navigator.serviceWorker.getRegistration("/");
+        const abonnement = await enregistrement?.pushManager.getSubscription();
+        if (!abonnement) {
+          setEtat("a-activer");
+          toast.error("Cet appareil n'est plus abonné : active de nouveau les notifications.");
+          return;
+        }
+        // On écoute avant d'envoyer : l'arrivée peut précéder la réponse du serveur.
+        const arrivee = attendreEssai(15_000);
+        let r = await envoyerTestPush(abonnement.endpoint);
+        if (!r.connu) {
+          // Le serveur ne connaissait plus cet appareil : on le réenregistre, puis on réessaie.
+          const res = await abonnerPush(abonnement.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }, nomAppareil());
+          if (res.ok) r = await envoyerTestPush(abonnement.endpoint);
+        }
+        if (!r.accepte) {
+          arrivee.annuler();
+          toast.error("L'essai n'est pas parti : coupe puis réactive les notifications sur cet appareil.");
+          return;
+        }
+        if (await arrivee.promesse) toast.success("Notification d'essai reçue sur cet appareil.");
+        else toast.warning("Essai envoyé, mais rien n'est arrivé sur cet appareil en 15 secondes. Vérifie la connexion, puis coupe et réactive les notifications.");
       } catch {
         toast.error("Essai impossible.");
+      }
+    });
+  }
+
+  function envoyerAnnonce() {
+    const texte = annonce.trim();
+    if (!texte) return;
+    start(async () => {
+      try {
+        const r = await envoyerAnnonceEquipe(texte);
+        if (!r.ok) {
+          toast.error(r.erreur ?? "Envoi impossible.");
+          return;
+        }
+        setAnnonce("");
+        setAnnonceOuverte(false);
+        const ou = r.appareils === 0 ? "aucun appareil n'a encore activé les notifications" : `${r.recus} appareil${r.recus > 1 ? "s" : ""} sur ${r.appareils} (${r.comptes} compte${r.comptes > 1 ? "s" : ""})`;
+        toast.success(`Annonce envoyée à l'équipe : ${ou}.`);
+        router.refresh();
+      } catch {
+        toast.error("Envoi impossible.");
       }
     });
   }
@@ -202,7 +296,43 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
         <div className="flex items-baseline gap-2 px-4 pb-2 pt-3">
           <h2 className="text-[0.9375rem] font-semibold">Notifications</h2>
           {items.length > 0 ? <span className="text-sm tabular-nums text-muted-foreground">· {items.length}</span> : null}
+          {admin ? (
+            <button
+              type="button"
+              onClick={() => setAnnonceOuverte((o) => !o)}
+              aria-expanded={annonceOuverte}
+              className="ml-auto inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              <Megaphone className="h-3.5 w-3.5" aria-hidden />
+              Annonce
+            </button>
+          ) : null}
         </div>
+
+        {/* Annonce à toute l'équipe (administrateurs) : une ligne, qui ne s'ouvre qu'à la demande. */}
+        {admin && annonceOuverte ? (
+          <form
+            className="flex items-center gap-2 border-t px-4 py-2.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              envoyerAnnonce();
+            }}
+          >
+            <Input
+              value={annonce}
+              onChange={(e) => setAnnonce(e.target.value)}
+              maxLength={LONGUEUR_MAX_ANNONCE}
+              placeholder="Message à toute l'équipe"
+              aria-label="Message à toute l'équipe"
+              autoFocus
+              className="h-9 md:h-8"
+            />
+            <Button type="submit" size="sm" disabled={enCours || !annonce.trim()} className="h-9 shrink-0 gap-1.5 md:h-8">
+              <Send className="h-3.5 w-3.5" aria-hidden />
+              Envoyer
+            </Button>
+          </form>
+        ) : null}
 
         {/* Cet appareil : une seule ligne, selon son état. */}
         <div className="border-y bg-muted/40 px-4 py-2.5 text-[0.8125rem] leading-snug">

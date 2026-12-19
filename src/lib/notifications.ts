@@ -188,6 +188,16 @@ async function pousser(abonnements: LigneAbonnement[], charge: Charge): Promise<
 // Enregistre la notification (cloche) et la pousse sur les téléphones abonnés qui y ont droit.
 // Renvoie true si elle vient d'être créée (false : même clé déjà notifiée, ou erreur).
 export async function notifier(n: NotifAEnvoyer): Promise<boolean> {
+  return (await notifierAvecBilan(n)).creee;
+}
+
+// Même chose, avec le bilan de l'envoi sur les téléphones : combien de comptes et d'appareils
+// étaient visés, et combien d'envois les services de notification (Apple, Google…) ont acceptés.
+// Sert à l'annonce à l'équipe, pour dire à son auteur où elle est partie. Ne lève jamais.
+export type BilanEnvoi = { creee: boolean; comptes: number; appareils: number; recus: number };
+
+export async function notifierAvecBilan(n: NotifAEnvoyer): Promise<BilanEnvoi> {
+  const bilan: BilanEnvoi = { creee: false, comptes: 0, appareils: 0, recus: 0 };
   try {
     const db = getDb();
     const cree = lignes<{ id: string }>(
@@ -200,26 +210,36 @@ export async function notifier(n: NotifAEnvoyer): Promise<boolean> {
         `)
       )
     );
-    if (cree.length === 0) return false;
+    if (cree.length === 0) return bilan;
+    bilan.creee = true;
     try {
       const [abonnements, roles] = await Promise.all([db.execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements`).then((r) => lignes<LigneAbonnement>(r)), rolesActuels()]);
       const destinataires = abonnements.filter((a) => a.clerk_user_id !== n.sauf && peutRecevoir(roleDe(a.email, roles), perimetreDesEmails([a.email]), n));
-      await pousser(destinataires, { titre: n.titre, corps: n.corps, lien: n.lien, tag: n.cle ?? cree[0].id, son: n.son });
+      bilan.appareils = destinataires.length;
+      bilan.comptes = new Set(destinataires.map((a) => a.clerk_user_id)).size;
+      bilan.recus = await pousser(destinataires, { titre: n.titre, corps: n.corps, lien: n.lien, tag: n.cle ?? cree[0].id, son: n.son });
     } catch (e) {
       console.error("[notifications] envoi sur les téléphones impossible :", e);
     }
-    return true;
+    return bilan;
   } catch (e) {
     console.error("[notifications] notification non créée :", e);
-    return false;
+    return bilan;
   }
 }
 
-// Envoi d'essai sur les appareils d'un seul compte (bouton « Tester » de la cloche).
-export async function pousserTest(userId: string): Promise<{ appareils: number; recus: number }> {
-  const abonnements = lignes<LigneAbonnement>(await avecTables(() => getDb().execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements WHERE clerk_user_id = ${userId}`)));
+// Envoi d'essai (bouton « Tester » de la cloche) sur l'appareil qui le demande, et lui seul.
+// Avant le 2026-12-19 l'essai partait sur tous les appareils du compte : il annonçait « envoyée »
+// dès qu'un autre appareil (le téléphone) l'acceptait, même si celui qu'on testait ne recevait rien.
+// connu : cet appareil est bien enregistré pour ce compte ; accepte : le service de notification
+// (Apple, Google…) a pris l'envoi. L'arrivée à l'écran, elle, est constatée par l'app elle-même.
+export async function pousserTest(userId: string, endpoint: string): Promise<{ connu: boolean; accepte: boolean }> {
+  const abonnements = lignes<LigneAbonnement>(
+    await avecTables(() => getDb().execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements WHERE clerk_user_id = ${userId} AND endpoint = ${endpoint}`))
+  );
+  if (abonnements.length === 0) return { connu: false, accepte: false };
   const recus = await pousser(abonnements, { titre: "Superhosts", corps: "Les notifications sont actives sur cet appareil.", lien: "/dashboard", tag: "test" });
-  return { appareils: abonnements.length, recus };
+  return { connu: true, accepte: recus > 0 };
 }
 
 // ---------------------------------------------------------------------------------------------

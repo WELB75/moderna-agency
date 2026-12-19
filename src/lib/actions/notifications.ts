@@ -2,7 +2,9 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { statutAcces } from "@/lib/acces";
-import { enregistrerAbonnement, marquerNotificationsVues, pousserTest, supprimerAbonnement } from "@/lib/notifications";
+import { estAdmin } from "@/lib/acces-roles";
+import { enregistrerAbonnement, marquerNotificationsVues, notifierAvecBilan, pousserTest, supprimerAbonnement } from "@/lib/notifications";
+import { notifAnnonce } from "@/lib/notifications-regles";
 
 // Actions de la cloche (compte de l'équipe connecté ; src/proxy.ts a déjà vérifié l'accès).
 
@@ -49,7 +51,28 @@ export async function marquerVues(): Promise<void> {
   await marquerNotificationsVues(userId);
 }
 
-export async function envoyerTestPush(): Promise<{ appareils: number; recus: number }> {
+export async function envoyerTestPush(endpoint: string): Promise<{ connu: boolean; accepte: boolean }> {
   const { userId } = await compte();
-  return pousserTest(userId);
+  if (typeof endpoint !== "string" || !endpoint || endpoint.length > 2000) return { connu: false, accepte: false };
+  return pousserTest(userId, endpoint);
+}
+
+// Annonce à toute l'équipe (cloche + téléphones), réservée aux administrateurs. Le rôle est relu
+// ici : le bouton masqué côté écran n'est que de l'affichage.
+export async function envoyerAnnonceEquipe(texte: string): Promise<{ ok: boolean; erreur?: string; comptes: number; appareils: number; recus: number }> {
+  const vide = { comptes: 0, appareils: 0, recus: 0 };
+  try {
+    const { userId } = await auth();
+    if (!userId) return { ok: false, erreur: "Non connecté.", ...vide };
+    const acces = await statutAcces(userId);
+    if (!acces.autorise || !acces.role || !estAdmin(acces.role)) return { ok: false, erreur: "Réservé aux administrateurs.", ...vide };
+    const n = notifAnnonce(typeof texte === "string" ? texte : "", acces.nom);
+    if (!n) return { ok: false, erreur: "Écris d'abord le message.", ...vide };
+    const bilan = await notifierAvecBilan(n);
+    if (!bilan.creee) return { ok: false, erreur: "L'annonce n'a pas pu être enregistrée.", ...vide };
+    return { ok: true, comptes: bilan.comptes, appareils: bilan.appareils, recus: bilan.recus };
+  } catch (e) {
+    console.error("[notifications] annonce impossible :", e);
+    return { ok: false, erreur: "Envoi impossible.", ...vide };
+  }
 }
