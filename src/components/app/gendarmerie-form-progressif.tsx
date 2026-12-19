@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { SignaturePad, type SignaturePadHandle } from "@/components/app/signature-pad";
-import { IdPhotoCapture, resizeToJpeg } from "@/components/app/id-photo-capture";
+import { IdPhotoCapture, reduireJpeg, resizeToJpeg } from "@/components/app/id-photo-capture";
 import { ConditionsAcceptation } from "@/components/app/conditions-acceptation";
 import type { OccupantInput } from "@/lib/actions/gendarmerie";
 import { analyzePassportImagePublic } from "@/lib/actions/gendarmerie-import";
@@ -240,9 +240,13 @@ export function GendarmerieFormProgressif({
     }
     const nbAttendus = Number(attendusSaisi);
     const nbEnfantsAttendus = enfantsSaisi.trim() === "" ? null : Math.max(0, Math.min(20, Math.floor(Number(enfantsSaisi)) || 0));
-    const data: OccupantInput = { ...occupant, signatureImage: pad.toDataUrl() };
+    const signatureImage = pad.toDataUrl();
     startTransition(async () => {
       try {
+        // Photo + signature voyagent dans le même envoi : on garde le total sous la limite de
+        // 1 000 000 de caractères de Next (voir reduireJpeg), sans quoi « une erreur à chaque fois ».
+        const photoPieceUrl = await reduireJpeg(occupant.photoPieceUrl, Math.max(150_000, 880_000 - signatureImage.length));
+        const data: OccupantInput = { ...occupant, photoPieceUrl, signatureImage };
         const nouvelEtat = await enregistrerOccupantPublic(formId, lang!, data, {
           accepteConditions: proposerConditions && accepteConditions,
           nbAdultesAttendus: etat.recus === 0 && nbAttendus > 0 ? nbAttendus : null,
