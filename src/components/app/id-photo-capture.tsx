@@ -8,6 +8,35 @@ import { rotateDataUrl } from "@/lib/rotate-data-url";
 
 const MAX_DIMENSION = 1400;
 
+// Next refuse un envoi de Server Action dont les chaînes dépassent 1 000 000 de caractères au total
+// (« Maximum array nesting exceeded », 2026-12-19) : une photo de passeport très détaillée (JPEG
+// 1400 px) peut à elle seule en approcher la moitié ou plus. On la réduit donc jusqu'à tenir dans
+// le budget demandé (qualité puis taille), sans jamais dépasser 4 passages.
+export function reduireJpeg(dataUrl: string, maxChars: number): Promise<string> {
+  if (dataUrl.length <= maxChars) return Promise.resolve(dataUrl);
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.onload = () => {
+      const essais: [number, number][] = [[1400, 0.7], [1200, 0.65], [1000, 0.6], [800, 0.55]];
+      let meilleur = dataUrl;
+      for (const [dim, qualite] of essais) {
+        const echelle = Math.min(1, dim / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * echelle));
+        canvas.height = Math.max(1, Math.round(img.height * echelle));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) break;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        meilleur = canvas.toDataURL("image/jpeg", qualite);
+        if (meilleur.length <= maxChars) break;
+      }
+      resolve(meilleur);
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 export function resizeToJpeg(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new window.Image();
@@ -21,7 +50,7 @@ export function resizeToJpeg(file: File): Promise<string> {
         const ctx = canvas.getContext("2d");
         if (!ctx) return reject(new Error("Canvas indisponible."));
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.82));
+        reduireJpeg(canvas.toDataURL("image/jpeg", 0.82), 550_000).then(resolve);
       };
       img.onerror = () => reject(new Error("Image illisible."));
       img.src = reader.result as string;
@@ -60,7 +89,7 @@ export function IdPhotoCapture({
   async function handleRotate(degrees: 90 | -90) {
     if (!value) return;
     try {
-      onChange(await rotateDataUrl(value, degrees));
+      onChange(await reduireJpeg(await rotateDataUrl(value, degrees), 550_000));
     } catch {
       // photo illisible pour la rotation : on laisse telle quelle plutôt que de bloquer l'envoi
     }
