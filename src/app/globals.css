@@ -420,3 +420,150 @@ svg.lucide[stroke-width="2"] {
     animation: none;
   }
 }
+
+/* ───────── Carte du personnel (components/app/personnel-carte.tsx) ─────────
+   Refonte du 2026-12-19 (Kamel : « faut que ce soit épuré, au niveau de la carte et du reste ») :
+   plan en nuances de gris, points et étiquettes sobres, contrôles Leaflet aux couleurs de l'app.
+   Tout passe par les variables du thème, donc clair et sombre suivent sans rien dupliquer. */
+.carte-personnel .leaflet-container {
+  background: var(--muted);
+  font-family: inherit;
+}
+/* Fond de carte neutre : gris clair en thème clair, gris sombre (inversé) en thème sombre. */
+.carte-personnel .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.94) brightness(1.03);
+}
+.dark .carte-personnel .leaflet-tile-pane {
+  filter: grayscale(1) invert(1) brightness(0.95) contrast(0.88);
+}
+
+/* Marqueurs : Leaflet ne doit ajouter ni fond ni bordure autour de nos points et étiquettes. */
+.carte-personnel .cp-marqueur {
+  background: none;
+  border: 0;
+}
+.carte-personnel .cp-point {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 9999px;
+  background: #10b981;
+  /* Anneau de la couleur du fond : deux points qui se touchent restent lisibles séparément. */
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 1px 4px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.carte-personnel .cp-point[data-etat="occupe"] {
+  background: #f43f5e;
+}
+.carte-personnel .cp-point[data-actif] {
+  transform: scale(1.35);
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 5px color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+.carte-personnel .cp-domaine,
+.carte-personnel .cp-duree {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  border-radius: 9999px;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+/* Domaine : étiquette pleine, couleurs inversées par rapport au fond, pour rester repérable au
+   milieu des points (Kamel, 2026-08-13 : « qu'on voit toujours les domaines »). Posée juste
+   au-dessus de l'emplacement exact, lui-même marqué d'un petit point de la même couleur. */
+.carte-personnel .cp-domaine-point {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  box-shadow: 0 0 0 2px var(--background);
+}
+.carte-personnel .cp-domaine {
+  transform: translate(-50%, calc(-100% - 9px));
+  padding: 5px 10px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.carte-personnel .cp-duree {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Prénoms affichés sur la carte. */
+.carte-personnel .leaflet-tooltip.cp-etiquette {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  box-shadow: none;
+}
+.carte-personnel .leaflet-tooltip.cp-etiquette::before {
+  display: none;
+}
+
+/* Boutons +/- : fins, aux couleurs de l'app ; masqués sur téléphone, où l'on zoome au doigt. */
+.carte-personnel .leaflet-bar {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.carte-personnel .leaflet-bar a,
+.carte-personnel .leaflet-bar a.leaflet-disabled {
+  width: 32px;
+  height: 32px;
+  border-bottom-color: var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 17px;
+  font-weight: 300;
+  line-height: 30px;
+}
+.carte-personnel .leaflet-bar a:hover {
+  background: var(--muted);
+}
+.carte-personnel .leaflet-bar a.leaflet-disabled {
+  color: var(--muted-foreground);
+}
+@media (max-width: 767px) {
+  .carte-personnel .leaflet-control-zoom {
+    display: none;
+  }
+}
+
+/* Mention légale du fond de carte : toujours visible, mais discrète. */
+.carte-personnel .leaflet-control-attribution {
+  border-top-left-radius: 8px;
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.carte-personnel .leaflet-control-attribution a {
+  color: inherit;
+}

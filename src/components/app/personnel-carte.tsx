@@ -2,11 +2,9 @@
 
 import "leaflet/dist/leaflet.css";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Pane, Polyline, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
-import { MessageCircle, MapPin, Home, Search, X } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { MessageCircle, Search, X } from "lucide-react";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { distanceKm } from "@/lib/geo";
 import { matchesSearch } from "@/lib/text-match";
@@ -43,57 +41,49 @@ function domaineLabel(nom: string): string {
   return DOMAINE_LABELS[nom] ?? nom;
 }
 
-function staffColorClass(roles: ("menage" | "cuisine")[]) {
-  const hasMenage = roles.includes("menage");
-  const hasCuisine = roles.includes("cuisine");
-  if (hasMenage && hasCuisine) return "bg-blue-500";
-  return hasMenage ? "bg-orange-500" : "bg-purple-500";
+// Refonte du 2026-12-19 (Kamel : « revois complètement le design de cette section, faut que ce
+// soit épuré […] je veux plus ce genre d'icône, c'est moche ») : plus de pictogramme sur la carte.
+// - une personne = un simple point, vert si elle est disponible, rouge si elle est occupée ;
+// - un domaine = une étiquette avec son nom (« Moderna 1 »), toujours lisible ;
+// - le métier (ménage / cuisine) ne se lit plus par une couleur : il se filtre dans la liste.
+// Les styles (.cp-*) sont dans globals.css, section « Carte du personnel », pour suivre le
+// thème clair/sombre sans rien recalculer ici.
+function echapperHtml(texte: string): string {
+  return texte.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 }
 
-// Minimalisme, même charte que l'icône domaine : fond blanc, icône en trait fin (noir/gris
-// foncé), pas de rond plein coloré — trop de couleurs sur la carte. Kamel, 2026-08-13 : "on va
-// rester dans la même charte graphique que les icônes... fond blanc, icône noir pour tous...
-// trop de couleurs j'aime pas". Deux petites pastilles portent l'info utile : à gauche le rôle
-// (orange ménage / violet cuisine / bleu les deux), à droite la disponibilité (vert/rouge) —
-// gardée telle quelle, c'est le seul usage de couleur que Kamel veut conserver.
-function pastilleIcon(roleColorClass: string, occupe: boolean) {
-  const statutColor = occupe ? "#ef4444" : "#22c55e";
-  return L.divIcon({
-    className: "",
-    html: `<div style="position:relative;width:28px;height:28px;">
-      <div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:white;border:1.5px solid #334155;box-shadow:0 1px 4px rgba(0,0,0,0.3);">
-        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
-        </svg>
-      </div>
-      <div style="position:absolute;bottom:-1px;left:-1px;width:9px;height:9px;border-radius:9999px;border:1.5px solid white;" class="${roleColorClass}"></div>
-      <div style="position:absolute;bottom:-1px;right:-1px;width:9px;height:9px;border-radius:9999px;background:${statutColor};border:1.5px solid white;"></div>
-    </div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-    popupAnchor: [0, -14],
-  });
+// Mis en cache : la même instance d'icône d'un rendu à l'autre, sinon react-leaflet remplace le
+// DOM de chaque marqueur à chaque survol.
+const ICONES_POINT = new Map<string, L.DivIcon>();
+function iconePoint(occupe: boolean, actif: boolean): L.DivIcon {
+  const cle = `${occupe ? "occupe" : "dispo"}${actif ? "-actif" : ""}`;
+  let icone = ICONES_POINT.get(cle);
+  if (!icone) {
+    // Boîte de 28 px (confortable au doigt) autour d'un point de 12 px.
+    icone = L.divIcon({
+      className: "cp-marqueur",
+      html: `<span class="cp-point" data-etat="${occupe ? "occupe" : "dispo"}"${actif ? ' data-actif="1"' : ""}></span>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+    ICONES_POINT.set(cle, icone);
+  }
+  return icone;
 }
 
-// Trait fin (icône maison, style lucide) — même esprit minimaliste que les marqueurs personnel,
-// mais couleurs inversées (fond noir, icône blanche) pour que les domaines restent toujours
-// reconnaissables d'un coup d'œil au milieu de tout le personnel blanc. Kamel, 2026-08-13 :
-// "les domaines en vrai faut inverser fond noir, icone blanche... qu'on voit toujours les
-// domaines visible aussi". Voir aussi zIndexOffset sur le Marker (MarkersLayer) : passe toujours
-// devant un marqueur personnel qui le chevaucherait.
-const domaineIcon = L.divIcon({
-  className: "",
-  html: `<div style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:9999px;background:#0f172a;border:1.5px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.4);">
-    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
-      <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    </svg>
-  </div>`,
-  iconSize: [26, 26],
-  iconAnchor: [13, 13],
-  popupAnchor: [0, -13],
-});
+// iconSize [0,0] + contenu placé en CSS : l'étiquette prend la largeur de son texte au lieu d'être
+// enfermée dans une boîte fixe. Elle se pose AU-DESSUS de l'emplacement exact (marqué d'un petit
+// point), pas dessus : centrée, elle cachait les personnes les plus proches du domaine — celles
+// qu'on cherche justement.
+const ICONES_DOMAINE = new Map<string, L.DivIcon>();
+function iconeDomaine(label: string): L.DivIcon {
+  let icone = ICONES_DOMAINE.get(label);
+  if (!icone) {
+    icone = L.divIcon({ className: "cp-marqueur", html: `<span class="cp-domaine-point"></span><span class="cp-domaine">${echapperHtml(label)}</span>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+    ICONES_DOMAINE.set(label, icone);
+  }
+  return icone;
+}
 
 // Itinéraires façon Waze/Google Maps quand on sélectionne quelqu'un : un tracé vers CHAQUE
 // domaine (pas juste le plus proche), une couleur fixe par domaine, avec durée — calculés via
@@ -188,6 +178,28 @@ function MopedIcon({ className }: { className?: string }) {
   );
 }
 
+// Fond de carte. CARTO exige une clé API depuis l'automne 2026 : sans elle, chaque tuile Voyager
+// arrive barrée d'un filigrane « API KEY REQUIRED ». Donc :
+// - pas de clé → rendu OpenStreetMap standard, qui n'en demande pas ;
+// - clé présente (NEXT_PUBLIC_CARTO_BASEMAPS_KEY, gratuite sur carto.com/basemaps/apikey) → Voyager,
+//   plus net sur écran Retina et avec des noms de lieux en alphabet latin seulement.
+// Dans les deux cas le fond est passé en gris par CSS (clair ou sombre selon le thème, voir
+// .carte-personnel dans globals.css) : un plan neutre, sur lequel seuls les points ressortent.
+const CLE_CARTO = process.env.NEXT_PUBLIC_CARTO_BASEMAPS_KEY?.trim();
+const ATTRIBUTION_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const FOND_CARTE = CLE_CARTO
+  ? {
+      url: `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CLE_CARTO)}`,
+      attribution: `${ATTRIBUTION_OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>`,
+      maxNativeZoom: 20,
+    }
+  : {
+      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      attribution: ATTRIBUTION_OSM,
+      // OSM ne sert pas de tuiles au-delà du zoom 19 : au-dessus, Leaflet agrandit celles du 19.
+      maxNativeZoom: 19,
+    };
+
 // iconSize [0,0] + position:absolute + translate(-50%,-50%) sur le contenu : sans ça, Leaflet
 // enferme le divIcon dans une boîte par défaut de 12×12px qui tronquait le texte ("19 min"
 // n'affichait qu'un "1"). Kamel, 2026-08-17 : "on voit pas bien les min sur le plan" + icône moto
@@ -196,93 +208,127 @@ const MOPED_SVG_PATH =
   '<circle cx="5" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M5 18h1a2 2 0 0 0 2-2v-1a3 3 0 0 1 3-3h1"/><path d="M8 12h3l2-4h3"/><path d="M15 18h3l1-4h-3"/><path d="M9 6h3"/>';
 
 function routeDurationIcon(color: string, label: string) {
-  const html = `<div style="position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:9999px;background:${color};color:white;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,0.45);border:2px solid white;">
-    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${MOPED_SVG_PATH}</svg>
-    ${label}
-  </div>`;
-  return L.divIcon({ className: "", html, iconSize: [0, 0], iconAnchor: [0, 0] });
+  const html = `<span class="cp-duree" style="background:${color}"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MOPED_SVG_PATH}</svg>${label}</span>`;
+  return L.divIcon({ className: "cp-marqueur", html, iconSize: [0, 0], iconAnchor: [0, 0] });
 }
 
 // Un tracé par domaine, sa couleur, et une bulle de durée posée au milieu — même esprit que les
 // bulles "24 min" de Google Maps sur la capture de référence (Kamel, 2026-08-16).
 function RoutesLayer({ domaineRoutes }: { domaineRoutes: DomaineRouteState[] }) {
   return (
-    <>
+    // Calque à part pour les bulles de durée : au-dessus des prénoms (650), sous les domaines (660).
+    <Pane name="cp-durees" style={{ zIndex: 655 }}>
       {domaineRoutes.map((d) => {
         if (!d.route) return null;
         const midpoint = d.route.coords[Math.floor(d.route.coords.length / 2)];
         return (
           <Fragment key={d.domaineId}>
-            <Polyline positions={d.route.coords} pathOptions={{ color: d.color, weight: 5, opacity: 0.85 }} />
+            <Polyline positions={d.route.coords} pathOptions={{ color: d.color, weight: 4, opacity: 0.9, lineCap: "round", lineJoin: "round" }} />
             {midpoint ? (
               <Marker position={midpoint} icon={routeDurationIcon(d.color, formatDuration(d.route.durationSec))} interactive={false} zIndexOffset={500} />
             ) : null}
           </Fragment>
         );
       })}
-    </>
+    </Pane>
   );
 }
 
-// À droite, pas à gauche : les boutons zoom (+/-) de Leaflet sont en haut à gauche par défaut,
-// et un panneau au même endroit les chevauchait, coupant le début de chaque ligne ("Moderna 1"
-// devenait "oderna 1"). Kamel, 2026-08-17 : "ça touche le + et le -".
-function RoutesPanel({ domaineRoutes }: { domaineRoutes: DomaineRouteState[] }) {
-  return (
-    <div className="pointer-events-none absolute right-3 top-3 z-[400] max-w-[230px]">
-      <div className="pointer-events-auto rounded-lg border bg-background/95 p-2.5 shadow-lg backdrop-blur-sm">
-        <p className="mb-1.5 flex items-center gap-1 text-[0.6875rem] font-medium text-muted-foreground">
-          <MopedIcon className="h-3 w-3" /> À moto vers…
-        </p>
-        <ul className="space-y-1">
-          {domaineRoutes.map((d) => (
-            <li key={d.domaineId} className="flex items-center gap-1.5 text-xs">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: d.color }} />
-              <span className="text-foreground">{domaineLabel(d.domaineNom)}</span>
-              {d.loading ? (
-                <span className="text-muted-foreground">calcul…</span>
-              ) : d.error || !d.route ? (
-                <span className="text-muted-foreground">indisponible</span>
-              ) : (
-                <>
-                  <span className="font-medium text-foreground">{formatDuration(d.route.durationSec)}</span>
-                  <span className="text-muted-foreground">· {(d.route.distanceM / 1000).toFixed(1)} km</span>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
+const ROLES_ORDRE = ["menage", "cuisine"] as const;
+function libelleRoles(roles: ("menage" | "cuisine")[]): string {
+  return ROLES_ORDRE.filter((r) => roles.includes(r))
+    .map((r) => ROLE_LABEL[r])
+    .join(" · ");
 }
 
-function DisponibiliteBadge({ occupe }: { occupe: boolean }) {
-  return (
-    <span className="flex items-center gap-1 text-[0.6875rem]">
-      <span className={cn("h-1.5 w-1.5 rounded-full", occupe ? "bg-red-500" : "bg-green-500")} />
-      <span className={cn(occupe ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400")}>
-        {occupe ? "Occupée" : "Disponible"}
-      </span>
-    </span>
-  );
+// « 0,4 km » : virgule française, toujours une décimale.
+function formatKm(km: number): string {
+  return `${km.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 }
 
-function WhatsAppLink({ phone, className }: { phone: string; className?: string }) {
+// Même code couleur que les points de la carte : vert = disponible, rouge = occupée.
+function PointEtat({ occupe, className }: { occupe: boolean; className?: string }) {
+  return <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", occupe ? "bg-rose-500" : "bg-emerald-500", className)} />;
+}
+
+function BoutonWhatsApp({ phone, nom }: { phone: string; nom: string }) {
   return (
     <a
       href={toWhatsAppUrl(phone)}
       target="_blank"
       rel="noreferrer"
-      onClick={(e) => e.stopPropagation()}
-      className={cn(
-        "flex w-fit items-center gap-1 rounded-md border px-2 py-1 text-xs text-muted-foreground hover:bg-muted",
-        className
-      )}
+      aria-label={`Écrire à ${nom} sur WhatsApp`}
+      title="WhatsApp"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-emerald-600 max-md:h-11 max-md:w-11 dark:hover:text-emerald-400"
     >
-      <MessageCircle className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-      WhatsApp
+      <MessageCircle className="h-4 w-4" strokeWidth={1.5} />
     </a>
+  );
+}
+
+// Fiche de la personne sélectionnée, posée sur la carte : qui c'est, comment la joindre, et le
+// trajet à moto vers CHAQUE domaine. Remplace à la fois l'ancienne bulle Leaflet du marqueur et
+// l'ancien panneau « À moto vers… » : une seule fiche, donc une seule chose à lire.
+// En haut de la carte : sur téléphone elle prend la largeur (les boutons +/- y sont masqués, on
+// zoome au doigt) ; sur ordinateur elle se cale à droite, les boutons +/- restant à gauche
+// (Kamel, 2026-08-17 : « ça touche le + et le - »).
+function FicheSelection({ personne, domaineRoutes, onClose }: { personne: CarteStaff; domaineRoutes: DomaineRouteState[]; onClose: () => void }) {
+  // Domaine le plus proche en premier (même ordre que la distance affichée dans la liste).
+  const lignes = personne.distances.map((dist) => ({ dist, trajet: domaineRoutes.find((r) => r.domaineId === dist.domaineId) }));
+  const enCalcul = lignes.some((l) => l.trajet?.loading);
+  const aucunTrajet = !enCalcul && lignes.every((l) => !l.trajet?.route);
+  return (
+    <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex justify-end">
+      <div className="pointer-events-auto w-full rounded-2xl border bg-background/95 p-3.5 shadow-lg backdrop-blur-sm sm:w-72">
+        <div className="flex items-center gap-1">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <PointEtat occupe={personne.occupeAujourdhui} />
+              <span className="truncate">{personne.nom}</span>
+            </p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {libelleRoles(personne.roles)} · {personne.occupeAujourdhui ? "Occupée aujourd'hui" : "Disponible"}
+            </p>
+          </div>
+          {personne.telephone ? <BoutonWhatsApp phone={personne.telephone} nom={personne.nom} /> : null}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:h-11 max-md:w-11"
+          >
+            <X className="h-4 w-4" strokeWidth={1.5} />
+          </button>
+        </div>
+        <ul className="mt-3 space-y-2 border-t pt-3">
+          {lignes.map(({ dist, trajet }) => (
+            <li key={dist.domaineId} className="flex items-center gap-2 text-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: trajet?.color }} />
+              <span className="min-w-0 flex-1 truncate">{domaineLabel(dist.domaineNom)}</span>
+              {trajet?.loading ? (
+                <span className="text-muted-foreground">calcul…</span>
+              ) : trajet?.route ? (
+                <>
+                  <span className="font-medium tabular-nums">{formatDuration(trajet.route.durationSec)}</span>
+                  <span className="w-14 text-right tabular-nums text-muted-foreground">{formatKm(trajet.route.distanceM / 1000)}</span>
+                </>
+              ) : (
+                // Pas de trajet calculé (service d'itinéraires en panne) : on garde au moins la
+                // distance à vol d'oiseau, plutôt qu'un « indisponible » qui ne dit rien.
+                <span className="tabular-nums text-muted-foreground">{formatKm(dist.km)}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+          {aucunTrajet ? null : <MopedIcon className="h-3 w-3 shrink-0" />}
+          <span className="truncate">
+            {aucunTrajet ? "À vol d'oiseau" : "À moto"}
+            {personne.positionMajAt ? ` · position ${formatDistanceToNow(personne.positionMajAt, { locale: fr, addSuffix: true })}` : ""}
+          </span>
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -403,7 +449,8 @@ function FlyToSelected({
       return;
     }
     const bounds = L.latLngBounds([entry.position, ...domaines.map((d) => [d.latitude, d.longitude] as [number, number])]);
-    map.flyToBounds(bounds, { padding: [70, 70], duration: 0.8 });
+    // Marge haute plus large : la fiche de la personne (FicheSelection) est posée en haut de la carte.
+    map.flyToBounds(bounds, { paddingTopLeft: [50, 190], paddingBottomRight: [50, 60], duration: 0.8 });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `domaines` est stable en pratique (props du parent)
   }, [selectedId, displayPositions, map]);
   return null;
@@ -415,84 +462,61 @@ function MarkersLayer({
   domaines,
   staff,
   displayPositions,
+  selectedId,
+  hoveredId,
   setSelectedId,
   setHoveredId,
-  markerRefs,
 }: {
   domaines: CarteDomaine[];
   staff: CarteStaff[];
   displayPositions: Map<string, DisplayPosition>;
-  setSelectedId: (id: string) => void;
+  selectedId: string | null;
+  hoveredId: string | null;
+  setSelectedId: (id: string | null) => void;
   setHoveredId: (id: string | null) => void;
-  markerRefs: React.RefObject<Map<string, L.Marker>>;
 }) {
   const zoom = useZoomActuel();
   const afficherEtiquettes = zoom >= ZOOM_MIN_ETIQUETTES;
+  // Un clic dans le vide referme la fiche et efface les tracés (un clic sur un marqueur ne
+  // remonte pas jusqu'à la carte, donc il ne déclenche pas ceci).
+  useMapEvents({ click: () => setSelectedId(null) });
 
   return (
     <>
-      {domaines.map((d) => (
-        <Marker key={d.id} position={[d.latitude, d.longitude]} icon={domaineIcon} zIndexOffset={1000}>
-          {afficherEtiquettes ? (
-            <Tooltip permanent direction="top" offset={[0, -12]} className="!border-slate-300 !bg-white/90 !py-0.5 !text-[0.6875rem] !font-medium !text-slate-700">
-              {domaineLabel(d.nom)}
-            </Tooltip>
-          ) : null}
-          <Popup>
-            <span className="font-semibold">{domaineLabel(d.nom)}</span>
-          </Popup>
-        </Marker>
-      ))}
+      {/* Calque au-dessus de tout le reste (points, prénoms, bulles de durée) : le nom d'un domaine
+          n'est jamais recouvert. Kamel, 2026-08-13 : « qu'on voit toujours les domaines ». */}
+      <Pane name="cp-domaines" style={{ zIndex: 660 }}>
+        {domaines.map((d) => (
+          <Marker key={d.id} position={[d.latitude, d.longitude]} icon={iconeDomaine(domaineLabel(d.nom))} interactive={false} />
+        ))}
+      </Pane>
       {staff
         .filter((s) => displayPositions.has(s.id))
         .map((s) => {
           const { position, direction } = displayPositions.get(s.id)!;
+          const actif = s.id === selectedId || s.id === hoveredId;
           const offset: [number, number] =
-            direction === "right" ? [10, 0] : direction === "left" ? [-10, 0] : direction === "top" ? [0, -10] : [0, 10];
+            direction === "right" ? [9, 0] : direction === "left" ? [-9, 0] : direction === "top" ? [0, -9] : [0, 9];
           return (
             <Marker
               key={s.id}
               position={position}
-              icon={pastilleIcon(staffColorClass(s.roles), s.occupeAujourdhui)}
-              ref={(instance) => {
-                if (instance) markerRefs.current.set(s.id, instance);
-              }}
+              icon={iconePoint(s.occupeAujourdhui, actif)}
+              zIndexOffset={actif ? 600 : 0}
               eventHandlers={{
                 click: () => setSelectedId(s.id),
                 mouseover: () => setHoveredId(s.id),
                 mouseout: () => setHoveredId(null),
               }}
             >
-              {afficherEtiquettes ? (
-                <Tooltip permanent direction={direction} offset={offset} className="!border-slate-300 !bg-white/90 !py-0.5 !text-[0.6875rem] !font-medium !text-slate-700">
+              {/* Le prénom s'affiche dès qu'on a assez zoomé — ou tout de suite pour la personne
+                  survolée, quel que soit le zoom (celui de la personne sélectionnée est déjà dans
+                  sa fiche). */}
+              {afficherEtiquettes || s.id === hoveredId ? (
+                <Tooltip permanent direction={direction} offset={offset} className="cp-etiquette">
                   {s.nom}
                 </Tooltip>
               ) : null}
-              <Popup>
-                <div className="min-w-44 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{s.nom}</span>
-                    <DisponibiliteBadge occupe={s.occupeAujourdhui} />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    {s.roles.map((r) => (
-                      <Badge key={r} variant="outline" className="text-[0.625rem]">
-                        {ROLE_LABEL[r]}
-                      </Badge>
-                    ))}
-                  </div>
-                  {s.distances.length > 0 ? (
-                    <ul className="space-y-0.5 text-xs text-muted-foreground">
-                      {s.distances.map((d) => (
-                        <li key={d.domaineId}>
-                          {domaineLabel(d.domaineNom)} — <span className="font-medium text-foreground">{d.km.toFixed(1)} km</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {s.telephone ? <WhatsAppLink phone={s.telephone} className="mt-1" /> : null}
-                </div>
-              </Popup>
             </Marker>
           );
         })}
@@ -500,175 +524,221 @@ function MarkersLayer({
   );
 }
 
+// « Leaflet » en préfixe de la mention légale n'apporte rien : on ne garde que le crédit du fond
+// de carte (© OpenStreetMap…), qui lui est obligatoire.
+function MentionSobre() {
+  const map = useMap();
+  useEffect(() => {
+    map.attributionControl?.setPrefix(false);
+  }, [map]);
+  return null;
+}
+
+type FiltreRole = "tous" | "menage" | "cuisine";
+const FILTRES_ROLE: { valeur: FiltreRole; label: string }[] = [
+  { valeur: "tous", label: "Toutes" },
+  { valeur: "menage", label: "Ménage" },
+  { valeur: "cuisine", label: "Cuisine" },
+];
+
 export function PersonnelCarte({ staff, domaines }: { staff: CarteStaff[]; domaines: CarteDomaine[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
-  const markerRefs = useRef<Map<string, L.Marker>>(new Map());
+  const [filtreRole, setFiltreRole] = useState<FiltreRole>("tous");
+  const carteRef = useRef<HTMLDivElement>(null);
+  const lignesRef = useRef<Map<string, HTMLDivElement>>(new Map());
 
-  // La recherche filtre la liste ET les marqueurs affichés sur la carte (moins de bruit pour
-  // repérer quelqu'un) — s'il ne reste qu'une seule personne, on vole directement vers elle.
-  // Kamel, 2026-08-13 : "trouver direct sur le plan et la barre latérale".
-  const staffFiltre = recherche ? staff.filter((s) => matchesSearch(s.nom, recherche)) : staff;
-  useEffect(() => {
-    if (staffFiltre.length === 1 && staffFiltre[0].latitude !== null) {
-      setSelectedId(staffFiltre[0].id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement quand la recherche change, pas à chaque frappe de sélection
-  }, [recherche]);
+  const filtrer = (texte: string, role: FiltreRole) =>
+    staff.filter((s) => (role === "tous" || s.roles.includes(role)) && (!texte || matchesSearch(s.nom, texte)));
+
+  // La recherche et le filtre métier s'appliquent à la liste ET aux points de la carte (moins de
+  // bruit pour repérer quelqu'un). Kamel, 2026-08-13 : "trouver direct sur le plan et la barre
+  // latérale".
+  const staffFiltre = filtrer(recherche, filtreRole);
+  const avecPosition = staffFiltre.filter((s) => s.latitude !== null && s.longitude !== null);
+  const sansPosition = staffFiltre.filter((s) => s.latitude === null || s.longitude === null);
+
+  // S'il ne reste qu'une seule personne après la frappe, on vole directement vers elle.
+  const surRecherche = (texte: string) => {
+    setRecherche(texte);
+    const restants = filtrer(texte, filtreRole);
+    if (texte && restants.length === 1 && restants[0].latitude !== null) setSelectedId(restants[0].id);
+  };
 
   const displayPositions = declusterPositions(staff);
   const points = [...[...displayPositions.values()].map((d) => d.position), ...domaines.map((d) => [d.latitude, d.longitude] as [number, number])];
   const center: [number, number] = points.length > 0 ? points[0] : [31.6295, -7.9811];
-  const staffOccupees = staff.filter((s) => s.occupeAujourdhui).length;
-  const staffDisponibles = staff.length - staffOccupees;
+  const staffOccupees = staffFiltre.filter((s) => s.occupeAujourdhui).length;
+  const staffDisponibles = staffFiltre.length - staffOccupees;
 
-  // Itinéraires vers CHAQUE domaine pour la personne sélectionnée (voir RoutesLayer / RoutesPanel
-  // plus haut).
+  // Itinéraires vers CHAQUE domaine pour la personne sélectionnée (voir RoutesLayer et
+  // FicheSelection plus haut).
   const selectedStaff = selectedId ? staff.find((s) => s.id === selectedId) : undefined;
   const routeOrigin: [number, number] | null =
     selectedStaff?.latitude != null && selectedStaff?.longitude != null ? [selectedStaff.latitude, selectedStaff.longitude] : null;
   const domaineRoutes = useRoutesToAllDomaines(routeOrigin, domaines);
 
-  return (
-    <div className="flex flex-col gap-4 lg:h-full lg:flex-row">
-      <div className="order-2 space-y-3 overflow-y-auto lg:order-1 lg:w-1/3 lg:shrink-0">
-        <Card>
-          <CardHeader className="space-y-2 pb-2">
-            <CardTitle className="text-sm font-medium">Personnel — la plus proche d&apos;abord</CardTitle>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={recherche}
-                onChange={(e) => setRecherche(e.target.value)}
-                placeholder="Chercher un prénom..."
-                className="w-full rounded-md border border-border bg-background py-1.5 pl-8 pr-7 text-base outline-none placeholder:text-muted-foreground focus:border-foreground/30 max-md:min-h-11 md:text-sm"
-              />
-              {recherche ? (
-                <button
-                  type="button"
-                  onClick={() => setRecherche("")}
-                  aria-label="Effacer"
-                  className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground max-md:right-0 max-md:h-11 max-md:w-11"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              ) : null}
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-1.5">
-            {staffFiltre.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {staff.length === 0 ? "Personne d'actif pour l'instant." : "Aucun résultat."}
-              </p>
-            ) : (
-              staffFiltre.map((s) => {
-                const proche = s.distances[0];
-                const aPosition = s.latitude !== null && s.longitude !== null;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => aPosition && setSelectedId(s.id)}
-                    className={cn(
-                      "flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors",
-                      aPosition ? "cursor-pointer hover:bg-muted/50" : "cursor-default opacity-70",
-                      (selectedId === s.id || hoveredId === s.id) && "border-primary bg-muted/50"
-                    )}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={cn(
-                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white",
-                          staffColorClass(s.roles)
-                        )}
-                      >
-                        {s.nom.charAt(0).toUpperCase()}
-                      </span>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-medium">{s.nom}</span>
-                          {s.roles.map((r) => (
-                            <Badge key={r} variant="outline" className="text-[0.625rem]">
-                              {ROLE_LABEL[r]}
-                            </Badge>
-                          ))}
-                          <DisponibiliteBadge occupe={s.occupeAujourdhui} />
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {aPosition && proche ? (
-                            <>
-                              <MapPin className="mr-0.5 inline h-3 w-3" />
-                              <span className="font-medium text-foreground">{proche.km.toFixed(1)} km</span> de {domaineLabel(proche.domaineNom)}
-                              {s.positionMajAt ? ` · maj ${formatDistanceToNow(s.positionMajAt, { locale: fr, addSuffix: true })}` : ""}
-                            </>
-                          ) : (
-                            "Position inconnue — pas encore partagé sa localisation par WhatsApp"
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    {s.telephone ? <WhatsAppLink phone={s.telephone} className="shrink-0" /> : null}
-                  </button>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
+  // Liste et carte restent synchronisées dans les deux sens. Sur ordinateur (côte à côte), la
+  // ligne de la personne choisie sur la carte défile jusqu'à être visible dans la liste. Sur
+  // téléphone (carte au-dessus, liste en dessous), choisir quelqu'un dans la liste remonte à la
+  // carte, sinon on ne voit ni sa fiche ni ses trajets.
+  useEffect(() => {
+    if (!selectedId) return;
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      lignesRef.current.get(selectedId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    } else {
+      carteRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  }, [selectedId]);
+
+  const ligne = (s: CarteStaff) => {
+    const proche = s.distances[0];
+    const aPosition = s.latitude !== null && s.longitude !== null;
+    const actif = selectedId === s.id || hoveredId === s.id;
+    const identite = (
+      <>
+        <PointEtat occupe={s.occupeAujourdhui} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{s.nom}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {libelleRoles(s.roles)}
+            {s.occupeAujourdhui ? " · Occupée" : ""}
+          </span>
+        </span>
+        {aPosition && proche ? (
+          <span className="shrink-0 text-right">
+            <span className="block text-sm tabular-nums">{formatKm(proche.km)}</span>
+            <span className="block text-xs text-muted-foreground">{domaineLabel(proche.domaineNom)}</span>
+          </span>
+        ) : null}
+      </>
+    );
+    return (
+      <div
+        key={s.id}
+        ref={(el) => {
+          if (el) lignesRef.current.set(s.id, el);
+          else lignesRef.current.delete(s.id);
+        }}
+        className={cn("flex items-center gap-1 rounded-xl pr-1 transition-colors", aPosition && "hover:bg-muted/60", actif && "bg-muted")}
+      >
+        {aPosition ? (
+          <button
+            type="button"
+            onClick={() => setSelectedId(s.id)}
+            onMouseEnter={() => setHoveredId(s.id)}
+            onMouseLeave={() => setHoveredId(null)}
+            aria-pressed={selectedId === s.id}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl py-2.5 pl-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:py-3"
+          >
+            {identite}
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 max-md:py-3">{identite}</div>
+        )}
+        {s.telephone ? <BoutonWhatsApp phone={s.telephone} nom={s.nom} /> : <span className="w-9 shrink-0 max-md:w-11" />}
       </div>
+    );
+  };
 
-      <div className="order-1 flex min-w-0 flex-col gap-3 lg:order-2 lg:w-2/3 lg:grow">
-        <Card className="overflow-hidden py-0 lg:h-full">
-          <div className="relative h-full">
-            {/* Sur mobile, la carte doit dominer l'écran à l'arrivée sur l'onglet (comme une vraie
-                app de carte type Airbnb/Uber) plutôt qu'un petit aperçu — Kamel, 2026-08-12. */}
-            <MapContainer center={center} zoom={12} scrollWheelZoom style={{ height: "70vh", width: "100%" }} className="lg:!h-full">
-            {/* Voyager (CARTO) plutôt que le rendu OSM standard : routes bien plus lisibles
-                (couleurs distinctes par type de route, labels clairs), gratuit et sans clé API. */}
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-              url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-              subdomains="abcd"
-              maxZoom={20}
+  return (
+    <div className="carte-personnel flex flex-col lg:h-full lg:flex-row">
+      <aside className="order-2 flex min-h-0 flex-col lg:order-1 lg:w-[22rem] lg:shrink-0 lg:border-r">
+        <div className="space-y-3 px-4 pb-2 pt-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
+            <input
+              value={recherche}
+              onChange={(e) => surRecherche(e.target.value)}
+              placeholder="Chercher un prénom"
+              aria-label="Chercher un prénom"
+              className="w-full rounded-full border border-transparent bg-muted py-2 pl-9 pr-9 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/20 max-md:min-h-11 md:text-sm"
             />
-            <FitAllOnMount points={points} />
-            <FlyToSelected selectedId={selectedId} displayPositions={displayPositions} domaines={domaines} />
-            <MarkersLayer
-              domaines={domaines}
-              staff={staffFiltre}
-              displayPositions={displayPositions}
-              setSelectedId={setSelectedId}
-              setHoveredId={setHoveredId}
-              markerRefs={markerRefs}
-            />
-            <RoutesLayer domaineRoutes={domaineRoutes} />
-          </MapContainer>
-          {selectedStaff && routeOrigin ? <RoutesPanel domaineRoutes={domaineRoutes} /> : null}
-          {/* Résumé flottant façon Airbnb/Uber ("Plus de 1000 logements") — l'info utile
-              (qui est libre) visible d'un coup d'œil, sans avoir à descendre à la liste. */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-[400] flex justify-center">
-            <div className="rounded-full border bg-background/95 px-3.5 py-1.5 text-xs font-medium shadow-lg backdrop-blur-sm">
-              <span className="text-green-600 dark:text-green-400">{staffDisponibles}</span> disponible{staffDisponibles > 1 ? "s" : ""}
-              <span className="mx-1.5 text-muted-foreground">·</span>
-              <span className="text-red-600 dark:text-red-400">{staffOccupees}</span> occupée{staffOccupees > 1 ? "s" : ""}
-            </div>
+            {recherche ? (
+              <button
+                type="button"
+                onClick={() => surRecherche("")}
+                aria-label="Effacer"
+                className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground max-md:h-11 max-md:w-11"
+              >
+                <X className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            ) : null}
           </div>
+          <div className="flex items-center gap-1.5" role="group" aria-label="Filtrer par métier">
+            {FILTRES_ROLE.map((f) => (
+              <button
+                key={f.valeur}
+                type="button"
+                onClick={() => setFiltreRole(f.valeur)}
+                aria-pressed={filtreRole === f.valeur}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium transition-colors max-md:min-h-9 max-md:px-4 max-md:text-sm",
+                  filtreRole === f.valeur ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
-        </Card>
+        </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-orange-500" /> Ménage
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-purple-500" /> Cuisine
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> Ménage + Cuisine
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Home className="h-3 w-3" /> Domaine
-          </span>
+        <div className="min-h-0 flex-1 px-2 pb-4 lg:overflow-y-auto">
+          {staffFiltre.length === 0 ? (
+            <p className="px-2 py-6 text-center text-sm text-muted-foreground">{staff.length === 0 ? "Personne d'actif pour l'instant." : "Aucun résultat."}</p>
+          ) : (
+            <>
+              {avecPosition.length > 0 ? (
+                <p className="px-2 pb-1 pt-2 text-[0.6875rem] text-muted-foreground">La plus proche d&apos;un domaine d&apos;abord</p>
+              ) : null}
+              {avecPosition.map(ligne)}
+              {sansPosition.length > 0 ? (
+                <p className={cn("px-2 pb-1 text-[0.6875rem] text-muted-foreground", avecPosition.length > 0 ? "mt-3 border-t pt-4" : "pt-2")}>
+                  Position pas encore partagée · {sansPosition.length}
+                </p>
+              ) : null}
+              {sansPosition.map(ligne)}
+            </>
+          )}
+        </div>
+      </aside>
+
+      <div ref={carteRef} className="relative order-1 min-w-0 scroll-mt-12 lg:order-2 lg:flex-1">
+        {/* Sur mobile, la carte doit dominer l'écran à l'arrivée sur l'onglet (comme une vraie
+            app de carte type Airbnb/Uber) plutôt qu'un petit aperçu — Kamel, 2026-08-12. */}
+        <MapContainer center={center} zoom={12} scrollWheelZoom style={{ height: "70vh", width: "100%" }} className="lg:!h-full">
+          <TileLayer attribution={FOND_CARTE.attribution} url={FOND_CARTE.url} maxNativeZoom={FOND_CARTE.maxNativeZoom} maxZoom={20} />
+          <MentionSobre />
+          <FitAllOnMount points={points} />
+          <FlyToSelected selectedId={selectedId} displayPositions={displayPositions} domaines={domaines} />
+          <MarkersLayer
+            domaines={domaines}
+            staff={staffFiltre}
+            displayPositions={displayPositions}
+            selectedId={selectedId}
+            hoveredId={hoveredId}
+            setSelectedId={setSelectedId}
+            setHoveredId={setHoveredId}
+          />
+          <RoutesLayer domaineRoutes={domaineRoutes} />
+        </MapContainer>
+        {selectedStaff && routeOrigin ? <FicheSelection personne={selectedStaff} domaineRoutes={domaineRoutes} onClose={() => setSelectedId(null)} /> : null}
+        {/* Résumé flottant façon Airbnb/Uber : qui est libre, visible d'un coup d'œil — et qui sert
+            aussi de légende aux points (vert = disponible, rouge = occupée). */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-[400] flex justify-center max-sm:bottom-8">
+          <div className="flex items-center gap-3 rounded-full border bg-background/95 px-3.5 py-1.5 text-xs shadow-sm backdrop-blur-sm">
+            <span className="flex items-center gap-1.5">
+              <PointEtat occupe={false} />
+              <span className="font-medium tabular-nums">{staffDisponibles}</span>
+              <span className="text-muted-foreground">disponible{staffDisponibles > 1 ? "s" : ""}</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <PointEtat occupe />
+              <span className="font-medium tabular-nums">{staffOccupees}</span>
+              <span className="text-muted-foreground">occupée{staffOccupees > 1 ? "s" : ""}</span>
+            </span>
+          </div>
         </div>
       </div>
     </div>

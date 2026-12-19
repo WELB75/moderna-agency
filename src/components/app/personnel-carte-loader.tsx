@@ -8,7 +8,7 @@ import type { CarteStaff, CarteDomaine } from "@/components/app/personnel-carte"
 // Component, d'où ce petit fichier séparé de personnel-carte.tsx.
 const PersonnelCarte = dynamic(() => import("@/components/app/personnel-carte").then((m) => m.PersonnelCarte), {
   ssr: false,
-  loading: () => <div className="flex h-[440px] w-full items-center justify-center rounded-lg border text-sm text-muted-foreground">Chargement de la carte…</div>,
+  loading: () => <div className="flex h-[70vh] w-full items-center justify-center text-sm text-muted-foreground lg:h-full">Chargement de la carte…</div>,
 });
 
 export function PersonnelCarteLoader({ staff, domaines }: { staff: CarteStaff[]; domaines: CarteDomaine[] }) {
