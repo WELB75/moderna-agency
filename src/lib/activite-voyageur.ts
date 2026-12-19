@@ -148,13 +148,13 @@ export async function activiteDeLaReservation(reservationId: string): Promise<Ac
 }
 
 // Nouveautés (non vues) de toutes les réservations, pour le tableau de bord.
-export type NouveauteVoyageur = ActiviteVoyageur & { guestName: string; villaNom: string | null; villaType: "villa" | "appartement" | null; checkIn: string };
+export type NouveauteVoyageur = ActiviteVoyageur & { guestName: string; villaNom: string | null; villaType: "villa" | "appartement" | null; villaId: string | null; checkIn: string };
 
 export async function nouveautesVoyageur(limite = 60): Promise<NouveauteVoyageur[]> {
   try {
     await assurerTablesVoyageur();
     const res = await getDb().execute(sql`
-      SELECT a.*, r.guest_name, v.nom AS villa_nom, v.type AS villa_type, r.check_in
+      SELECT a.*, r.guest_name, v.nom AS villa_nom, v.type AS villa_type, r.villa_id, r.check_in
       FROM activite_voyageur a
       JOIN reservations r ON r.id = a.reservation_id
       LEFT JOIN villas v ON v.id = r.villa_id
@@ -162,11 +162,12 @@ export async function nouveautesVoyageur(limite = 60): Promise<NouveauteVoyageur
       ORDER BY a.created_at DESC
       LIMIT ${limite}
     `);
-    return (lignes(res) as (Ligne & { guest_name: string; villa_nom: string | null; villa_type: "villa" | "appartement" | null; check_in: string | Date })[]).map((l) => ({
+    return (lignes(res) as (Ligne & { guest_name: string; villa_nom: string | null; villa_type: "villa" | "appartement" | null; villa_id: string | null; check_in: string | Date })[]).map((l) => ({
       ...versActivite(l),
       guestName: l.guest_name,
       villaNom: l.villa_nom,
       villaType: l.villa_type ?? null,
+      villaId: l.villa_id ?? null,
       checkIn: new Date(l.check_in).toISOString(),
     }));
   } catch (e) {

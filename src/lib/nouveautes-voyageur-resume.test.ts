@@ -115,3 +115,14 @@ test("heure compacte : aujourd'hui, hier, avant (heure du Maroc)", () => {
   assert.equal(quandCourt("2026-12-17T23:59:00Z", maintenant), "hier 23:59");
   assert.equal(quandCourt("2026-12-15T10:00:00Z", maintenant), "15/12");
 });
+
+test("piscine chauffée : un seul repère « tout le séjour », sans jours ni personnes", () => {
+  const evts = [
+    { type: "proposition", cle: "proposition-piscine-chauffee", titre: "Piscine chauffée : intéressé", detail: null, createdAt: "2026-12-19T01:00:00Z" },
+    { type: "service", cle: "piscine-chauffee", titre: "Demande de services", detail: "Piscine chauffée : 6 jours (19/12, 20/12, 21/12, 22/12, 23/12, 24/12), 3 pers.", createdAt: "2026-12-19T01:34:00Z" },
+  ];
+  const r = reperesDuVoyageur(evts);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].texte, "Piscine chauffée · tout le séjour");
+  assert.equal(r[0].icone, "piscine");
+});

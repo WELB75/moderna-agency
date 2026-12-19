@@ -35,6 +35,23 @@ export async function temperaturePiscine(villaId: string | null): Promise<Temper
   }
 }
 
+// Plusieurs villas d'un coup (tableau de bord), indexées par villa.
+export async function temperaturesPiscine(villaIds: string[]): Promise<Map<string, TemperaturePiscine>> {
+  const out = new Map<string, TemperaturePiscine>();
+  const ids = [...new Set(villaIds.filter(Boolean))];
+  if (ids.length === 0) return out;
+  try {
+    await assurerTable();
+    const res = await getDb().execute(sql`SELECT villa_id, temperature, releve_at FROM piscine_temperature WHERE villa_id::text IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`);
+    for (const l of (res as unknown as { rows?: { villa_id: string; temperature: string; releve_at: string | Date }[] }).rows ?? []) {
+      out.set(l.villa_id, { valeur: Number(l.temperature), releveeLe: new Date(l.releve_at).toISOString() });
+    }
+  } catch (e) {
+    console.error("[piscine-temperature] lecture groupée impossible :", e);
+  }
+  return out;
+}
+
 export async function enregistrerTemperaturePiscine(villaId: string, valeur: number | null): Promise<void> {
   await assurerTable();
   if (valeur == null) await getDb().execute(sql`DELETE FROM piscine_temperature WHERE villa_id = ${villaId}`);
