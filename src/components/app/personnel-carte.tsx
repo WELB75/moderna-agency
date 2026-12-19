@@ -323,7 +323,7 @@ function FicheSelection({ personne, domaineRoutes, onClose }: { personne: CarteS
         <p className="mt-3 flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
           {aucunTrajet ? null : <MopedIcon className="h-3 w-3 shrink-0" />}
           <span className="truncate">
-            {aucunTrajet ? "À vol d'oiseau, trajets indisponibles" : "À moto"}
+            {aucunTrajet ? "À vol d'oiseau" : "À moto"}
             {personne.positionMajAt ? ` · position ${formatDistanceToNow(personne.positionMajAt, { locale: fr, addSuffix: true })}` : ""}
           </span>
         </p>
