@@ -886,9 +886,10 @@ export default async function PersonnelPage({
             <p className="text-sm font-medium">Carte du personnel</p>
             <CloseCarteButton />
           </div>
-          <div className="min-h-0 flex-1 p-4">
+          {/* Sans marge : la carte va jusqu'aux bords de l'écran, la liste gère ses propres marges. */}
+          <div className="min-h-0 flex-1">
             {domainesAvecCoords.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucun domaine n&apos;a de coordonnées pour l&apos;instant.</p>
+              <p className="p-4 text-sm text-muted-foreground">Aucun domaine n&apos;a de coordonnées pour l&apos;instant.</p>
             ) : (
               <PersonnelCarteLoader staff={staffCarte} domaines={domainesAvecCoords} />
             )}
