@@ -47,6 +47,8 @@ export async function notifierReservation(reservationId: string, evenement: "nou
       reservationId,
       cle: `resa-${evenement}-${reservationId}`,
       sauf: options.sauf ?? null,
+      // Une réservation qui tombe = le « cha-ching » de la caisse, si l'app est ouverte.
+      son: evenement === "nouvelle" ? "caisse" : undefined,
     });
   } catch (e) {
     console.error("[notifications] réservation :", e);

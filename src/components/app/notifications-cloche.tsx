@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellRing, CalendarCheck, MessageSquare, Smartphone, TriangleAlert, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import Link from "@/components/app/link";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
 import { abonnerPush, desabonnerPush, envoyerTestPush, marquerVues } from "@/lib/actions/notifications";
 import { quandNotif, type CategorieNotif } from "@/lib/notifications-regles";
+import { jouerSonCaisse, preparerSonCaisse, reglerSonCaisse, sonCaisseActif } from "@/lib/son-caisse";
 import type { NotificationApp } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +56,17 @@ async function etatDeCetAppareil(): Promise<EtatAppareil> {
   return abonnement && Notification.permission === "granted" ? "actif" : "a-activer";
 }
 
+// Le réglage du son vit dans le stockage du navigateur : la cloche le suit (autre onglet compris).
+const REGLAGE_SON_CHANGE = "superhosts-son-caisse-change";
+function suivreReglageSon(prevenir: () => void): () => void {
+  window.addEventListener("storage", prevenir);
+  window.addEventListener(REGLAGE_SON_CHANGE, prevenir);
+  return () => {
+    window.removeEventListener("storage", prevenir);
+    window.removeEventListener(REGLAGE_SON_CHANGE, prevenir);
+  };
+}
+
 export function NotificationsCloche({ items, nonLues, clePublique }: { items: NotificationApp[]; nonLues: number; clePublique: string | null }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState(false);
@@ -62,6 +75,8 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   const [vuJusqua, setVuJusqua] = useState<string | null>(null);
   const [etat, setEtat] = useState<EtatAppareil>("inconnu");
   const [enCours, start] = useTransition();
+  // Son de caisse à chaque nouvelle réservation (réglage de cet appareil, actif par défaut).
+  const sonActif = useSyncExternalStore(suivreReglageSon, sonCaisseActif, () => true);
   const plusRecente = items[0]?.id ?? "aucune";
   const compteur = vuJusqua === plusRecente ? 0 : nonLues;
 
@@ -74,11 +89,38 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   // (toutes ses requêtes) pour une pastille — la liste arrive déjà à jour à chaque navigation.
   useEffect(() => {
     const surMessage = (e: MessageEvent) => {
-      if (e.data?.type === "notification-superhosts") router.refresh();
+      if (e.data?.type !== "notification-superhosts") return;
+      if (e.data.son === "caisse" && sonCaisseActif()) jouerSonCaisse();
+      router.refresh();
     };
     navigator.serviceWorker?.addEventListener("message", surMessage);
     return () => navigator.serviceWorker?.removeEventListener("message", surMessage);
   }, [router]);
+
+  // Un navigateur ne laisse une page émettre du son qu'après un premier geste : on prépare le son
+  // au premier toucher ou clic dans l'app, une fois.
+  useEffect(() => {
+    const preparer = () => {
+      if (sonCaisseActif()) preparerSonCaisse();
+    };
+    document.addEventListener("pointerdown", preparer, { once: true, passive: true });
+    document.addEventListener("keydown", preparer, { once: true });
+    return () => {
+      document.removeEventListener("pointerdown", preparer);
+      document.removeEventListener("keydown", preparer);
+    };
+  }, []);
+
+  // Le basculer sur « oui » le fait entendre tout de suite.
+  function changerSon(actif: boolean) {
+    reglerSonCaisse(actif);
+    window.dispatchEvent(new Event(REGLAGE_SON_CHANGE));
+    if (actif) {
+      preparerSonCaisse();
+      // Le contexte audio démarre de façon asynchrone juste après le geste.
+      if (!jouerSonCaisse()) setTimeout(() => jouerSonCaisse(), 150);
+    }
+  }
 
   const ouvrir = useCallback(
     (o: boolean) => {
@@ -198,6 +240,14 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
             <p className="text-muted-foreground">Vérification de cet appareil…</p>
           )}
         </div>
+
+        <label className="flex cursor-pointer items-center justify-between gap-3 border-b px-4 py-2.5 text-[0.8125rem] leading-snug">
+          <span className="min-w-0">
+            Son de caisse à chaque nouvelle réservation
+            <span className="block text-xs text-muted-foreground">Quand Superhosts est ouvert sur cet appareil.</span>
+          </span>
+          <Switch checked={sonActif} onCheckedChange={changerSon} aria-label="Son de caisse à chaque nouvelle réservation" />
+        </label>
 
         {items.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted-foreground">Rien de nouveau pour l&apos;instant.</p>

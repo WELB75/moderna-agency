@@ -162,7 +162,7 @@ function roleDe(email: string, roles: Map<string, RoleAcces>): RoleAcces | null 
   return roles.get(normaliserEmail(email)) ?? null;
 }
 
-type Charge = { titre: string; corps: string; lien: string; tag: string };
+type Charge = { titre: string; corps: string; lien: string; tag: string; son?: "caisse" };
 
 async function pousser(abonnements: LigneAbonnement[], charge: Charge): Promise<number> {
   if (abonnements.length === 0) return 0;
@@ -204,7 +204,7 @@ export async function notifier(n: NotifAEnvoyer): Promise<boolean> {
     try {
       const [abonnements, roles] = await Promise.all([db.execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements`).then((r) => lignes<LigneAbonnement>(r)), rolesActuels()]);
       const destinataires = abonnements.filter((a) => a.clerk_user_id !== n.sauf && peutRecevoir(roleDe(a.email, roles), perimetreDesEmails([a.email]), n));
-      await pousser(destinataires, { titre: n.titre, corps: n.corps, lien: n.lien, tag: n.cle ?? cree[0].id });
+      await pousser(destinataires, { titre: n.titre, corps: n.corps, lien: n.lien, tag: n.cle ?? cree[0].id, son: n.son });
     } catch (e) {
       console.error("[notifications] envoi sur les téléphones impossible :", e);
     }
