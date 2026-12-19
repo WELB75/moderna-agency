@@ -13,7 +13,7 @@ import { ConditionsAcceptation } from "@/components/app/conditions-acceptation";
 import type { OccupantInput } from "@/lib/actions/gendarmerie";
 import { analyzePassportImagePublic } from "@/lib/actions/gendarmerie-import";
 import {
-  ajouterPhotosEnfantsPublic,
+  ajouterPhotoEnfantPublic,
   enregistrerOccupantPublic,
   fixerNombreAdultesPublic,
   type EtatFiche,
@@ -297,8 +297,22 @@ export function GendarmerieFormProgressif({
     if (urls.length === 0) return;
     startTransition(async () => {
       try {
-        const nouvelEtat = await ajouterPhotosEnfantsPublic(formId, urls);
-        setEtat(nouvelEtat);
+        // Une photo par appel (limite de taille d'un tableau envoyé au serveur), dans l'ordre.
+        let nouvelEtat = etat;
+        let enregistrees = 0;
+        try {
+          for (const url of urls) {
+            nouvelEtat = await ajouterPhotoEnfantPublic(formId, url);
+            enregistrees++;
+          }
+        } finally {
+          // Celles déjà reçues ne sont pas renvoyées en cas de nouvel essai.
+          if (enregistrees > 0) {
+            setEtat(nouvelEtat);
+            const restantes = urls.slice(enregistrees);
+            setEnfantsPhotos(restantes);
+          }
+        }
         setEnfantsPhotos([]);
         toast.success(p.childrenSaved);
       } catch (err) {
