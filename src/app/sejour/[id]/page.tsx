@@ -16,6 +16,7 @@ import { stripeConfigure } from "@/lib/caution/stripe";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
 import { extrasPourVoyageur } from "@/lib/extras-voyageur";
 import { nowInMorocco } from "@/lib/now";
+import { demandeVerrouillee } from "@/lib/annulation-services";
 import { typeVillaCuisine } from "@/lib/services-catalogue";
 import { lireCoordonnees, lirePropositions } from "@/lib/activite-voyageur";
 import { marquerPropositionsVues } from "@/lib/actions/espace-voyageur";
@@ -259,7 +260,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     },
     extras: {
       catalogue: await extrasPourVoyageur().catch(() => []),
-      demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut, photoUrl: d.photoUrl, bagageEtape: d.bagageEtape })),
+      demandes: demandes.map((d) => ({ id: d.id, serviceKey: d.serviceKey, jour: d.jour, heure: d.heure, nbPersonnes: d.nbPersonnes, statut: d.statut, photoUrl: d.photoUrl, bagageEtape: d.bagageEtape, verrouillee: demandeVerrouillee(d.serviceKey, d.jour, nowInMorocco()) })),
       aPayer: demandes
         .filter((d) => d.statut === "confirmee" && d.paiementStatut === "a_payer" && d.montantMad && d.montantMad > 0)
         .map((d) => ({ id: d.id, serviceLabel: d.serviceLabel, jour: d.jour, montantMad: d.montantMad as number })),

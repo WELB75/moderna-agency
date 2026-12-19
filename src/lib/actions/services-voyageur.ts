@@ -13,6 +13,8 @@ import { noterActivite } from "@/lib/activite-voyageur";
 import { synchroniserNotesVoyageur } from "@/lib/notes-voyageur";
 import { listerCatalogueExtras } from "@/lib/extras-catalogue";
 import { PREFIXE_EXTRA } from "@/lib/extras-voyageur";
+import { demandeVerrouillee } from "@/lib/annulation-services";
+import { nowInMorocco } from "@/lib/now";
 
 // Phrase lisible d'un lot de demandes pour le journal d'activité : « Piscine chauffée : 3 jours
 // (12/12, 13/12, 14/12) ».
@@ -134,7 +136,7 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
 async function demandeDuVoyageur(reservationId: string, demandeId: string) {
   if (!UUID_RE.test(reservationId) || !UUID_RE.test(demandeId)) return null;
   const [d] = await getDb()
-    .select({ id: demandesServices.id, statut: demandesServices.statut, serviceLabel: demandesServices.serviceLabel, jour: demandesServices.jour, heure: demandesServices.heure, nbPersonnes: demandesServices.nbPersonnes, paiementStatut: demandesServices.paiementStatut })
+    .select({ id: demandesServices.id, serviceKey: demandesServices.serviceKey, statut: demandesServices.statut, serviceLabel: demandesServices.serviceLabel, jour: demandesServices.jour, heure: demandesServices.heure, nbPersonnes: demandesServices.nbPersonnes, paiementStatut: demandesServices.paiementStatut })
     .from(demandesServices)
     .where(and(eq(demandesServices.id, demandeId), eq(demandesServices.reservationId, reservationId)))
     .limit(1);
@@ -160,6 +162,7 @@ export async function annulerDemandeVoyageur(reservationId: string, demandeId: s
   const d = await demandeDuVoyageur(reservationId, demandeId);
   if (!d) return { ok: false, erreur: "Demande introuvable." };
   if (d.statut === "terminee") return { ok: false, erreur: "Cette prestation est déjà terminée." };
+  if (demandeVerrouillee(d.serviceKey, d.jour, nowInMorocco())) return { ok: false, erreur: "Moins de 3 jours avant la date : cette prestation ne peut plus être annulée." };
   if (d.paiementStatut === "payee") return { ok: false, erreur: "Prestation déjà réglée : contactez-nous pour l'annuler." };
   await getDb().delete(demandesServices).where(eq(demandesServices.id, demandeId));
   await noterActivite({ reservationId, type: "service", titre: "Demande annulée par le voyageur", detail: `${d.serviceLabel} le ${d.jour.slice(8, 10)}/${d.jour.slice(5, 7)}` });
@@ -174,6 +177,7 @@ export async function modifierDemandeVoyageur(reservationId: string, demandeId: 
   const d = await demandeDuVoyageur(reservationId, demandeId);
   if (!d) return { ok: false, erreur: "Demande introuvable." };
   if (d.statut === "terminee" || d.statut === "refusee") return { ok: false, erreur: "Cette demande ne peut plus être modifiée." };
+  if (demandeVerrouillee(d.serviceKey, d.jour, nowInMorocco())) return { ok: false, erreur: "Moins de 3 jours avant la date : cette prestation ne peut plus être modifiée." };
   const [resa] = await getDb().select({ checkIn: reservations.checkIn, checkOut: reservations.checkOut }).from(reservations).where(eq(reservations.id, reservationId)).limit(1);
   if (!resa) return { ok: false, erreur: "Réservation introuvable." };
   const debut = new Date(resa.checkIn).toISOString().slice(0, 10);

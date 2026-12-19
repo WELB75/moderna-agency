@@ -26,15 +26,15 @@ export const PROPOSITIONS: DefinitionProposition[] = [
     cle: "piscine-chauffee",
     serviceKey: "piscine-chauffee",
     villaSeulement: true,
-    fr: { titre: "Piscine chauffée", texte: "Chauffée 48 h avant votre arrivée, pour les jours de votre choix." },
-    en: { titre: "Heated pool", texte: "Heated 48 h before you arrive, for the days you choose." },
+    fr: { titre: "Piscine chauffée", texte: "Pompe à chaleur activée pour tout le séjour, lancée 72 h avant votre arrivée." },
+    en: { titre: "Heated pool", texte: "Heat pump on for the whole stay, started 72 h before you arrive." },
   },
   {
     cle: "cuisiniere",
     serviceKey: "cuisiniere-complet",
     villaSeulement: true,
-    fr: { titre: "Cuisinière à la villa", texte: "Petit-déjeuner, déjeuner ou les deux, préparés chez vous." },
-    en: { titre: "Cook at the villa", texte: "Breakfast, lunch or both, prepared at home." },
+    fr: { titre: "Cuisinière à la villa", texte: "Petit-déjeuner ou déjeuner, à l'heure de votre choix, préparés chez vous." },
+    en: { titre: "Cook at the villa", texte: "Breakfast or lunch, at the time you choose, prepared at home." },
   },
 ];
 
