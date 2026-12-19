@@ -5,6 +5,7 @@ import { personnelAffectations, reservations, villas } from "@/db/schema";
 import { canalLabel } from "@/lib/canal";
 import { sejourSansVoyageur } from "@/lib/conditions-sejour";
 import { villaEstGeree } from "@/lib/domaines-actifs";
+import { synchroniserMenageWimiliim, VILLA_WIMILIIM_ID } from "@/lib/equipe-villa-wimiliim";
 import { chargerArriveesDocuments } from "@/lib/arrivees-documents";
 import { calculerEcheance } from "@/lib/echeance-documents";
 import { notifier } from "@/lib/notifications";
@@ -119,7 +120,14 @@ export async function notifierUrgencesDuJour(moment: "matin" | "soir"): Promise<
       });
     }
 
-    // Départs sans ménage assigné.
+    // Départs sans ménage assigné. D'abord la femme de ménage fixe de la Villa Wimiliim : elle n'est
+    // posée sur un séjour qu'à l'affichage du tableau de bord (equipe-villa-wimiliim.ts) ; sans ce
+    // passage, le cron de 7 h signalerait à tort ses départs comme « non assignés ».
+    const departsWimiliim = await getDb()
+      .select({ id: reservations.id })
+      .from(reservations)
+      .where(and(eq(reservations.villaId, VILLA_WIMILIIM_ID), ne(reservations.status, "annulee"), gte(reservations.checkOut, debut), lt(reservations.checkOut, fin)));
+    await synchroniserMenageWimiliim(getDb(), departsWimiliim.map((d) => d.id));
     const departs = await getDb()
       .select({ id: reservations.id, guestName: reservations.guestName, canal: reservations.canal, villaNom: villas.nom, villaType: villas.type })
       .from(reservations)
