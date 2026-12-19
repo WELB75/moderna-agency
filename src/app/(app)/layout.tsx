@@ -7,6 +7,9 @@ import { enregistrerConnexion } from "@/lib/journal";
 import { statutAcces } from "@/lib/acces";
 import { RoleProvider } from "@/components/app/role-provider";
 import { TirerPourRecharger } from "@/components/app/tirer-pour-recharger";
+import { clePubliqueVapid, notificationsDuCompte } from "@/lib/notifications";
+import { perimetreDesEmails } from "@/lib/perimetre-logements";
+import { peutRecevoir } from "@/lib/notifications-regles";
 
 // Toutes les pages dépendent de données live (DB + session) : jamais de rendu statique.
 export const dynamic = "force-dynamic";
@@ -19,13 +22,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!acces?.autorise || !acces.role) redirect("/acces-refuse");
   // Journal : une ligne "connexion" par session (qui, quand, depuis quel appareil).
   await enregistrerConnexion();
+  // Cloche (2026-12-18) : seulement pour les rôles qui reçoivent des notifications (équipe complète).
+  const perimetre = perimetreDesEmails(acces.email ? [acces.email] : []);
+  const notifications =
+    userId && peutRecevoir(acces.role, perimetre, {})
+      ? await Promise.all([notificationsDuCompte(userId, acces.role, perimetre), clePubliqueVapid()]).then(([n, clePublique]) => ({ ...n, clePublique }))
+      : null;
   return (
     <RoleProvider role={acces.role}>
     <TirerPourRecharger />
     <div className="espace-admin relative flex min-h-screen flex-1 bg-muted/40">
       <SidebarNav />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <AppHeader />
+        <AppHeader notifications={notifications} />
         {/* overflow-x-clip (pas hidden) : coupe les débordements horizontaux sans faire de <main>
             un conteneur de défilement, sinon les en-têtes collants (jours de l'accueil) ne
             collent plus. */}

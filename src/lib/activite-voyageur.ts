@@ -2,6 +2,8 @@ import { and, inArray, like, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { demandesServices } from "@/db/schema-services";
 import { resumerCommandeCuisine, type CommandeCuisine } from "@/lib/nouveautes-voyageur-resume";
+import { notifier } from "@/lib/notifications";
+import { notifDepuisActivite } from "@/lib/notifications-regles";
 
 // Journal de tout ce que le voyageur fait dans son espace /sejour/[id] (Kamel, 2026-12-17 : « à
 // chaque fois que le client choisit, ajoute ou modifie quelque chose, nous on le sait directement
@@ -99,6 +101,27 @@ export async function noterActivite(entree: { reservationId: string; type: TypeA
     }
   } catch (e) {
     console.error("[activite-voyageur] écriture impossible :", e);
+  }
+  await notifierActivite(entree);
+}
+
+// Notification de l'app (cloche + téléphones) pour ce qui demande l'attention de l'équipe :
+// demande de service, commande cuisinière, extras payés, fiche de police terminée (règles dans
+// notifications-regles.ts). Jamais bloquant pour le voyageur.
+async function notifierActivite(entree: { reservationId: string; type: TypeActivite; titre: string; detail?: string | null; cle?: string | null }): Promise<void> {
+  try {
+    if (!notifDepuisActivite(entree, { guestName: "", villaNom: null, villaType: null })) return;
+    const res = await getDb().execute(sql`
+      SELECT r.guest_name, v.nom AS villa_nom, v.type AS villa_type
+      FROM reservations r LEFT JOIN villas v ON v.id = r.villa_id
+      WHERE r.id = ${entree.reservationId}
+    `);
+    const r = (Array.isArray(res) ? res[0] : (res as unknown as { rows?: unknown[] }).rows?.[0]) as { guest_name: string; villa_nom: string | null; villa_type: "villa" | "appartement" | null } | undefined;
+    if (!r) return;
+    const n = notifDepuisActivite(entree, { guestName: r.guest_name, villaNom: r.villa_nom, villaType: r.villa_type });
+    if (n) await notifier(n);
+  } catch (e) {
+    console.error("[activite-voyageur] notification impossible :", e);
   }
 }
 

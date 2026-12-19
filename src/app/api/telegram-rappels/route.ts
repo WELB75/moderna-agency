@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { construireRappel, envoyerRappelTelegram, type MomentRappel } from "@/lib/telegram-rappels";
+import { notifierUrgencesDuJour } from "@/lib/notifications-evenements";
 
 export const maxDuration = 60;
 
@@ -23,7 +24,10 @@ async function handle(req: NextRequest) {
   if (req.nextUrl.searchParams.get("dry") === "1") {
     return NextResponse.json({ text: await construireRappel(moment as MomentRappel) });
   }
-  return NextResponse.json(await envoyerRappelTelegram(moment as MomentRappel));
+  // Même passage : les urgences du jour (documents en retard sur J-1, ménages de départ non
+  // assignés) partent en notifications de l'app. Pas de cron en plus.
+  const [telegram, urgences] = await Promise.all([envoyerRappelTelegram(moment as MomentRappel), notifierUrgencesDuJour(moment as MomentRappel)]);
+  return NextResponse.json({ ...telegram, urgences });
 }
 
 export async function POST(req: NextRequest) {

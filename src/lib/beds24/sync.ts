@@ -15,6 +15,7 @@ import {
 } from "@/lib/beds24/client";
 import { nowInMorocco } from "@/lib/now";
 import { notifyStaffWhatsApp } from "@/lib/whatsapp";
+import { notifierReservation } from "@/lib/notifications-evenements";
 import { toTitleCase } from "@/lib/utils";
 import { initiateMenageRequest } from "@/lib/whatsapp-agent/staff";
 import { getBaseUrl } from "@/lib/base-url";
@@ -231,7 +232,7 @@ export async function runBeds24Sync(): Promise<
   const now = nowInMorocco();
   const departureFrom = new Date(now.getTime() - PAST_DAYS_INCLUDED * DAY_MS).toISOString().slice(0, 10);
   const newBookings: { villaNom: string; guestName: string; checkIn: Date; checkOut: Date; reservationId?: string }[] = [];
-  const cancelledBookings: { villaNom: string; guestName: string; checkIn: Date }[] = [];
+  const cancelledBookings: { villaNom: string; guestName: string; checkIn: Date; reservationId?: string }[] = [];
 
   try {
     // Un seul appel (paginé) pour toutes les chambres connectées, plutôt qu'un appel par villa.
@@ -497,7 +498,7 @@ export async function runBeds24Sync(): Promise<
           checkOut: reservations.checkOut,
         });
       totalCancelled += cancelled.length;
-      cancelled.forEach((c) => cancelledBookings.push({ villaNom: villa.nom, guestName: c.guestName, checkIn: c.checkIn }));
+      cancelled.forEach((c) => cancelledBookings.push({ villaNom: villa.nom, guestName: c.guestName, checkIn: c.checkIn, reservationId: c.id }));
       for (const c of cancelled) {
         await journaliser({
           action: "annulation",
@@ -612,9 +613,13 @@ async function publierLiensClient(bookings: Beds24Booking[], now: Date): Promise
 
 async function notifySyncChanges(
   newBookings: { villaNom: string; guestName: string; checkIn: Date; checkOut: Date; reservationId?: string }[],
-  cancelledBookings: { villaNom: string; guestName: string; checkIn: Date }[]
+  cancelledBookings: { villaNom: string; guestName: string; checkIn: Date; reservationId?: string }[]
 ) {
   if (newBookings.length === 0 && cancelledBookings.length === 0) return;
+
+  // Notifications de l'app (cloche + téléphones), en plus de WhatsApp et Telegram ci-dessous.
+  for (const b of newBookings) if (b.reservationId) await notifierReservation(b.reservationId, "nouvelle");
+  for (const b of cancelledBookings) if (b.reservationId) await notifierReservation(b.reservationId, "annulee");
 
   const lines: string[] = [];
   for (const b of newBookings) {
