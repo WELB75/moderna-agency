@@ -132,23 +132,36 @@ const prixEur = (euros: number) => euros * TAUX_MAD_PAR_EUR;
 // par jour, menus, suppléments au-delà de la capacité, frais non inclus.
 export const TARIF_CUISINIERE_JOUR_MAD = prixEur(30); // pour tout le groupe, par jour
 
-export type ArticleCarte = { key: string; fr: string; en: string };
+// detail : une ligne qui explique le plat à qui ne le connaît pas (Kamel, 2026-12-18 : « les gens ne
+// savent pas forcément ce que c'est, msemen, baghrir, harcha »). pluriel : libellé français au
+// pluriel, pour la note lue par l'équipe (« 2 Verres de thé à la menthe »).
+export type ArticleCarte = { key: string; fr: string; en: string; detail?: { fr: string; en: string }; pluriel?: string };
+
+// Petit-déjeuner rangé par familles (Kamel, 2026-12-18) : le thé et le jus se commandent AU VERRE
+// (pas à la théière), confiture, miel, beurre, huile d'olive et Nutella sont servis en petits pots.
+export type GroupePetitDej = { key: string; fr: string; en: string; sous?: { fr: string; en: string }; articles: string[] };
+export const GROUPES_PETIT_DEJ: GroupePetitDej[] = [
+  { key: "crepes", fr: "Crêpes et galettes", en: "Pancakes & flatbreads", articles: ["msemen", "baghrir", "harcha", "crepes"] },
+  { key: "oeufs", fr: "Œufs et fromage", en: "Eggs & cheese", articles: ["omelette", "fromage"] },
+  { key: "pots", fr: "Petits pots", en: "Small pots", sous: { fr: "À tartiner ou pour tremper. 1 = un petit pot.", en: "To spread or dip. 1 = one small pot." }, articles: ["confiture", "miel", "beurre", "huile-olive", "nutella"] },
+  { key: "verres", fr: "Thé et jus", en: "Tea & juice", sous: { fr: "Au verre, pas à la théière. 1 = un verre.", en: "By the glass, not by the pot. 1 = one glass." }, articles: ["the-menthe", "jus-orange"] },
+];
 
 export const CARTE_REPAS = {
   petitDejeuner: [
-    { key: "msemen", fr: "Msemen", en: "Msemen" },
-    { key: "baghrir", fr: "Baghrir", en: "Baghrir" },
-    { key: "harcha", fr: "Harcha", en: "Harcha" },
+    { key: "msemen", fr: "Msemen", en: "Msemen", detail: { fr: "Crêpe feuilletée, dorée à la poêle", en: "Flaky square flatbread, pan-fried" } },
+    { key: "baghrir", fr: "Baghrir", en: "Baghrir", detail: { fr: "Crêpe aux mille trous, moelleuse", en: "Spongy thousand-hole pancake" } },
+    { key: "harcha", fr: "Harcha", en: "Harcha", detail: { fr: "Galette de semoule, dorée à la poêle", en: "Pan-fried semolina flatbread" } },
     { key: "crepes", fr: "Crêpes ou pancakes", en: "Crêpes or pancakes" },
     { key: "omelette", fr: "Omelette", en: "Omelette" },
-    { key: "confiture", fr: "Confiture", en: "Jam" },
-    { key: "beurre", fr: "Beurre", en: "Butter" },
-    { key: "miel", fr: "Miel", en: "Honey" },
     { key: "fromage", fr: "Fromage", en: "Cheese" },
+    { key: "confiture", fr: "Confiture", en: "Jam" },
+    { key: "miel", fr: "Miel", en: "Honey" },
+    { key: "beurre", fr: "Beurre", en: "Butter" },
     { key: "huile-olive", fr: "Huile d'olive", en: "Olive oil" },
     { key: "nutella", fr: "Nutella", en: "Nutella" },
-    { key: "the-menthe", fr: "Thé à la menthe", en: "Mint tea" },
-    { key: "jus-orange", fr: "Jus d'orange pressé", en: "Fresh orange juice" },
+    { key: "the-menthe", fr: "Verre de thé", en: "Glass of tea", detail: { fr: "Thé à la menthe", en: "Mint tea" }, pluriel: "Verres de thé" },
+    { key: "jus-orange", fr: "Verre de jus d'orange", en: "Glass of orange juice", detail: { fr: "Fraîchement pressé", en: "Freshly squeezed" }, pluriel: "Verres de jus d'orange" },
   ] as ArticleCarte[],
   // Un seul plat principal par jour.
   platsPrincipaux: [
@@ -165,8 +178,8 @@ export const CARTE_REPAS = {
   // Un accompagnement par personne.
   accompagnements: [
     { key: "salade-marocaine", fr: "Salade marocaine", en: "Moroccan salad" },
-    { key: "zaalouk", fr: "Zaalouk", en: "Zaalouk" },
-    { key: "taktouka", fr: "Taktouka", en: "Taktouka" },
+    { key: "zaalouk", fr: "Zaalouk", en: "Zaalouk", detail: { fr: "Caviar d'aubergines à la tomate et à l'ail", en: "Aubergine, tomato and garlic salad" } },
+    { key: "taktouka", fr: "Taktouka", en: "Taktouka", detail: { fr: "Salade cuite de poivrons et tomates", en: "Cooked pepper and tomato salad" } },
   ] as ArticleCarte[],
   boissons: [
     { key: "eau", fr: "Eau", en: "Water" },
