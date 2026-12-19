@@ -18,11 +18,12 @@ import { nowInMorocco } from "@/lib/now";
 
 // Phrase lisible d'un lot de demandes pour le journal d'activité : « Piscine chauffée : 3 jours
 // (12/12, 13/12, 14/12) ».
-function resumeParService(l: { serviceLabel: string; jour: string; nbPersonnes: number }[]): string {
-  const parService = new Map<string, { serviceLabel: string; jour: string; nbPersonnes: number }[]>();
+function resumeParService(l: { serviceKey: string; serviceLabel: string; jour: string; nbPersonnes: number }[]): string {
+  const parService = new Map<string, { serviceKey: string; serviceLabel: string; jour: string; nbPersonnes: number }[]>();
   for (const x of l) parService.set(x.serviceLabel, [...(parService.get(x.serviceLabel) ?? []), x]);
   return [...parService.entries()]
     .map(([label, ds]) => {
+      if (ds.every((d) => d.serviceKey === "piscine-chauffee")) return `${label} : tout le séjour`;
       const jours = [...new Set(ds.map((d) => d.jour))].sort();
       return `${label} : ${jours.length} jour${jours.length > 1 ? "s" : ""} (${jours.map((j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`).join(", ")}), ${Math.max(...ds.map((d) => d.nbPersonnes))} pers.`;
     })
@@ -110,7 +111,7 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
     reservationId,
     type: "service",
     titre: lignes.length > 1 ? `Demande de ${lignes.length} services` : "Nouvelle demande de service",
-    detail: resumeParService(lignes.map((l) => ({ serviceLabel: l.serviceLabel, jour: l.jour, nbPersonnes: l.nbPersonnes ?? 1 }))),
+    detail: resumeParService(lignes.map((l) => ({ serviceKey: l.serviceKey, serviceLabel: l.serviceLabel, jour: l.jour, nbPersonnes: l.nbPersonnes ?? 1 }))),
   });
   await synchroniserNotesVoyageur(reservationId);
 

@@ -1,5 +1,6 @@
 import Link from "@/components/app/link";
 import { ChefHat, CircleAlert, Clock, Coffee, ConciergeBell, CreditCard, FileText, GlassWater, Luggage, MessageCircle, Plane, ShoppingBasket, TicketPercent, Utensils, Waves, type LucideIcon } from "lucide-react";
+import { temperaturesPiscine, type TemperaturePiscine } from "@/lib/piscine-temperature";
 import { commandesCuisine, type NouveauteVoyageur } from "@/lib/activite-voyageur";
 import { concerneCuisiniere, quandCourt, reperesDuVoyageur, type CommandeCuisine, type IconeRepere, type Repere } from "@/lib/nouveautes-voyageur-resume";
 import { toWhatsAppUrl } from "@/lib/phone";
@@ -47,11 +48,14 @@ export async function NouveautesVoyageur({ nouveautes }: { nouveautes: Nouveaute
   // Détail de la commande, seulement pour les voyageurs dont une nouveauté parle de la cuisinière.
   const avecCuisine = [...new Set(nouveautes.filter((e) => concerneCuisiniere(e) || e.cle === "proposition-cuisiniere").map((e) => e.reservationId))];
   const commandes = await commandesCuisine(avecCuisine);
-  return <BlocEspaceVoyageur nouveautes={nouveautes} commandes={commandes} maintenant={new Date()} />;
+  // Température de la piscine, comme la voit le voyageur, pour ceux qui parlent de piscine chauffée.
+  const avecPiscine = nouveautes.filter((e) => e.villaId && /piscine/i.test(`${e.titre} ${e.detail ?? ""} ${e.cle ?? ""}`)).map((e) => e.villaId as string);
+  const temperatures = await temperaturesPiscine(avecPiscine);
+  return <BlocEspaceVoyageur nouveautes={nouveautes} commandes={commandes} maintenant={new Date()} temperatures={temperatures} />;
 }
 
 // Affichage seul (sans lecture en base), un voyageur par ligne, le plus récent en premier.
-export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant }: { nouveautes: NouveauteVoyageur[]; commandes: Map<string, CommandeCuisine>; maintenant: Date }) {
+export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperatures }: { nouveautes: NouveauteVoyageur[]; commandes: Map<string, CommandeCuisine>; maintenant: Date; temperatures?: Map<string, TemperaturePiscine> }) {
   const parResa = new Map<string, NouveauteVoyageur[]>();
   for (const n of nouveautes) parResa.set(n.reservationId, [...(parResa.get(n.reservationId) ?? []), n]);
   return (
@@ -65,14 +69,14 @@ export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant }: { nouv
       </div>
       <ListeRepliable visibles={VISIBLES} singulier="autre voyageur" pluriel="autres voyageurs" className="overflow-hidden rounded-2xl border bg-card">
         {[...parResa.entries()].map(([id, evts]) => (
-          <LigneVoyageur key={id} reservationId={id} evts={evts} commande={commandes.get(id) ?? null} maintenant={maintenant} />
+          <LigneVoyageur key={id} reservationId={id} evts={evts} commande={commandes.get(id) ?? null} maintenant={maintenant} temperature={(evts[0].villaId && temperatures?.get(evts[0].villaId)) || null} />
         ))}
       </ListeRepliable>
     </section>
   );
 }
 
-function LigneVoyageur({ reservationId, evts, commande, maintenant }: { reservationId: string; evts: NouveauteVoyageur[]; commande: CommandeCuisine | null; maintenant: Date }) {
+function LigneVoyageur({ reservationId, evts, commande, maintenant, temperature }: { reservationId: string; evts: NouveauteVoyageur[]; commande: CommandeCuisine | null; maintenant: Date; temperature: TemperaturePiscine | null }) {
   const { guestName, villaNom, villaType } = evts[0];
   const reperes = reperesDuVoyageur(evts, { sansCuisine: commande !== null });
   return (
@@ -91,7 +95,7 @@ function LigneVoyageur({ reservationId, evts, commande, maintenant }: { reservat
           <ul className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-[0.8125rem] leading-snug">
             {reperes.map((r) => (
               <li key={r.id} className="max-w-full">
-                <RepereVoyageur r={r} />
+                <RepereVoyageur r={r} temperature={r.icone === "piscine" && r.ton !== "non" ? temperature : null} />
               </li>
             ))}
           </ul>
@@ -105,13 +109,14 @@ function LigneVoyageur({ reservationId, evts, commande, maintenant }: { reservat
   );
 }
 
-function RepereVoyageur({ r }: { r: Repere }) {
+function RepereVoyageur({ r, temperature }: { r: Repere; temperature: TemperaturePiscine | null }) {
   const Icone = ICONES[r.icone];
   const contenu = (
     <>
       <Icone className={cn("mt-[0.1875rem] h-3.5 w-3.5 shrink-0", r.ton === "oui" ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")} aria-hidden />
       <span className={cn("min-w-0 [overflow-wrap:anywhere]", r.ton === "oui" && "font-medium", r.ton === "non" && "text-muted-foreground line-through decoration-muted-foreground/60")}>{r.texte}</span>
       {r.ton === "non" ? <span className="sr-only"> (refusé)</span> : null}
+      {temperature ? <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">· {temperature.valeur.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} °C</span> : null}
     </>
   );
   if (r.whatsapp) {

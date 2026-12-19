@@ -79,7 +79,11 @@ function repereDe(e: EvenementVoyageur, i: number): Repere | null {
     case "service": {
       if (/annul/i.test(e.titre)) return { ...base, icone: "service", texte: `Annulé : ${e.detail ?? "une demande"}`, ton: "non" };
       if (/modifi/i.test(e.titre)) return { ...base, icone: "service", texte: `Modifié : ${e.detail ?? "une demande"}`, ton: "oui" };
-      return { ...base, icone: "service", texte: e.detail ?? e.titre, ton: "oui" };
+      const texte = e.detail ?? e.titre;
+      // Piscine chauffée : toujours tout le séjour (Kamel, 2026-12-19), donc ni jours ni personnes.
+      // Couvre aussi les anciens évènements (« Piscine chauffée : 6 jours (19/12, …), 3 pers. »).
+      if (/^piscine chauff[ée]e\s*:/i.test(texte)) return { ...base, icone: "piscine", texte: "Piscine chauffée · tout le séjour", ton: "oui" };
+      return { ...base, icone: "service", texte, ton: "oui" };
     }
     default:
       return { ...base, icone: "service", texte: e.titre, ton: "info" };
@@ -116,6 +120,12 @@ export function reperesDuVoyageur(evts: EvenementVoyageur[], options: { sansCuis
   });
   const reduction = repereReduction(evts);
   if (reduction) reperes.push(reduction);
+  // « Piscine chauffée » (réponse à la proposition) et la demande elle-même disent la même chose :
+  // un seul repère, celui de la demande.
+  const piscineDemandee = reperes.some((r) => r.icone === "piscine" && r.id.startsWith("service-"));
+  if (piscineDemandee) {
+    for (let i = reperes.length - 1; i >= 0; i--) if (reperes[i].icone === "piscine" && reperes[i].id.startsWith("proposition-") && reperes[i].ton === "oui") reperes.splice(i, 1);
+  }
   return reperes.map((r, i) => ({ r, i })).sort((a, b) => ORDRE_TON[a.r.ton] - ORDRE_TON[b.r.ton] || a.i - b.i).map((x) => x.r);
 }
 
