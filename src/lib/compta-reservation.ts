@@ -6,7 +6,7 @@ import { cashEntries, domaines, personnel, personnelAffectations, reservations, 
 import { codeDevise, getMadParEur } from "@/lib/devises";
 import { VILLAS } from "@/lib/whatsapp-agent/villas";
 import { menageInclusDansOffre } from "@/lib/equipe-villa-sofya";
-import { estPayeParProprietaire, tarifMenageJournalier, TARIF_CUISINE_PETIT_DEJEUNER, TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER } from "@/lib/personnel-tarifs";
+import { estPayeParProprietaire, nbRepasCuisine, tarifMenageJournalier, TARIF_REPAS } from "@/lib/personnel-tarifs";
 import {
   arrondir,
   convertir,
@@ -144,6 +144,8 @@ type AffectationCompta = {
   faitAt: Date | null;
   nbJours: number | null;
   avecDejeuner: boolean;
+  // Cuisine repas par repas (null = ancienne règle jours x formule), voir nbRepasCuisine.
+  nbRepas?: number | null;
 };
 type DepenseCompta = { id: string; categorie: string | null; montant: string; devise: string; description: string | null };
 
@@ -220,9 +222,10 @@ export function calculerCouts(e: {
   } else {
     for (const a of affectations.filter((x) => x.role === "cuisine")) {
       const jours = a.nbJours ?? Math.max(1, nuits);
-      const mad = jours * (a.avecDejeuner ? TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER : TARIF_CUISINE_PETIT_DEJEUNER);
+      const nbRepas = nbRepasCuisine(a, nuits);
+      const mad = nbRepas * TARIF_REPAS;
       const sans = sansCout(a);
-      const repas = a.avecDejeuner ? ", petit-déj + déjeuner" : ", petit-déj";
+      const repas = a.nbRepas != null ? `, ${nbRepas} repas` : a.avecDejeuner ? ", petit-déj + déjeuner" : ", petit-déj";
       couts.push({
         cle: `cuisine-${a.nom}`,
         categorie: "cuisine",
@@ -311,6 +314,7 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
       faitAt: personnelAffectations.faitAt,
       nbJours: personnelAffectations.nbJours,
       avecDejeuner: personnelAffectations.avecDejeuner,
+      nbRepas: personnelAffectations.nbRepas,
     })
     .from(personnelAffectations)
     .innerJoin(personnel, eq(personnelAffectations.personnelId, personnel.id))

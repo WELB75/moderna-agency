@@ -1,3 +1,4 @@
+import { repasDesReservations, semerRepasDepuisAffectations } from "@/lib/cuisine-repas";
 import { synchroniserMenageWimiliim, VILLA_WIMILIIM_ID } from "@/lib/equipe-villa-wimiliim";
 import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
@@ -128,6 +129,9 @@ export default async function ReservationDetailPage({ params }: { params: Promis
 
   if (r.villaId === VILLA_SOFYA_ID) await synchroniserEquipeSofya(db, [r.id]);
   if (r.villaId === VILLA_WIMILIIM_ID) await synchroniserMenageWimiliim(db, [r.id]);
+  // Cuisine repas par repas : semis des anciennes lignes, puis lecture du détail.
+  await semerRepasDepuisAffectations(db, [{ id: r.id, checkIn: new Date(r.checkIn), checkOut: new Date(r.checkOut) }]);
+  const cuisineRepas = (await repasDesReservations([r.id])).get(r.id) ?? [];
   const affectations = await db
     .select({
       id: personnelAffectations.id,
@@ -138,6 +142,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
       faitAt: personnelAffectations.faitAt,
       nbJours: personnelAffectations.nbJours,
       avecDejeuner: personnelAffectations.avecDejeuner,
+      nbRepas: personnelAffectations.nbRepas,
       payeAt: personnelAffectations.payeAt,
       moment: personnelAffectations.moment,
       commentaire: personnelAffectations.commentaire,
@@ -156,6 +161,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     faitAt: a.faitAt,
     nbJours: a.nbJours,
     avecDejeuner: a.avecDejeuner,
+    nbRepas: a.nbRepas,
     payeAt: a.payeAt,
     qualiteNote: a.qualiteNote,
   });
@@ -175,7 +181,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     const montant =
       a.role === "menage"
         ? montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres })
-        : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner);
+        : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
     return sum + montant;
   }, 0);
 
@@ -234,6 +240,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     contratId,
     menageSejourAssignes,
     menageDepartAssignes,
+    cuisineRepas,
     cuisineAssignes,
     menageOptions,
     cuisineOptions,

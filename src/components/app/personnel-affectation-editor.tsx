@@ -31,6 +31,7 @@ import {
 import {
   TARIF_CUISINE_PETIT_DEJEUNER,
   TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER,
+  TARIF_REPAS,
   estPayeParProprietaire,
   tarifMenageJournalier,
   type VillaTarifContext,
@@ -52,10 +53,10 @@ const CHIP_DISCRET = "border-transparent bg-transparent px-1.5 text-muted-foregr
 // fait — « Marquer fait » / « Marquer payée » — et devient vert « Fait » / « Payée » une fois cliqué.
 // Avant : un petit cercle dans le nom (ménage) ou un montant à cocher (cuisine), qu'il fallait
 // deviner, d'où la consigne « cliquer sur un nom pour confirmer fait » au-dessus.
-const ETAT =
+export const ETAT =
   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 max-md:h-10 max-md:px-3 max-md:text-sm";
-const ETAT_A_FAIRE = "border-border bg-background text-foreground hover:bg-muted";
-const ETAT_FAIT = "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600/90";
+export const ETAT_A_FAIRE = "border-border bg-background text-foreground hover:bg-muted";
+export const ETAT_FAIT = "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600/90";
 
 export type PersonnelAssigne = {
   affectationId: string;
@@ -65,6 +66,8 @@ export type PersonnelAssigne = {
   faitAt: Date | null;
   nbJours: number | null;
   avecDejeuner: boolean;
+  // Cuisine repas par repas : nombre total de repas payés (null = ancienne règle jours x formule).
+  nbRepas?: number | null;
   payeAt: Date | null;
   commentaire: string | null;
   qualiteNote: number | null;
@@ -509,7 +512,7 @@ function PersonneRow({ children, reglages }: { children: React.ReactNode; reglag
 // à côté du reste du badge. Distinct de StayRatingButton (note client) : celle-ci note la
 // personne, pas le client, et vit par affectation pour pouvoir moyenner sur le long terme
 // (RosterSection, personnel/page.tsx). Kamel, 2026-08-09.
-function QualiteNoteControl({
+export function QualiteNoteControl({
   qualiteNote,
   disabled,
   onSetQualiteNote,
@@ -552,7 +555,7 @@ function QualiteNoteControl({
 // Remarque libre : un bouton qui ouvre un petit popover avec la zone de texte (plutôt qu'un
 // champ toujours affiché qui flottait au milieu de la ligne) ; quand une remarque existe, son
 // début s'affiche dans le bouton. Kamel, 2026-08-16 : "rend ça plus minimaliste".
-function CommentaireControl({
+export function CommentaireControl({
   commentaire,
   disabled,
   onSave,
@@ -604,7 +607,7 @@ function CommentaireControl({
 // Contact WhatsApp direct depuis le badge — Kamel, 2026-08-13 : "donne la possibilité aussi ici
 // de les contacter en un clic whatsapp", pour joindre la personne affectée sans devoir aller
 // chercher son numéro sur la page Personnel.
-function WhatsAppContactButton({ telephone, nom }: { telephone: string; nom: string }) {
+export function WhatsAppContactButton({ telephone, nom }: { telephone: string; nom: string }) {
   return (
     <a
       href={toWhatsAppUrl(telephone)}
@@ -772,7 +775,7 @@ function CuisineBadge({
   // recalculé côté serveur au clic sur "payer", pas déduit de cet aperçu.
   const joursApercu = jours.trim() === "" ? 1 : Math.max(1, parseInt(jours, 10) || 1);
   const tarifJour = a.avecDejeuner ? TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER : TARIF_CUISINE_PETIT_DEJEUNER;
-  const montantApercu = joursApercu * tarifJour;
+  const montantApercu = a.nbRepas != null ? a.nbRepas * TARIF_REPAS : joursApercu * tarifJour;
 
   return (
     <PersonneRow

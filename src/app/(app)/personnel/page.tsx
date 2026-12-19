@@ -277,6 +277,7 @@ export default async function PersonnelPage({
       faitAt: Date | null;
       nbJours: number | null;
       avecDejeuner: boolean;
+      nbRepas: number | null;
       payeAt: Date | null;
       commentaire: string | null;
       qualiteNote: number | null;
@@ -294,6 +295,7 @@ export default async function PersonnelPage({
       faitAt: a.faitAt,
       nbJours: a.nbJours,
       avecDejeuner: a.avecDejeuner,
+      nbRepas: a.nbRepas,
       payeAt: a.payeAt,
       commentaire: a.commentaire,
       qualiteNote: a.qualiteNote,
@@ -314,6 +316,7 @@ export default async function PersonnelPage({
         faitAt: a.faitAt,
         nbJours: a.nbJours,
         avecDejeuner: a.avecDejeuner,
+        nbRepas: a.nbRepas,
         payeAt: a.payeAt,
         commentaire: a.commentaire,
         qualiteNote: a.qualiteNote,
@@ -360,7 +363,7 @@ export default async function PersonnelPage({
         const montant =
           role === "menage"
             ? montantMenageDu(a.faitAt, a.nbJours)
-            : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner);
+            : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
         return sum + montant;
       }, 0);
   }
@@ -417,7 +420,7 @@ export default async function PersonnelPage({
     const montant =
       p.role === "menage"
         ? montantMenageDu(a.faitAt, a.nbJours)
-        : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner);
+        : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
     return sum + montant;
   }, 0);
 
@@ -465,7 +468,7 @@ export default async function PersonnelPage({
           const m =
             role === "menage"
               ? montantMenageDu(a.faitAt, a.nbJours)
-              : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner);
+              : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
           if (m > 0) {
             montant += m;
             affectationIds.push(a.id);
@@ -495,6 +498,7 @@ export default async function PersonnelPage({
         faitAt: personnelAffectations.faitAt,
         nbJours: personnelAffectations.nbJours,
         avecDejeuner: personnelAffectations.avecDejeuner,
+        nbRepas: personnelAffectations.nbRepas,
         payeAt: personnelAffectations.payeAt,
         checkIn: reservations.checkIn,
         checkOut: reservations.checkOut,
@@ -545,7 +549,7 @@ export default async function PersonnelPage({
         payeParProprietaire,
       });
     } else {
-      const montant = montantCuisineDu(a.nbJours, new Date(a.checkIn), new Date(a.checkOut), a.checkoutValideAt, a.avecDejeuner);
+      const montant = montantCuisineDu(a.nbJours, new Date(a.checkIn), new Date(a.checkOut), a.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
       if (montant <= 0) continue;
       const jours = a.nbJours ?? Math.max(1, differenceInCalendarDays(new Date(a.checkOut), new Date(a.checkIn)));
       historyEvents.push({

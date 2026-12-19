@@ -91,7 +91,7 @@ export default async function PersonnelDetailPage({ params }: { params: Promise<
         if (a.payeAt) montantRecu += montant;
         details.push({ villaNom: r.villaNom, villaNumero: r.villaNumero, guestName: r.guestName, montant, date: a.faitAt, paye: Boolean(a.payeAt) });
       } else {
-        const montant = montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner);
+        const montant = montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
         if (montant <= 0) continue;
         const jours = a.nbJours ?? Math.max(1, differenceInCalendarDays(new Date(r.checkOut), new Date(r.checkIn)));
         totalFait += jours;
