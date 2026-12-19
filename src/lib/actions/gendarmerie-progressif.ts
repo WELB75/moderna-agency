@@ -240,6 +240,12 @@ export async function ajouterPhotosEnfantsPublic(formId: string, dataUrls: strin
   return etatFiche(formId);
 }
 
+// Une photo par appel : Next refuse un tableau dont les chaînes dépassent 1 000 000 de caractères au
+// total (« Maximum array nesting exceeded »), ce que font trois passeports en base64 (2026-12-19).
+export async function ajouterPhotoEnfantPublic(formId: string, dataUrl: string): Promise<EtatFiche> {
+  return ajouterPhotosEnfantsPublic(formId, dataUrl ? [dataUrl] : []);
+}
+
 // Le voyageur principal corrige le nombre d'adultes du groupe (« nous sommes finalement 3 ») : la
 // fiche devient complète dès que ce nombre est atteint.
 export async function fixerNombreAdultesPublic(formId: string, nbAdultes: number): Promise<EtatFiche> {
