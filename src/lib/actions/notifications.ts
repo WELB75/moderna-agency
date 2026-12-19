@@ -51,9 +51,10 @@ export async function marquerVues(): Promise<void> {
   await marquerNotificationsVues(userId);
 }
 
-export async function envoyerTestPush(): Promise<{ appareils: number; recus: number }> {
+export async function envoyerTestPush(endpoint: string): Promise<{ connu: boolean; accepte: boolean }> {
   const { userId } = await compte();
-  return pousserTest(userId);
+  if (typeof endpoint !== "string" || !endpoint || endpoint.length > 2000) return { connu: false, accepte: false };
+  return pousserTest(userId, endpoint);
 }
 
 // Annonce à toute l'équipe (cloche + téléphones), réservée aux administrateurs. Le rôle est relu

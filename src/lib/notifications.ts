@@ -228,11 +228,18 @@ export async function notifierAvecBilan(n: NotifAEnvoyer): Promise<BilanEnvoi> {
   }
 }
 
-// Envoi d'essai sur les appareils d'un seul compte (bouton « Tester » de la cloche).
-export async function pousserTest(userId: string): Promise<{ appareils: number; recus: number }> {
-  const abonnements = lignes<LigneAbonnement>(await avecTables(() => getDb().execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements WHERE clerk_user_id = ${userId}`)));
+// Envoi d'essai (bouton « Tester » de la cloche) sur l'appareil qui le demande, et lui seul.
+// Avant le 2026-12-19 l'essai partait sur tous les appareils du compte : il annonçait « envoyée »
+// dès qu'un autre appareil (le téléphone) l'acceptait, même si celui qu'on testait ne recevait rien.
+// connu : cet appareil est bien enregistré pour ce compte ; accepte : le service de notification
+// (Apple, Google…) a pris l'envoi. L'arrivée à l'écran, elle, est constatée par l'app elle-même.
+export async function pousserTest(userId: string, endpoint: string): Promise<{ connu: boolean; accepte: boolean }> {
+  const abonnements = lignes<LigneAbonnement>(
+    await avecTables(() => getDb().execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements WHERE clerk_user_id = ${userId} AND endpoint = ${endpoint}`))
+  );
+  if (abonnements.length === 0) return { connu: false, accepte: false };
   const recus = await pousser(abonnements, { titre: "Superhosts", corps: "Les notifications sont actives sur cet appareil.", lien: "/dashboard", tag: "test" });
-  return { appareils: abonnements.length, recus };
+  return { connu: true, accepte: recus > 0 };
 }
 
 // ---------------------------------------------------------------------------------------------

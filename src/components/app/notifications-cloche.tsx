@@ -59,6 +59,46 @@ async function etatDeCetAppareil(): Promise<EtatAppareil> {
   return abonnement && Notification.permission === "granted" ? "actif" : "a-activer";
 }
 
+// Un appareil peut se croire abonné alors que le serveur ne le connaît plus (ligne supprimée,
+// adresse d'envoi renouvelée par le navigateur) : la cloche afficherait « Actives » et rien
+// n'arriverait. Une fois par jour et par appareil, l'abonnement du navigateur est donc renvoyé au
+// serveur, sans rien afficher.
+const CLE_SYNCHRO = "superhosts-push-synchro";
+async function resynchroniserAbonnement(): Promise<void> {
+  try {
+    const derniere = Number(window.localStorage.getItem(CLE_SYNCHRO) ?? 0);
+    if (Date.now() - derniere < 24 * 3600_000) return;
+    const enregistrement = await navigator.serviceWorker.getRegistration("/");
+    const abonnement = await enregistrement?.pushManager.getSubscription();
+    if (!abonnement) return;
+    const res = await abonnerPush(abonnement.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }, nomAppareil());
+    if (res.ok) window.localStorage.setItem(CLE_SYNCHRO, String(Date.now()));
+  } catch {
+    /* stockage ou réseau indisponible : on réessaiera à la prochaine ouverture */
+  }
+}
+
+// Attend que la notification d'essai arrive vraiment sur cet appareil : le service worker prévient
+// l'app à chaque notification affichée (public/sw.js). `tag` absent : ancien service worker.
+function attendreEssai(delaiMs: number): { promesse: Promise<boolean>; annuler: () => void } {
+  let finir: (recue: boolean) => void = () => undefined;
+  const promesse = new Promise<boolean>((resolve) => {
+    const surMessage = (e: MessageEvent) => {
+      if (e.data?.type !== "notification-superhosts") return;
+      if (e.data.tag != null && e.data.tag !== "test") return;
+      finir(true);
+    };
+    const minuterie = setTimeout(() => finir(false), delaiMs);
+    finir = (recue) => {
+      clearTimeout(minuterie);
+      navigator.serviceWorker?.removeEventListener("message", surMessage);
+      resolve(recue);
+    };
+    navigator.serviceWorker?.addEventListener("message", surMessage);
+  });
+  return { promesse, annuler: () => finir(false) };
+}
+
 // Le réglage du son vit dans le stockage du navigateur : la cloche le suit (autre onglet compris).
 const REGLAGE_SON_CHANGE = "superhosts-son-caisse-change";
 function suivreReglageSon(prevenir: () => void): () => void {
@@ -88,7 +128,12 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   const compteur = vuJusqua === plusRecente ? 0 : nonLues;
 
   useEffect(() => {
-    void etatDeCetAppareil().then(setEtat).catch(() => setEtat("indisponible"));
+    void etatDeCetAppareil()
+      .then((e) => {
+        setEtat(e);
+        if (e === "actif") void resynchroniserAbonnement();
+      })
+      .catch(() => setEtat("indisponible"));
   }, []);
 
   // Relire la liste quand une notification est poussée pendant que l'app est ouverte (message du
@@ -98,6 +143,8 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
     const surMessage = (e: MessageEvent) => {
       if (e.data?.type !== "notification-superhosts") return;
       if (e.data.son === "caisse" && sonCaisseActif()) jouerSonCaisse();
+      // L'essai de la cloche ne crée rien dans la liste : inutile de la relire.
+      if (e.data.tag === "test") return;
       router.refresh();
     };
     navigator.serviceWorker?.addEventListener("message", surMessage);
@@ -182,9 +229,28 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   function tester() {
     start(async () => {
       try {
-        const r = await envoyerTestPush();
-        if (r.recus > 0) toast.success("Notification d'essai envoyée.");
-        else toast.error("L'essai n'est pas parti : réactive les notifications sur cet appareil.");
+        const enregistrement = await navigator.serviceWorker.getRegistration("/");
+        const abonnement = await enregistrement?.pushManager.getSubscription();
+        if (!abonnement) {
+          setEtat("a-activer");
+          toast.error("Cet appareil n'est plus abonné : active de nouveau les notifications.");
+          return;
+        }
+        // On écoute avant d'envoyer : l'arrivée peut précéder la réponse du serveur.
+        const arrivee = attendreEssai(15_000);
+        let r = await envoyerTestPush(abonnement.endpoint);
+        if (!r.connu) {
+          // Le serveur ne connaissait plus cet appareil : on le réenregistre, puis on réessaie.
+          const res = await abonnerPush(abonnement.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }, nomAppareil());
+          if (res.ok) r = await envoyerTestPush(abonnement.endpoint);
+        }
+        if (!r.accepte) {
+          arrivee.annuler();
+          toast.error("L'essai n'est pas parti : coupe puis réactive les notifications sur cet appareil.");
+          return;
+        }
+        if (await arrivee.promesse) toast.success("Notification d'essai reçue sur cet appareil.");
+        else toast.warning("Essai envoyé, mais rien n'est arrivé sur cet appareil en 15 secondes. Vérifie la connexion, puis coupe et réactive les notifications.");
       } catch {
         toast.error("Essai impossible.");
       }
