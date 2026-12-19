@@ -188,6 +188,26 @@ function MopedIcon({ className }: { className?: string }) {
   );
 }
 
+// Fond de carte. CARTO exige une clé API depuis l'automne 2026 : sans elle, chaque tuile Voyager
+// arrive barrée d'un filigrane « API KEY REQUIRED ». Donc :
+// - clé présente (NEXT_PUBLIC_CARTO_BASEMAPS_KEY, gratuite sur carto.com/basemaps/apikey) → Voyager,
+//   le rendu le plus lisible (routes colorées par type, labels clairs, tuiles nettes sur écran Retina) ;
+// - pas de clé → rendu OpenStreetMap standard, qui n'en demande pas : plan propre dans tous les cas.
+const CLE_CARTO = process.env.NEXT_PUBLIC_CARTO_BASEMAPS_KEY?.trim();
+const ATTRIBUTION_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const FOND_CARTE = CLE_CARTO
+  ? {
+      url: `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CLE_CARTO)}`,
+      attribution: `${ATTRIBUTION_OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>`,
+      maxNativeZoom: 20,
+    }
+  : {
+      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      attribution: ATTRIBUTION_OSM,
+      // OSM ne sert pas de tuiles au-delà du zoom 19 : au-dessus, Leaflet agrandit celles du 19.
+      maxNativeZoom: 19,
+    };
+
 // iconSize [0,0] + position:absolute + translate(-50%,-50%) sur le contenu : sans ça, Leaflet
 // enferme le divIcon dans une boîte par défaut de 12×12px qui tronquait le texte ("19 min"
 // n'affichait qu'un "1"). Kamel, 2026-08-17 : "on voit pas bien les min sur le plan" + icône moto
@@ -623,12 +643,10 @@ export function PersonnelCarte({ staff, domaines }: { staff: CarteStaff[]; domai
             {/* Sur mobile, la carte doit dominer l'écran à l'arrivée sur l'onglet (comme une vraie
                 app de carte type Airbnb/Uber) plutôt qu'un petit aperçu — Kamel, 2026-08-12. */}
             <MapContainer center={center} zoom={12} scrollWheelZoom style={{ height: "70vh", width: "100%" }} className="lg:!h-full">
-            {/* Voyager (CARTO) plutôt que le rendu OSM standard : routes bien plus lisibles
-                (couleurs distinctes par type de route, labels clairs), gratuit et sans clé API. */}
             <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-              url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-              subdomains="abcd"
+              attribution={FOND_CARTE.attribution}
+              url={FOND_CARTE.url}
+              maxNativeZoom={FOND_CARTE.maxNativeZoom}
               maxZoom={20}
             />
             <FitAllOnMount points={points} />
