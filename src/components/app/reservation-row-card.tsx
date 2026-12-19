@@ -24,6 +24,8 @@ import { ContratStatusChip } from "@/components/app/contrat-status-chip";
 import { DeclarationSyndicChip } from "@/components/app/declaration-syndic-chip";
 import { PaymentSummary } from "@/components/app/payment-info";
 import { nettoyerTexteCollé } from "@/lib/texte-propre";
+import type { RepasLigne } from "@/lib/cuisine-repas-format";
+import { CuisinePlanning } from "@/components/app/cuisine-planning";
 import { DecomptePersonnel } from "@/components/app/decompte-personnel";
 import { PersonnelAffectationEditor, type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import type { PersonnelOption } from "@/lib/personnel-options";
@@ -111,6 +113,8 @@ export type ReservationRow = {
   menageSejourAssignes: PersonnelAssigne[];
   menageDepartAssignes: PersonnelAssigne[];
   cuisineAssignes: PersonnelAssigne[];
+  // Cuisine repas par repas (planning de la carte, voir lib/cuisine-repas.ts).
+  cuisineRepas: RepasLigne[];
   menageOptions: PersonnelOption[];
   cuisineOptions: PersonnelOption[];
   cashAPrevoir: number;
@@ -427,12 +431,14 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
       <div className="space-y-2 px-3 pb-3">
         {showIn ? (
           <>
-            <PersonnelAffectationEditor
+            {/* Cuisine repas par repas (Kamel, 2026-12-19) : remplace l'ancien bloc « jours + formule ». */}
+            <CuisinePlanning
               reservationId={r.id}
-              role="cuisine"
-              label="Cuisine"
-              assigned={r.cuisineAssignes}
+              checkIn={r.checkIn}
+              checkOut={r.checkOut}
+              assignes={r.cuisineAssignes}
               options={r.cuisineOptions}
+              repas={r.cuisineRepas}
               payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
             />
             {/* Le message "courses" (comment ça se passe pour les achats) n'a de sens qu'une
@@ -490,6 +496,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
           cuisineIncluse={r.repasInclusDansLoyer}
           villa={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+          repas={showIn ? r.cuisineRepas : []}
         />
 
         <div className="flex flex-wrap items-center justify-end gap-2">

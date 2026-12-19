@@ -135,6 +135,7 @@ export async function chargerRapportCompta(ancre: Date, type?: TypeLogementCompt
           faitAt: personnelAffectations.faitAt,
           nbJours: personnelAffectations.nbJours,
           avecDejeuner: personnelAffectations.avecDejeuner,
+          nbRepas: personnelAffectations.nbRepas,
         })
         .from(personnelAffectations)
         .innerJoin(personnel, eq(personnelAffectations.personnelId, personnel.id))

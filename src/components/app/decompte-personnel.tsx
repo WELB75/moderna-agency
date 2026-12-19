@@ -1,10 +1,11 @@
 import { calculerDecompte, type AffectationDecompte } from "@/lib/decompte-personnel";
+import type { RepasLigne } from "@/lib/cuisine-repas-format";
 import type { PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import { cn } from "@/lib/utils";
 
 const mad = (n: number) => `${Math.round(n).toLocaleString("fr-FR").replace(/ /g, " ")} MAD`;
 
-const versAffectation = (a: PersonnelAssigne): AffectationDecompte => ({ personnelId: a.personnelId, nom: a.nom, nbJours: a.nbJours, avecDejeuner: a.avecDejeuner, faitAt: a.faitAt, payeAt: a.payeAt });
+const versAffectation = (a: PersonnelAssigne): AffectationDecompte => ({ personnelId: a.personnelId, nom: a.nom, nbJours: a.nbJours, avecDejeuner: a.avecDejeuner, nbRepas: a.nbRepas ?? null, faitAt: a.faitAt, payeAt: a.payeAt });
 
 // « Décompte » d'un séjour pour Mohamed (Kamel, 2026-12-19) : ce qu'il remet à chaque personne
 // (cuisinière, femme de ménage), ce que le client paie pour la cuisinière et ce que Moderna garde.
@@ -19,6 +20,7 @@ export function DecomptePersonnel({
   payeParProprietaireNoms,
   cuisineIncluse,
   villa,
+  repas,
 }: {
   checkIn: Date;
   checkOut: Date;
@@ -28,6 +30,7 @@ export function DecomptePersonnel({
   payeParProprietaireNoms: string[];
   cuisineIncluse: boolean;
   villa: { domaineNom: string | null; nbChambres: number | null } | null;
+  repas?: RepasLigne[];
 }) {
   if (cuisine.length + menageSejour.length + menageDepart.length === 0) return null;
   const d = calculerDecompte({
@@ -39,6 +42,7 @@ export function DecomptePersonnel({
     payeParProprietaireNoms,
     cuisineIncluse,
     villa,
+    repas,
   });
 
   return (
@@ -61,7 +65,7 @@ export function DecomptePersonnel({
               {p.cuisine.map((l, i) => (
                 <li key={`c${i}`} className="flex justify-between gap-3">
                   <span>
-                    Cuisine : {l.jours} jour{l.jours > 1 ? "s" : ""} × {mad(l.parJour)} ({l.formule})
+                    Cuisine : {l.nbRepas} repas sur {l.jours} jour{l.jours > 1 ? "s" : ""} × 100 MAD
                     {l.parProprietaire ? " · payée par le propriétaire" : ""}
                   </span>
                   <span className={cn("shrink-0 tabular-nums", l.payee && "text-emerald-700")}>
@@ -109,7 +113,7 @@ export function DecomptePersonnel({
             </div>
           )}
           <p className="mt-1.5 text-xs text-muted-foreground">
-            Par jour : petit-déjeuner seul = client 200, cuisinière 100, Moderna 100. Petit-déjeuner + déjeuner = client 300, cuisinière 200, Moderna 100.
+            Chaque repas (petit-déjeuner, déjeuner ou dîner) = 100 MAD pour la cuisinière. Le client paie 100 MAD de plus par jour de service, et Moderna garde 100 MAD par jour. Exemple : 1 repas = client 200, cuisinière 100, Moderna 100 ; 2 repas = client 300, cuisinière 200, Moderna 100.
           </p>
         </div>
       ) : null}

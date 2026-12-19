@@ -1,3 +1,4 @@
+import { detacherRepas } from "@/lib/cuisine-repas";
 import Anthropic from "@anthropic-ai/sdk";
 import { and, avg, eq, gt, gte, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -769,6 +770,7 @@ export async function handleCancellationReply(
   const db = getDb();
   const villa = assignment.villaId ? (await db.select({ nom: villas.nom, numero: villas.numero }).from(villas).where(eq(villas.id, assignment.villaId)).limit(1))[0] : null;
 
+  await detacherRepas(assignment.reservationId, assignment.candidatId, false);
   await db
     .delete(personnelAffectations)
     .where(and(eq(personnelAffectations.reservationId, assignment.reservationId), eq(personnelAffectations.personnelId, assignment.candidatId)));

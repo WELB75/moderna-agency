@@ -1,3 +1,4 @@
+import { repasDesReservations, semerRepasDepuisAffectations } from "@/lib/cuisine-repas";
 import { synchroniserMenageWimiliim, VILLA_WIMILIIM_ID } from "@/lib/equipe-villa-wimiliim";
 import { nouveautesVoyageur } from "@/lib/activite-voyageur";
 import { NouveautesVoyageur } from "@/components/app/nouveautes-voyageur";
@@ -58,8 +59,8 @@ import {
   montantCuisineDu,
   estPayeParProprietaire,
   tarifMenageJournalier,
-  TARIF_CUISINE_PETIT_DEJEUNER,
-  TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER,
+  nbRepasCuisine,
+  TARIF_REPAS,
 } from "@/lib/personnel-tarifs";
 import { phonesMatch } from "@/lib/phone";
 import { buildPersonnelOptions, getQualiteMoyenneById } from "@/lib/personnel-options";
@@ -241,6 +242,9 @@ export default async function DashboardPage({
   const reservationIds = upcoming.map((r) => r.id);
   // Villa Sofya : équipe ménage/cuisine fixe (voir equipe-villa-sofya.ts), posée avant la lecture des affectations.
   await synchroniserEquipeSofya(db, upcoming.filter((r) => r.villaId === VILLA_SOFYA_ID).map((r) => r.id));
+  // Cuisine repas par repas : les anciennes lignes reçoivent leurs repas équivalents (idempotent).
+  await semerRepasDepuisAffectations(db, upcoming.map((r) => ({ id: r.id, checkIn: new Date(r.checkIn), checkOut: new Date(r.checkOut) })));
+  const repasParReservation = await repasDesReservations(reservationIds);
   // Villa Wimiliim : Aicha, femme de ménage fixe (voir equipe-villa-wimiliim.ts).
   await synchroniserMenageWimiliim(db, upcoming.filter((r) => r.villaId === VILLA_WIMILIIM_ID).map((r) => r.id));
   const villaIdsForContrats = Array.from(new Set(upcoming.map((r) => r.villaId).filter((id): id is string => Boolean(id))));
@@ -274,6 +278,7 @@ export default async function DashboardPage({
             faitAt: personnelAffectations.faitAt,
             nbJours: personnelAffectations.nbJours,
             avecDejeuner: personnelAffectations.avecDejeuner,
+            nbRepas: personnelAffectations.nbRepas,
             payeAt: personnelAffectations.payeAt,
             moment: personnelAffectations.moment,
             commentaire: personnelAffectations.commentaire,
@@ -341,6 +346,7 @@ export default async function DashboardPage({
       faitAt: a.faitAt,
       nbJours: a.nbJours,
       avecDejeuner: a.avecDejeuner,
+      nbRepas: a.nbRepas,
       payeAt: a.payeAt,
       commentaire: a.commentaire,
       qualiteNote: a.qualiteNote,
@@ -448,7 +454,7 @@ export default async function DashboardPage({
       const montant =
         a.role === "menage"
           ? montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres })
-          : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner);
+          : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
       return sum + montant;
     }, 0);
     const clientConnu = findClient(r.guestPhone);
@@ -467,6 +473,7 @@ export default async function DashboardPage({
       menageSejourAssignes,
       menageDepartAssignes,
       cuisineAssignes,
+      cuisineRepas: repasParReservation.get(r.id) ?? [],
       menageOptions: menageOptionsFor(r.domaineNom),
       cuisineOptions: cuisineOptionsFor(r.domaineNom),
       cashAPrevoir,
@@ -908,9 +915,8 @@ function estimateCashDetailPourDepart(r: ReservationRow): { nom: string; montant
   }
   for (const a of r.cuisineAssignes) {
     if (a.payeAt || estPayeParProprietaire(r.personnelPayeParProprietaireNoms, a.nom)) continue;
-    const jours = a.nbJours ?? Math.max(1, differenceInCalendarDays(new Date(r.checkOut), new Date(r.checkIn)));
-    const tarifJour = a.avecDejeuner ? TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER : TARIF_CUISINE_PETIT_DEJEUNER;
-    detail.push({ nom: a.nom, montant: jours * tarifJour });
+    const nuits = Math.max(1, differenceInCalendarDays(new Date(r.checkOut), new Date(r.checkIn)));
+    detail.push({ nom: a.nom, montant: nbRepasCuisine(a, nuits) * TARIF_REPAS });
   }
   return detail;
 }

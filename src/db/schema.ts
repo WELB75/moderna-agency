@@ -754,6 +754,10 @@ export const personnelAffectations = pgTable(
     // Cuisine : 100 MAD/jour si elle ne fait que le petit-déjeuner, 200 MAD/jour si elle fait
     // aussi le déjeuner.
     avecDejeuner: boolean("avec_dejeuner").default(false).notNull(),
+    // Cuisine repas par repas (Kamel, 2026-12-19) : nombre total de repas payés (100 MAD chacun), posé
+    // par le planning de la carte réservation (table cuisine_repas). Null = ancienne ligne, payée
+    // selon nbJours x avecDejeuner (voir nbRepasCuisine, personnel-tarifs.ts).
+    nbRepas: integer("nb_repas"),
     // Coché une fois la personne payée en liquide (200 MAD/ménage confirmé, 100 ou 200 MAD/jour
     // de cuisine selon avecDejeuner) — permet de calculer ce qu'il reste à payer sans le compter
     // deux fois.

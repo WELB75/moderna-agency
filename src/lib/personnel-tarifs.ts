@@ -15,6 +15,18 @@ export function estPayeParProprietaire(noms: string[] | null | undefined, nom: s
 // partout : 200 MAD par ménage confirmé fait ; côté cuisine, 100 MAD/jour si elle ne fait que
 // le petit-déjeuner, 200 MAD/jour si elle fait aussi le déjeuner.
 export const TARIF_MENAGE = 200;
+
+// Cuisine repas par repas (Kamel, 2026-12-19) : chaque repas (petit-déjeuner, déjeuner OU dîner) est
+// payé 100 MAD à la cuisinière. Les anciennes lignes (sans détail) valent « jours x 1 repas » en
+// petit-déjeuner seul et « jours x 2 repas » avec le déjeuner : 100 / 200 MAD par jour comme avant.
+export const TARIF_REPAS = 100;
+
+// Nombre de repas payés à une cuisinière pour un séjour : le détail enregistré (nbRepas) quand il
+// existe, sinon l'équivalent de l'ancienne règle jours x formule.
+export function nbRepasCuisine(a: { nbJours: number | null; avecDejeuner: boolean; nbRepas?: number | null }, nuits: number): number {
+  if (a.nbRepas != null) return Math.max(0, a.nbRepas);
+  return (a.nbJours ?? Math.max(1, nuits)) * (a.avecDejeuner ? 2 : 1);
+}
 export const TARIF_CUISINE_PETIT_DEJEUNER = 100;
 export const TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER = 200;
 
@@ -67,13 +79,14 @@ export function montantCuisineDu(
   checkoutValideAt: Date | null,
   avecDejeuner: boolean,
   finTravaillePersonneSiPartagee: Date | null = null,
-  now: Date = nowInMorocco()
+  now: Date = nowInMorocco(),
+  // Détail repas par repas (personnel_affectations.nb_repas) : prioritaire quand il est renseigné.
+  nbRepas: number | null = null
 ): number {
   const dejaTermine =
     checkoutValideAt !== null ||
     (finTravaillePersonneSiPartagee !== null && startOfDay(finTravaillePersonneSiPartagee) <= startOfDay(now));
   if (!dejaTermine) return 0;
-  const jours = nbJours ?? Math.max(1, differenceInCalendarDays(checkOut, checkIn));
-  const tarifJour = avecDejeuner ? TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER : TARIF_CUISINE_PETIT_DEJEUNER;
-  return jours * tarifJour;
+  const nuits = Math.max(1, differenceInCalendarDays(checkOut, checkIn));
+  return nbRepasCuisine({ nbJours, avecDejeuner, nbRepas }, nuits) * TARIF_REPAS;
 }

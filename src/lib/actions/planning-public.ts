@@ -1,5 +1,6 @@
 "use server";
 
+import { deplacerRepas, detacherRepas } from "@/lib/cuisine-repas";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -54,8 +55,11 @@ export async function reassignPlanningAffectation(token: string, affectationId: 
   if (remplacant.role !== current.role) throw new Error("Rôle différent — impossible d'affecter cette personne ici.");
 
   const avant = await decrireAffectation(affectationId);
+  const [ancienne] = await db.select({ reservationId: personnelAffectations.reservationId, personnelId: personnelAffectations.personnelId }).from(personnelAffectations).where(eq(personnelAffectations.id, affectationId)).limit(1);
   try {
     await db.update(personnelAffectations).set({ personnelId: newPersonnelId }).where(eq(personnelAffectations.id, affectationId));
+    // Cuisine repas par repas : les repas notés suivent la remplaçante (lib/cuisine-repas.ts).
+    if (ancienne && current.role === "cuisine") await deplacerRepas(ancienne.reservationId, ancienne.personnelId, newPersonnelId);
   } catch {
     throw new Error("Cette personne est déjà affectée sur cette mission.");
   }
@@ -78,12 +82,13 @@ export async function removePlanningAffectation(token: string, affectationId: st
 
   const db = getDb();
   const [a] = await db
-    .select({ cashEntryId: personnelAffectations.cashEntryId })
+    .select({ cashEntryId: personnelAffectations.cashEntryId, reservationId: personnelAffectations.reservationId, personnelId: personnelAffectations.personnelId, moment: personnelAffectations.moment })
     .from(personnelAffectations)
     .where(eq(personnelAffectations.id, affectationId))
     .limit(1);
   if (!a) throw new Error("Affectation introuvable.");
   const d = await decrireAffectation(affectationId);
+  if (a.moment === "unique") await detacherRepas(a.reservationId, a.personnelId, false);
 
   await db.delete(personnelAffectations).where(eq(personnelAffectations.id, affectationId));
   if (a.cashEntryId) {
@@ -145,6 +150,8 @@ export async function updatePlanningAffectationRepas(token: string, affectationI
   if (!current) throw new Error("Affectation introuvable.");
   if (current.role !== "cuisine") throw new Error("Cette mission n'est pas une mission de cuisine.");
 
+  const [avantRepas] = await db.select({ reservationId: personnelAffectations.reservationId, personnelId: personnelAffectations.personnelId }).from(personnelAffectations).where(eq(personnelAffectations.id, affectationId)).limit(1);
+  if (avantRepas) await detacherRepas(avantRepas.reservationId, avantRepas.personnelId);
   await db.update(personnelAffectations).set({ avecDejeuner }).where(eq(personnelAffectations.id, affectationId));
   const d = await decrireAffectation(affectationId);
   await tracer({ categorie: "personnel", action: "affectation_repas", libelle: "Formule cuisine modifiée (planning)", resume: `${d?.resume ?? ""} : ${avecDejeuner ? "petit-déjeuner + déjeuner" : "petit-déjeuner seul"}`, villaId: d?.villaId, villaNom: d?.villaNom, reservationId: d?.reservationId, auteur: AUTEUR_PLANNING });
