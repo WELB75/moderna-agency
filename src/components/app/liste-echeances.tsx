@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { LigneEcheance, type LigneEcheanceProps } from "@/components/app/ligne-echeance";
 import { definirEcheanceMasquee } from "@/lib/actions/echeances-masquees";
 import { cn } from "@/lib/utils";
-import { FondSection, LegendeTypes, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
+import { LegendeTypes, panneauUniClass, panneauUniIconeClass } from "@/components/app/dashboard-ui";
 
 // Bloc « À régler avant l'arrivée » : les N premières lignes puis « Voir plus · N autres
 // arrivées » (le bloc doit rester de la hauteur des tuiles Arrivées / Départs / Sur place, pas
@@ -71,40 +71,38 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
   }
 
   return (
-    // 2026-12-20 au soir (Kamel : « quand je parle de background je parle d'image ») : le bloc est
-    // posé sur une photo de l'aéroport de Marrakech — c'est la section des arrivées — comme
-    // « Espace voyageur » et « Sur place maintenant » ont la leur (FondSection).
-    <section aria-label="Prochaines échéances" className={panneauImageClass}>
-      <FondSection fond="arrivee" />
+    // 2026-12-20 au soir (Kamel : « garde que l'Espace voyageur comme ça, le reste mets des fonds
+    // unis ») : un panneau uni, titre à l'intérieur, comme « Sur place maintenant ».
+    <section aria-label="Prochaines échéances" className={panneauUniClass}>
       {/* Même gabarit que « Sur place maintenant » : l'icône dans un rond, le titre 15 px gras, le
           nombre ; le bouton du mode retrait à droite, sur la même ligne. */}
       <div className="flex min-h-8 flex-wrap items-center gap-x-2 pb-1 pl-4 pr-2 pt-2.5">
-        <span className={panneauImageIconeClass}>
+        <span className={panneauUniIconeClass}>
           <PlaneLanding className="h-3.5 w-3.5" aria-hidden />
         </span>
-        <h2 className="text-[0.9375rem] font-semibold text-white">À régler avant l&apos;arrivée</h2>
-        <span className="text-sm tabular-nums text-white/85">· {visibles.length}</span>
+        <h2 className="text-[0.9375rem] font-semibold">À régler avant l&apos;arrivée</h2>
+        <span className="text-sm tabular-nums text-muted-foreground">· {visibles.length}</span>
         {/* Légende du code villa / appartement : sous le titre sur téléphone, à sa suite sur ordinateur. */}
-        <LegendeTypes className="order-last basis-full pb-1 pt-0.5 text-white/90 sm:order-none sm:ml-3 sm:basis-auto sm:py-0" />
+        <LegendeTypes className="order-last basis-full pb-1 pt-0.5 sm:order-none sm:ml-3 sm:basis-auto sm:py-0" />
         <button
           type="button"
           onClick={() => setRetrait((r) => !r)}
           aria-pressed={retrait}
           className={cn(
             "ml-auto inline-flex h-8 items-center rounded-full px-3 text-xs font-medium transition-colors",
-            retrait ? "bg-white text-black [text-shadow:none]" : "text-white/85 hover:bg-white/10 hover:text-white"
+            retrait ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground"
           )}
         >
           {retrait ? "Terminé" : "Retirer"}
         </button>
       </div>
       {retrait ? (
-        <p className="px-4 pb-2 text-xs text-white/80">
+        <p className="px-4 pb-2 text-xs text-muted-foreground">
           Touchez une arrivée pour la retirer de la liste.
           {retirees.length > 0 ? " En grisé : déjà retirée, un toucher la remet." : ""}
         </p>
       ) : null}
-      <div className="border-t border-white/10">
+      <div className="border-t">
         {affichees.map((l, i) => (
           <LigneEcheance
             key={l.reservationId}
@@ -118,7 +116,7 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
           <button
             type="button"
             onClick={() => setTout((t) => !t)}
-            className="flex w-full items-center justify-center gap-1 py-2.5 text-xs text-white/85 transition-colors hover:text-white sm:py-2"
+            className="flex w-full items-center justify-center gap-1 py-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground sm:py-2"
           >
             {tout ? "Réduire" : `Voir plus · ${cachees.length} ${cachees.length === 1 ? "autre arrivée" : "autres arrivées"}`}
             <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-200", tout && "rotate-180")} aria-hidden />

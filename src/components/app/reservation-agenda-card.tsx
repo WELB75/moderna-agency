@@ -165,7 +165,7 @@ export function ReservationAgendaCard({
         {/* Le carré du numéro porte le code de l'accueil : rose poudré = villa, bleu ciel = appartement. */}
         <span
           className={cn(
-            "col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg px-1.5 text-sm font-semibold tabular-nums shadow-sm [text-shadow:none] @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7",
+            "col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg px-1.5 text-sm font-semibold tabular-nums shadow-sm @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7",
             TYPE_LOGEMENT[r.villaType === "appartement" ? "appartement" : "villa"].pastille
           )}
         >
@@ -179,7 +179,7 @@ export function ReservationAgendaCard({
             {r.guestPhone ? (
               <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />
             ) : numeroManquant ? (
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-red-600 dark:text-red-300">
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
                 <MessageCircleWarning className="h-3.5 w-3.5" />
                 Numéro à ajouter
               </span>
