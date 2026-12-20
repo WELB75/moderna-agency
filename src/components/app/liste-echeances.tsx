@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { LigneEcheance, type LigneEcheanceProps } from "@/components/app/ligne-echeance";
 import { definirEcheanceMasquee } from "@/lib/actions/echeances-masquees";
 import { cn } from "@/lib/utils";
+import { LegendeTypes } from "@/components/app/dashboard-ui";
 
 // Bloc « À régler avant l'arrivée » : les N premières lignes puis « Voir plus · N autres
 // arrivées » (le bloc doit rester de la hauteur des tuiles Arrivées / Départs / Sur place, pas
@@ -73,9 +74,11 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
     <section aria-label="Prochaines échéances" className="space-y-2">
       {/* Même gabarit que « Sur place maintenant » et les jours de l'agenda (15 px gras, nombre en
           gris, calé à gauche) ; le bouton du mode retrait à droite, sur la même ligne. */}
-      <div className="flex min-h-8 items-center gap-2">
+      <div className="flex min-h-8 flex-wrap items-center gap-x-2">
         <h2 className="text-[0.9375rem] font-semibold">À régler avant l&apos;arrivée</h2>
         <span className="text-sm tabular-nums text-muted-foreground">· {visibles.length}</span>
+        {/* Légende du code villa / appartement : sous le titre sur téléphone, à sa suite sur ordinateur. */}
+        <LegendeTypes className="order-last basis-full pb-0.5 sm:order-none sm:ml-3 sm:basis-auto sm:pb-0" />
         <button
           type="button"
           onClick={() => setRetrait((r) => !r)}

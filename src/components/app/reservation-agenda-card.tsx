@@ -55,7 +55,10 @@ import { AEncaisserChip } from "@/components/app/a-encaisser-chip";
 import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
 import { CanalDot } from "@/components/app/canal-badge";
 import { FicheSejour } from "@/components/app/fiche-sejour";
-import { SectionLabel, actionRapideClass, actionRapideIconeClass } from "@/components/app/dashboard-ui";
+import { CuisinePlanning } from "@/components/app/cuisine-planning";
+import { MenagePlanning } from "@/components/app/menage-planning";
+import { DecomptePersonnel } from "@/components/app/decompte-personnel";
+import { SectionLabel, TYPE_LOGEMENT, actionRapideClass, actionRapideIconeClass } from "@/components/app/dashboard-ui";
 import {
   InlineAlert,
   LienPlateforme,
@@ -159,7 +162,13 @@ export function ReservationAgendaCard({
     // peut pas se mesurer lui-même.
     <div className="@container">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 @min-[50rem]:gap-y-1.5 @min-[50rem]:px-4 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
-        <span className="col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg bg-primary px-1.5 text-sm font-semibold @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7 tabular-nums text-primary-foreground shadow-sm">
+        {/* Le carré du numéro porte le code de l'accueil : bordeaux = villa, turquoise = appartement. */}
+        <span
+          className={cn(
+            "col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg px-1.5 text-sm font-semibold tabular-nums shadow-sm @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7",
+            TYPE_LOGEMENT[r.villaType === "appartement" ? "appartement" : "villa"].pastille
+          )}
+        >
           {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
         </span>
         {/* 2026-12-17 : logement et voyageur côte à côte, sur téléphone aussi (une ligne au lieu de deux). */}
@@ -478,56 +487,94 @@ export function ReservationAgendaCard({
           </Bloc>
         ) : null}
 
+        {/* Équipe. 2026-12-20 (Kamel, capture de la Villa Tania : « c'est pas propre, on comprend
+            rien ; il faut toutes les options de la cuisine et du ménage, petit-déj, déjeuner, dîner,
+            l'un, deux ou les trois ») : la fiche reprend les plannings jour par jour de la page de la
+            réservation — la cuisine repas par repas, le ménage rafraîchissement ou ménage — à la
+            place de l'ancien « jours + petit-déj / petit-déj + déjeuner », puis le décompte (ce
+            qu'on remet à chacune, ce que le client paie, ce que Moderna garde). */}
         <Bloc titre="Équipe">
-          <div className={cn(carteBloc, "space-y-3 p-4")}>
+          <div className="space-y-3 [&>section]:rounded-2xl [&>section]:border [&>section]:border-border [&>section]:bg-card [&>section]:shadow-[0_1px_2px_rgba(15,26,23,0.04)]">
             {!isIn ? (
               // Uniquement le ménage de départ sur un départ : la femme de ménage "pendant le
               // séjour" n'a plus sa place une fois le client parti (Kamel, 2026-08-16).
-              <PersonnelAffectationEditor
-                reservationId={r.id}
-                role="menage"
-                moment="depart"
-                label="Ménage de départ"
-                assigned={r.menageDepartAssignes}
-                options={r.menageOptions}
-                payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
-                villaTarifContext={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
-                brahimPrevenuAt={r.brahimPrevenuAt}
-              />
-            ) : (
-              <>
+              <div className={cn(carteBloc, "p-4")}>
                 <PersonnelAffectationEditor
                   reservationId={r.id}
-                  role="cuisine"
-                  label="Cuisine"
-                  assigned={r.cuisineAssignes}
+                  role="menage"
+                  moment="depart"
+                  label="Ménage de départ"
+                  assigned={r.menageDepartAssignes}
+                  options={r.menageOptions}
+                  payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+                  villaTarifContext={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+                  brahimPrevenuAt={r.brahimPrevenuAt}
+                />
+              </div>
+            ) : (
+              <>
+                <CuisinePlanning
+                  reservationId={r.id}
+                  checkIn={r.checkIn}
+                  checkOut={r.checkOut}
+                  assignes={r.cuisineAssignes}
                   options={r.cuisineOptions}
+                  repas={r.cuisineRepas}
                   payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
                 />
                 {/* Le message "courses" n'a de sens qu'une fois une cuisinière affectée. */}
                 {r.cuisineAssignes.length > 0 && r.guestPhone ? (
-                  <CuisineCoursesMessageButton
-                    reservationId={r.id}
-                    phone={r.guestPhone}
-                    guestName={r.guestName}
-                    envoyeAt={r.messageCuisineEnvoyeAt}
-                  />
+                  <div className="max-md:[&_button]:h-10 [&>div]:w-full [&>div>button:first-child]:flex-1 [&>div>button:first-child]:justify-start">
+                    <CuisineCoursesMessageButton
+                      reservationId={r.id}
+                      phone={r.guestPhone}
+                      guestName={r.guestName}
+                      envoyeAt={r.messageCuisineEnvoyeAt}
+                    />
+                  </div>
                 ) : null}
                 {/* Distinct du ménage de départ : une femme de ménage sollicitée PENDANT le
-                    séjour à la demande du client (Kamel, 2026-08-06). */}
-                <PersonnelAffectationEditor
-                  reservationId={r.id}
-                  role="menage"
-                  moment="sejour"
-                  label="Ménage pendant le séjour"
-                  assigned={r.menageSejourAssignes}
-                  options={r.menageOptions}
-                  payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
-                  villaTarifContext={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
-                  inclusDansOffre={r.villaId === VILLA_SOFYA_ID}
-                />
+                    séjour à la demande du client (Kamel, 2026-08-06). À la Sofya elle est comprise
+                    dans l'offre : pas de planning jour par jour, l'ancien bloc suffit. */}
+                {r.villaId === VILLA_SOFYA_ID ? (
+                  <div className={cn(carteBloc, "p-4")}>
+                    <PersonnelAffectationEditor
+                      reservationId={r.id}
+                      role="menage"
+                      moment="sejour"
+                      label="Ménage pendant le séjour"
+                      assigned={r.menageSejourAssignes}
+                      options={r.menageOptions}
+                      payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+                      villaTarifContext={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+                      inclusDansOffre
+                    />
+                  </div>
+                ) : (
+                  <MenagePlanning
+                    reservationId={r.id}
+                    checkIn={r.checkIn}
+                    checkOut={r.checkOut}
+                    assignes={r.menageSejourAssignes}
+                    options={r.menageOptions}
+                    services={r.menageServices}
+                    payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+                    villa={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+                  />
+                )}
               </>
             )}
+            <DecomptePersonnel
+              checkIn={r.checkIn}
+              checkOut={r.checkOut}
+              cuisine={isIn ? r.cuisineAssignes : []}
+              menageSejour={isIn ? r.menageSejourAssignes : []}
+              menageDepart={isIn ? [] : r.menageDepartAssignes}
+              payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+              cuisineIncluse={r.repasInclusDansLoyer}
+              villa={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+              repas={isIn ? r.cuisineRepas : []}
+            />
           </div>
         </Bloc>
 
@@ -617,7 +664,9 @@ export function ReservationAgendaCard({
         )}
 
         {isProprietaire ? null : (
-          <section className="fiche-extras">
+          // Le bloc des extras garde son propre titre : il est calé comme les autres (16 px à
+          // l'intérieur du bord des cartes) et sa liste prend le même arrondi.
+          <section className="fiche-extras [&>div>div:first-child]:px-4 [&>div>p]:px-4 [&>div>ul]:rounded-2xl [&>div>ul]:bg-card">
             <OptionsFactureesServeur reservationId={r.id} />
           </section>
         )}

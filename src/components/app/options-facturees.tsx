@@ -5,6 +5,7 @@ import Link from "@/components/app/link";
 import { useEffect, useState, useTransition } from "react";
 import { ArrowRight, Check, Loader2, Paperclip, Pencil, Plus, Undo2, X } from "lucide-react";
 import { upload } from "@/lib/storage/client";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -581,27 +582,30 @@ function Reglement({
                   proprio » puis « Reçu par le proprio : virement / espèces le … ». Un extra payé
                   directement au propriétaire est déjà reçu. Même texte dans la compta (Sanaa). */}
               {p.moyen === "proprietaire" ? (
-                <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-400">Payé directement au proprio</span>
+                <span className="min-w-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[0.6875rem] font-medium text-emerald-700 max-md:basis-full dark:text-emerald-400">Payé directement au proprio</span>
               ) : p.reverseMode ? (
                 <button
                   type="button"
                   disabled={desactive}
                   onClick={() => onReverser(p.id, null)}
                   title="Annuler : le proprio n'a pas reçu"
-                  className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-left text-[0.6875rem] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
+                  className="min-w-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-left text-[0.6875rem] font-medium text-emerald-700 hover:bg-emerald-500/20 max-md:basis-full dark:text-emerald-400"
                 >
                   {libelleReception(p)}
                 </button>
               ) : reverserId === p.id ? (
-                <span className="flex shrink-0 flex-wrap items-center gap-1">
+                <span className="flex min-w-0 flex-wrap items-center gap-1 max-md:basis-full">
                   <span className="text-[0.6875rem] text-muted-foreground">Le proprio a reçu par :</span>
                   <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "virement"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[0.6875rem] font-medium text-foreground hover:bg-muted">Virement</button>
                   <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "especes"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[0.6875rem] font-medium text-foreground hover:bg-muted">Espèces</button>
                   <button type="button" onClick={() => setReverserId(null)} aria-label="Fermer" className="text-[0.6875rem] text-muted-foreground hover:text-foreground">Annuler</button>
                 </span>
               ) : (
-                <span className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-700 dark:text-amber-400">{libelleEnAttenteProprio(p)}</span>
+                // 2026-12-20 (Kamel, capture de la Wimiliim : « c'est mal proportionné ») : cette
+                // mention ne pouvait pas se replier et sortait de la carte, « Proprio a reçu » coupé
+                // par le bord. Sur téléphone elle prend sa propre ligne et passe à la ligne au besoin.
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 max-md:basis-full">
+                  <span className="min-w-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-700 dark:text-amber-400">{libelleEnAttenteProprio(p)}</span>
                   <button type="button" disabled={desactive} onClick={() => setReverserId(p.id)} className="text-[0.6875rem] font-medium text-foreground underline underline-offset-2 hover:no-underline">
                     Proprio a reçu
                   </button>
@@ -709,26 +713,81 @@ function PiecesJointes({ pieces, desactive, onAjouter, onRetirer }: { pieces: st
   }
   return (
     <>
-      <label title="Ajouter une pièce jointe (reçu, photo, preuve de virement)" className={cn("flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1 hover:bg-muted hover:text-foreground", (desactive || envoi) && "pointer-events-none opacity-40")}>
-        {envoi ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />}
+      <label title="Ajouter une pièce jointe (reçu, photo, preuve de virement)" className={cn("flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1 hover:bg-muted hover:text-foreground max-md:h-8 max-md:px-1.5", (desactive || envoi) && "pointer-events-none opacity-40")}>
+        {envoi ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3 max-md:h-3.5 max-md:w-3.5" />}
         {pieces.length > 0 ? <span className="text-[0.6875rem] tabular-nums">{pieces.length}</span> : null}
         <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={choisir} disabled={desactive || envoi} aria-label="Ajouter une pièce jointe" />
       </label>
       {pieces.length > 0 ? (
-        <span className="flex basis-full flex-wrap items-center gap-1.5 pl-[18px]">
+        <span className="flex basis-full flex-wrap items-center gap-2 pl-[18px]">
           {pieces.map((url, i) => (
-            <span key={url} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[0.6875rem]">
-              <a href={url} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-2 hover:underline">
-                Pièce {i + 1}
-              </a>
-              <button type="button" disabled={desactive} onClick={() => onRetirer(url)} aria-label={`Retirer la pièce ${i + 1}`} className="text-muted-foreground hover:text-foreground">
-                <X className="h-3 w-3" />
-              </button>
-            </span>
+            <Piece key={url} url={url} rang={i + 1} desactive={desactive} onRetirer={() => onRetirer(url)} />
           ))}
         </span>
       ) : null}
     </>
+  );
+}
+
+// Une pièce jointe (Kamel, 2026-12-20 : « quand ils ont une pièce jointe, je veux avoir la
+// possibilité de cliquer dessus pour voir la photo »). Une photo se montre en vignette et s'ouvre
+// en grand dans l'app d'un toucher, sans quitter la fiche ; un PDF (ou une image que le navigateur
+// ne sait pas afficher) reste un lien « Pièce N » qui s'ouvre à part. La croix la retire.
+const EST_IMAGE = /\.(jpe?g|png|webp|gif|avif|heic|heif)(\?|$)/i;
+
+function Piece({ url, rang, desactive, onRetirer }: { url: string; rang: number; desactive: boolean; onRetirer: () => void }) {
+  const [ouverte, setOuverte] = useState(false);
+  const [illisible, setIllisible] = useState(false);
+  const image = EST_IMAGE.test(url) && !illisible;
+  const croix = (
+    <button
+      type="button"
+      disabled={desactive}
+      onClick={onRetirer}
+      aria-label={`Retirer la pièce ${rang}`}
+      title="Retirer cette pièce"
+      className={cn(
+        "flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-40",
+        image && "absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-border bg-card shadow-sm"
+      )}
+    >
+      <X className="h-3 w-3" />
+    </button>
+  );
+  if (!image) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[0.6875rem] max-md:py-1.5">
+        <a href={url} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-2 hover:underline">
+          Pièce {rang}
+        </a>
+        {croix}
+      </span>
+    );
+  }
+  return (
+    <span className="relative inline-flex">
+      <button
+        type="button"
+        onClick={() => setOuverte(true)}
+        aria-label={`Voir la pièce ${rang} en grand`}
+        title="Voir en grand"
+        className="h-12 w-12 overflow-hidden rounded-lg border border-border bg-muted transition-transform active:scale-95"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt={`Pièce ${rang}`} loading="lazy" className="h-full w-full object-cover" onError={() => setIllisible(true)} />
+      </button>
+      {croix}
+      <Dialog open={ouverte} onOpenChange={setOuverte}>
+        <DialogContent className="max-h-[92dvh] gap-3 overflow-hidden p-3 sm:max-w-2xl">
+          <DialogTitle className="pr-8 text-sm">Pièce {rang}</DialogTitle>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={`Pièce ${rang}`} className="max-h-[72dvh] w-full rounded-lg bg-muted object-contain" />
+          <a href={url} target="_blank" rel="noreferrer" className="text-center text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            Ouvrir l&apos;original dans un nouvel onglet
+          </a>
+        </DialogContent>
+      </Dialog>
+    </span>
   );
 }
 
