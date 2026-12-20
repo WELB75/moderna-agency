@@ -60,9 +60,9 @@ export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperat
     // voyageur un background détente »), précisé le soir même : « quand je parle de background je
     // parle d'image, limite même une image avec une légère animation, tout en rendant le texte
     // visible ». Le panneau teinté sable devient une photo de piscine et de transats, sous un voile
-    // qui garde les lignes lisibles (FondSection). L'accueil enchaîne ainsi trois panneaux photo
-    // distincts — l'aéroport pour « À régler avant l'arrivée », la piscine ici, une villa de nuit
-    // pour « Sur place » — puis l'agenda en tuiles neutres.
+    // qui garde les lignes lisibles (FondSection). Seule section en photo (« garde que l'Espace
+    // voyageur comme ça, le reste mets des fonds unis ») : elle coupe l'accueil entre deux panneaux
+    // unis, « À régler avant l'arrivée » au-dessus et « Sur place maintenant » en dessous.
     <section className={panneauImageClass} aria-label="Nouveautés espace voyageur">
       <FondSection fond="voyageur" />
       <div className="flex items-center gap-2 pb-1 pl-4 pr-2 pt-3">

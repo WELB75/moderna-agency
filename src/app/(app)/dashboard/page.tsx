@@ -44,7 +44,7 @@ import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
 import { volsParReservation } from "@/lib/vols";
-import { FondSection, RowIcon, RowTitle, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
+import { RowIcon, RowTitle, panneauUniClass, panneauUniIconeClass } from "@/components/app/dashboard-ui";
 import { cn } from "@/lib/utils";
 import { type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import { BedDouble, Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
@@ -631,18 +631,17 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
     // seulement (logement + numéro, voyageur, WhatsApp, départ, reste à encaisser) ; le détail
     // complet reste à un clic.
     // 2026-12-20 au soir (Kamel : « même le Sur place maintenant faut le changer, le background
-    // c'est pas top du tout ») : le dégradé bordeaux laisse la place à une photo de villa de nuit,
-    // légèrement animée (FondSection).
-    <section id="sur-place" className={cn("scroll-mt-20", panneauImageClass)} aria-label="Clients sur place">
-      <FondSection fond="surPlace" />
+    // c'est pas top du tout », puis « mets des fonds unis ») : plus de dégradé bordeaux, un panneau
+    // uni (panneauUniClass), comme « À régler avant l'arrivée ».
+    <section id="sur-place" className={cn("scroll-mt-20", panneauUniClass)} aria-label="Clients sur place">
       <div className="flex items-center gap-2 px-4 pb-1 pt-3">
-        <span className={panneauImageIconeClass}>
+        <span className={panneauUniIconeClass}>
           <BedDouble className="h-3.5 w-3.5" />
         </span>
-        <h2 className="text-[0.9375rem] font-semibold text-white">Sur place maintenant</h2>
-        <span className="text-sm text-white/85">· {resas.length}</span>
+        <h2 className="text-[0.9375rem] font-semibold">Sur place maintenant</h2>
+        <span className="text-sm text-muted-foreground">· {resas.length}</span>
       </div>
-      <div className="divide-y divide-white/10">
+      <div className="divide-y border-t">
         {resas.map((r) => (
           <ReservationAgendaCard key={`surplace-${r.id}`} r={r} kind="in" surPlace />
         ))}

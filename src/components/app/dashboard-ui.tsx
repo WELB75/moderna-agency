@@ -105,35 +105,34 @@ export function LegendeTypes({ className }: { className?: string }) {
   );
 }
 
-// Section de l'accueil posée sur une photo (2026-12-20 au soir, Kamel : « quand je parle de
-// background je parle d'image, limite même une image avec une légère animation, tout en rendant le
-// texte visible [...] même le Sur place maintenant faut le changer »). Chaque section a sa photo de
-// l'agence, qui dérive très lentement (zoom de 10 % en 40 s, arrêté si l'appareil demande moins
-// d'animations), sous un voile teinté assez dense pour que les lignes se lisent partout. Le
-// panneau est toujours en tons sombres, texte clair, quel que soit le thème de la page : la classe
-// « dark » sur la section suffit, tous les éléments dedans prennent leurs couleurs du thème sombre.
-// Les photos sont des fichiers déjà réduits de public/fonds (aucune transformation d'image Vercel).
+// Sections de l'accueil. 2026-12-20 au soir, Kamel : « quand je parle de background je parle
+// d'image, limite même une image avec une légère animation, tout en rendant le texte visible »,
+// puis, après avoir vu les trois sections en photo : « garde que l'Espace voyageur comme ça, le
+// reste mets des fonds unis ». Donc :
+// - « Espace voyageur » seul est posé sur une photo (piscine et transats) qui dérive très lentement
+//   (zoom de 10 % en 40 s, arrêté si l'appareil demande moins d'animations), sous un voile teinté
+//   assez dense pour que les lignes se lisent partout. Ce panneau est toujours en tons sombres,
+//   texte clair, quel que soit le thème de la page : la classe « dark » sur la section suffit, tous
+//   les éléments dedans prennent leurs couleurs du thème sombre. La photo est un fichier déjà
+//   réduit de public/fonds (aucune transformation d'image Vercel) ;
+// - « À régler avant l'arrivée » et « Sur place maintenant » sont des panneaux unis (panneauUniClass),
+//   même gabarit : l'icône dans un rond, le titre et le nombre à l'intérieur, les lignes dessous.
+//   Plus de dégradé (le bordeaux de « Sur place » : « c'est pas top du tout »).
 export const FONDS_SECTION = {
-  arrivee: {
-    image: "/fonds/arrivee.webp",
-    position: "50% 30%",
-    voile: "linear-gradient(180deg, rgba(12,20,44,0.46) 0%, rgba(11,17,38,0.74) 4rem, rgba(10,14,32,0.80) 100%)",
-  },
   voyageur: {
     image: "/fonds/espace-voyageur.webp",
     position: "50% 62%",
     voile: "linear-gradient(180deg, rgba(4,38,44,0.50) 0%, rgba(5,32,38,0.74) 4rem, rgba(6,26,32,0.80) 100%)",
   },
-  surPlace: {
-    image: "/fonds/sur-place.webp",
-    position: "50% 58%",
-    voile: "linear-gradient(180deg, rgba(38,8,24,0.48) 0%, rgba(28,8,20,0.70) 4rem, rgba(22,8,17,0.78) 100%)",
-  },
 } as const;
 
 export const panneauImageClass = "dark relative isolate overflow-hidden rounded-2xl text-foreground ring-1 ring-black/10 [--muted-foreground:#cfc7cb] [text-shadow:0_1px_2px_rgb(0_0_0/0.5)]";
-// Pastille de l'icône du titre et filets entre les lignes, sur une photo.
+// Pastille de l'icône du titre, sur la photo.
 export const panneauImageIconeClass = "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-white";
+
+// Panneau uni : fond plein de la couleur des cartes, un cadre, rien d'autre.
+export const panneauUniClass = "overflow-hidden rounded-2xl border bg-card";
+export const panneauUniIconeClass = "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-foreground";
 
 export function FondSection({ fond }: { fond: keyof typeof FONDS_SECTION }) {
   const f = FONDS_SECTION[fond];
