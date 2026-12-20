@@ -44,7 +44,8 @@ import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
 import { volsParReservation } from "@/lib/vols";
-import { RowIcon, RowTitle } from "@/components/app/dashboard-ui";
+import { FondSection, RowIcon, RowTitle, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
+import { cn } from "@/lib/utils";
 import { type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import { BedDouble, Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
 import { nowInMorocco } from "@/lib/now";
@@ -626,22 +627,22 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
   if (resas.length === 0) return null;
   return (
     // 2026-12-09 (Kamel : « sobre et ludique, avec de jolies icônes, que ça crée une cassure avec
-    // le reste ») : un panneau teinté bordeaux, à part des cartes grises de l'agenda. Une ligne par
-    // séjour avec l'essentiel seulement (logement + numéro, voyageur, WhatsApp, départ, reste à
-    // encaisser) ; le détail complet reste à un clic.
-    <section
-      id="sur-place"
-      className="scroll-mt-20 overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/[0.14] via-primary/[0.05] to-transparent"
-      aria-label="Clients sur place"
-    >
-      <div className="flex items-center gap-2 px-4 pb-0.5 pt-2.5">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-primary dark:text-pink-300">
+    // le reste ») : un panneau à part des cartes de l'agenda. Une ligne par séjour avec l'essentiel
+    // seulement (logement + numéro, voyageur, WhatsApp, départ, reste à encaisser) ; le détail
+    // complet reste à un clic.
+    // 2026-12-20 au soir (Kamel : « même le Sur place maintenant faut le changer, le background
+    // c'est pas top du tout ») : le dégradé bordeaux laisse la place à une photo de villa de nuit,
+    // légèrement animée (FondSection).
+    <section id="sur-place" className={cn("scroll-mt-20", panneauImageClass)} aria-label="Clients sur place">
+      <FondSection fond="surPlace" />
+      <div className="flex items-center gap-2 px-4 pb-1 pt-3">
+        <span className={panneauImageIconeClass}>
           <BedDouble className="h-3.5 w-3.5" />
         </span>
-        <h2 className="text-[0.9375rem] font-semibold">Sur place maintenant</h2>
-        <span className="text-sm text-muted-foreground">· {resas.length}</span>
+        <h2 className="text-[0.9375rem] font-semibold text-white">Sur place maintenant</h2>
+        <span className="text-sm text-white/85">· {resas.length}</span>
       </div>
-      <div className="divide-y divide-primary/15">
+      <div className="divide-y divide-white/10">
         {resas.map((r) => (
           <ReservationAgendaCard key={`surplace-${r.id}`} r={r} kind="in" surPlace />
         ))}

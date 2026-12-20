@@ -59,8 +59,8 @@ const LISERE = LISERE_TYPE;
 
 const TEXTE = {
   neutre: "text-muted-foreground",
-  attente: "font-semibold text-amber-700 dark:text-amber-400",
-  urgent: "font-semibold text-red-600 dark:text-red-400",
+  attente: "font-semibold text-amber-700 dark:text-amber-300",
+  urgent: "font-semibold text-red-600 dark:text-red-300",
   ok: "text-emerald-700 dark:text-emerald-400",
 } as const;
 
@@ -222,14 +222,14 @@ export function LigneEcheance({
 
   const classes = cn(
     // Une ligne de grille dans le bloc, séparée de la suivante par un filet, le liseré à gauche
-    // (bordeaux = villa, turquoise = appartement).
+    // (rose poudré = villa, bleu ciel = appartement, pastels depuis le 20 déc. 2026).
     // Colonnes fixes ou en fr sur PC, jamais « auto » : chaque ligne est sa propre grille, et une
     // colonne auto prenait une largeur différente selon le texte, donc rien n'était aligné d'une
     // ligne à l'autre (Fouad, 2026-10-31 : « tout doit être droit, bien propre et aligné »). Les
     // badges ont chacun leur colonne de largeur fixe, calés à gauche.
     // Téléphone : point, texte, délai (calé à droite, donc aligné d'une ligne à l'autre) ;
     // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 8 colonnes.
-    "relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-l-[3px] border-b-border px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-muted/40 active:bg-muted/60",
+    "relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-l-[3px] border-b-white/10 px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-white/[0.06] active:bg-white/10",
     "sm:grid-cols-[1.5rem_minmax(0,1fr)_7rem] sm:gap-x-3 sm:py-2",
     "xl:min-h-[46px] xl:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_8rem] xl:py-0",
     lisere,
@@ -248,7 +248,7 @@ export function LigneEcheance({
       <span className="relative shrink-0 self-start sm:self-center">
         <PastilleType type={villaType} />
         {tone === "urgent" || tone === "attente" ? (
-          <span className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ring-2 ring-card", tone === "urgent" ? "bg-red-500 motion-safe:animate-pulse" : "bg-amber-500")} aria-hidden />
+          <span className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ring-2 ring-black/50", tone === "urgent" ? "bg-red-500 motion-safe:animate-pulse" : "bg-amber-500")} aria-hidden />
         ) : null}
       </span>
 

@@ -162,10 +162,10 @@ export function ReservationAgendaCard({
     // peut pas se mesurer lui-même.
     <div className="@container">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 @min-[50rem]:gap-y-1.5 @min-[50rem]:px-4 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
-        {/* Le carré du numéro porte le code de l'accueil : bordeaux = villa, turquoise = appartement. */}
+        {/* Le carré du numéro porte le code de l'accueil : rose poudré = villa, bleu ciel = appartement. */}
         <span
           className={cn(
-            "col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg px-1.5 text-sm font-semibold tabular-nums shadow-sm @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7",
+            "col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg px-1.5 text-sm font-semibold tabular-nums shadow-sm [text-shadow:none] @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7",
             TYPE_LOGEMENT[r.villaType === "appartement" ? "appartement" : "villa"].pastille
           )}
         >
@@ -179,7 +179,7 @@ export function ReservationAgendaCard({
             {r.guestPhone ? (
               <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />
             ) : numeroManquant ? (
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-red-600 dark:text-red-300">
                 <MessageCircleWarning className="h-3.5 w-3.5" />
                 Numéro à ajouter
               </span>
