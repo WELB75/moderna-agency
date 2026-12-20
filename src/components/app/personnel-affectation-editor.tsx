@@ -395,7 +395,7 @@ export function PersonnelAffectationEditor({
         <div className="flex flex-wrap items-center gap-1.5">
           {availableOptions.length > 0 ? (
             <Select value="" onValueChange={handleAdd} disabled={isPending}>
-              <SelectTrigger className="h-8 w-44 rounded-lg text-sm max-md:h-10 max-md:w-full">
+              <SelectTrigger className="h-8 w-44 rounded-lg text-sm max-md:w-full max-md:data-[size=default]:h-10">
                 <SelectValue placeholder="+ Ajouter" />
               </SelectTrigger>
               {/* Distance au domaine (à vol d'oiseau depuis la dernière position WhatsApp connue),

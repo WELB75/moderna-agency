@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,10 @@ export function FicheSejour({
   // Une entrée d'historique est posée à l'ouverture : le bouton « retour » du téléphone referme la
   // fiche au lieu de quitter l'accueil.
   const entreeHistorique = useRef(false);
+  // Adresse de la page à l'ouverture : sert à savoir si l'entrée posée est encore la nôtre.
+  const adresse = useRef("");
+  const router = useRouter();
+  const declencheur = useRef<HTMLButtonElement>(null);
   const feuille = useRef<HTMLDivElement>(null);
   const glisse = useRef<{ y: number; t: number; dy: number } | null>(null);
 
@@ -51,6 +56,7 @@ export function FicheSejour({
     try {
       window.history.pushState({ ficheSejour: true }, "");
       entreeHistorique.current = true;
+      adresse.current = window.location.pathname + window.location.search;
     } catch {
       entreeHistorique.current = false;
     }
@@ -73,6 +79,20 @@ export function FicheSejour({
     window.addEventListener("popstate", retour);
     return () => window.removeEventListener("popstate", retour);
   }, []);
+
+  // La tuile peut disparaître fiche ouverte (check-in validé : l'arrivée passe dans « Sur place » ;
+  // réservation supprimée ou déplacée). L'entrée d'historique posée à l'ouverture est alors
+  // retirée, sinon le « retour » suivant ne ferait rien de visible. Pas si on a changé de page :
+  // là, l'entrée n'est plus la nôtre.
+  useEffect(
+    () => () => {
+      if (entreeHistorique.current && window.location.pathname + window.location.search === adresse.current) {
+        entreeHistorique.current = false;
+        window.history.back();
+      }
+    },
+    []
+  );
 
   // Tirer la feuille vers le bas pour la refermer (téléphone seulement, depuis la poignée ou
   // l'en-tête, jamais depuis un bouton).
@@ -109,27 +129,19 @@ export function FicheSejour({
 
   return (
     <>
-      <div
-        role="button"
-        tabIndex={0}
-        aria-haspopup="dialog"
-        aria-label={`Ouvrir la fiche : ${titre}`}
-        onClick={(e) => {
-          // Un bouton ou un lien posé dans la tuile (WhatsApp…) garde son propre geste.
-          const controle = (e.target as HTMLElement).closest("a, button, input, select, [role='button']");
-          if (controle && controle !== e.currentTarget) return;
-          ouvrir();
-        }}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            ouvrir();
-          }
-        }}
-        className={cn("fiche-sejour-tuile cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-ring/60", tuileClassName)}
-      >
-        {tuile}
+      {/* Un vrai bouton couvre toute la tuile ; le contenu est posé par-dessus et laisse passer le
+          toucher, sauf ses propres boutons et liens (WhatsApp…) qui gardent leur geste. Pas de
+          bouton dans un bouton, et le contenu reste lu tel quel par les lecteurs d'écran. */}
+      <div className={cn("fiche-sejour-tuile relative cursor-pointer select-none", tuileClassName)}>
+        <button
+          ref={declencheur}
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={`Ouvrir la fiche : ${titre}`}
+          onClick={ouvrir}
+          className="absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        />
+        <div className="pointer-events-none relative h-full [&_a]:pointer-events-auto [&_button]:pointer-events-auto">{tuile}</div>
       </div>
 
       <DialogPrimitive.Root
@@ -139,7 +151,8 @@ export function FicheSejour({
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fiche-sejour-voile fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px]" />
+          {/* Flou du fond seulement sur ordinateur : sur téléphone il fait saccader la montée de la feuille. */}
+          <DialogPrimitive.Overlay className="fiche-sejour-voile fixed inset-0 z-50 bg-black/55 md:bg-black/45 md:backdrop-blur-[3px]" />
           <DialogPrimitive.Content
             ref={feuille}
             aria-describedby={undefined}
@@ -147,6 +160,21 @@ export function FicheSejour({
             onOpenAutoFocus={(e) => {
               e.preventDefault();
               feuille.current?.focus();
+            }}
+            // À la fermeture, le focus revient sur la tuile d'où l'on vient.
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              declencheur.current?.focus({ preventScroll: true });
+            }}
+            // Un lien interne suivi depuis la fiche (Logement, contrat, maintenance…) remplace
+            // l'entrée d'historique de la fiche au lieu d'en empiler une : un seul « retour »
+            // ramène à l'accueil.
+            onClickCapture={(e) => {
+              const lien = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href^='/']");
+              if (!lien || lien.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey || !entreeHistorique.current) return;
+              e.preventDefault();
+              entreeHistorique.current = false;
+              router.replace(lien.getAttribute("href")!);
             }}
             tabIndex={-1}
             className={cn(
@@ -165,13 +193,13 @@ export function FicheSejour({
               onPointerMove={mouvementGlisse}
               onPointerUp={finGlisse}
               onPointerCancel={finGlisse}
-              className="relative shrink-0 touch-none border-b border-border bg-background/95 px-4 pb-3 pt-2.5 backdrop-blur md:touch-auto md:px-5 md:pt-4"
+              className="relative shrink-0 touch-none border-b border-border bg-background px-4 pb-3 pt-2.5 md:touch-auto md:px-5 md:pt-4"
             >
               <span className="mx-auto mb-2.5 block h-1 w-9 rounded-full bg-foreground/15 md:hidden" aria-hidden />
               <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">{entete}</div>
                 <DialogPrimitive.Close
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground active:scale-95"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground active:scale-95"
                   aria-label="Fermer la fiche"
                 >
                   <X className="h-4 w-4" />
@@ -182,7 +210,7 @@ export function FicheSejour({
             {/* Corps défilant. */}
             <div className="fiche-sejour-corps min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">{children}</div>
 
-            {pied ? <div className="shrink-0 border-t border-border bg-background/95 px-4 pb-safe-or-4 pt-3 backdrop-blur md:px-5">{pied}</div> : null}
+            {pied ? <div className="shrink-0 border-t border-border bg-background px-4 pb-safe-or-4 pt-3 md:px-5">{pied}</div> : null}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

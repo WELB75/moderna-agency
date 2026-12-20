@@ -659,31 +659,10 @@ svg.lucide[stroke-width="2"] {
   transform: scale(0.985);
 }
 
-/* « À régler avant l'arrivée », mode retrait (components/app/liste-echeances.tsx) : sur téléphone,
-   les bulles tremblent doucement comme les icônes de l'écran d'accueil qu'on réorganise. */
-@keyframes echeance-tremble {
-  from {
-    transform: rotate(-0.7deg);
-  }
-  to {
-    transform: rotate(0.7deg);
-  }
-}
-@media (max-width: 639px) {
-  .echeance-retrait {
-    animation: echeance-tremble 0.16s ease-in-out infinite alternate;
-  }
-  .echeance-retrait:nth-child(even) {
-    animation-delay: -0.08s;
-    animation-direction: alternate-reverse;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .fiche-sejour,
   .fiche-sejour-voile,
-  .fiche-sejour .fiche-sejour-corps > div > *,
-  .echeance-retrait {
+  .fiche-sejour .fiche-sejour-corps > div > * {
     animation-duration: 0.01s !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;

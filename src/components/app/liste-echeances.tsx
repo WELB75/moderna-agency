@@ -7,22 +7,25 @@ import { LigneEcheance, type LigneEcheanceProps } from "@/components/app/ligne-e
 import { definirEcheanceMasquee } from "@/lib/actions/echeances-masquees";
 import { cn } from "@/lib/utils";
 
-// Bloc « À régler avant l'arrivée » : sur PC les N premières lignes puis « Voir plus · N autres
+// Bloc « À régler avant l'arrivée » : les N premières lignes puis « Voir plus · N autres
 // arrivées » (le bloc doit rester de la hauteur des tuiles Arrivées / Départs / Sur place, pas
 // quatre rangées de cartes — Fouad, 2026-10-31) ; avec la fenêtre de 20 jours (Fouad, 2026-11-01)
 // la liste cachée peut dépasser 10 lignes, donc le libellé du bouton donne juste le nombre, sans
-// énumérer les villas ; sur téléphone toutes les bulles dans la bande qui défile au doigt, les
-// retards en tête donc visibles sans balayer.
+// énumérer les villas. Les retards sont en tête, donc visibles sans déplier.
 //
-// 2026-12-20, Kamel : « donne-nous la possibilité de supprimer ceux qu'on souhaite avant l'arrivée,
-// par exemple villa Gaspard ne sert à rien là ». Un bouton « Retirer » à droite du titre passe la
-// liste en mode retrait, façon écran d'accueil du téléphone : chaque arrivée porte une croix, un
-// toucher la retire de la liste pour toute l'équipe (la réservation n'est pas touchée). Celles
-// déjà retirées réapparaissent en grisé dans ce mode, un toucher les remet. Hors de ce mode, rien
-// de plus à l'écran : un toucher ouvre la réservation, comme avant.
+// 2026-12-20, Kamel : « c'est pas cohérent car ça dépasse, j'aime quand tout est propre et que rien
+// ne dépasse ». Sur téléphone, la bande de bulles à faire défiler de côté (la dernière toujours
+// coupée par le bord de l'écran) est remplacée par le même bloc que sur ordinateur : un cadre, des
+// lignes, « Voir plus ». C'est aussi le gabarit d'« Espace voyageur », juste dessous.
+//
+// Même jour : « donne-nous la possibilité de supprimer ceux qu'on souhaite avant l'arrivée, par
+// exemple villa Gaspard ne sert à rien là ». Un bouton « Retirer » à droite du titre passe la liste
+// en mode retrait : chaque arrivée porte une croix, un toucher la retire de la liste pour toute
+// l'équipe (la réservation n'est pas touchée). Celles déjà retirées réapparaissent en grisé dans
+// ce mode, un toucher les remet. Hors de ce mode, un toucher ouvre la réservation, comme avant.
 
 // Kamel, 2026-12-09 : « mets-en que 3 principaux, ensuite on descend pour les autres ».
-const VISIBLES_PC = 3;
+const VISIBLES = 3;
 
 export type LigneListe = LigneEcheanceProps & { masquee: boolean };
 
@@ -39,7 +42,7 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
   const retirees = etat.filter((l) => l.masquee);
   // En mode retrait : d'abord celles de la liste, puis celles déjà retirées (à remettre).
   const affichees = retrait ? [...visibles, ...retirees] : visibles;
-  const cachees = retrait ? [] : visibles.slice(VISIBLES_PC);
+  const cachees = retrait ? [] : visibles.slice(VISIBLES);
 
   function changer(l: LigneListe) {
     const masquee = !l.masquee;
@@ -70,7 +73,7 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
     <section aria-label="Prochaines échéances" className="space-y-2">
       {/* Même gabarit que « Sur place maintenant » et les jours de l'agenda (15 px gras, nombre en
           gris, calé à gauche) ; le bouton du mode retrait à droite, sur la même ligne. */}
-      <div className="flex min-h-6 items-center gap-2">
+      <div className="flex min-h-8 items-center gap-2">
         <h2 className="text-[0.9375rem] font-semibold">À régler avant l&apos;arrivée</h2>
         <span className="text-sm tabular-nums text-muted-foreground">· {visibles.length}</span>
         <button
@@ -78,7 +81,7 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
           onClick={() => setRetrait((r) => !r)}
           aria-pressed={retrait}
           className={cn(
-            "ml-auto inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium transition-colors",
+            "-mr-1 ml-auto inline-flex h-8 items-center rounded-full px-3 text-xs font-medium transition-colors",
             retrait ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground"
           )}
         >
@@ -87,22 +90,16 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
       </div>
       {retrait ? (
         <p className="text-xs text-muted-foreground">
-          Touchez une arrivée pour la retirer de la liste : la réservation ne change pas.
-          {retirees.length > 0 ? " En grisé, celles déjà retirées : un toucher les remet." : ""}
+          Touchez une arrivée pour la retirer de la liste.
+          {retirees.length > 0 ? " En grisé : déjà retirée, un toucher la remet." : ""}
         </p>
       ) : null}
-      <div
-        className={cn(
-          "-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:block sm:overflow-hidden sm:rounded-2xl sm:border sm:bg-card sm:px-0 sm:pb-0",
-          // Mode retrait sur téléphone : la croix dépasse du coin de la bulle, il lui faut un peu d'air.
-          retrait && "max-sm:pt-2"
-        )}
-      >
+      <div className="overflow-hidden rounded-2xl border bg-card">
         {affichees.map((l, i) => (
           <LigneEcheance
             key={l.reservationId}
             {...l}
-            masqueePc={!retrait && !tout && i >= VISIBLES_PC}
+            masquee={!retrait && !tout && i >= VISIBLES}
             retrait={retrait ? (l.masquee ? "remettre" : "retirer") : null}
             onRetrait={() => changer(l)}
           />
@@ -111,10 +108,10 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
           <button
             type="button"
             onClick={() => setTout((t) => !t)}
-            className="hidden w-full items-center justify-center gap-1 border-t py-2 text-xs text-muted-foreground transition-colors hover:text-foreground sm:flex"
+            className="flex w-full items-center justify-center gap-1 py-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground sm:py-2"
           >
             {tout ? "Réduire" : `Voir plus · ${cachees.length} ${cachees.length === 1 ? "autre arrivée" : "autres arrivées"}`}
-            <ChevronDown className={tout ? "h-3.5 w-3.5 rotate-180" : "h-3.5 w-3.5"} aria-hidden />
+            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-200", tout && "rotate-180")} aria-hidden />
           </button>
         )}
       </div>

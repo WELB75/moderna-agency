@@ -37,7 +37,7 @@ export function ContratStatusChip({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">Conditions de séjour</span>
-        {done ? null : <span className="block truncate text-xs text-muted-foreground">Toucher pour copier le lien du client</span>}
+        {done ? null : <span className="block truncate text-xs text-muted-foreground">Copier le lien du client</span>}
       </span>
       <span className={cn("shrink-0 text-[0.8125rem]", done ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>{done ? "Signé" : "À signer"}</span>
       {done ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden /> : <Copy className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden />}

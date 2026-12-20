@@ -140,6 +140,12 @@ export function ReservationAgendaCard({
         { kind: "out", valideAt: r.checkoutValideAt, validePar: r.checkoutValidePar },
       ]
     : [{ kind, valideAt, validePar }];
+  // Codes d'accès du logement, dans un ordre fixe.
+  const codes = [
+    r.codeBoitier ? { nom: "Boîtier", titre: "Code du boîtier à clés", icone: KeyRound, valeur: r.codeBoitier } : null,
+    r.codePorteEntree ? { nom: "Porte", titre: "Code de la poignée tactile de la porte d'entrée", icone: DoorClosedLocked, valeur: r.codePorteEntree } : null,
+    r.codeChambreMaster ? { nom: "Chambre", titre: "Code de la porte de la chambre master", icone: BedDouble, valeur: r.codeChambreMaster } : null,
+  ].filter((c): c is NonNullable<typeof c> => c !== null);
   const aValider = validations.filter((v) => !v.valideAt);
   const validees = validations.filter((v) => v.valideAt);
 
@@ -152,7 +158,7 @@ export function ReservationAgendaCard({
     // disposition empilée du téléphone. La grille passe sur un <div> intérieur : un conteneur ne
     // peut pas se mesurer lui-même.
     <div className="@container">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 @min-[50rem]:gap-y-1.5 @min-[50rem]:px-4 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 @min-[50rem]:gap-y-1.5 @min-[50rem]:px-4 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
         <span className="col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg bg-primary px-1.5 text-sm font-semibold @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7 tabular-nums text-primary-foreground shadow-sm">
           {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
         </span>
@@ -246,14 +252,14 @@ export function ReservationAgendaCard({
       </div>
 
       {/* États : un par ligne, dans l'ordre d'urgence. */}
-      <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+      <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground [&:not(:has(>*:not(:empty)))]:hidden">
         {montrerAEncaisser ? (
           <span className="flex empty:hidden">
             {/* Dans une tuile étroite, le billet et le montant suffisent (« À encaisser » reste en infobulle). */}
             <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full [&>span]:sr-only" />
           </span>
         ) : null}
-        {numeroManquant ? <StatutMini icon={MessageCircleWarning} label="Numéro WhatsApp à ajouter" tone="urgent" /> : null}
+        {numeroManquant ? <StatutMini icon={MessageCircleWarning} label="Numéro à ajouter" tone="urgent" /> : null}
         {/* Fiche police + contrat : un seul compte à rebours jusqu'à la limite J-1 (24 h avant l'arrivée). */}
         {suivreDocuments ? (
           <EcheanceDocuments variant="tuile" checkIn={new Date(r.checkIn)} ficheStatut={r.ficheStatut} contratStatut={r.contratStatut} progression={r.ficheProgression} />
@@ -262,27 +268,31 @@ export function ReservationAgendaCard({
           <StatutMini key={s.label} {...s} />
         ))}
         {noteResume ? (
-          <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-amber-700 dark:text-amber-400">
-            <Info className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{noteResume}</span>
+          <span className="flex min-w-0 max-w-full items-start gap-1 text-amber-700 dark:text-amber-400">
+            <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+            <span className="line-clamp-2 leading-tight">{noteResume}</span>
           </span>
         ) : null}
+      </div>
+
+      {/* Pied de la tuile, calé en bas : le temps qu'il reste (ou « Fait »), puis la piste de vol
+          d'une arrivée. Deux tuiles voisines n'ont pas le même nombre d'états : leur pied, lui,
+          tombe toujours à la même hauteur, et le vide éventuel se range au-dessus du filet. */}
+      <div className="mt-auto space-y-1.5 border-t border-border/70 pt-2 text-xs text-muted-foreground">
         {faitAt ? (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-emerald-700 dark:text-emerald-400">
+          <span className="flex items-center gap-1 whitespace-nowrap font-medium text-emerald-700 dark:text-emerald-400">
             <CircleCheck className="h-3.5 w-3.5 shrink-0" />
             Fait · {formatUtcTime(faitAt)}
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+          <span className="flex items-center gap-1 whitespace-nowrap">
             <Hourglass className="h-3.5 w-3.5 shrink-0" />
             <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground" />
           </span>
         )}
+        {/* L'avion s'approche de Marrakech à mesure que l'arrivée approche. */}
+        {arrivee ? <PisteVol arrivee={new Date(r.checkIn)} reservationId={r.id} volInitial={r.vol ?? null} jaune={isBloque || isProprietaire} /> : null}
       </div>
-
-      {/* Piste de vol : l'avion s'approche de Marrakech à mesure que l'arrivée approche. Calée en
-          bas, pour que les pistes de deux tuiles voisines soient à la même hauteur. */}
-      {arrivee ? <PisteVol arrivee={new Date(r.checkIn)} reservationId={r.id} volInitial={r.vol ?? null} jaune={isBloque || isProprietaire} className="mt-auto pt-0.5" /> : null}
     </div>
   );
 
@@ -294,10 +304,6 @@ export function ReservationAgendaCard({
         <p className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-[1.0625rem] font-semibold leading-tight tracking-tight">{r.villaNom ?? "Logement non renseigné"}</span>
           {r.villaType === "appartement" && r.numeroImmeuble ? <span className="shrink-0 text-xs text-muted-foreground">imm. {r.numeroImmeuble}</span> : null}
-        </p>
-        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          {r.canal ? <CanalDot canal={r.canal} size="xs" /> : null}
-          <span className="truncate">{r.guestName}</span>
           {isProprietaire ? (
             <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[0.6875rem]">
               Propriétaire
@@ -309,6 +315,10 @@ export function ReservationAgendaCard({
             </Badge>
           ) : null}
         </p>
+        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+          {r.canal ? <CanalDot canal={r.canal} size="xs" /> : null}
+          <span className="truncate">{r.guestName}</span>
+        </p>
       </div>
       {r.guestPhone ? (
         <a
@@ -317,7 +327,7 @@ export function ReservationAgendaCard({
           rel="noopener noreferrer"
           title={r.guestPhone}
           aria-label={`Contacter ${r.guestName} sur WhatsApp`}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600 transition-colors hover:bg-emerald-500/20 active:scale-95 dark:text-emerald-400"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600 transition-colors hover:bg-emerald-500/20 active:scale-95 dark:text-emerald-400"
         >
           <MessageCircle className="h-4 w-4" />
         </a>
@@ -344,7 +354,7 @@ export function ReservationAgendaCard({
         // Sur place : ligne nue dans le panneau teinté (dashboard/page.tsx) ; agenda : tuile.
         surPlace
           ? "hover:bg-card/50"
-          : "h-full rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,26,23,0.04)] hover:border-foreground/15 hover:shadow-[0_6px_18px_-8px_rgba(15,26,23,0.18)]",
+          : "h-full rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,26,23,0.04)] hover:border-foreground/15 hover:shadow-[0_6px_18px_-8px_rgba(15,26,23,0.18)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
         isDone && "opacity-70 hover:opacity-100"
       )}
       entete={entete}
@@ -369,7 +379,9 @@ export function ReservationAgendaCard({
             <DateBillet sens="Départ" date={new Date(r.checkOut)} droite />
           </div>
           {arrivee ? (
-            <PisteVol arrivee={new Date(r.checkIn)} reservationId={r.id} volInitial={r.vol ?? null} jaune={isBloque || isProprietaire} className="border-t border-border px-4 py-2.5" />
+            // Suivi en direct seulement s'il y a un vol : sans vol, la piste de la tuile interroge
+            // déjà le serveur, celle de la fiche reste un simple dessin.
+            <PisteVol arrivee={new Date(r.checkIn)} reservationId={r.vol ? r.id : undefined} volInitial={r.vol ?? null} jaune={isBloque || isProprietaire} className="border-t border-border px-4 py-2.5" />
           ) : null}
           {/* Repères à lire, pas à toucher : en texte, sans cadre. */}
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-4 py-2.5 text-sm">
@@ -389,10 +401,21 @@ export function ReservationAgendaCard({
                 ) : null}
               </span>
             ) : null}
-            {r.codeBoitier ? <CodeRepere icon={KeyRound} title="Code du boîtier à clés" value={r.codeBoitier} /> : null}
-            {r.codePorteEntree ? <CodeRepere icon={DoorClosedLocked} title="Code de la poignée tactile de la porte d'entrée" value={r.codePorteEntree} /> : null}
-            {r.codeChambreMaster ? <CodeRepere icon={BedDouble} title="Code de la porte de la chambre master" value={r.codeChambreMaster} /> : null}
           </p>
+          {/* Codes d'accès : chacun sous son nom, toujours au même endroit (boîtier, porte, chambre). */}
+          {codes.length > 0 ? (
+            <dl className="grid auto-cols-fr grid-flow-col divide-x divide-border border-t border-border">
+              {codes.map((c) => (
+                <div key={c.nom} className="min-w-0 px-4 py-2.5" title={c.titre}>
+                  <dt className="flex items-center gap-1 text-[0.6875rem] font-medium text-muted-foreground">
+                    <c.icone className="h-3 w-3 shrink-0" aria-hidden />
+                    <span className="truncate">{c.nom}</span>
+                  </dt>
+                  <dd className="mt-0.5 truncate text-[0.9375rem] font-semibold tracking-wide tabular-nums">{c.valeur}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
           {validees.length > 0 ? (
             <div className="space-y-1.5 border-t border-border px-4 py-2.5">
               {validees.map((v) => (
@@ -414,7 +437,8 @@ export function ReservationAgendaCard({
               <span className="max-w-full truncate">Logement</span>
             </Link>
           ) : null}
-          {!isBloque && !isProprietaire ? <CopierLienServices reservationId={r.id} variant="action" /> : null}
+          {/* Lien de l'espace voyageur : pour toute arrivée (Kamel, 2026-12-07), et pour un départ non propriétaire. */}
+          {isIn || (!isBloque && !isProprietaire) ? <CopierLienServices reservationId={r.id} variant="action" /> : null}
           {/* Changer le type après coup : seulement sur une réservation en direct, ou pour annuler. */}
           {r.canal === "Blocage · Propriétaire" ? (
             <SejourProprietaireButton reservationId={r.id} estProprietaire variant="action" />
@@ -425,7 +449,7 @@ export function ReservationAgendaCard({
         </section>
 
         {(isIn && r.clientConnu) || (!isIn && r.cashAPrevoir > 0) || r.notes || r.recap ? (
-          <section className="space-y-1.5">
+          <section className="space-y-1.5 [&>*]:rounded-xl">
             {isIn && r.clientConnu ? (
               <InlineAlert tone="blue" icon={UserCheck}>
                 Client connu ({r.clientConnu.nom}){r.clientConnu.notes ? ` — ${r.clientConnu.notes}` : ""}
@@ -455,7 +479,7 @@ export function ReservationAgendaCard({
         ) : null}
 
         <Bloc titre="Équipe">
-          <div className={cn(carteBloc, "space-y-3 p-3.5")}>
+          <div className={cn(carteBloc, "space-y-3 p-4")}>
             {!isIn ? (
               // Uniquement le ménage de départ sur un départ : la femme de ménage "pendant le
               // séjour" n'a plus sa place une fois le client parti (Kamel, 2026-08-16).
@@ -511,8 +535,10 @@ export function ReservationAgendaCard({
             Le lien du séjour seul se copie depuis les actions rapides (« Lien séjour »). */}
         {isIn || !isProprietaire ? (
           <Bloc titre="Messages">
-            {/* Sur téléphone, des boutons à hauteur de doigt (40 px), tous pareils. */}
-            <div className="flex flex-wrap items-center gap-2 max-md:[&_button]:h-10">
+            {/* Tous de la même largeur et de la même hauteur : un par ligne sur téléphone (40 px,
+                à hauteur de doigt), deux par ligne dans le volet de l'ordinateur. Le libellé est
+                calé à gauche, la flèche des langues reste au bout. */}
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 max-md:[&_button]:h-10 [&>*]:min-w-0 [&>button]:w-full [&>button]:justify-start [&>div]:w-full [&>div>button:first-child]:min-w-0 [&>div>button:first-child]:flex-1 [&>div>button:first-child]:justify-start">
               {isIn ? (
                 <>
                   {r.villaId ? (
@@ -572,9 +598,9 @@ export function ReservationAgendaCard({
         {isProprietaire ? null : (
           <Bloc titre="Paiement">
             {r.loyerTotal === null ? (
-              <p className={cn(carteBloc, "px-3.5 py-3 text-sm text-muted-foreground")}>Aucun montant renseigné.</p>
+              <p className={cn(carteBloc, "px-4 py-3 text-sm text-muted-foreground")}>Aucun montant renseigné.</p>
             ) : (
-              <div className="[&>div]:mt-0 [&>div]:rounded-2xl [&>div]:border-border [&>div]:bg-card [&>div]:px-3.5 [&>div]:py-3">
+              <div className="[&>div]:mt-0 [&>div]:rounded-2xl [&>div]:border-border [&>div]:bg-card [&>div]:px-4 [&>div]:py-3 max-md:[&_button]:h-10">
                 <PaymentSummary
                   reservationId={r.id}
                   loyerTotal={r.loyerTotal}
@@ -598,7 +624,7 @@ export function ReservationAgendaCard({
 
         {/* Outils d'exception (maintenance, prolonger, corriger l'heure, supprimer) : en bas, discrets
             — ce sont des actions rares, elles n'ont pas à occuper la même place que le travail du jour. */}
-        <section className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 border-t border-border pt-3 max-sm:[&>*]:px-1.5">
+        <section className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 border-t border-border pt-3 max-md:[&>*]:h-10 max-sm:[&>*]:px-1.5">
           {r.villaId ? <BoutonMaintenance villaId={r.villaId} /> : null}
           <ProlongerSejourDialog reservationId={r.id} checkOut={new Date(r.checkOut)} />
           <EditReservationTimeDialog reservationId={r.id} checkIn={new Date(r.checkIn)} checkOut={new Date(r.checkOut)} />
@@ -614,13 +640,14 @@ export function ReservationAgendaCard({
 }
 
 // Surface d'un bloc de la fiche : une seule forme pour tous (billet, documents, équipe, paiement).
-const carteBloc = "overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,26,23,0.04)]";
+// En sombre, les ombres noires ne se voient pas : un filet de lumière en haut donne le relief.
+const carteBloc = "overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,26,23,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
 
 // Bloc titré de la fiche : le titre en petites capitales, calé sur le bord intérieur des cartes.
 function Bloc({ titre, children }: { titre: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <SectionLabel className="px-1">{titre}</SectionLabel>
+      <SectionLabel className="px-4">{titre}</SectionLabel>
       {children}
     </section>
   );
@@ -680,13 +707,3 @@ function StatutMini({ label, tone, icon: Icon }: StatutMiniProps) {
   );
 }
 
-// Code d'accès dans les repères du détail : icône + valeur en gras, sans cadre.
-function CodeRepere({ icon: Icon, title, value }: { icon: LucideIcon; title: string; value: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums tracking-wide" title={title}>
-      <Icon className="h-3.5 w-3.5 font-normal text-muted-foreground" aria-hidden />
-      {value}
-      <span className="sr-only"> ({title})</span>
-    </span>
-  );
-}

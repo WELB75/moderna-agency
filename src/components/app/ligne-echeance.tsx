@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/app/link";
-import { FileSignature, FileText, MessageCircleWarning, ShieldCheck, Undo2, X, type LucideIcon } from "lucide-react";
+import { FileSignature, FileText, MessageCircleWarning, PlaneLanding, ShieldCheck, Undo2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { nowInMorocco, formatUtcDayMonthTime } from "@/lib/now";
@@ -33,12 +33,14 @@ import { calculerEcheance, dureeCourte, echeanceDocuments } from "@/lib/echeance
 // Et les pastilles distinguent enfin « à faire » (contour, texte net) de « sans objet » (grisé, sans
 // contour) : avant, « Fiche à envoyer » et « Sans caution » avaient exactement le même aspect.
 //
-// 2026-12-20, Kamel (capture du téléphone) : « ça prend trop de place, c'est mal fait, il y a trop
-// d'espace vide ». La bulle faisait cinq à sept lignes : les pastilles retombaient sur deux rangées,
-// « Ont scanné : … » s'étalait sur trois, et toutes les bulles s'alignaient sur la plus haute.
-// Désormais trois lignes pleines, rien qui retombe : logement + délai, voyageur + arrivée, puis
-// les icônes sur une seule rangée (et une ligne « Scanné : … » coupée proprement quand il y en a).
-// Mode retrait (liste-echeances.tsx) : la bulle n'ouvre plus la réservation, un toucher la retire
+// 2026-12-20, Kamel, deux captures du téléphone. D'abord : « ça prend trop de place, c'est mal fait,
+// il y a trop d'espace vide » (les bulles faisaient cinq à sept lignes). Puis, devant les bulles
+// resserrées dans leur bande à faire défiler : « c'est pas cohérent car ça dépasse, moi j'aime quand
+// tout est propre et que rien ne dépasse » — la quatrième bulle était coupée par le bord de l'écran.
+// Il n'y a donc plus de bulles : sur téléphone aussi, ce sont des lignes dans un bloc, exactement
+// comme « Espace voyageur » juste dessous (nom en gras, le second nom en gris, l'heure à droite,
+// les icônes sur la deuxième ligne). Tout tient dans la largeur de l'écran, rien ne défile de côté.
+// Mode retrait (liste-echeances.tsx) : la ligne n'ouvre plus la réservation, un toucher la retire
 // de la liste ou l'y remet.
 //
 // Client pour le tic ; suppressHydrationWarning parce que la seconde diffère entre serveur et navigateur.
@@ -122,10 +124,10 @@ export function LigneEcheance({
   cautionStatut = "aucune",
   cautionMontant = null,
   cautionDevise = null,
-  masqueePc = false,
+  masquee = false,
   retrait = null,
   onRetrait,
-}: LigneEcheanceProps & { masqueePc?: boolean; retrait?: "retirer" | "remettre" | null; onRetrait?: () => void }) {
+}: LigneEcheanceProps & { masquee?: boolean; retrait?: "retirer" | "remettre" | null; onRetrait?: () => void }) {
   const [now, setNow] = useState(() => nowInMorocco());
   const limite = echeanceDocuments(checkIn);
   const reste = limite.getTime() - now.getTime();
@@ -228,47 +230,51 @@ export function LigneEcheance({
   );
 
   const classes = cn(
-    // Téléphone : bulle compacte dans la bande défilante.
-    "relative flex w-[11.75rem] shrink-0 snap-start flex-col gap-0.5 rounded-xl border border-l-[3px] bg-card px-2.5 py-2 text-left transition-colors hover:bg-muted/40",
-    // PC : ligne de grille dans le bloc, plus de bordure propre, séparée par un filet.
-    // Colonnes fixes ou en fr, jamais « auto » : chaque ligne est sa propre grille, et une colonne
-    // auto prenait une largeur différente selon le texte, donc rien n'était aligné d'une ligne à
-    // l'autre (Fouad, 2026-10-31 : « tout doit être droit, bien propre et aligné »). Les deux
-    // badges ont chacun leur colonne de largeur fixe, calés à gauche : les « P » de Passeports
-    // et les « C » de Contrat tombent au même endroit sur toutes les lignes.
+    // Une ligne de grille dans le bloc, séparée de la suivante par un filet, le liseré à gauche
+    // (bordeaux = villa, turquoise = appartement).
+    // Colonnes fixes ou en fr sur PC, jamais « auto » : chaque ligne est sa propre grille, et une
+    // colonne auto prenait une largeur différente selon le texte, donc rien n'était aligné d'une
+    // ligne à l'autre (Fouad, 2026-10-31 : « tout doit être droit, bien propre et aligné »). Les
+    // badges ont chacun leur colonne de largeur fixe, calés à gauche.
+    // Téléphone : point, texte, délai (calé à droite, donc aligné d'une ligne à l'autre) ;
     // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 8 colonnes.
-    "sm:grid sm:w-full sm:grid-cols-[14px_minmax(0,1fr)_7rem] sm:items-center sm:gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:border-l-[3px] sm:border-b-border sm:bg-transparent sm:px-3 sm:py-2",
+    "relative grid w-full grid-cols-[8px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-l-[3px] border-b-border px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-muted/40 active:bg-muted/60",
+    "sm:grid-cols-[14px_minmax(0,1fr)_7rem] sm:gap-x-3 sm:py-2",
     "xl:min-h-[46px] xl:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_8rem] xl:py-0",
     lisere,
-    // Mode retrait : la place de la croix à droite sur PC ; une arrivée déjà retirée est grisée.
-    retrait && "echeance-retrait sm:pr-11",
-    retrait === "remettre" && "border-dashed opacity-60 sm:border-solid",
-    // En dernier : tailwind-merge garde la dernière classe `display`, donc placé avant « sm:grid »
-    // le masquage était silencieusement écarté et toutes les lignes s'affichaient sur PC.
-    masqueePc && "sm:hidden"
+    // Mode retrait : la place de la croix à droite ; une arrivée déjà retirée est grisée.
+    retrait && "pr-11",
+    retrait === "remettre" && "opacity-55",
+    // En dernier : tailwind-merge garde la dernière classe `display`, donc placé avant « grid »
+    // le masquage était silencieusement écarté et toutes les lignes s'affichaient.
+    masquee && "hidden"
   );
 
   const contenu = (
     <>
-      {/* Point d'état (PC seulement ; sur téléphone la couleur du délai suffit). */}
-      <span className={cn("hidden h-2 w-2 shrink-0 rounded-full sm:block", POINT[tone])} aria-hidden />
+      {/* Point d'état : rouge quand ça presse, gris sinon. */}
+      <span className={cn("h-2 w-2 shrink-0 rounded-full", POINT[tone], tone === "urgent" && "motion-safe:animate-pulse")} aria-hidden />
 
-      {/* ---- Téléphone : bulle compacte, trois lignes ---- */}
+      {/* ---- Téléphone : deux lignes, même gabarit qu'« Espace voyageur » ---- */}
       <span className="contents sm:hidden">
-        {/* Logement (sans « Villa », la couleur du liseré le dit) et le délai, face à face. */}
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="min-w-0 truncate text-[0.8125rem] font-semibold leading-tight">{villaNom.replace(/^Villa\s+/i, "")}</span>
-          <span className={cn("shrink-0 text-[0.6875rem] leading-tight tabular-nums", TEXTE[tone])} suppressHydrationWarning>
+        <span className="min-w-0 space-y-1.5">
+          <span className="flex min-w-0 items-baseline gap-x-2">
+            <span className="max-w-[62%] shrink-0 truncate text-[0.875rem] font-semibold leading-tight">{villaNom}</span>
+            <span className="min-w-0 truncate text-[0.8125rem] leading-tight text-muted-foreground">{guestName}</span>
+          </span>
+          <span className="flex min-w-0 items-center gap-x-3 overflow-hidden">{badges}</span>
+        </span>
+        {/* À droite : le délai, puis le jour et l'heure d'arrivée, jamais coupés (Kamel, 2026-12-04 :
+            « on ne voit pas 15 heures quand le nom est trop grand »). */}
+        <span className="space-y-1.5 text-right">
+          <span className={cn("block text-[0.8125rem] leading-tight tabular-nums", TEXTE[tone])} suppressHydrationWarning>
             {valeur}
           </span>
+          <span className="flex items-center justify-end gap-1 whitespace-nowrap text-[0.6875rem] leading-tight tabular-nums text-muted-foreground" title="Arrivée">
+            <PlaneLanding className="h-3 w-3" aria-label="Arrivée" />
+            {formatUtcDayMonthTime(checkIn)}
+          </span>
         </span>
-        {/* Voyageur, puis le jour et l'heure d'arrivée, jamais coupés (Kamel, 2026-12-04 : « on ne
-            voit pas 15 heures quand le nom est trop grand »). */}
-        <span className="flex items-baseline gap-1.5 text-[0.6875rem] leading-tight text-muted-foreground">
-          <span className="min-w-0 truncate">{guestName}</span>
-          <span className="shrink-0 whitespace-nowrap tabular-nums">· {formatUtcDayMonthTime(checkIn)}</span>
-        </span>
-        <span className="mt-1 flex items-center gap-x-2 overflow-hidden">{badges}</span>
       </span>
 
       {/* ---- PC étroit (sm → xl) : deux lignes, rien de tronqué ---- */}
@@ -292,7 +298,6 @@ export function LigneEcheance({
       <span className="hidden xl:contents">
         <span className="min-w-0">
           <span className="block truncate text-[0.8125rem] font-semibold leading-tight">{villaNom}</span>
-
         </span>
         {/* Nom, et l'arrivée dessous, comme le type sous le nom de la villa : même structure. */}
         <span className="min-w-0">
@@ -305,22 +310,20 @@ export function LigneEcheance({
         <span className="text-right">{delai}</span>
       </span>
 
-      {/* Qui a déjà scanné : les autres sont ceux à relancer. */}
+      {/* Qui a déjà scanné : les autres sont ceux à relancer. Sur téléphone, une ligne coupée
+          proprement ; sur PC, en entier. */}
       {nomsRecus.length > 0 ? (
-        <span className="truncate text-[0.6875rem] leading-tight text-muted-foreground sm:col-start-2 sm:col-end-[-1] sm:overflow-visible sm:whitespace-normal sm:leading-snug">
-          <span className="sm:hidden">Scanné : </span>
-          <span className="hidden sm:inline">Ont scanné : </span>
-          <span className="text-foreground">{nomsRecus.join(", ")}</span>
+        <span className="col-start-2 col-end-[-1] truncate text-[0.6875rem] leading-tight text-muted-foreground max-sm:mt-1.5 sm:overflow-visible sm:whitespace-normal sm:leading-snug">
+          Ont scanné : <span className="text-foreground">{nomsRecus.join(", ")}</span>
         </span>
       ) : null}
 
-      {/* Mode retrait : la croix (ou la flèche « remettre »), au coin de la bulle sur téléphone,
-          en bout de ligne sur PC. */}
+      {/* Mode retrait : la croix (ou la flèche « remettre ») en bout de ligne. */}
       {retrait ? (
         <span
           className={cn(
-            "absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full shadow-sm sm:right-3 sm:top-1/2 sm:h-6 sm:w-6 sm:-translate-y-1/2 sm:shadow-none",
-            retrait === "retirer" ? "bg-foreground text-background" : "border border-border bg-card text-foreground"
+            "absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full",
+            retrait === "retirer" ? "bg-muted text-foreground" : "border border-dashed border-border text-muted-foreground"
           )}
           aria-hidden
         >

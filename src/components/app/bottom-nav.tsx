@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "@/components/app/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
+import { Logo } from "@/components/app/logo";
 import { cn } from "@/lib/utils";
 import { useDemandesEnAttente, useMessagesARepondre } from "@/lib/use-messages-a-repondre";
 import { navItemsPourRole, isNavItemActive, mobileLabels, mobilePrimaryHrefs } from "@/components/app/nav-items";
@@ -29,64 +30,56 @@ export function BottomNav() {
     .map((href) => navItems.find((item) => item.href === href))
     .filter((item): item is (typeof navItems)[number] => Boolean(item));
   const overflowItems = navItems.filter((item) => !mobilePrimaryHrefs.includes(item.href));
-  const isOverflowActive = overflowItems.some((item) => isNavItemActive(pathname, searchParams, item.href));
+  // « Nouvelle réservation » a sa propre case dans la barre : « Plus » ne s'allume pas pour elle.
+  const isOverflowActive = overflowItems.some((item) => item.href !== "/reservations/nouvelle" && isNavItemActive(pathname, searchParams, item.href));
   const overflowBadge = (unreadChatCount > 0 && overflowItems.some((item) => item.href === "/chat") ? unreadChatCount : 0) + (overflowItems.some((item) => item.href === "/demandes") ? demandesEnAttente : 0);
   const overflowHasUnread = overflowBadge > 0;
 
-  // Bouton flottant « + » : nouvelle réservation en un geste, centré au-dessus de l'icône Messages
-  // (Kamel, 2026-12-04).
-  // 2026-12-15 (Kamel : « plus minimaliste et épuré ») : seulement sur l'accueil et le calendrier —
-  // ailleurs il recouvrait le contenu (chiffres de la Caisse, listes…).
-  // « Nouvelle réservation » reste dans la grille « Plus » ci-dessous (navItemsPourRole la garde).
-  const surAccueilOuCalendrier = ["/dashboard", "/calendrier"].some((p) => pathname === p || pathname.startsWith(p + "/"));
-  const montrerNouvelleResa = role !== "proprietaire" && role !== "prestataire" && surAccueilOuCalendrier;
-
-  // 2026-12-18 (Kamel, devant une carte ouverte : « que ça se chevauche pas ») : le « + » passait
-  // par-dessus les boutons de la carte qu'on était en train de lire. Il s'efface dès qu'on descend
-  // dans la page et revient quand on remonte (ou en haut de page) : présent pour créer une
-  // réservation, absent pendant qu'on travaille sur une carte.
-  const [plusEfface, setPlusEfface] = useState(false);
-  useEffect(() => {
-    if (!montrerNouvelleResa) return;
-    let dernier = window.scrollY;
-    const suivre = () => {
-      const y = window.scrollY;
-      if (y < 64) setPlusEfface(false);
-      else if (y > dernier + 6) setPlusEfface(true);
-      else if (y < dernier - 24) setPlusEfface(false);
-      dernier = y;
-    };
-    window.addEventListener("scroll", suivre, { passive: true });
-    return () => window.removeEventListener("scroll", suivre);
-  }, [montrerNouvelleResa]);
+  // « Nouvelle réservation » en un geste (Kamel, 2026-12-04). D'abord un gros « + » flottant
+  // au-dessus de la barre ; il recouvrait le contenu, il a fallu le limiter à l'accueil et au
+  // calendrier (2026-12-15), puis le faire disparaître au défilement (2026-12-18). 2026-12-20,
+  // Kamel : « le + j'aime pas, il prend trop de place, il faut utiliser le logo Superhosts au lieu
+  // du + ». Il n'y a donc plus de bouton flottant : le logo Superhosts a sa case dans la barre, à la
+  // même hauteur que les autres icônes, avec son mot dessous. Il ne recouvre plus rien, ne bouge
+  // plus, et il est là sur toutes les pages.
+  // « Nouvelle réservation » reste aussi dans la grille « Plus » ci-dessous (navItemsPourRole la garde).
+  const montrerNouvelleResa = role !== "proprietaire" && role !== "prestataire";
+  const surNouvelleResa = pathname === "/reservations/nouvelle";
+  // Après « Calendrier », avant « Messages » : le geste de création au milieu des pages du quotidien.
+  const rangNouvelleResa = Math.min(2, primaryItems.length);
+  const caseNouvelleResa = montrerNouvelleResa ? (
+    <li className="min-w-0 flex-1">
+      <Link
+        href="/reservations/nouvelle"
+        title="Nouvelle réservation"
+        aria-label="Nouvelle réservation"
+        className={cn(
+          "flex flex-col items-center gap-1 px-1 py-2 text-[0.6875rem] font-medium leading-none transition-[color,scale] active:scale-95 data-[pending=true]:text-primary",
+          surNouvelleResa ? "text-primary" : "text-muted-foreground"
+        )}
+      >
+        <span className="flex h-7 items-center justify-center">
+          <Logo size={28} className="rounded-[0.5rem] shadow-[0_2px_8px_rgba(102,0,51,0.35)] dark:ring-1 dark:ring-white/15" />
+        </span>
+        <span className="w-full truncate text-center">Réserver</span>
+      </Link>
+    </li>
+  ) : null;
 
   return (
     <>
-      {montrerNouvelleResa ? (
-        <Link
-          href="/reservations/nouvelle"
-          aria-label="Nouvelle réservation"
-          title="Nouvelle réservation"
-          tabIndex={plusEfface ? -1 : undefined}
-          aria-hidden={plusEfface || undefined}
-          className={cn(
-            "fixed bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] left-1/2 z-50 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_18px_rgba(102,0,51,0.35)] ring-4 ring-background transition-[transform,opacity] duration-200 active:scale-95 md:hidden print:hidden",
-            plusEfface && "pointer-events-none translate-y-6 scale-75 opacity-0"
-          )}
-        >
-          <Plus className="h-6 w-6" strokeWidth={2.25} />
-        </Link>
-      ) : null}
       <nav
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background pb-safe md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/85 pb-safe backdrop-blur-xl md:hidden print:hidden"
       >
         <ul className="flex items-stretch justify-around">
-          {primaryItems.map((item) => {
+          {primaryItems.map((item, rang) => {
             const active = isNavItemActive(pathname, searchParams, item.href);
             const Icon = item.icon;
             const badgeCount = item.href === "/chat" ? unreadChatCount : item.href === "/demandes" ? demandesEnAttente : 0;
             return (
-              <li key={item.href} className="min-w-0 flex-1">
+              <Fragment key={item.href}>
+              {rang === rangNouvelleResa ? caseNouvelleResa : null}
+              <li className="min-w-0 flex-1">
                 <Link
                   href={item.href}
                   className={cn(
@@ -106,8 +99,10 @@ export function BottomNav() {
                   <span className="w-full truncate text-center">{mobileLabels[item.href] ?? item.label}</span>
                 </Link>
               </li>
+              </Fragment>
             );
           })}
+          {primaryItems.length <= rangNouvelleResa ? caseNouvelleResa : null}
           {overflowItems.length > 0 && (
             <li className="min-w-0 flex-1">
               <button

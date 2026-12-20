@@ -16,7 +16,8 @@ export function GuestWhatsAppButton({ phone, guestName }: { phone: string; guest
         e.stopPropagation();
         window.open(toWhatsAppUrl(phone), "_blank");
       }}
-      className="shrink-0 rounded-full p-1 text-emerald-600 hover:bg-muted dark:text-emerald-400"
+      // Zone tactile élargie autour de la petite icône (40 px), sans déplacer le texte voisin.
+      className="relative shrink-0 rounded-full p-1 text-emerald-600 after:absolute after:-inset-2 hover:bg-muted dark:text-emerald-400"
       aria-label={`Contacter ${guestName} sur WhatsApp`}
       title={phone}
     >
