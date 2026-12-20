@@ -810,34 +810,44 @@ function Agenda({
                 ) : null}
               </div>
             </div>
-            <div className="space-y-1.5">
+            {/* 2026-12-20 (Kamel : « au lieu d'avoir une seule ligne, on peut avoir deux arrivées sur
+                la même ligne ») : les arrivées et départs du jour sont des tuiles dans une grille —
+                deux par rangée sur téléphone, trois puis quatre quand la colonne s'élargit. La
+                grille se règle sur la largeur de la colonne elle-même (@container), pas de l'écran :
+                menu latéral ouvert ou fermé, les tuiles gardent une largeur lisible. Très petit
+                écran ou très gros texte : une par rangée. */}
+            <div className="@container space-y-1.5">
+              <div className="grid grid-cols-1 gap-2 @min-[19rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[62rem]:grid-cols-4">
               {bloc.items.map(({ r, kind }) => {
-                // Arrivée déjà validée d'un client sur place : sa carte complète est épinglée dans
-                // « Sur place maintenant » (même détail, plus le check-out). Ici, une simple ligne
-                // qui y renvoie, au lieu de la même carte une deuxième fois (2026-12-09).
+                // Arrivée déjà validée d'un client sur place : sa fiche complète est épinglée dans
+                // « Sur place maintenant » (même détail, plus le check-out). Ici, une tuile légère
+                // qui y renvoie, au lieu de la même fiche une deuxième fois (2026-12-09).
                 if (kind === "in" && r.checkinValideAt && surPlaceIds.has(r.id)) {
                   return (
                     <a
                       key={`${kind}-${r.id}`}
                       href="#sur-place"
-                      className="flex items-center gap-3 rounded-xl border border-dashed border-border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted/40 sm:px-4"
+                      className="flex min-w-0 flex-col gap-2 rounded-2xl border border-dashed border-border p-3 text-muted-foreground transition-colors hover:bg-muted/40"
                     >
-                      <span className="w-14 shrink-0 text-center font-semibold tabular-nums">{format(new Date(r.checkIn), "HH:mm")}</span>
-                      <span className="min-w-0 flex-1 truncate">
-                        <span className="font-medium text-foreground">{r.villaNom ?? "Logement"}</span> · {r.guestName}
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="text-[1.25rem] font-semibold leading-none tracking-tight tabular-nums">{format(new Date(r.checkIn), "HH:mm")}</span>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-emerald-700 dark:text-emerald-400">
+                          <CircleCheck className="h-3.5 w-3.5" />
+                          Arrivé
+                        </span>
                       </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        <CircleCheck className="h-3.5 w-3.5" />
-                        Arrivé
+                      <span className="min-w-0 space-y-0.5">
+                        <span className="block truncate text-[0.9375rem] font-semibold leading-tight text-foreground">{r.villaNom ?? "Logement"}</span>
+                        <span className="block truncate text-[0.8125rem] leading-tight">{r.guestName}</span>
                       </span>
-                      <span className="hidden shrink-0 text-xs sm:inline">Voir « Sur place » ↑</span>
+                      <span className="mt-auto text-xs">Voir « Sur place » ↑</span>
                     </a>
                   );
                 }
-                // 2026-12-17 (Kamel : « on perd trop d'espace ») : les cartes du jour ne s'ouvrent plus
-                // d'elles-mêmes — une carte dépliée faisait plus d'un écran. Un clic suffit.
+                // Une tuile par arrivée ou départ ; un toucher ouvre la fiche du séjour.
                 return <ReservationAgendaCard key={`${kind}-${r.id}`} r={r} kind={kind} />;
               })}
+              </div>
               {bloc.bloquees.length > 0 ? (
                 <p className="px-1 text-xs text-muted-foreground">Blocages (travaux, interne) : {bloc.bloquees.join(", ")}</p>
               ) : null}

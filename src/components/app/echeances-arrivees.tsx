@@ -2,6 +2,7 @@ import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-docum
 import { calculerEcheance } from "@/lib/echeance-documents";
 import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import { ListeEcheances } from "@/components/app/liste-echeances";
+import { echeancesMasquees } from "@/lib/echeances-masquees";
 
 // « Prochaines échéances » — Fouad, 2026-10-31 : « je voulais un vrai compteur qu'on voit tout le
 // temps. Par exemple pour la villa Sophia j'ai une réservation vendredi prochain et j'aimerais
@@ -39,7 +40,7 @@ function statutCautionLigne(a: { caution: string | null; cautionPayee: boolean }
 }
 
 export async function EcheancesArrivees({ now }: { now: Date }) {
-  const [arrivees, perimetre] = await Promise.all([chargerArriveesDocuments(now, NB_JOURS), perimetreDuCompte()]);
+  const [arrivees, perimetre, masquees] = await Promise.all([chargerArriveesDocuments(now, NB_JOURS), perimetreDuCompte(), echeancesMasquees()]);
   // Kamel, 2026-11-05 : pour lui et Mohamed, seulement les villas de Moderna 1 (Zaraba) et Moderna 2 (lib/vue-villas.ts).
   const aSurveiller = arrivees
     // Séjour du propriétaire du logement : rien à lui réclamer (Kamel, 2026-12-09).
@@ -62,37 +63,31 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
 
   if (aSurveiller.length === 0) return null;
 
+  // 2026-12-20 (Kamel : « ça prend trop de place, trop d'espace vide » et « pouvoir supprimer ceux
+  // qu'on souhaite ») : le titre, le nombre et le bouton « Retirer » sont dessinés par la liste
+  // (liste-echeances.tsx), qui connaît le mode en cours. Les arrivées retirées à la main
+  // (lib/echeances-masquees.ts) restent envoyées, marquées, pour pouvoir être remises.
   return (
-    <section aria-label="Prochaines échéances" className="space-y-2">
-      {/* 2026-12-04 (Kamel) : une seule ligne discrète, titre + nombre. La phrase d'explication et
-          la légende « Villa / Appartement » sont retirées (« c'est bon, on a compris ») : la
-          couleur du liseré suffit. */}
-      {/* 2026-12-09 : même gabarit que « Sur place maintenant » et les jours de l'agenda (15 px
-          gras, nombre en gris, calé à gauche) — avant, ce titre était plus petit, gris et décalé. */}
-      <div className="flex items-baseline gap-2">
-        <h2 className="text-[0.9375rem] font-semibold">À régler avant l&apos;arrivée</h2>
-        <span className="text-sm tabular-nums text-muted-foreground">· {aSurveiller.length}</span>
-      </div>
-      <ListeEcheances
-        lignes={aSurveiller.map((a) => ({
-          reservationId: a.id,
-          villaNom: a.villaNom ?? "Logement",
-          villaType: a.villaType,
-          guestName: a.guestName,
-          checkIn: a.checkIn,
-          ficheStatut: a.ficheStatut,
-          contratStatut: a.contratStatut,
-          progressionFiche: progressionFiche(a.fiche),
-          nomsRecus: a.fiche && a.ficheStatut !== "complete" ? a.fiche.noms : [],
-          ficheId: a.fiche?.id ?? null,
-          ficheEnvoyee: a.ficheEnvoyee,
-          numeroManquant: a.numeroManquant,
-          contratRequis: a.contratRequis,
-          cautionStatut: a.cautionStatut,
-          cautionMontant: Number(a.caution) > 0 ? Number(a.caution) : null,
-          cautionDevise: a.devisePaiement,
-        }))}
-      />
-    </section>
+    <ListeEcheances
+      lignes={aSurveiller.map((a) => ({
+        reservationId: a.id,
+        villaNom: a.villaNom ?? "Logement",
+        villaType: a.villaType,
+        guestName: a.guestName,
+        checkIn: a.checkIn,
+        ficheStatut: a.ficheStatut,
+        contratStatut: a.contratStatut,
+        progressionFiche: progressionFiche(a.fiche),
+        nomsRecus: a.fiche && a.ficheStatut !== "complete" ? a.fiche.noms : [],
+        ficheId: a.fiche?.id ?? null,
+        ficheEnvoyee: a.ficheEnvoyee,
+        numeroManquant: a.numeroManquant,
+        contratRequis: a.contratRequis,
+        cautionStatut: a.cautionStatut,
+        cautionMontant: Number(a.caution) > 0 ? Number(a.caution) : null,
+        cautionDevise: a.devisePaiement,
+        masquee: masquees.has(a.id),
+      }))}
+    />
   );
 }

@@ -7,17 +7,21 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { validateReservationEvent, unvalidateReservationEvent } from "@/lib/actions/reservations";
 import { formatUtcDayMonthTime } from "@/lib/now";
+import { cn } from "@/lib/utils";
 
 export function ValidateCheckinCheckoutButton({
   reservationId,
   kind,
   valideAt,
   validePar,
+  grand = false,
 }: {
   reservationId: string;
   kind: "in" | "out";
   valideAt: Date | null;
   validePar: string | null;
+  // Action principale au pied de la fiche d'un séjour : plus haute, libellé centré.
+  grand?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   const label = kind === "in" ? "Check-in effectué" : "Check-out effectué";
@@ -85,14 +89,17 @@ export function ValidateCheckinCheckoutButton({
       // bg-none! : la variante « default » porte .btn-brand (dégradé bordeaux déclaré hors @layer dans
       // globals.css, donc plus fort que n'importe quel utilitaire) — sans ça le bouton s'affichait
       // rose délavé au lieu de vert (Kamel, 2026-12-04 : « pas clair »).
-      className="h-10 w-full justify-start rounded-xl bg-emerald-600 bg-none! text-white shadow-none hover:bg-emerald-700 hover:shadow-none! dark:bg-emerald-600 dark:hover:bg-emerald-700"
+      className={cn(
+        "w-full bg-emerald-600 bg-none! text-white shadow-none hover:bg-emerald-700 hover:shadow-none! dark:bg-emerald-600 dark:hover:bg-emerald-700",
+        grand ? "h-12 justify-center rounded-2xl text-[0.9375rem] font-semibold transition-transform active:scale-[0.98]" : "h-10 justify-start rounded-xl"
+      )}
       disabled={isPending}
       onClick={(e) => {
         e.stopPropagation();
         handleValidate();
       }}
     >
-      <CircleCheck className="h-3.5 w-3.5" />
+      <CircleCheck className={grand ? "h-4 w-4" : "h-3.5 w-3.5"} />
       Valider {kind === "in" ? "le check-in" : "le check-out"}
     </Button>
   );

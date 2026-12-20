@@ -50,6 +50,7 @@ import {
 import { nowInMorocco } from "@/lib/now";
 import { normaliseCanal } from "@/lib/canal";
 import { cn } from "@/lib/utils";
+import { actionRapideClass, actionRapideIconeClass } from "@/components/app/dashboard-ui";
 import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
 import { SejourProprietaireButton } from "@/components/app/sejour-proprietaire-button";
 
@@ -195,8 +196,20 @@ export function estSynchronisee(source: string): boolean {
 // rouvre les dates sur Airbnb/Booking.com (voir deleteReservation).
 // Hors du <Link> de la carte (sinon le clic ouvre la fiche villa au lieu de la plateforme) et bien
 // visible : Sanaa, 2026-10-21 : "ça ouvre pas sur airbnb quand je clique, et rends-le plus visible".
-export function LienPlateforme({ lien }: { lien: { url: string; libelle: string } }) {
+export function LienPlateforme({ lien, variant = "pastille" }: { lien: { url: string; libelle: string }; variant?: "pastille" | "action" }) {
   const booking = lien.libelle.includes("Booking");
+  // Action rapide de la fiche d'un séjour : même rond que les autres, l'icône seule porte la
+  // couleur de la plateforme, le nom dessous (« Airbnb », « Booking »).
+  if (variant === "action") {
+    return (
+      <a href={lien.url} target="_blank" rel="noopener noreferrer" title={`${lien.libelle} (nouvel onglet)`} className={actionRapideClass}>
+        <span className={cn(actionRapideIconeClass, booking ? "text-[#003580] dark:text-[#8db4ff]" : "text-[#e0304f] dark:text-[#ff5c7a]")}>
+          <ExternalLink />
+        </span>
+        <span className="max-w-full truncate">{lien.libelle.replace(/^Ouvrir sur\s+/i, "").replace(/\.com$/i, "")}</span>
+      </a>
+    );
+  }
   return (
     <a
       href={lien.url}

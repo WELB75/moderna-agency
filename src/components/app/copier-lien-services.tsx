@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Check, Link2 } from "lucide-react";
 import { originApp } from "@/lib/app-origin";
-import { pastilleOutilClass } from "@/components/app/dashboard-ui";
+import { actionRapideClass, actionRapideIconeClass, pastilleOutilClass } from "@/components/app/dashboard-ui";
 import { copierTexte } from "@/lib/copier";
 
 // Copie le lien de l'espace voyageur (/sejour/[id]) pour l'envoyer au client sur WhatsApp.
-export function CopierLienServices({ reservationId }: { reservationId: string }) {
+export function CopierLienServices({ reservationId, variant = "pastille" }: { reservationId: string; variant?: "pastille" | "action" }) {
   const [copie, setCopie] = useState(false);
   async function copier(e: React.MouseEvent) {
     e.preventDefault();
@@ -19,6 +19,14 @@ export function CopierLienServices({ reservationId }: { reservationId: string })
     }
     setCopie(true);
     setTimeout(() => setCopie(false), 2000);
+  }
+  if (variant === "action") {
+    return (
+      <button type="button" onClick={copier} className={actionRapideClass} title="Copier le lien de l'espace voyageur (services et activités) à envoyer au voyageur">
+        <span className={actionRapideIconeClass}>{copie ? <Check className="text-emerald-600 dark:text-emerald-400" /> : <Link2 />}</span>
+        <span className="max-w-full truncate">{copie ? "Copié" : "Lien séjour"}</span>
+      </button>
+    );
   }
   return (
     <button

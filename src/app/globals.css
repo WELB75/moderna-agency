@@ -567,3 +567,128 @@ svg.lucide[stroke-width="2"] {
 .carte-personnel .leaflet-control-attribution a {
   color: inherit;
 }
+
+/* ───────── Fiche d'un séjour (components/app/fiche-sejour.tsx) ─────────
+   2026-12-20 (Kamel : « tout ce qui se fait actuellement en termes d'animation […] de la cohérence
+   et du dynamisme ») : la fiche monte du bas sur téléphone et glisse depuis la droite sur
+   ordinateur, avec la courbe des feuilles d'iOS (départ vif, arrivée douce) ; ses blocs
+   apparaissent l'un après l'autre. Uniquement transform et opacity : rien qui redessine la page.
+   L'ouverture ne « remplit » pas après coup (pas de forwards) : sinon l'animation garderait la main
+   sur transform et le geste « tirer pour fermer » ne pourrait plus déplacer la feuille. */
+@keyframes fiche-sejour-voile-entre {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fiche-sejour-voile-sort {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fiche-sejour-monte {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fiche-sejour-descend {
+  from {
+    transform: translateY(var(--fiche-depart, 0px));
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes fiche-sejour-entre {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes fiche-sejour-sort {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes fiche-sejour-bloc {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.fiche-sejour-voile[data-state="open"] {
+  animation: fiche-sejour-voile-entre 0.3s ease-out;
+}
+.fiche-sejour-voile[data-state="closed"] {
+  animation: fiche-sejour-voile-sort 0.24s ease-in forwards;
+}
+.fiche-sejour[data-state="open"] {
+  animation: fiche-sejour-monte 0.48s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.fiche-sejour[data-state="closed"] {
+  animation: fiche-sejour-descend 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+@media (min-width: 768px) {
+  .fiche-sejour[data-state="open"] {
+    animation: fiche-sejour-entre 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .fiche-sejour[data-state="closed"] {
+    animation: fiche-sejour-sort 0.24s cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+/* Les blocs de la fiche entrent en cascade, une fois la feuille en route. */
+.fiche-sejour[data-state="open"] .fiche-sejour-corps > div > * {
+  animation: fiche-sejour-bloc 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: 0.1s;
+}
+.fiche-sejour[data-state="open"] .fiche-sejour-corps > div > *:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.fiche-sejour[data-state="open"] .fiche-sejour-corps > div > *:nth-child(3) {
+  animation-delay: 0.18s;
+}
+.fiche-sejour[data-state="open"] .fiche-sejour-corps > div > *:nth-child(4) {
+  animation-delay: 0.22s;
+}
+.fiche-sejour[data-state="open"] .fiche-sejour-corps > div > *:nth-child(5) {
+  animation-delay: 0.26s;
+}
+.fiche-sejour[data-state="open"] .fiche-sejour-corps > div > *:nth-child(n + 6) {
+  animation-delay: 0.3s;
+}
+/* La tuile s'enfonce légèrement sous le doigt. */
+.fiche-sejour-tuile:active {
+  transform: scale(0.985);
+}
+
+/* « À régler avant l'arrivée », mode retrait (components/app/liste-echeances.tsx) : sur téléphone,
+   les bulles tremblent doucement comme les icônes de l'écran d'accueil qu'on réorganise. */
+@keyframes echeance-tremble {
+  from {
+    transform: rotate(-0.7deg);
+  }
+  to {
+    transform: rotate(0.7deg);
+  }
+}
+@media (max-width: 639px) {
+  .echeance-retrait {
+    animation: echeance-tremble 0.16s ease-in-out infinite alternate;
+  }
+  .echeance-retrait:nth-child(even) {
+    animation-delay: -0.08s;
+    animation-direction: alternate-reverse;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fiche-sejour,
+  .fiche-sejour-voile,
+  .fiche-sejour .fiche-sejour-corps > div > *,
+  .echeance-retrait {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .fiche-sejour-tuile:active {
+    transform: none;
+  }
+}

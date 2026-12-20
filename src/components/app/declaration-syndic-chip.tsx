@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "@/components/app/link";
-import { Building2 } from "lucide-react";
+import { Building2, ChevronRight } from "lucide-react";
+import { ligneBlocClass } from "@/components/app/dashboard-ui";
 import { cn } from "@/lib/utils";
 
 // Même rendu que FichePoliceStatusChip / ContratStatusChip : ouvre la « Déclaration sur
@@ -10,11 +11,26 @@ import { cn } from "@/lib/utils";
 export function DeclarationSyndicChip({
   reservationId,
   ficheStatut,
+  variant = "chip",
 }: {
+  // "ligne" : ligne d'un bloc groupé de la fiche d'un séjour (libellé à gauche, état à droite).
+  variant?: "chip" | "ligne";
   reservationId: string;
   ficheStatut: "complete" | "en_attente" | null;
 }) {
   const done = ficheStatut === "complete";
+  if (variant === "ligne") {
+    return (
+      <Link href={`/declaration-syndic/${reservationId}`} className={ligneBlocClass}>
+        <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", done ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400")}>
+          <Building2 className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1 truncate font-medium">Déclaration syndic</span>
+        <span className={cn("shrink-0 text-[0.8125rem]", done ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>{done ? "Prête" : "Après fiche police"}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden />
+      </Link>
+    );
+  }
   return (
     <Link
       href={`/declaration-syndic/${reservationId}`}
