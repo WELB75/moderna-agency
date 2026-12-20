@@ -11,6 +11,7 @@ import { nowInMorocco } from "@/lib/now";
 import { notifyBrahimForReservation } from "@/lib/whatsapp-agent/brahim";
 import { tracer } from "@/lib/journal";
 import { detacherRepas } from "@/lib/cuisine-repas";
+import { detacherServices } from "@/lib/menage-jours";
 import { synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 
 async function nomPersonnel(personnelId: string): Promise<string | null> {
@@ -162,6 +163,8 @@ export async function removePersonnelAffectation(affectationId: string) {
   const d = await decrireAffectation(affectationId);
   // Cuisine repas par repas : ses repas partent avec elle (voir lib/cuisine-repas.ts).
   if (a && a.moment === "unique") await detacherRepas(a.reservationId, a.personnelId, false);
+  // Ménage jour par jour : ses jours partent avec elle (voir lib/menage-jours.ts).
+  if (a && a.moment === "sejour") await detacherServices(a.reservationId, a.personnelId, false);
 
   await db.delete(personnelAffectations).where(eq(personnelAffectations.id, affectationId));
   if (a?.cashEntryId) {
@@ -196,8 +199,12 @@ export async function updateAffectationJours(affectationId: string, nbJours: num
   await auth.protect();
   const db = getDb();
   // Modification à l'ancienne : le détail repas par repas devient périmé, on le retire (nb_repas NULL).
-  const [avant] = await db.select({ reservationId: personnelAffectations.reservationId, personnelId: personnelAffectations.personnelId }).from(personnelAffectations).where(eq(personnelAffectations.id, affectationId)).limit(1);
-  if (avant) await detacherRepas(avant.reservationId, avant.personnelId);
+  const [avant] = await db.select({ reservationId: personnelAffectations.reservationId, personnelId: personnelAffectations.personnelId, moment: personnelAffectations.moment }).from(personnelAffectations).where(eq(personnelAffectations.id, affectationId)).limit(1);
+  if (avant) {
+    await detacherRepas(avant.reservationId, avant.personnelId);
+    // Ménage pendant le séjour : modifier le nombre de jours à l'ancienne périme le détail jour par jour.
+    if (avant.moment === "sejour") await detacherServices(avant.reservationId, avant.personnelId);
+  }
   await db.update(personnelAffectations).set({ nbJours }).where(eq(personnelAffectations.id, affectationId));
   const d = await decrireAffectation(affectationId);
   await tracer({ categorie: "personnel", action: "affectation_jours", libelle: "Nombre de jours de cuisine modifié", resume: `${d?.resume ?? ""} : ${nbJours ?? "tout le séjour"}`, villaId: d?.villaId, villaNom: d?.villaNom, reservationId: d?.reservationId });
@@ -290,7 +297,7 @@ export async function markAffectationPaidSolo(affectationId: string): Promise<{ 
 
   let montant: number;
   if (p.role === "menage") {
-    montant = montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres });
+    montant = montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }, a.montantMenage);
   } else {
     // Sa propre date de fin SI elle partage les jours de cette réservation avec quelqu'un
     // d'autre (voir montantCuisineDu) — permet de la payer dès sa part terminée, sans attendre

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 const mad = (n: number) => `${Math.round(n).toLocaleString("fr-FR").replace(/ /g, " ")} MAD`;
 
-const versAffectation = (a: PersonnelAssigne): AffectationDecompte => ({ personnelId: a.personnelId, nom: a.nom, nbJours: a.nbJours, avecDejeuner: a.avecDejeuner, nbRepas: a.nbRepas ?? null, faitAt: a.faitAt, payeAt: a.payeAt });
+const versAffectation = (a: PersonnelAssigne): AffectationDecompte => ({ personnelId: a.personnelId, nom: a.nom, nbJours: a.nbJours, avecDejeuner: a.avecDejeuner, nbRepas: a.nbRepas ?? null, montantMenage: a.montantMenage ?? null, faitAt: a.faitAt, payeAt: a.payeAt });
 
 // « Décompte » d'un séjour pour Mohamed (Kamel, 2026-12-19) : ce qu'il remet à chaque personne
 // (cuisinière, femme de ménage), ce que le client paie pour la cuisinière et ce que Moderna garde.

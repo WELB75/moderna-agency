@@ -520,6 +520,7 @@ async function findAffectation(personnelNom: string, guestName: string, villaNom
       nbJours: personnelAffectations.nbJours,
       avecDejeuner: personnelAffectations.avecDejeuner,
       nbRepas: personnelAffectations.nbRepas,
+      montantMenage: personnelAffectations.montantMenage,
       role: personnel.role,
       personnelId: personnel.id,
       personnelNom: personnel.nom,
@@ -567,7 +568,7 @@ async function markStaffPaid(input: Record<string, unknown>, utilisateur: Utilis
 
   const montant =
     match.role === "menage"
-      ? montantMenageDu(match.faitAt, match.nbJours)
+      ? montantMenageDu(match.faitAt, match.nbJours, null, match.montantMenage)
       : montantCuisineDu(match.nbJours, new Date(match.checkIn), new Date(match.checkOut), match.checkoutValideAt, match.avecDejeuner, null, undefined, match.nbRepas);
   if (montant <= 0) {
     return { ok: false, erreur: "Rien à payer pour l'instant (ménage pas encore confirmé fait, ou check-out pas encore validé pour la cuisine)." };
@@ -610,6 +611,7 @@ async function getPersonnelSummary(personnelNom: string) {
         nbJours: personnelAffectations.nbJours,
         avecDejeuner: personnelAffectations.avecDejeuner,
         nbRepas: personnelAffectations.nbRepas,
+        montantMenage: personnelAffectations.montantMenage,
         payeAt: personnelAffectations.payeAt,
         checkIn: reservations.checkIn,
         checkOut: reservations.checkOut,
@@ -624,7 +626,7 @@ async function getPersonnelSummary(personnelNom: string) {
     for (const a of affectations) {
       const montant =
         p.role === "menage"
-          ? montantMenageDu(a.faitAt, a.nbJours)
+          ? montantMenageDu(a.faitAt, a.nbJours, null, a.montantMenage)
           : montantCuisineDu(a.nbJours, new Date(a.checkIn), new Date(a.checkOut), a.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
       gagne += montant;
       if (a.payeAt) recu += montant;

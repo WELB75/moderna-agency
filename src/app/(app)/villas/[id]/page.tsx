@@ -154,6 +154,7 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
       nbJours: number | null;
       avecDejeuner: boolean;
       nbRepas: number | null;
+      montantMenage: number | null;
       payeAt: Date | null;
       commentaire: string | null;
       qualiteNote: number | null;
@@ -172,6 +173,7 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
       nbJours: a.nbJours,
       avecDejeuner: a.avecDejeuner,
       nbRepas: a.nbRepas,
+      montantMenage: a.montantMenage,
       payeAt: a.payeAt,
       commentaire: a.commentaire,
       qualiteNote: a.qualiteNote,
@@ -192,6 +194,7 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
         nbJours: a.nbJours,
         avecDejeuner: a.avecDejeuner,
         nbRepas: a.nbRepas,
+        montantMenage: a.montantMenage,
         payeAt: a.payeAt,
         commentaire: a.commentaire,
         qualiteNote: a.qualiteNote,

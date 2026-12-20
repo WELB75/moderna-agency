@@ -68,6 +68,8 @@ export type PersonnelAssigne = {
   avecDejeuner: boolean;
   // Cuisine repas par repas : nombre total de repas payés (null = ancienne règle jours x formule).
   nbRepas?: number | null;
+  // Ménage pendant le séjour jour par jour (null = ancienne règle jours x tarif).
+  montantMenage?: number | null;
   payeAt: Date | null;
   commentaire: string | null;
   qualiteNote: number | null;

@@ -85,7 +85,7 @@ export default async function PersonnelDetailPage({ params }: { params: Promise<
       if (!r) continue;
       if (role === "menage") {
         if (!a.faitAt) continue;
-        const montant = montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres });
+        const montant = montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }, a.montantMenage);
         totalFait += a.nbJours ?? 1;
         montantGagne += montant;
         if (a.payeAt) montantRecu += montant;
