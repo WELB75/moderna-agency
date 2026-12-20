@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { affecterFemmeDeMenage, definirService, retirerFemmeDeMenage } from "@/lib/actions/menage-jours";
 import { markAffectationPaidSolo, setAffectationQualiteNote, toggleAffectationFait, unmarkAffectationPaid, updateAffectationCommentaire } from "@/lib/actions/personnel";
 import { joursDuSejour } from "@/lib/cuisine-repas-format";
-import { LIBELLE_SERVICE, TARIF_SERVICE, TYPES_SERVICE, libelleResume, resumerServices, type ServiceLigne, type TypeService } from "@/lib/menage-jours-format";
+import { LIBELLE_SERVICE, TYPES_SERVICE, libelleResume, resumerServices, tarifService, type ServiceLigne, type TypeService } from "@/lib/menage-jours-format";
 import { estPayeParProprietaire, tarifMenageJournalier, type VillaTarifContext } from "@/lib/personnel-tarifs";
 import type { PersonnelOption } from "@/lib/personnel-options";
 import {
@@ -63,9 +63,8 @@ export function MenagePlanning({
   const [faits, setFaits] = useState<Record<string, boolean>>(Object.fromEntries(assignes.map((a) => [a.affectationId, Boolean(a.faitAt)])));
 
   const jours = useMemo(() => joursDuSejour(new Date(checkIn), new Date(checkOut)), [checkIn, checkOut]);
-  // Hors villas standard (appartements Noria : 100 / 150 MAD le ménage) les tarifs ne sont pas ceux
-  // du planning : on le dit plutôt que d'afficher un montant faux.
-  const tarifStandard = tarifMenageJournalier(villa) === TARIF_SERVICE.menage;
+  // Rafraîchissement 100 MAD partout ; ménage 200 MAD en villa, 150 MAD en appartement cosy.
+  const tarifMenage = tarifMenageJournalier(villa);
 
   function signaler(r: { ok: boolean; erreur?: string; avertissement?: string }) {
     if (!r.ok) toast.error(r.erreur ?? "Erreur.");
@@ -157,7 +156,7 @@ export function MenagePlanning({
   }
 
   const personnes = assignes.map((a) => {
-    const r = resumerServices(services, a.personnelId);
+    const r = resumerServices(services, a.personnelId, tarifMenage);
     const proprietaire = estPayeParProprietaire(payeParProprietaireNoms, a.nom);
     return { a, r, montant: proprietaire ? 0 : r.montant, proprietaire };
   });
@@ -220,14 +219,14 @@ export function MenagePlanning({
                       aria-checked={choisi}
                       disabled={enCours}
                       onClick={() => basculer(jour, t)}
-                      title={choisi ? "Cliquer pour retirer" : `${LIBELLE_SERVICE[t]} : ${TARIF_SERVICE[t]} MAD`}
+                      title={choisi ? "Cliquer pour retirer" : `${LIBELLE_SERVICE[t]} : ${tarifService(t, tarifMenage)} MAD`}
                       className={cn(
                         "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors max-md:h-9",
                         choisi ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                       )}
                     >
                       {choisi ? <Check className="h-3 w-3" /> : null}
-                      {LIBELLE_SERVICE[t]} · {TARIF_SERVICE[t]}
+                      {LIBELLE_SERVICE[t]} · {tarifService(t, tarifMenage)}
                     </button>
                   );
                 })}
@@ -340,8 +339,7 @@ export function MenagePlanning({
       ) : null}
 
       <p className="border-t border-border/60 px-3 py-2 text-[0.6875rem] text-muted-foreground">
-        Rafraîchissement = 100 MAD, ménage = 200 MAD par jour pour la femme de ménage. Cliquer une seconde fois sur le choix d&apos;un jour le retire. Pour une autre personne un jour donné, changez-la sur la ligne du jour.
-        {tarifStandard ? "" : " Attention : cette villa a un tarif ménage particulier (Noria), les montants ci-dessus sont ceux du planning."}
+        Rafraîchissement = 100 MAD, ménage = {tarifMenage} MAD par jour pour la femme de ménage. Cliquer une seconde fois sur le choix d&apos;un jour le retire. Pour une autre personne un jour donné, changez-la sur la ligne du jour.
       </p>
     </section>
   );

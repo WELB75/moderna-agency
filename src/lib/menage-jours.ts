@@ -1,8 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { personnel, personnelAffectations } from "@/db/schema";
+import { domaines, personnel, personnelAffectations, reservations, villas } from "@/db/schema";
 import { joursDuSejour } from "@/lib/cuisine-repas-format";
 import { resumerServices, type ServiceLigne, type TypeService } from "@/lib/menage-jours-format";
+import { tarifMenageJournalier } from "@/lib/personnel-tarifs";
 
 // Ménage pendant le séjour, jour par jour (Kamel, 2026-12-20) : une ligne par jour de service, avec le
 // type (rafraîchissement 100 MAD ou ménage 200 MAD) et la femme de ménage. Même mécanique que le
@@ -81,17 +82,30 @@ export async function deplacerServices(reservationId: string, ancienPersonnelId:
   }
 }
 
+// Tarif du ménage (150 MAD en appartement cosy, 200 MAD ailleurs) du logement d'une réservation.
+export async function tarifMenageDeLaReservation(reservationId: string): Promise<number> {
+  const [r] = await getDb()
+    .select({ domaineNom: domaines.nom, nbChambres: villas.nbChambres })
+    .from(reservations)
+    .leftJoin(villas, eq(reservations.villaId, villas.id))
+    .leftJoin(domaines, eq(villas.domaineId, domaines.id))
+    .where(eq(reservations.id, reservationId))
+    .limit(1);
+  return tarifMenageJournalier(r ? { domaineNom: r.domaineNom, nbChambres: r.nbChambres } : null);
+}
+
 // Remet les lignes historiques (moment « sejour ») d'équerre avec le détail, pour les personnes données :
-// - jours > 0 : nbJours = nombre de jours, montantMenage = somme des tarifs ;
+// - jours > 0 : nbJours = nombre de jours, montantMenage = somme des tarifs (100 rafraîchissement, 200 ou 150 ménage) ;
 // - plus aucun jour : ligne supprimée si elle n'est ni payée ni confirmée, sinon gardée avec
 //   montantMenage = 0 (on ne supprime jamais une ligne payée).
 export async function synchroniserAffectationsMenage(reservationId: string, personnelIds: string[]): Promise<{ dejaPayee: boolean }> {
   await assurerTableServices();
   const db = getDb();
   const toutes = lignes(await db.execute(sql`SELECT reservation_id, jour, type, personnel_id FROM menage_jours WHERE reservation_id = ${reservationId}`)).map((l) => ({ jour: l.jour, type: l.type, personnelId: l.personnel_id }));
+  const tarifMenage = await tarifMenageDeLaReservation(reservationId);
   let dejaPayee = false;
   for (const pid of [...new Set(personnelIds)]) {
-    const r = resumerServices(toutes, pid);
+    const r = resumerServices(toutes, pid, tarifMenage);
     const [existante] = await db
       .select({ id: personnelAffectations.id, payeAt: personnelAffectations.payeAt, faitAt: personnelAffectations.faitAt })
       .from(personnelAffectations)

@@ -99,7 +99,7 @@ export function calculerDecompte(e: {
       const detaille = a.montantMenage != null;
       const brut = detaille ? a.montantMenage! : jours * tarifMenage;
       const total = parProprietaire ? 0 : brut;
-      const libelle = detaille ? `${base} : ${jours} jour${jours > 1 ? "s" : ""} (rafraîchissement 100 MAD, ménage 200 MAD)` : jours > 1 ? `${base} (${jours} jours)` : base;
+      const libelle = detaille ? `${base} : ${jours} jour${jours > 1 ? "s" : ""} (détail rafraîchissement / ménage)` : jours > 1 ? `${base} (${jours} jours)` : base;
       personne(a).menages.push({ libelle, total, fait: a.faitAt !== null, payee: a.payeAt !== null, parProprietaire });
     }
   };
