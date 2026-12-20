@@ -287,6 +287,11 @@ html:has(.espace-admin) .btn-brand:hover {
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
+/* Barre flottante du bas (bottom-nav.tsx) : 10 px du bord, ou juste au-dessus du trait d'accueil
+   de l'iPhone quand il y en a un. */
+@utility pb-barre {
+  padding-bottom: max(0.625rem, calc(env(safe-area-inset-bottom) - 0.5rem));
+}
 @utility pb-safe-or-4 {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
