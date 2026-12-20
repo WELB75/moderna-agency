@@ -278,6 +278,7 @@ export default async function PersonnelPage({
       nbJours: number | null;
       avecDejeuner: boolean;
       nbRepas: number | null;
+      montantMenage: number | null;
       payeAt: Date | null;
       commentaire: string | null;
       qualiteNote: number | null;
@@ -296,6 +297,7 @@ export default async function PersonnelPage({
       nbJours: a.nbJours,
       avecDejeuner: a.avecDejeuner,
       nbRepas: a.nbRepas,
+      montantMenage: a.montantMenage,
       payeAt: a.payeAt,
       commentaire: a.commentaire,
       qualiteNote: a.qualiteNote,
@@ -317,6 +319,7 @@ export default async function PersonnelPage({
         nbJours: a.nbJours,
         avecDejeuner: a.avecDejeuner,
         nbRepas: a.nbRepas,
+        montantMenage: a.montantMenage,
         payeAt: a.payeAt,
         commentaire: a.commentaire,
         qualiteNote: a.qualiteNote,
@@ -362,7 +365,7 @@ export default async function PersonnelPage({
         if (!r) return sum;
         const montant =
           role === "menage"
-            ? montantMenageDu(a.faitAt, a.nbJours)
+            ? montantMenageDu(a.faitAt, a.nbJours, null, a.montantMenage)
             : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
         return sum + montant;
       }, 0);
@@ -419,7 +422,7 @@ export default async function PersonnelPage({
     if (!p || !r) return sum;
     const montant =
       p.role === "menage"
-        ? montantMenageDu(a.faitAt, a.nbJours)
+        ? montantMenageDu(a.faitAt, a.nbJours, null, a.montantMenage)
         : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
     return sum + montant;
   }, 0);
@@ -467,7 +470,7 @@ export default async function PersonnelPage({
           if (!r || estPayeParProprietaire(r.personnelPayeParProprietaireNoms, p.nom)) continue;
           const m =
             role === "menage"
-              ? montantMenageDu(a.faitAt, a.nbJours)
+              ? montantMenageDu(a.faitAt, a.nbJours, null, a.montantMenage)
               : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
           if (m > 0) {
             montant += m;
@@ -499,6 +502,7 @@ export default async function PersonnelPage({
         nbJours: personnelAffectations.nbJours,
         avecDejeuner: personnelAffectations.avecDejeuner,
         nbRepas: personnelAffectations.nbRepas,
+        montantMenage: personnelAffectations.montantMenage,
         payeAt: personnelAffectations.payeAt,
         checkIn: reservations.checkIn,
         checkOut: reservations.checkOut,
@@ -539,7 +543,7 @@ export default async function PersonnelPage({
       historyEvents.push({
         nom: p.nom,
         role: "menage",
-        montant: montantMenageDu(a.faitAt, a.nbJours),
+        montant: montantMenageDu(a.faitAt, a.nbJours, null, a.montantMenage),
         jours: a.nbJours ?? 1,
         villaNom: a.villaNom,
         villaNumero: a.villaNumero,

@@ -1,4 +1,5 @@
 import { repasDesReservations, semerRepasDepuisAffectations } from "@/lib/cuisine-repas";
+import { semerServicesDepuisAffectations, servicesDesReservations } from "@/lib/menage-jours";
 import { synchroniserMenageWimiliim, VILLA_WIMILIIM_ID } from "@/lib/equipe-villa-wimiliim";
 import { nouveautesVoyageur } from "@/lib/activite-voyageur";
 import { NouveautesVoyageur } from "@/components/app/nouveautes-voyageur";
@@ -245,6 +246,8 @@ export default async function DashboardPage({
   // Cuisine repas par repas : les anciennes lignes reçoivent leurs repas équivalents (idempotent).
   await semerRepasDepuisAffectations(db, upcoming.map((r) => ({ id: r.id, checkIn: new Date(r.checkIn), checkOut: new Date(r.checkOut) })));
   const repasParReservation = await repasDesReservations(reservationIds);
+  await semerServicesDepuisAffectations(db, upcoming.filter((r) => r.villaId !== VILLA_SOFYA_ID).map((r) => ({ id: r.id, checkIn: new Date(r.checkIn), checkOut: new Date(r.checkOut) })));
+  const servicesParReservation = await servicesDesReservations(reservationIds);
   // Villa Wimiliim : Aicha, femme de ménage fixe (voir equipe-villa-wimiliim.ts).
   await synchroniserMenageWimiliim(db, upcoming.filter((r) => r.villaId === VILLA_WIMILIIM_ID).map((r) => r.id));
   const villaIdsForContrats = Array.from(new Set(upcoming.map((r) => r.villaId).filter((id): id is string => Boolean(id))));
@@ -279,6 +282,7 @@ export default async function DashboardPage({
             nbJours: personnelAffectations.nbJours,
             avecDejeuner: personnelAffectations.avecDejeuner,
             nbRepas: personnelAffectations.nbRepas,
+            montantMenage: personnelAffectations.montantMenage,
             payeAt: personnelAffectations.payeAt,
             moment: personnelAffectations.moment,
             commentaire: personnelAffectations.commentaire,
@@ -347,6 +351,7 @@ export default async function DashboardPage({
       nbJours: a.nbJours,
       avecDejeuner: a.avecDejeuner,
       nbRepas: a.nbRepas,
+      montantMenage: a.montantMenage,
       payeAt: a.payeAt,
       commentaire: a.commentaire,
       qualiteNote: a.qualiteNote,
@@ -453,7 +458,7 @@ export default async function DashboardPage({
       if (menageInclusDansOffre({ villaId: r.villaId, role: a.role, moment: a.moment })) return sum;
       const montant =
         a.role === "menage"
-          ? montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres })
+          ? montantMenageDu(a.faitAt, a.nbJours, { domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }, a.montantMenage)
           : montantCuisineDu(a.nbJours, new Date(r.checkIn), new Date(r.checkOut), r.checkoutValideAt, a.avecDejeuner, null, undefined, a.nbRepas);
       return sum + montant;
     }, 0);
@@ -474,6 +479,7 @@ export default async function DashboardPage({
       menageDepartAssignes,
       cuisineAssignes,
       cuisineRepas: repasParReservation.get(r.id) ?? [],
+      menageServices: servicesParReservation.get(r.id) ?? [],
       menageOptions: menageOptionsFor(r.domaineNom),
       cuisineOptions: cuisineOptionsFor(r.domaineNom),
       cashAPrevoir,

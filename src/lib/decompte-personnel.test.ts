@@ -63,3 +63,24 @@ test("dîner compté comme un repas : 3 repas dans la journée = client 400, cui
   const d = calculerDecompte({ ...base, cuisine: [touria({ nbJours: 1, nbRepas: 3 })], menageDepart: [], repas });
   assert.deepEqual(d.cuisine, { clientPaie: 400, cuisiniereRecoit: 300, modernaGarde: 100, jours: 1 });
 });
+
+test("ménage pendant le séjour jour par jour : 1 ménage + 2 rafraîchissements = 400 MAD", () => {
+  const lea = { personnelId: "l", nom: "Lea", nbJours: 3, avecDejeuner: false, faitAt: new Date(), payeAt: null, montantMenage: 400 };
+  const d = calculerDecompte({ ...base, cuisine: [], menageSejour: [lea], menageDepart: [] });
+  assert.equal(d.personnes[0].total, 400);
+  assert.equal(d.totalADonner, 400);
+});
+
+test("ménage pendant le séjour sans détail (ancienne ligne) : jours x 200 comme avant", () => {
+  const lea = { personnelId: "l", nom: "Lea", nbJours: 3, avecDejeuner: false, faitAt: new Date(), payeAt: null };
+  const d = calculerDecompte({ ...base, cuisine: [], menageSejour: [lea], menageDepart: [] });
+  assert.equal(d.personnes[0].total, 600);
+});
+
+test("ménage de départ et ménage détaillé de la même personne : un seul total", () => {
+  const lea = { personnelId: "l", nom: "Lea", nbJours: 2, avecDejeuner: false, faitAt: null, payeAt: null, montantMenage: 300 };
+  const depart = { personnelId: "l", nom: "Lea", nbJours: null, avecDejeuner: false, faitAt: null, payeAt: null };
+  const d = calculerDecompte({ ...base, cuisine: [], menageSejour: [lea], menageDepart: [depart] });
+  assert.equal(d.personnes.length, 1);
+  assert.equal(d.personnes[0].total, 500);
+});

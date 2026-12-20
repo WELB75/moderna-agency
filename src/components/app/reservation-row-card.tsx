@@ -26,6 +26,8 @@ import { PaymentSummary } from "@/components/app/payment-info";
 import { nettoyerTexteCollé } from "@/lib/texte-propre";
 import type { RepasLigne } from "@/lib/cuisine-repas-format";
 import { CuisinePlanning } from "@/components/app/cuisine-planning";
+import { MenagePlanning } from "@/components/app/menage-planning";
+import type { ServiceLigne } from "@/lib/menage-jours-format";
 import { DecomptePersonnel } from "@/components/app/decompte-personnel";
 import { PersonnelAffectationEditor, type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import type { PersonnelOption } from "@/lib/personnel-options";
@@ -116,6 +118,8 @@ export type ReservationRow = {
   cuisineAssignes: PersonnelAssigne[];
   // Cuisine repas par repas (planning de la carte, voir lib/cuisine-repas.ts).
   cuisineRepas: RepasLigne[];
+  // Ménage pendant le séjour jour par jour (rafraîchissement 100 MAD / ménage 200 MAD).
+  menageServices: ServiceLigne[];
   menageOptions: PersonnelOption[];
   cuisineOptions: PersonnelOption[];
   cashAPrevoir: number;
@@ -470,17 +474,30 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
                 différente de l'équipe de départ. Kamel, 2026-08-06 : "quand le client arrive il
                 veut une femme de ménage donc on la note, et quand il part les femmes de ménage
                 préparent l'arrivée du prochain client, et il se peut que ce soit d'autres femmes." */}
-            <PersonnelAffectationEditor
-              reservationId={r.id}
-              role="menage"
-              moment="sejour"
-              label="Femme de ménage (si besoin pendant le séjour)"
-              assigned={r.menageSejourAssignes}
-              options={r.menageOptions}
-              payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
-              villaTarifContext={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
-              inclusDansOffre={r.villaId === VILLA_SOFYA_ID}
-            />
+            {r.villaId === VILLA_SOFYA_ID ? (
+              <PersonnelAffectationEditor
+                reservationId={r.id}
+                role="menage"
+                moment="sejour"
+                label="Femme de ménage (si besoin pendant le séjour)"
+                assigned={r.menageSejourAssignes}
+                options={r.menageOptions}
+                payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+                villaTarifContext={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+                inclusDansOffre={r.villaId === VILLA_SOFYA_ID}
+              />
+            ) : (
+              <MenagePlanning
+                reservationId={r.id}
+                checkIn={r.checkIn}
+                checkOut={r.checkOut}
+                assignes={r.menageSejourAssignes}
+                options={r.menageOptions}
+                services={r.menageServices}
+                payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+                villa={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
+              />
+            )}
           </>
         ) : null}
         {showOut ? (

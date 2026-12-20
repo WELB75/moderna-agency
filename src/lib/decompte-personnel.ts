@@ -20,6 +20,8 @@ export type AffectationDecompte = {
   avecDejeuner: boolean;
   // Détail repas par repas (null = ancienne règle jours x formule).
   nbRepas?: number | null;
+  // Ménage pendant le séjour jour par jour : montant total détaillé (null = jours x tarif journalier).
+  montantMenage?: number | null;
   faitAt: Date | null;
   payeAt: Date | null;
 };
@@ -94,8 +96,11 @@ export function calculerDecompte(e: {
     for (const a of liste) {
       const parProprietaire = estPayeParProprietaire(e.payeParProprietaireNoms, a.nom);
       const jours = a.nbJours ?? 1;
-      const total = parProprietaire ? 0 : jours * tarifMenage;
-      personne(a).menages.push({ libelle: jours > 1 ? `${base} (${jours} jours)` : base, total, fait: a.faitAt !== null, payee: a.payeAt !== null, parProprietaire });
+      const detaille = a.montantMenage != null;
+      const brut = detaille ? a.montantMenage! : jours * tarifMenage;
+      const total = parProprietaire ? 0 : brut;
+      const libelle = detaille ? `${base} : ${jours} jour${jours > 1 ? "s" : ""} (rafraîchissement 100 MAD, ménage 200 MAD)` : jours > 1 ? `${base} (${jours} jours)` : base;
+      personne(a).menages.push({ libelle, total, fait: a.faitAt !== null, payee: a.payeAt !== null, parProprietaire });
     }
   };
   ajouterMenage(e.menageSejour, "Ménage pendant le séjour");

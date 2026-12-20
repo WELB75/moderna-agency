@@ -57,8 +57,20 @@ export function tarifMenageJournalier(villa: VillaTarifContext | null): number {
 // fin de séjour) : même tarif journalier que le ménage de fin de séjour, Kamel 2026-08-06 — nul
 // (cas le plus courant, un seul passage) revient au comportement d'origine. `villa` optionnel :
 // omis (ou domaine différent de Noria), retombe sur le tarif villa standard (200 MAD/jour).
-export function montantMenageDu(faitAt: Date | null, nbJours: number | null = null, villa: VillaTarifContext | null = null): number {
+//
+// Ménage jour par jour (Kamel, 2026-12-20) : chaque jour de service pendant le séjour est soit un
+// rafraîchissement (100 MAD), soit un vrai ménage (200 MAD). Quand le détail existe,
+// `montantDetail` (personnel_affectations.montant_menage) est prioritaire sur nbJours x tarif.
+export { TARIF_RAFRAICHISSEMENT, TARIF_MENAGE_JOUR } from "@/lib/menage-jours-format";
+
+export function montantMenageDu(
+  faitAt: Date | null,
+  nbJours: number | null = null,
+  villa: VillaTarifContext | null = null,
+  montantDetail: number | null = null
+): number {
   if (!faitAt) return 0;
+  if (montantDetail != null) return Math.max(0, montantDetail);
   return (nbJours ?? 1) * tarifMenageJournalier(villa);
 }
 

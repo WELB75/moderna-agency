@@ -146,6 +146,8 @@ type AffectationCompta = {
   avecDejeuner: boolean;
   // Cuisine repas par repas (null = ancienne règle jours x formule), voir nbRepasCuisine.
   nbRepas?: number | null;
+  // Ménage jour par jour (null = ancienne règle jours x tarif).
+  montantMenage?: number | null;
 };
 type DepenseCompta = { id: string; categorie: string | null; montant: string; devise: string; description: string | null };
 
@@ -201,7 +203,7 @@ export function calculerCouts(e: {
     const tarif = tarifMenageJournalier({ domaineNom: r.domaineNom, nbChambres: r.nbChambres });
     for (const a of faits) {
       const jours = a.nbJours ?? 1;
-      const mad = jours * tarif;
+      const mad = a.montantMenage != null ? a.montantMenage : jours * tarif;
       const sans = sansCout(a);
       couts.push({
         cle: `menage-${a.nom}-${a.moment}`,
@@ -315,6 +317,7 @@ export async function chargerComptaReservation(reservationId: string, madParEurF
       nbJours: personnelAffectations.nbJours,
       avecDejeuner: personnelAffectations.avecDejeuner,
       nbRepas: personnelAffectations.nbRepas,
+      montantMenage: personnelAffectations.montantMenage,
     })
     .from(personnelAffectations)
     .innerJoin(personnel, eq(personnelAffectations.personnelId, personnel.id))

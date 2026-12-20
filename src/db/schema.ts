@@ -758,6 +758,10 @@ export const personnelAffectations = pgTable(
     // par le planning de la carte réservation (table cuisine_repas). Null = ancienne ligne, payée
     // selon nbJours x avecDejeuner (voir nbRepasCuisine, personnel-tarifs.ts).
     nbRepas: integer("nb_repas"),
+    // Ménage pendant le séjour jour par jour (Kamel, 2026-12-20) : montant total dû en MAD (100 MAD le
+    // rafraîchissement, 200 MAD le ménage), posé par le planning de ménage (table menage_jours).
+    // Null = ancienne ligne, payée selon nbJours x tarif journalier (voir montantMenageDu).
+    montantMenage: integer("montant_menage"),
     // Coché une fois la personne payée en liquide (200 MAD/ménage confirmé, 100 ou 200 MAD/jour
     // de cuisine selon avecDejeuner) — permet de calculer ce qu'il reste à payer sans le compter
     // deux fois.
