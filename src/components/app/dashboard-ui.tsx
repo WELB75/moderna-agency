@@ -75,7 +75,7 @@ export const actionRapideIconeClass =
 // Ligne d'un bloc groupé de la fiche (documents) : icône dans un rond teinté, libellé à gauche,
 // état à droite, chevron. Les lignes d'un même bloc sont séparées par un filet (divide-y).
 export const ligneBlocClass =
-  "flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left text-sm transition-colors hover:bg-muted/50 active:bg-muted disabled:opacity-60";
+  "flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-sm transition-colors hover:bg-muted/50 active:bg-muted disabled:opacity-60";
 
 // Sous-titre de section (dans le corps d'une carte) : petites capitales grises.
 export function SectionLabel({ children, className }: { children: React.ReactNode; className?: string }) {

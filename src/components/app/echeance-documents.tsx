@@ -54,7 +54,7 @@ export function EcheanceDocuments({
       <span className={cn("flex min-w-0 max-w-full items-start gap-1", ton, className)} title={e.detail} suppressHydrationWarning>
         {icone(e, "mt-px h-3.5 w-3.5 shrink-0")}
         <span className="min-w-0 leading-tight">
-          <span className="block truncate" suppressHydrationWarning>
+          <span className="line-clamp-2" suppressHydrationWarning>
             {manquants.length > 0 ? manquants.join(" + ") : e.label}
           </span>
           {manquants.length > 0 ? (

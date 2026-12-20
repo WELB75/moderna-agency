@@ -36,7 +36,11 @@ export function FichePoliceStatusChip({
   function handleClick() {
     startTransition(async () => {
       const id = ficheId ?? (await createGendarmerieForm(reservationId, villaId)).id;
-      router.push(ficheStatut === "complete" ? `/gendarmerie/${id}` : `/g/${id}`);
+      const cible = ficheStatut === "complete" ? `/gendarmerie/${id}` : `/g/${id}`;
+      // Depuis la fiche d'un séjour (variante « ligne ») : on remplace l'entrée d'historique de la
+      // fiche, pour qu'un seul « retour » ramène à l'accueil.
+      if (variant === "ligne") router.replace(cible);
+      else router.push(cible);
     });
   }
 

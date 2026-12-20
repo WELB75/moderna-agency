@@ -821,9 +821,11 @@ function Agenda({
                 deux par rangée sur téléphone, trois puis quatre quand la colonne s'élargit. La
                 grille se règle sur la largeur de la colonne elle-même (@container), pas de l'écran :
                 menu latéral ouvert ou fermé, les tuiles gardent une largeur lisible. Très petit
-                écran ou très gros texte : une par rangée. */}
+                écran ou très gros texte : une par rangée. À deux par rangée, la dernière tuile d'un
+                nombre impair prend toute la rangée (variante :last-child:nth-child(odd)) : pas de case
+                vide à côté d'elle (« rien ne dépasse », et pas de trou non plus). */}
             <div className="@container space-y-1.5">
-              <div className="grid grid-cols-1 gap-2 @min-[19rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[62rem]:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 @min-[19rem]:grid-cols-2 @min-[19rem]:@max-[44rem]:[&>*:last-child:nth-child(odd)]:col-span-full @min-[44rem]:grid-cols-3 @min-[62rem]:grid-cols-4">
               {bloc.items.map(({ r, kind }) => {
                 // Arrivée déjà validée d'un client sur place : sa fiche complète est épinglée dans
                 // « Sur place maintenant » (même détail, plus le check-out). Ici, une tuile légère
