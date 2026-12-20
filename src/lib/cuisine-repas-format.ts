@@ -32,16 +32,27 @@ export function compterRepas(lignes: RepasLigne[], personnelId: string): { repas
 }
 
 // Revenu client et marge Moderna d'un séjour d'après le détail : par JOUR de service, le client paie
-// 100 MAD + 100 MAD par repas (1 repas = 200, 2 = 300, 3 = 400) et Moderna garde 100 MAD, quel que
-// soit le nombre de cuisinières ce jour-là.
+// 100 MAD + 100 MAD par repas (1 repas = 200, 2 = 300) et Moderna garde 100 MAD, quel que soit le
+// nombre de cuisinières ce jour-là.
+// Les trois repas dans la journée (Kamel, 2026-12-20 : « si c'est 3 c'est 500 MAD et 200 pour
+// Moderna ») : le client paie 500 MAD, la cuisinière reçoit toujours 100 MAD par repas (300), et
+// Moderna garde 200 MAD. Remplace « 3 repas = 400, Moderna 100 » du 19 décembre.
 export const MARGE_PAR_JOUR = 100;
 export const PRIX_CLIENT_PAR_REPAS = 100;
+export const PRIX_CLIENT_TROIS_REPAS = 500;
+
+// Ce que le client paie pour un jour de service, selon le nombre de repas préparés ce jour-là.
+export function prixClientDuJour(nbRepas: number): number {
+  if (nbRepas <= 0) return 0;
+  if (nbRepas >= 3) return PRIX_CLIENT_TROIS_REPAS;
+  return MARGE_PAR_JOUR + PRIX_CLIENT_PAR_REPAS * nbRepas;
+}
 
 export function revenuClientCuisine(lignes: RepasLigne[]): { clientPaie: number; jours: number } {
   const parJour = new Map<string, number>();
   for (const l of lignes) parJour.set(l.jour, (parJour.get(l.jour) ?? 0) + 1);
   let clientPaie = 0;
-  for (const nb of parJour.values()) clientPaie += MARGE_PAR_JOUR + PRIX_CLIENT_PAR_REPAS * nb;
+  for (const nb of parJour.values()) clientPaie += prixClientDuJour(nb);
   return { clientPaie, jours: parJour.size };
 }
 

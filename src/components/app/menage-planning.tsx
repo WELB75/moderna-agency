@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
-import { Check, X } from "lucide-react";
+import { BrushCleaning, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { affecterFemmeDeMenage, definirService, retirerFemmeDeMenage } from "@/lib/actions/menage-jours";
@@ -166,9 +166,12 @@ export function MenagePlanning({
   const choixPrincipale = [...options].sort((x, y) => Number(idsAssignes.has(y.id)) - Number(idsAssignes.has(x.id)));
 
   return (
-    <section className="rounded-xl border border-border bg-background text-sm" aria-label="Planning ménage pendant le séjour">
+    <section className="overflow-hidden rounded-2xl border border-border bg-background text-sm" aria-label="Planning ménage pendant le séjour">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3 pt-3">
-        <h3 className="text-sm font-semibold">Ménage pendant le séjour, jour par jour</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+          <BrushCleaning className="h-4 w-4 text-muted-foreground" aria-hidden />
+          Ménage pendant le séjour
+        </h3>
         <p className="text-xs text-muted-foreground">
           {totalJours > 0 ? (
             <>
@@ -186,7 +189,7 @@ export function MenagePlanning({
       <div className="px-3 pb-2 pt-2">
         <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">Femme de ménage du séjour</p>
         <Select value={principale} onValueChange={choisirPrincipale} disabled={enCours}>
-          <SelectTrigger className="h-9 w-full rounded-lg text-sm sm:w-64 max-md:h-10">
+          <SelectTrigger className="h-9 w-full rounded-lg text-sm sm:w-64 max-md:data-[size=default]:h-10">
             <SelectValue placeholder="Choisir la femme de ménage" />
           </SelectTrigger>
           <SelectContent>
@@ -203,12 +206,16 @@ export function MenagePlanning({
         {jours.map((jour, i) => {
           const ligne = services.find((l) => l.jour === jour);
           return (
+            // Même gabarit que la cuisine (2026-12-20) : sur téléphone, le jour et la personne du
+            // jour sur une ligne, puis les deux choix en deux boutons de même largeur.
             <li key={jour} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-              <div className="w-24 shrink-0">
-                <p className="text-sm font-medium capitalize">{libelleJour(jour)}</p>
-                {i === 0 ? <p className="text-[0.6875rem] text-muted-foreground">Arrivée</p> : i === jours.length - 1 ? <p className="text-[0.6875rem] text-muted-foreground">Départ</p> : null}
+              <div className="order-1 min-w-0 flex-1 md:w-24 md:flex-none md:shrink-0">
+                <p className="flex items-baseline gap-1.5 md:block">
+                  <span className="inline-block text-sm font-medium first-letter:uppercase">{libelleJour(jour)}</span>
+                  {i === 0 ? <span className="text-[0.6875rem] text-muted-foreground md:block">Arrivée</span> : i === jours.length - 1 ? <span className="text-[0.6875rem] text-muted-foreground md:block">Départ</span> : null}
+                </p>
               </div>
-              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Service du ${libelleJour(jour)}`}>
+              <div className="order-3 grid basis-full grid-cols-2 gap-1.5 md:order-2 md:flex md:basis-auto md:flex-wrap" role="radiogroup" aria-label={`Service du ${libelleJour(jour)}`}>
                 {TYPES_SERVICE.map((t) => {
                   const choisi = ligne?.type === t;
                   return (
@@ -221,20 +228,22 @@ export function MenagePlanning({
                       onClick={() => basculer(jour, t)}
                       title={choisi ? "Cliquer pour retirer" : `${LIBELLE_SERVICE[t]} : ${tarifService(t, tarifMenage)} MAD`}
                       className={cn(
-                        "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors max-md:h-9",
+                        "inline-flex h-8 min-w-0 items-center justify-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors active:scale-[0.97] max-md:h-10 max-md:px-1.5 max-md:text-[0.8125rem]",
                         choisi ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                       )}
                     >
-                      {choisi ? <Check className="h-3 w-3" /> : null}
-                      {LIBELLE_SERVICE[t]} · {tarifService(t, tarifMenage)}
+                      {choisi ? <Check className="h-3 w-3 shrink-0" /> : null}
+                      <span className="truncate">
+                        {LIBELLE_SERVICE[t]} · {tarifService(t, tarifMenage)}
+                      </span>
                     </button>
                   );
                 })}
               </div>
               {ligne ? (
-                <div className="ml-auto min-w-0">
+                <div className="order-2 min-w-0 md:order-3 md:ml-auto">
                   <Select value={ligne.personnelId} onValueChange={(v) => changerDuJour(jour, v)} disabled={enCours}>
-                    <SelectTrigger className="h-8 w-36 rounded-lg text-xs max-md:h-9" aria-label="Femme de ménage de ce jour">
+                    <SelectTrigger className="h-8 w-36 rounded-lg text-xs max-md:data-[size=default]:h-9" aria-label="Femme de ménage de ce jour">
                       <SelectValue placeholder="Femme de ménage" />
                     </SelectTrigger>
                     <SelectContent>

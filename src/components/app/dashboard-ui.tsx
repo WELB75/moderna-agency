@@ -1,4 +1,4 @@
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { Building2, ChevronDown, Home, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Petits éléments partagés par les blocs de l'accueil (2026-10-21, refonte "épurée") : une seule
@@ -62,6 +62,44 @@ export function RowTitle({ children, sub }: { children: React.ReactNode; sub?: R
 // services) : une seule forme, avec un libellé — plus d'icônes seules à deviner (2026-12-09).
 export const pastilleOutilClass =
   "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:h-6 sm:px-2 sm:text-[0.6875rem]";
+
+// Villa ou appartement : UN code pour tout l'accueil (2026-12-20, Kamel : « il faut bien distinguer
+// entre appart et villa, cale aussi une légende pour qu'ils comprennent, mais là il n'y a pas assez
+// de contraste »). Jusque-là seul un liseré de 3 px le disait (bordeaux = villa, turquoise =
+// appartement), et la légende avait été retirée le 4 décembre. Désormais une pastille pleine avec
+// une icône — maison bordeaux pour une villa, immeuble turquoise pour un appartement — reprise
+// dans « À régler avant l'arrivée », « Espace voyageur » et « Sur place », plus la légende sous le
+// premier titre. Le liseré reste, dans les mêmes couleurs pleines.
+export type TypeLogement = "villa" | "appartement";
+export const TYPE_LOGEMENT = {
+  villa: { nom: "Villa", Icone: Home, pastille: "bg-primary text-primary-foreground", lisere: "border-l-primary" },
+  appartement: { nom: "Appartement", Icone: Building2, pastille: "bg-teal-600 text-white dark:bg-teal-400 dark:text-teal-950", lisere: "border-l-teal-600 dark:border-l-teal-400" },
+} as const;
+export const LISERE_TYPE = { villa: TYPE_LOGEMENT.villa.lisere, appartement: TYPE_LOGEMENT.appartement.lisere, inconnu: "border-l-border" } as const;
+
+export function PastilleType({ type, className }: { type: TypeLogement | null | undefined; className?: string }) {
+  if (!type) return <span className={cn("h-6 w-6 shrink-0", className)} aria-hidden />;
+  const t = TYPE_LOGEMENT[type];
+  return (
+    <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-lg", t.pastille, className)} title={t.nom}>
+      <t.Icone className="h-3.5 w-3.5" aria-label={t.nom} />
+    </span>
+  );
+}
+
+// Légende du code villa / appartement.
+export function LegendeTypes({ className }: { className?: string }) {
+  return (
+    <p className={cn("flex items-center gap-x-3 text-xs font-medium text-foreground/85", className)}>
+      {(["villa", "appartement"] as const).map((type) => (
+        <span key={type} className="inline-flex items-center gap-1.5">
+          <PastilleType type={type} className="h-[1.125rem] w-[1.125rem] rounded-md [&>svg]:h-3 [&>svg]:w-3" />
+          {TYPE_LOGEMENT[type].nom}
+        </span>
+      ))}
+    </p>
+  );
+}
 
 // Action rapide de la fiche d'un séjour (2026-12-20, Kamel : « pas de cohérence » devant les
 // pastilles Note / Numéro / Fiche du logement / Lien services / Ouvrir sur Airbnb, de formes et de

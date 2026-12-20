@@ -9,8 +9,9 @@ import { MARGE_PAR_JOUR, PRIX_CLIENT_PAR_REPAS, revenuClientCuisine, type RepasL
 //
 // Règle de la cuisinière (Kamel, 2026-12-19) : chaque repas (petit-déjeuner, déjeuner OU dîner) vaut
 // 100 MAD pour la cuisinière. Le client paie 100 MAD par repas plus 100 MAD par jour de service
-// (1 repas = 200, 2 repas = 300, 3 repas = 400) ; Moderna garde donc 100 MAD par JOUR de service,
-// quel que soit le nombre de repas ou de cuisinières ce jour-là.
+// (1 repas = 200, 2 repas = 300) ; Moderna garde donc 100 MAD par JOUR de service, quel que soit le
+// nombre de cuisinières ce jour-là. Les trois repas dans la journée (Kamel, 2026-12-20) : le client
+// paie 500 MAD, la cuisinière 300, Moderna garde 200 (lib/cuisine-repas-format.ts).
 export { MARGE_PAR_JOUR, PRIX_CLIENT_PAR_REPAS };
 
 export type AffectationDecompte = {

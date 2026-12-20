@@ -54,14 +54,14 @@ test("deux cuisinières le même jour : la marge du jour reste 100", () => {
   assert.deepEqual(d.cuisine, { clientPaie: 300, cuisiniereRecoit: 200, modernaGarde: 100, jours: 1 });
 });
 
-test("dîner compté comme un repas : 3 repas dans la journée = client 400, cuisinière 300", () => {
+test("les trois repas dans la journée : client 500, cuisinière 300, Moderna garde 200", () => {
   const repas: RepasLigne[] = [
     { jour: "2026-12-12", repas: "petit_dejeuner", personnelId: "t" },
     { jour: "2026-12-12", repas: "dejeuner", personnelId: "t" },
     { jour: "2026-12-12", repas: "diner", personnelId: "t" },
   ];
   const d = calculerDecompte({ ...base, cuisine: [touria({ nbJours: 1, nbRepas: 3 })], menageDepart: [], repas });
-  assert.deepEqual(d.cuisine, { clientPaie: 400, cuisiniereRecoit: 300, modernaGarde: 100, jours: 1 });
+  assert.deepEqual(d.cuisine, { clientPaie: 500, cuisiniereRecoit: 300, modernaGarde: 200, jours: 1 });
 });
 
 test("ménage pendant le séjour jour par jour : 1 ménage + 2 rafraîchissements = 400 MAD", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
-import { Check, X } from "lucide-react";
+import { Check, ChefHat, X } from "lucide-react";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { affecterCuisiniere, changerCuisiniereDuJour, definirRepas, retirerCuisiniere } from "@/lib/actions/cuisine-repas";
@@ -154,9 +154,12 @@ export function CuisinePlanning({
   const choixPrincipale = [...options].sort((x, y) => Number(idsAssignes.has(y.id)) - Number(idsAssignes.has(x.id)));
 
   return (
-    <section className="rounded-xl border border-border bg-background text-sm" aria-label="Planning cuisine">
+    <section className="overflow-hidden rounded-2xl border border-border bg-background text-sm" aria-label="Planning cuisine">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3 pt-3">
-        <h3 className="text-sm font-semibold">Cuisine, repas par repas</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+          <ChefHat className="h-4 w-4 text-muted-foreground" aria-hidden />
+          Cuisine
+        </h3>
         <p className="text-xs text-muted-foreground">
           {totalRepas > 0 ? (
             <>
@@ -171,7 +174,7 @@ export function CuisinePlanning({
       <div className="px-3 pb-2 pt-2">
         <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">Cuisinière du séjour</p>
         <Select value={principale} onValueChange={choisirPrincipale} disabled={enCours}>
-          <SelectTrigger className="h-9 w-full rounded-lg text-sm sm:w-64 max-md:h-10">
+          <SelectTrigger className="h-9 w-full rounded-lg text-sm sm:w-64 max-md:data-[size=default]:h-10">
             <SelectValue placeholder="Choisir la cuisinière" />
           </SelectTrigger>
           <SelectContent>
@@ -189,12 +192,18 @@ export function CuisinePlanning({
           const duJour = repas.filter((l) => l.jour === jour);
           const cuisinieresDuJour = [...new Set(duJour.map((l) => l.personnelId))];
           return (
+            // 2026-12-20 (Kamel, capture du téléphone : « c'est pas propre, on comprend rien ») : sur
+            // téléphone, chaque jour tient sur deux lignes droites — le jour à gauche et la
+            // cuisinière du jour à droite, puis les trois repas en trois boutons de même largeur.
+            // Sur ordinateur, tout reste sur une ligne.
             <li key={jour} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-              <div className="w-24 shrink-0">
-                <p className="text-sm font-medium capitalize">{libelleJour(jour)}</p>
-                {i === 0 ? <p className="text-[0.6875rem] text-muted-foreground">Arrivée</p> : i === jours.length - 1 ? <p className="text-[0.6875rem] text-muted-foreground">Départ</p> : null}
+              <div className="order-1 min-w-0 flex-1 md:w-24 md:flex-none md:shrink-0">
+                <p className="flex items-baseline gap-1.5 md:block">
+                  <span className="inline-block text-sm font-medium first-letter:uppercase">{libelleJour(jour)}</span>
+                  {i === 0 ? <span className="text-[0.6875rem] text-muted-foreground md:block">Arrivée</span> : i === jours.length - 1 ? <span className="text-[0.6875rem] text-muted-foreground md:block">Départ</span> : null}
+                </p>
               </div>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Repas du ${libelleJour(jour)}`}>
+              <div className="order-3 grid basis-full grid-cols-3 gap-1.5 md:order-2 md:flex md:basis-auto md:flex-wrap" role="group" aria-label={`Repas du ${libelleJour(jour)}`}>
                 {REPAS.map((r) => {
                   const coche = duJour.some((l) => l.repas === r);
                   return (
@@ -205,20 +214,20 @@ export function CuisinePlanning({
                       disabled={enCours}
                       onClick={() => basculer(jour, r)}
                       className={cn(
-                        "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors max-md:h-9",
+                        "inline-flex h-8 min-w-0 items-center justify-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors active:scale-[0.97] max-md:h-10 max-md:px-1.5 max-md:text-[0.8125rem]",
                         coche ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                       )}
                     >
-                      {coche ? <Check className="h-3 w-3" /> : null}
-                      {LIBELLE_REPAS[r]}
+                      {coche ? <Check className="h-3 w-3 shrink-0" /> : null}
+                      <span className="truncate">{LIBELLE_REPAS[r]}</span>
                     </button>
                   );
                 })}
               </div>
               {duJour.length > 0 ? (
-                <div className="ml-auto min-w-0">
+                <div className="order-2 min-w-0 md:order-3 md:ml-auto">
                   <Select value={cuisinieresDuJour.length === 1 ? cuisinieresDuJour[0] : ""} onValueChange={(v) => changerDuJour(jour, v)} disabled={enCours}>
-                    <SelectTrigger className="h-8 w-36 rounded-lg text-xs max-md:h-9" aria-label="Cuisinière de ce jour">
+                    <SelectTrigger className="h-8 w-36 rounded-lg text-xs max-md:data-[size=default]:h-9" aria-label="Cuisinière de ce jour">
                       <SelectValue placeholder={cuisinieresDuJour.length > 1 ? "Plusieurs" : "Cuisinière"} />
                     </SelectTrigger>
                     <SelectContent>
@@ -242,8 +251,8 @@ export function CuisinePlanning({
             const paye = payes[a.affectationId] ?? false;
             return (
               <div key={a.affectationId} className="rounded-lg bg-muted/40">
-                <div className="flex min-w-0 items-center gap-1.5 py-2 pl-3 pr-1.5">
-                  <span className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5 py-2 pl-3 pr-1.5">
+                  <span className="min-w-0 flex-1 basis-40">
                     <span className="block truncate text-sm font-medium">{a.nom}</span>
                     <span className="block text-xs text-muted-foreground">
                       {proprietaire ? "Payée par le propriétaire" : `${nb} repas sur ${nbJours} jour${nbJours > 1 ? "s" : ""} = ${mad(montant)}`}
@@ -311,7 +320,7 @@ export function CuisinePlanning({
       ) : null}
 
       <p className="border-t border-border/60 px-3 py-2 text-[0.6875rem] text-muted-foreground">
-        Chaque repas (petit-déjeuner, déjeuner ou dîner) = 100 MAD pour la cuisinière. Pour une autre cuisinière un jour donné, changez-la sur la ligne du jour.
+        Chaque repas (petit-déjeuner, déjeuner ou dîner) = 100 MAD pour la cuisinière. Le client paie par jour : 1 repas 200 MAD, 2 repas 300 MAD, les 3 repas 500 MAD. Pour une autre cuisinière un jour donné, changez-la sur la ligne du jour.
       </p>
     </section>
   );

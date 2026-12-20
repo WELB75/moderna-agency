@@ -1,10 +1,11 @@
 import Link from "@/components/app/link";
-import { ChefHat, CircleAlert, Clock, Coffee, ConciergeBell, CreditCard, FileText, GlassWater, Luggage, MessageCircle, Plane, ShoppingBasket, TicketPercent, Utensils, Waves, type LucideIcon } from "lucide-react";
+import { ChefHat, CircleAlert, Clock, Coffee, ConciergeBell, CreditCard, FileText, GlassWater, Luggage, MessageCircle, Palmtree, Plane, ShoppingBasket, TicketPercent, Utensils, Waves, type LucideIcon } from "lucide-react";
 import { temperaturesPiscine, type TemperaturePiscine } from "@/lib/piscine-temperature";
 import { commandesCuisine, type NouveauteVoyageur } from "@/lib/activite-voyageur";
 import { concerneCuisiniere, quandCourt, reperesDuVoyageur, type CommandeCuisine, type IconeRepere, type Repere } from "@/lib/nouveautes-voyageur-resume";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { LISERE_TYPE, PastilleType } from "@/components/app/dashboard-ui";
 import { ListeRepliable } from "@/components/app/liste-repliable";
 import { MarquerActiviteVue } from "@/components/app/marquer-activite-vue";
 
@@ -37,11 +38,7 @@ const ICONES: Record<IconeRepere, LucideIcon> = {
   service: ConciergeBell,
 };
 
-const LISERE = {
-  villa: "border-l-primary",
-  appartement: "border-l-teal-500/80",
-  inconnu: "border-l-border",
-} as const;
+const LISERE = LISERE_TYPE;
 
 export async function NouveautesVoyageur({ nouveautes }: { nouveautes: NouveauteVoyageur[] }) {
   if (nouveautes.length === 0) return null;
@@ -59,15 +56,24 @@ export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperat
   const parResa = new Map<string, NouveauteVoyageur[]>();
   for (const n of nouveautes) parResa.set(n.reservationId, [...(parResa.get(n.reservationId) ?? []), n]);
   return (
-    <section className="space-y-2" aria-label="Nouveautés espace voyageur">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="truncate text-[0.9375rem] font-semibold">Espace voyageur</h2>
-          <span className="shrink-0 text-sm tabular-nums text-muted-foreground">· {parResa.size}</span>
-        </div>
-        <MarquerActiviteVue reservationId={null} label="Tout vu" className="shrink-0 border-0 px-2 text-muted-foreground hover:text-foreground" />
+    // 2026-12-20 (Kamel : « je veux sentir la coupure entre chaque section, j'aurais bien mis un
+    // background une fois sur deux, par exemple Espace voyageur un background détente ») : le bloc
+    // devient un panneau teinté sable, avec son icône et son titre à l'intérieur, sur le modèle de
+    // « Sur place maintenant » (bordeaux). L'accueil alterne ainsi : « À régler » en cadre neutre,
+    // « Espace voyageur » sable, « Sur place » bordeaux, puis l'agenda en tuiles neutres.
+    <section
+      className="overflow-hidden rounded-2xl border border-amber-900/15 bg-gradient-to-br from-amber-200/55 via-amber-100/35 to-amber-50/20 dark:border-amber-200/15 dark:from-amber-200/[0.10] dark:via-amber-200/[0.04] dark:to-transparent"
+      aria-label="Nouveautés espace voyageur"
+    >
+      <div className="flex items-center gap-2 pb-0.5 pl-4 pr-2 pt-2.5">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-900/10 text-amber-900 dark:bg-amber-200/15 dark:text-amber-200">
+          <Palmtree className="h-3.5 w-3.5" aria-hidden />
+        </span>
+        <h2 className="truncate text-[0.9375rem] font-semibold">Espace voyageur</h2>
+        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">· {parResa.size}</span>
+        <MarquerActiviteVue reservationId={null} label="Tout vu" className="ml-auto shrink-0 border-0 bg-transparent px-2 text-muted-foreground hover:text-foreground" />
       </div>
-      <ListeRepliable visibles={VISIBLES} singulier="autre voyageur" pluriel="autres voyageurs" className="overflow-hidden rounded-2xl border bg-card">
+      <ListeRepliable visibles={VISIBLES} singulier="autre voyageur" pluriel="autres voyageurs" className="[&>button]:border-amber-900/10 [&>div]:divide-amber-900/10 dark:[&>button]:border-amber-200/10 dark:[&>div]:divide-amber-200/10">
         {[...parResa.entries()].map(([id, evts]) => (
           <LigneVoyageur key={id} reservationId={id} evts={evts} commande={commandes.get(id) ?? null} maintenant={maintenant} temperature={(evts[0].villaId && temperatures?.get(evts[0].villaId)) || null} />
         ))}
@@ -80,7 +86,9 @@ function LigneVoyageur({ reservationId, evts, commande, maintenant, temperature 
   const { guestName, villaNom, villaType } = evts[0];
   const reperes = reperesDuVoyageur(evts, { sansCuisine: commande !== null });
   return (
-    <div className={cn("flex items-start gap-1 border-l-[3px] py-2 pl-3 pr-1.5 sm:pl-4 sm:pr-2.5", LISERE[villaType ?? "inconnu"])}>
+    <div className={cn("flex items-start gap-2.5 border-l-[3px] py-2 pl-3 pr-1.5 sm:pr-2.5", LISERE[villaType ?? "inconnu"])}>
+      {/* Villa ou appartement : même pastille que dans « À régler avant l'arrivée ». */}
+      <PastilleType type={villaType} className="mt-0.5" />
       <div className="min-w-0 flex-1 py-0.5">
         <div className="flex items-baseline gap-x-2">
           <Link href={`/reservations/${reservationId}`} className="min-w-0 truncate text-sm font-semibold underline-offset-4 hover:underline">

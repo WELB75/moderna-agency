@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compterRepas, joursDuSejour, repasEquivalents, revenuClientCuisine, type RepasLigne } from "./cuisine-repas-format.ts";
+import { compterRepas, joursDuSejour, prixClientDuJour, repasEquivalents, revenuClientCuisine, type RepasLigne } from "./cuisine-repas-format.ts";
 
 const ci = new Date("2026-12-11T15:00:00Z");
 const co = new Date("2026-12-14T11:00:00Z");
@@ -27,6 +27,20 @@ test("client paie 100 par jour + 100 par repas, toutes cuisinières confondues",
     { jour: "2026-12-13", repas: "petit_dejeuner", personnelId: "a" },
   ];
   assert.deepEqual(revenuClientCuisine(l), { clientPaie: 300 + 200, jours: 2 });
+});
+
+test("prix client du jour : 1 repas 200, 2 repas 300, les 3 repas 500", () => {
+  assert.equal(prixClientDuJour(0), 0);
+  assert.equal(prixClientDuJour(1), 200);
+  assert.equal(prixClientDuJour(2), 300);
+  assert.equal(prixClientDuJour(3), 500);
+  const l: RepasLigne[] = [
+    { jour: "2026-12-12", repas: "petit_dejeuner", personnelId: "a" },
+    { jour: "2026-12-12", repas: "dejeuner", personnelId: "a" },
+    { jour: "2026-12-12", repas: "diner", personnelId: "a" },
+    { jour: "2026-12-13", repas: "diner", personnelId: "a" },
+  ];
+  assert.deepEqual(revenuClientCuisine(l), { clientPaie: 500 + 200, jours: 2 });
 });
 
 test("repas équivalents d'une ancienne ligne : à partir du lendemain, petit-déj + déjeuner", () => {

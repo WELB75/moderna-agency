@@ -113,7 +113,7 @@ export function DecomptePersonnel({
             </div>
           )}
           <p className="mt-1.5 text-xs text-muted-foreground">
-            Chaque repas (petit-déjeuner, déjeuner ou dîner) = 100 MAD pour la cuisinière. Le client paie 100 MAD de plus par jour de service, et Moderna garde 100 MAD par jour. Exemple : 1 repas = client 200, cuisinière 100, Moderna 100 ; 2 repas = client 300, cuisinière 200, Moderna 100.
+            Chaque repas (petit-déjeuner, déjeuner ou dîner) = 100 MAD pour la cuisinière. Par jour : 1 repas = client 200, cuisinière 100, Moderna 100 ; 2 repas = client 300, cuisinière 200, Moderna 100 ; les 3 repas = client 500, cuisinière 300, Moderna 200.
           </p>
         </div>
       ) : null}

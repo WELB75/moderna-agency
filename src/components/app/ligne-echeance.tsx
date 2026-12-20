@@ -4,6 +4,7 @@ import Link from "@/components/app/link";
 import { FileSignature, FileText, MessageCircleWarning, PlaneLanding, ShieldCheck, Undo2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { LISERE_TYPE, PastilleType } from "@/components/app/dashboard-ui";
 import { nowInMorocco, formatUtcDayMonthTime } from "@/lib/now";
 import { calculerEcheance, dureeCourte, echeanceDocuments } from "@/lib/echeance-documents";
 
@@ -53,24 +54,14 @@ function symboleDevise(devise: string | null | undefined): string {
 
 export const SEUIL_CHRONO_MS = 24 * 60 * 60 * 1000;
 
-const LISERE = {
-  villa: "border-l-primary sm:border-l-primary",
-  appartement: "border-l-teal-500/80 sm:border-l-teal-500/80",
-  inconnu: "border-l-border sm:border-l-border",
-} as const;
+// Villa ou appartement : pastille + liseré, code commun à tout l'accueil (dashboard-ui.tsx).
+const LISERE = LISERE_TYPE;
 
 const TEXTE = {
   neutre: "text-muted-foreground",
   attente: "font-semibold text-amber-700 dark:text-amber-400",
   urgent: "font-semibold text-red-600 dark:text-red-400",
   ok: "text-emerald-700 dark:text-emerald-400",
-} as const;
-
-const POINT = {
-  neutre: "bg-muted-foreground/40",
-  attente: "bg-amber-500 ring-[3px] ring-amber-500/20",
-  urgent: "bg-red-500 ring-[3px] ring-red-500/20",
-  ok: "bg-emerald-500",
 } as const;
 
 function pad(n: number) {
@@ -238,9 +229,9 @@ export function LigneEcheance({
     // badges ont chacun leur colonne de largeur fixe, calés à gauche.
     // Téléphone : point, texte, délai (calé à droite, donc aligné d'une ligne à l'autre) ;
     // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 8 colonnes.
-    "relative grid w-full grid-cols-[8px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-l-[3px] border-b-border px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-muted/40 active:bg-muted/60",
-    "sm:grid-cols-[14px_minmax(0,1fr)_7rem] sm:gap-x-3 sm:py-2",
-    "xl:min-h-[46px] xl:grid-cols-[14px_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_8rem] xl:py-0",
+    "relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-l-[3px] border-b-border px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-muted/40 active:bg-muted/60",
+    "sm:grid-cols-[1.5rem_minmax(0,1fr)_7rem] sm:gap-x-3 sm:py-2",
+    "xl:min-h-[46px] xl:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_8rem] xl:py-0",
     lisere,
     // Mode retrait : la place de la croix à droite ; une arrivée déjà retirée est grisée.
     retrait && "pr-11",
@@ -252,8 +243,14 @@ export function LigneEcheance({
 
   const contenu = (
     <>
-      {/* Point d'état : rouge quand ça presse, gris sinon. */}
-      <span className={cn("h-2 w-2 shrink-0 rounded-full", POINT[tone], tone === "urgent" && "motion-safe:animate-pulse")} aria-hidden />
+      {/* Villa ou appartement, d'un coup d'œil ; quand ça presse, un point rouge (ou ambre) vient
+          se poser au coin de la pastille. */}
+      <span className="relative shrink-0 self-start sm:self-center">
+        <PastilleType type={villaType} />
+        {tone === "urgent" || tone === "attente" ? (
+          <span className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ring-2 ring-card", tone === "urgent" ? "bg-red-500 motion-safe:animate-pulse" : "bg-amber-500")} aria-hidden />
+        ) : null}
+      </span>
 
       {/* ---- Téléphone : deux lignes, même gabarit qu'« Espace voyageur » ---- */}
       <span className="contents sm:hidden">
