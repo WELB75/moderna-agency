@@ -30,11 +30,11 @@ export function nbRepasCuisine(a: { nbJours: number | null; avecDejeuner: boolea
 export const TARIF_CUISINE_PETIT_DEJEUNER = 100;
 export const TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER = 200;
 
-// Appartements du domaine Noria : tarif ménage différent des villas, selon le nombre de
-// chambres — Kamel, 2026-09-29 : "pour les frais de menage a noria c'est different des villas,
-// c'est 100 MAD pour une chambre et 150 MAD pour les deux chambres".
-export const TARIF_MENAGE_NORIA_UNE_CHAMBRE = 100;
-export const TARIF_MENAGE_NORIA_DEUX_CHAMBRES = 150;
+// Appartements « cosy » (domaine Noria) : ménage à 150 MAD, quel que soit le nombre de chambres
+// (Kamel, 2026-12-20 : « pour le ménage appartement c'est 150 MAD, que les appartements cosy »).
+// Remplace l'ancien barème 100 MAD / 150 MAD selon 1 ou 2 chambres (2026-09-29). Les villas et les
+// autres appartements (ex. Prestigia) restent à 200 MAD. Le rafraîchissement est à 100 MAD partout.
+export const TARIF_MENAGE_COSY = 150;
 
 export type VillaTarifContext = { domaineNom: string | null; nbChambres: number | null };
 
@@ -42,13 +42,7 @@ export type VillaTarifContext = { domaineNom: string | null; nbChambres: number 
 // que le ménage soit confirmé fait (ex. "cash à prévoir" sur le tableau de bord) — montantMenageDu
 // ne convient pas là puisqu'il renvoie toujours 0 tant que faitAt est vide.
 export function tarifMenageJournalier(villa: VillaTarifContext | null): number {
-  if (villa?.domaineNom !== "Noria") return TARIF_MENAGE;
-  // nbChambres pas encore renseigné pour cet appartement : mieux vaut retomber sur le tarif
-  // villa standard (signal visible, à corriger en remplissant nbChambres) que deviner un
-  // montant Noria potentiellement faux.
-  if (villa.nbChambres === 1) return TARIF_MENAGE_NORIA_UNE_CHAMBRE;
-  if (villa.nbChambres === 2) return TARIF_MENAGE_NORIA_DEUX_CHAMBRES;
-  return TARIF_MENAGE;
+  return villa?.domaineNom === "Noria" ? TARIF_MENAGE_COSY : TARIF_MENAGE;
 }
 
 // Le ménage est dû dès qu'il est confirmé fait (pas juste affecté) — c'est le moment où,

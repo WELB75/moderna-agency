@@ -17,3 +17,8 @@ test("libellé lisible", () => {
   assert.equal(libelleResume({ rafraichissements: 2, menages: 1 }), "1 ménage + 2 rafraîchissements");
   assert.equal(libelleResume({ rafraichissements: 1, menages: 0 }), "1 rafraîchissement");
 });
+
+test("appartement cosy : le ménage vaut 150 MAD, le rafraîchissement reste à 100", () => {
+  const r = resumerServices([l("2026-12-21", "rafraichissement"), l("2026-12-22", "menage"), l("2026-12-23", "menage")], "a", 150);
+  assert.deepEqual(r, { jours: 3, rafraichissements: 1, menages: 2, montant: 400 });
+});

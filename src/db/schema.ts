@@ -132,7 +132,7 @@ export const villas = pgTable(
     // propriétaires/équipe, ex. dépôt d'affaires personnelles verrouillé pendant la location).
     codeChambreMaster: text("code_chambre_master"),
     // Nombre de chambres — sert notamment au tarif ménage des appartements Noria, différent
-    // selon 1 ou 2 chambres (voir TARIF_MENAGE_NORIA dans personnel-tarifs.ts). Kamel,
+    // selon 1 ou 2 chambres (ancien barème ; depuis 2026-12-20 le ménage cosy est à 150 MAD quelle que soit la taille, voir TARIF_MENAGE_COSY dans personnel-tarifs.ts). Kamel,
     // 2026-09-29 : "pour les frais de menage a noria c'est different des villas, c'est 100 MAD
     // pour une chambre et 150 MAD pour les deux chambres".
     nbChambres: integer("nb_chambres"),
