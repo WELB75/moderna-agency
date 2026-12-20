@@ -5,7 +5,7 @@ import { commandesCuisine, type NouveauteVoyageur } from "@/lib/activite-voyageu
 import { concerneCuisiniere, quandCourt, reperesDuVoyageur, type CommandeCuisine, type IconeRepere, type Repere } from "@/lib/nouveautes-voyageur-resume";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
-import { LISERE_TYPE, PastilleType } from "@/components/app/dashboard-ui";
+import { FondSection, LISERE_TYPE, PastilleType, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
 import { ListeRepliable } from "@/components/app/liste-repliable";
 import { MarquerActiviteVue } from "@/components/app/marquer-activite-vue";
 
@@ -56,24 +56,24 @@ export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperat
   const parResa = new Map<string, NouveauteVoyageur[]>();
   for (const n of nouveautes) parResa.set(n.reservationId, [...(parResa.get(n.reservationId) ?? []), n]);
   return (
-    // 2026-12-20 (Kamel : « je veux sentir la coupure entre chaque section, j'aurais bien mis un
-    // background une fois sur deux, par exemple Espace voyageur un background détente ») : le bloc
-    // devient un panneau teinté sable, avec son icône et son titre à l'intérieur, sur le modèle de
-    // « Sur place maintenant » (bordeaux). L'accueil alterne ainsi : « À régler » en cadre neutre,
-    // « Espace voyageur » sable, « Sur place » bordeaux, puis l'agenda en tuiles neutres.
-    <section
-      className="overflow-hidden rounded-2xl border border-amber-900/15 bg-gradient-to-br from-amber-200/55 via-amber-100/35 to-amber-50/20 dark:border-amber-200/15 dark:from-amber-200/[0.10] dark:via-amber-200/[0.04] dark:to-transparent"
-      aria-label="Nouveautés espace voyageur"
-    >
-      <div className="flex items-center gap-2 pb-0.5 pl-4 pr-2 pt-2.5">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-900/10 text-amber-900 dark:bg-amber-200/15 dark:text-amber-200">
+    // 2026-12-20 (Kamel : « je veux sentir la coupure entre chaque section [...] par exemple Espace
+    // voyageur un background détente »), précisé le soir même : « quand je parle de background je
+    // parle d'image, limite même une image avec une légère animation, tout en rendant le texte
+    // visible ». Le panneau teinté sable devient une photo de piscine et de transats, sous un voile
+    // qui garde les lignes lisibles (FondSection). L'accueil enchaîne ainsi trois panneaux photo
+    // distincts — l'aéroport pour « À régler avant l'arrivée », la piscine ici, une villa de nuit
+    // pour « Sur place » — puis l'agenda en tuiles neutres.
+    <section className={panneauImageClass} aria-label="Nouveautés espace voyageur">
+      <FondSection fond="voyageur" />
+      <div className="flex items-center gap-2 pb-1 pl-4 pr-2 pt-3">
+        <span className={panneauImageIconeClass}>
           <Palmtree className="h-3.5 w-3.5" aria-hidden />
         </span>
-        <h2 className="truncate text-[0.9375rem] font-semibold">Espace voyageur</h2>
-        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">· {parResa.size}</span>
-        <MarquerActiviteVue reservationId={null} label="Tout vu" className="ml-auto shrink-0 border-0 bg-transparent px-2 text-muted-foreground hover:text-foreground" />
+        <h2 className="truncate text-[0.9375rem] font-semibold text-white">Espace voyageur</h2>
+        <span className="shrink-0 text-sm tabular-nums text-white/85">· {parResa.size}</span>
+        <MarquerActiviteVue reservationId={null} label="Tout vu" className="ml-auto shrink-0 border-0 bg-transparent px-2 text-white/85 hover:text-white" />
       </div>
-      <ListeRepliable visibles={VISIBLES} singulier="autre voyageur" pluriel="autres voyageurs" className="[&>button]:border-amber-900/10 [&>div]:divide-amber-900/10 dark:[&>button]:border-amber-200/10 dark:[&>div]:divide-amber-200/10">
+      <ListeRepliable visibles={VISIBLES} singulier="autre voyageur" pluriel="autres voyageurs" className="[&>button]:border-white/10 [&>button]:text-white/85 [&>div]:divide-white/10">
         {[...parResa.entries()].map(([id, evts]) => (
           <LigneVoyageur key={id} reservationId={id} evts={evts} commande={commandes.get(id) ?? null} maintenant={maintenant} temperature={(evts[0].villaId && temperatures?.get(evts[0].villaId)) || null} />
         ))}

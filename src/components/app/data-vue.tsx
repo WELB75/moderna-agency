@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Download, Mail, MessageCircle } from "lucide-react";
 import Link from "@/components/app/link";
 import { CanalDot } from "@/components/app/canal-badge";
+import { LISERE_TYPE } from "@/components/app/dashboard-ui";
 import { DataFiltres } from "@/components/app/data-filtres";
 import { filtrerClients, lienData, synthese, type ClientData, type FiltresData, type TypeData } from "@/lib/data-clients";
 import { toWhatsAppUrl } from "@/lib/phone";
@@ -205,11 +206,11 @@ function sejoursTexte(c: ClientData): string {
   return `${c.nbSejours} séjour${c.nbSejours > 1 ? "s" : ""} · ${c.nbNuits} nuit${c.nbNuits > 1 ? "s" : ""}`;
 }
 
-// Même code couleur que le tableau de bord : bordeaux = villa, vert d'eau = appartement (celui du
-// séjour le plus récent quand le client a fait les deux).
+// Même code couleur que le tableau de bord (LISERE_TYPE : rose poudré = villa, bleu ciel =
+// appartement), celui du séjour le plus récent quand le client a fait les deux.
 function liserePour(c: ClientData): string {
-  if (c.types.length === 0) return "border-l-border";
-  return c.types[0] === "villa" ? "border-l-primary" : "border-l-teal-500/80";
+  if (c.types.length === 0) return LISERE_TYPE.inconnu;
+  return c.types[0] === "villa" ? LISERE_TYPE.villa : LISERE_TYPE.appartement;
 }
 
 function Chiffre({ valeur, label, detail }: { valeur: string; label: string; detail?: string }) {

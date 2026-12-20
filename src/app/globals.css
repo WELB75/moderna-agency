@@ -671,3 +671,33 @@ svg.lucide[stroke-width="2"] {
     transform: none;
   }
 }
+
+/* Photo de fond d'une section de l'accueil (FondSection, dashboard-ui.tsx) : la photo déborde de
+   6 % de chaque côté pour pouvoir dériver sans montrer ses bords, le voile teinté est par-dessus. */
+.fond-section {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #141012;
+}
+.fond-section-image {
+  position: absolute;
+  inset: -6%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  animation: fond-section-derive 40s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.fond-section-voile {
+  position: absolute;
+  inset: 0;
+}
+@keyframes fond-section-derive {
+  from { transform: scale(1) translate3d(-1.5%, -1%, 0); }
+  to { transform: scale(1.1) translate3d(1.5%, 1%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fond-section-image { animation: none; }
+}

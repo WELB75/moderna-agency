@@ -71,9 +71,13 @@ export const pastilleOutilClass =
 // dans « À régler avant l'arrivée », « Espace voyageur » et « Sur place », plus la légende sous le
 // premier titre. Le liseré reste, dans les mêmes couleurs pleines.
 export type TypeLogement = "villa" | "appartement";
+// 2026-12-20 au soir, Kamel : « change les couleurs des villas et apparts, j'aime pas, je veux de la
+// couleur pastel ». Bordeaux plein et turquoise plein remplacés par deux pastels opposés (rose
+// poudré = villa, bleu ciel = appartement), les mêmes en thème clair et sombre ; l'icône et le
+// chiffre restent foncés pour être lus d'un coup d'œil.
 export const TYPE_LOGEMENT = {
-  villa: { nom: "Villa", Icone: Home, pastille: "bg-primary text-primary-foreground", lisere: "border-l-primary" },
-  appartement: { nom: "Appartement", Icone: Building2, pastille: "bg-teal-600 text-white dark:bg-teal-400 dark:text-teal-950", lisere: "border-l-teal-600 dark:border-l-teal-400" },
+  villa: { nom: "Villa", Icone: Home, pastille: "bg-rose-200 text-rose-950", lisere: "border-l-rose-300" },
+  appartement: { nom: "Appartement", Icone: Building2, pastille: "bg-sky-200 text-sky-950", lisere: "border-l-sky-300" },
 } as const;
 export const LISERE_TYPE = { villa: TYPE_LOGEMENT.villa.lisere, appartement: TYPE_LOGEMENT.appartement.lisere, inconnu: "border-l-border" } as const;
 
@@ -81,7 +85,7 @@ export function PastilleType({ type, className }: { type: TypeLogement | null | 
   if (!type) return <span className={cn("h-6 w-6 shrink-0", className)} aria-hidden />;
   const t = TYPE_LOGEMENT[type];
   return (
-    <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-lg", t.pastille, className)} title={t.nom}>
+    <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-lg [text-shadow:none]", t.pastille, className)} title={t.nom}>
       <t.Icone className="h-3.5 w-3.5" aria-label={t.nom} />
     </span>
   );
@@ -98,6 +102,46 @@ export function LegendeTypes({ className }: { className?: string }) {
         </span>
       ))}
     </p>
+  );
+}
+
+// Section de l'accueil posée sur une photo (2026-12-20 au soir, Kamel : « quand je parle de
+// background je parle d'image, limite même une image avec une légère animation, tout en rendant le
+// texte visible [...] même le Sur place maintenant faut le changer »). Chaque section a sa photo de
+// l'agence, qui dérive très lentement (zoom de 10 % en 40 s, arrêté si l'appareil demande moins
+// d'animations), sous un voile teinté assez dense pour que les lignes se lisent partout. Le
+// panneau est toujours en tons sombres, texte clair, quel que soit le thème de la page : la classe
+// « dark » sur la section suffit, tous les éléments dedans prennent leurs couleurs du thème sombre.
+// Les photos sont des fichiers déjà réduits de public/fonds (aucune transformation d'image Vercel).
+export const FONDS_SECTION = {
+  arrivee: {
+    image: "/fonds/arrivee.webp",
+    position: "50% 30%",
+    voile: "linear-gradient(180deg, rgba(12,20,44,0.46) 0%, rgba(11,17,38,0.74) 4rem, rgba(10,14,32,0.80) 100%)",
+  },
+  voyageur: {
+    image: "/fonds/espace-voyageur.webp",
+    position: "50% 62%",
+    voile: "linear-gradient(180deg, rgba(4,38,44,0.50) 0%, rgba(5,32,38,0.74) 4rem, rgba(6,26,32,0.80) 100%)",
+  },
+  surPlace: {
+    image: "/fonds/sur-place.webp",
+    position: "50% 58%",
+    voile: "linear-gradient(180deg, rgba(38,8,24,0.48) 0%, rgba(28,8,20,0.70) 4rem, rgba(22,8,17,0.78) 100%)",
+  },
+} as const;
+
+export const panneauImageClass = "dark relative isolate overflow-hidden rounded-2xl text-foreground ring-1 ring-black/10 [--muted-foreground:#cfc7cb] [text-shadow:0_1px_2px_rgb(0_0_0/0.5)]";
+// Pastille de l'icône du titre et filets entre les lignes, sur une photo.
+export const panneauImageIconeClass = "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-white";
+
+export function FondSection({ fond }: { fond: keyof typeof FONDS_SECTION }) {
+  const f = FONDS_SECTION[fond];
+  return (
+    <div aria-hidden className="fond-section">
+      <div className="fond-section-image" style={{ backgroundImage: `url(${f.image})`, backgroundPosition: f.position }} />
+      <div className="fond-section-voile" style={{ backgroundImage: f.voile }} />
+    </div>
   );
 }
 
