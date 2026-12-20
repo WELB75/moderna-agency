@@ -63,6 +63,20 @@ export function RowTitle({ children, sub }: { children: React.ReactNode; sub?: R
 export const pastilleOutilClass =
   "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:h-6 sm:px-2 sm:text-[0.6875rem]";
 
+// Action rapide de la fiche d'un séjour (2026-12-20, Kamel : « pas de cohérence » devant les
+// pastilles Note / Numéro / Fiche du logement / Lien services / Ouvrir sur Airbnb, de formes et de
+// couleurs différentes) : une seule forme, façon fiche de contact du téléphone — l'icône dans un
+// rond, un mot dessous, toutes de la même largeur sur une rangée.
+export const actionRapideClass =
+  "group/action flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1 text-[0.6875rem] font-medium leading-tight text-foreground outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring/60";
+export const actionRapideIconeClass =
+  "flex h-11 w-11 items-center justify-center rounded-full bg-card text-foreground shadow-[0_1px_2px_rgba(15,26,23,0.06)] ring-1 ring-border transition-colors group-hover/action:bg-muted [&>svg]:h-[1.125rem] [&>svg]:w-[1.125rem]";
+
+// Ligne d'un bloc groupé de la fiche (documents) : icône dans un rond teinté, libellé à gauche,
+// état à droite, chevron. Les lignes d'un même bloc sont séparées par un filet (divide-y).
+export const ligneBlocClass =
+  "flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left text-sm transition-colors hover:bg-muted/50 active:bg-muted disabled:opacity-60";
+
 // Sous-titre de section (dans le corps d'une carte) : petites capitales grises.
 export function SectionLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (

@@ -6,14 +6,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { definirSejourProprietaire } from "@/lib/actions/reservations";
-import { pastilleOutilClass } from "@/components/app/dashboard-ui";
+import { actionRapideClass, actionRapideIconeClass, pastilleOutilClass } from "@/components/app/dashboard-ui";
 
 // « C'est le propriétaire » (Kamel, 2026-12-09, devant une réservation en direct qui était en fait
 // le séjour du propriétaire : « ça c'est pas une résa, c'est le propriétaire »). Jusqu'ici le type
 // d'une réservation ne se choisissait qu'à sa création. Ce bouton le change après coup, dans les
 // deux sens, avec une confirmation (un clic par erreur ferait disparaître un vrai client des
 // documents à suivre).
-export function SejourProprietaireButton({ reservationId, estProprietaire }: { reservationId: string; estProprietaire: boolean }) {
+export function SejourProprietaireButton({ reservationId, estProprietaire, variant = "pastille" }: { reservationId: string; estProprietaire: boolean; variant?: "pastille" | "action" }) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -32,10 +32,23 @@ export function SejourProprietaireButton({ reservationId, estProprietaire }: { r
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} className={pastilleOutilClass}>
-          {estProprietaire ? <Undo2 className="h-3 w-3" /> : <KeyRound className="h-3 w-3" />}
-          {estProprietaire ? "Ce n'est pas le propriétaire" : "C'est le propriétaire"}
-        </button>
+        {variant === "action" ? (
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            className={actionRapideClass}
+            title={estProprietaire ? "Ce n'est pas le propriétaire : remettre en réservation en direct" : "C'est le propriétaire du logement"}
+          >
+            <span className={actionRapideIconeClass}>{estProprietaire ? <Undo2 /> : <KeyRound />}</span>
+            <span className="max-w-full truncate">{estProprietaire ? "Pas proprio" : "Proprio"}</span>
+          </button>
+        ) : (
+          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} className={pastilleOutilClass}>
+            {estProprietaire ? <Undo2 className="h-3 w-3" /> : <KeyRound className="h-3 w-3" />}
+            {estProprietaire ? "Ce n'est pas le propriétaire" : "C'est le propriétaire"}
+          </button>
+        )}
       </PopoverTrigger>
       <PopoverContent className="w-72 max-w-[calc(100vw-2rem)] space-y-2" align="start" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <p className="text-sm font-medium">{estProprietaire ? "Remettre en réservation en direct ?" : "Séjour du propriétaire ?"}</p>

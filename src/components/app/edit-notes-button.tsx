@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Pencil, StickyNote } from "lucide-react";
-import { pastilleOutilClass } from "@/components/app/dashboard-ui";
+import { actionRapideClass, actionRapideIconeClass, pastilleOutilClass } from "@/components/app/dashboard-ui";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +24,8 @@ export function EditNotesButton({
   reservationId: string;
   notes: string | null;
   // "pastille" : pastille « Ajouter une note » ; "note" : la note elle-même, cliquable pour la modifier.
-  variant?: "icon" | "add" | "pastille" | "note";
+  // "action" : action rapide de la fiche d'un séjour (icône dans un rond, « Note » dessous).
+  variant?: "icon" | "add" | "pastille" | "note" | "action";
   // Pour un affichage entièrement côté client (ex. le récapitulatif de l'onglet Tarification,
   // qui garde son propre état et ne se relit pas juste avec revalidatePath) : permet de refléter
   // la note tout de suite, sans attendre un rechargement complet de la page.
@@ -122,6 +123,23 @@ export function EditNotesButton({
           </button>
         ) : null}
         </div>
+      ) : variant === "action" ? (
+        <button
+          type="button"
+          onPointerDown={stop}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleOpenChange(true);
+          }}
+          className={actionRapideClass}
+          title={notes ? "Modifier la note" : "Ajouter une note"}
+        >
+          <span className={actionRapideIconeClass}>
+            <StickyNote />
+          </span>
+          <span className="max-w-full truncate">Note</span>
+        </button>
       ) : variant === "pastille" || variant === "note" ? (
         <button
           type="button"

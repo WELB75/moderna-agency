@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Pencil } from "lucide-react";
+import { MessageCirclePlus, Pencil, Phone } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { updateGuestPhone } from "@/lib/actions/reservations";
 import { cn } from "@/lib/utils";
-import { pastilleOutilClass } from "@/components/app/dashboard-ui";
+import { actionRapideClass, actionRapideIconeClass, pastilleOutilClass } from "@/components/app/dashboard-ui";
 
 // Seul moyen de corriger le téléphone d'une réservation déjà synchronisée : le sync iCal
 // n'écrase plus jamais guestPhone une fois la réservation créée (voir ical/sync.ts), donc une
@@ -23,7 +23,7 @@ import { pastilleOutilClass } from "@/components/app/dashboard-ui";
 // sur le déclencheur, le contenu, le champ et le bouton individuellement, plus preventDefault sur
 // le contenu (pas sur le déclencheur : PopoverTrigger vérifie defaultPrevented avant d'ouvrir, y
 // mettre preventDefault empêcherait le popover de s'ouvrir).
-export function EditGuestPhoneButton({ reservationId, guestPhone, variant = "icon", className }: { reservationId: string; guestPhone: string | null; variant?: "icon" | "pastille"; className?: string }) {
+export function EditGuestPhoneButton({ reservationId, guestPhone, variant = "icon", className }: { reservationId: string; guestPhone: string | null; variant?: "icon" | "pastille" | "action"; className?: string }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(guestPhone ?? "");
   const [isPending, startTransition] = useTransition();
@@ -53,15 +53,28 @@ export function EditGuestPhoneButton({ reservationId, guestPhone, variant = "ico
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
           className={
-            variant === "pastille"
+            variant === "action"
+              ? cn(actionRapideClass, !guestPhone && "text-red-600 dark:text-red-400", className)
+              : variant === "pastille"
               ? cn(pastilleOutilClass, !guestPhone && "border-red-500/40 bg-red-500/10 font-semibold text-red-700 hover:bg-red-500/15 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400", className)
               : "shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           }
           aria-label="Corriger le numéro de téléphone"
           title="Corriger le numéro WhatsApp du voyageur"
         >
-          <Pencil className="h-3 w-3" />
-          {variant === "pastille" ? (guestPhone ? "Numéro" : "Ajouter le numéro WhatsApp") : null}
+          {variant === "action" ? (
+            <>
+              <span className={cn(actionRapideIconeClass, !guestPhone && "bg-red-500/10 text-red-600 ring-red-500/30 group-hover/action:bg-red-500/15 dark:text-red-400")}>
+                {guestPhone ? <Phone /> : <MessageCirclePlus />}
+              </span>
+              <span className="max-w-full truncate">{guestPhone ? "Numéro" : "Ajouter n°"}</span>
+            </>
+          ) : (
+            <>
+              <Pencil className="h-3 w-3" />
+              {variant === "pastille" ? (guestPhone ? "Numéro" : "Ajouter le numéro WhatsApp") : null}
+            </>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent

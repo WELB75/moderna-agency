@@ -30,7 +30,8 @@ export function EcheanceDocuments({
   // « 5/6 passeports » : remplace alors « Fiche police » dans ce qui manque, comme dans la liste
   // « À régler avant l'arrivée » (une seule façon de le dire sur l'accueil).
   progression?: string | null;
-  variant?: "ligne" | "pastille";
+  // "tuile" : deux lignes courtes pour une tuile étroite de l'agenda (ce qui manque, puis le délai).
+  variant?: "ligne" | "pastille" | "tuile";
   className?: string;
 }) {
   const [now, setNow] = useState(() => nowInMorocco());
@@ -41,6 +42,30 @@ export function EcheanceDocuments({
 
   const e = calculerEcheance({ checkIn, ficheStatut, contratStatut }, now);
   const manquants = progression ? e.manquants.map((m) => (m === "Fiche police" ? libelleProgression(progression) : m)) : e.manquants;
+
+  if (variant === "tuile") {
+    const ton = cn(
+      e.tone === "ok" && "text-emerald-700 dark:text-emerald-400",
+      e.tone === "attente" && "text-amber-700 dark:text-amber-400",
+      e.tone === "urgent" && "font-medium text-red-600 dark:text-red-400",
+      e.tone === "neutre" && "text-muted-foreground"
+    );
+    return (
+      <span className={cn("flex min-w-0 max-w-full items-start gap-1", ton, className)} title={e.detail} suppressHydrationWarning>
+        {icone(e, "mt-px h-3.5 w-3.5 shrink-0")}
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate" suppressHydrationWarning>
+            {manquants.length > 0 ? manquants.join(" + ") : e.label}
+          </span>
+          {manquants.length > 0 ? (
+            <span className="block truncate font-normal opacity-80" suppressHydrationWarning>
+              {e.etat === "arrive" ? "Voyageur arrivé" : e.label}
+            </span>
+          ) : null}
+        </span>
+      </span>
+    );
+  }
 
   if (variant === "pastille") {
     return (

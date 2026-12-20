@@ -2,7 +2,8 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileText } from "lucide-react";
+import { ChevronRight, FileText } from "lucide-react";
+import { ligneBlocClass } from "@/components/app/dashboard-ui";
 import { createGendarmerieForm } from "@/lib/actions/gendarmerie";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +19,10 @@ export function FichePoliceStatusChip({
   ficheId,
   ficheStatut,
   progression = null,
+  variant = "chip",
 }: {
+  // "ligne" : ligne d'un bloc groupé de la fiche d'un séjour (libellé à gauche, état à droite).
+  variant?: "chip" | "ligne";
   reservationId: string;
   villaId: string | null;
   ficheId: string | null;
@@ -38,6 +42,19 @@ export function FichePoliceStatusChip({
 
   const done = ficheStatut === "complete";
   const value = ficheStatut === "complete" ? "Faite" : progression ? progression : ficheStatut === "en_attente" ? "En attente" : "Manquante";
+
+  if (variant === "ligne") {
+    return (
+      <button type="button" onClick={handleClick} disabled={isPending} className={ligneBlocClass}>
+        <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", done ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400")}>
+          <FileText className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1 truncate font-medium">Fiche police</span>
+        <span className={cn("shrink-0 text-[0.8125rem]", done ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>{isPending ? "…" : value}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden />
+      </button>
+    );
+  }
 
   return (
     <button
