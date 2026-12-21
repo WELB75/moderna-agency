@@ -8,6 +8,19 @@ export function moisHref(base: string, date: Date): string {
   return `${base}?mois=${format(date, "yyyy-MM")}`;
 }
 
+// Valeur de ?mois= pour afficher tout l'historique d'un coup, sans découpage par période (Kamel,
+// 2026-12-21 : « il faut tout montrer, tout détailler »).
+export const MOIS_TOUT = "tout";
+
+export function estToutHistorique(mois?: string): boolean {
+  return mois === MOIS_TOUT;
+}
+
+// Bornes très larges : tout mouvement, présent ou futur, y tient.
+export function boundsToutHistorique(): { debut: Date; finExclusive: Date } {
+  return { debut: new Date(2000, 0, 1), finExclusive: new Date(2100, 0, 1) };
+}
+
 export function periodeAncre(mois?: string): Date {
   if (mois && /^\d{4}-\d{2}$/.test(mois)) return new Date(`${mois}-01T00:00:00`);
   const now = new Date();
