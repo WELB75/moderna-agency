@@ -38,6 +38,9 @@ export type ContexteCaution = {
   beds24BookingId: string;
   villaId: string | null;
   villaNom: string;
+  // "appartement" ou "villa" : décide du numéro WhatsApp affiché sur la page (0909 de l'agence
+  // pour les appartements, villa manager pour les villas).
+  villaType: "villa" | "appartement";
   // Image à la une du logement (photo principale, à défaut la 1re de la galerie) affichée sur la
   // page de caution pour que le voyageur reconnaisse tout de suite son séjour.
   villaPhotoUrl: string | null;
@@ -75,6 +78,7 @@ export async function chargerContexteCaution(beds24BookingId: string): Promise<C
       devisePaiement: reservations.devisePaiement,
       villaId: villas.id,
       villaNom: villas.nom,
+      villaType: villas.type,
       beds24RoomId: villas.beds24RoomId,
       villaPhotoUrl: villas.photoUrl,
       villaGalerie: villas.galleryUrls,
@@ -92,6 +96,7 @@ export async function chargerContexteCaution(beds24BookingId: string): Promise<C
     beds24BookingId,
     villaId: r.villaId,
     villaNom: r.villaNom ?? "Votre logement",
+    villaType: r.villaType === "appartement" ? "appartement" : "villa",
     villaPhotoUrl: r.villaPhotoUrl || r.villaGalerie?.[0] || null,
     prenom: premier.charAt(0).toUpperCase() + premier.slice(1).toLowerCase(),
     guestName: r.guestName,

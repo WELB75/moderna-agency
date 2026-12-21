@@ -5,7 +5,7 @@ import { de, enGB, es, fr, it, pt } from "date-fns/locale";
 import { CAUTION_DE, CAUTION_ES, CAUTION_IT, CAUTION_PT } from "@/lib/caution/textes-autres";
 import { Building2, CheckCircle2, ChevronDown, Clock, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Logo, Wordmark } from "@/components/app/logo";
-import { enregistrerSessionTerminee, etatPageCaution, type ContexteCaution } from "@/lib/caution/service";
+import { chargerContexteCaution, enregistrerSessionTerminee, etatPageCaution, type ContexteCaution } from "@/lib/caution/service";
 import { formatEuros, JOURS_AVANT_LEVEE_AUTO } from "@/lib/caution/regles";
 import { stripeConfigure } from "@/lib/caution/stripe";
 import { reservationDuBooking, tracerOuvertureLienDiffere } from "@/lib/consultations-lien";
@@ -115,9 +115,14 @@ const TEXTES = {
 } as const;
 
 // Kamel, 2026-12-10 : « pour les villas c'est que le numéro de Mohamed » (+33 7 68 90 79 66, villa
-// manager) — le même que dans l'espace voyageur et les demandes de services. Avant : la ligne
-// générale de l'agence (+212 6 68 73 09 09).
-const WHATSAPP = "https://wa.me/33768907966";
+// manager) — le même que dans l'espace voyageur et les demandes de services.
+// Kamel, 2026-12-20/21 : pour les appartements (les « Cosy »), le contact des voyageurs est la ligne
+// de l'agence (+212 6 68 73 09 09), comme dans l'espace voyageur et les messages Beds24.
+const WHATSAPP_VILLA = "https://wa.me/33768907966";
+const WHATSAPP_APPARTEMENT = "https://wa.me/212668730909";
+function whatsappDuLogement(type: "villa" | "appartement" | null | undefined): string {
+  return type === "appartement" ? WHATSAPP_APPARTEMENT : WHATSAPP_VILLA;
+}
 
 export default async function PageCaution({
   params,
@@ -153,6 +158,9 @@ export default async function PageCaution({
 
   const ctx = etat.type === "a_faire" || etat.type === "deja_enregistree" ? etat.ctx : null;
   const formulaire = etat.type === "a_faire" && verification !== "attente";
+  // Réservation annulée, terminée ou Airbnb : pas de contexte dans l'état, on relit le logement
+  // pour donner quand même le bon numéro (appartement = 0909).
+  const whatsapp = whatsappDuLogement((ctx ?? (etat.type === "non_concernee" ? await chargerContexteCaution(bookId) : null))?.villaType);
 
   return (
     <div className="min-h-screen bg-[#faf8f7] text-[#1c1917] dark:bg-[#0b0b0c] dark:text-[#f4f4f5]">
@@ -215,7 +223,7 @@ export default async function PageCaution({
                 <Message icone="attente" titre={t.attenteTitre} texte={t.attenteTexte} />
               )}
               <p className="mt-2 text-center text-[0.8125rem]">
-                <a href={WHATSAPP} className="font-semibold text-[#660033] underline-offset-2 hover:underline dark:text-[#e0a3c0]">
+                <a href={whatsapp} className="font-semibold text-[#660033] underline-offset-2 hover:underline dark:text-[#e0a3c0]">
                   {t.contact}
                 </a>
               </p>
@@ -306,7 +314,7 @@ function CarteAction({ ctx, lang, retour }: { ctx: ContexteCaution; lang: Lang; 
       </div>
       <p className="mt-4 border-t border-[#ece7e4] pt-4 text-center text-[0.875rem] dark:border-[#2a2a2d]">
         {t.question}{" "}
-        <a href={WHATSAPP} className="font-semibold text-[#660033] underline-offset-2 hover:underline dark:text-[#e0a3c0]">
+        <a href={whatsappDuLogement(ctx.villaType)} className="font-semibold text-[#660033] underline-offset-2 hover:underline dark:text-[#e0a3c0]">
           {t.contact}
         </a>
       </p>
