@@ -405,12 +405,18 @@ svg.lucide[stroke-width="2"] {
 .piste-vol-atterrit {
   animation: piste-vol-atterrit 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-/* Départ : l'avion, cabré, grimpe (vers la gauche) puis reprend sa montée. */
+/* Départ : l'avion qui attend à « RAK », cabré, grimpe (vers la gauche) puis reprend sa montée. */
 .piste-vol-decolle {
   animation: piste-vol-decolle 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-/* Fumée du décollage : trois bouffées derrière l'avion (à droite, un peu plus bas), qui gonflent
-   et s'effacent l'une après l'autre. */
+/* Départ : la voiture roule vers l'aéroport, un léger cahot. */
+.piste-vol-roule {
+  animation: piste-vol-roule 0.9s ease-in-out infinite;
+}
+/* Fumée : trois bouffées derrière l'avion, qui gonflent et s'effacent l'une après l'autre. Au
+   départ, l'avion regarde à gauche, cabré : la fumée part à droite, un peu plus bas. À l'arrivée
+   (.piste-vol-fumee-arrivee), il descend vers la droite : elle reste derrière, à gauche, un peu
+   plus haut. La direction tient dans --fx / --fy. */
 .piste-vol-fumee {
   position: absolute;
   left: 50%;
@@ -418,11 +424,17 @@ svg.lucide[stroke-width="2"] {
   width: 0;
   height: 0;
   color: var(--muted-foreground);
+  --fx: 1;
+  --fy: 1;
+}
+.piste-vol-fumee-arrivee {
+  --fx: -1;
+  --fy: -1;
 }
 .piste-vol-fumee i {
   position: absolute;
-  left: 8px;
-  top: 2.5px;
+  left: calc(8px * var(--fx));
+  top: calc(2.5px * var(--fy));
   width: 5px;
   height: 5px;
   margin: -2.5px 0 0 -2.5px;
@@ -460,6 +472,15 @@ svg.lucide[stroke-width="2"] {
     transform: translate(-2px, -2.5px) rotate(4deg);
   }
 }
+@keyframes piste-vol-roule {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.75px);
+  }
+}
 @keyframes piste-vol-fumee {
   0% {
     transform: translate(0, 0) scale(0.35);
@@ -469,7 +490,7 @@ svg.lucide[stroke-width="2"] {
     opacity: 0.7;
   }
   100% {
-    transform: translate(11px, 4px) scale(1.9);
+    transform: translate(calc(11px * var(--fx)), calc(4px * var(--fy))) scale(1.9);
     opacity: 0;
   }
 }
@@ -486,6 +507,7 @@ svg.lucide[stroke-width="2"] {
   .piste-vol-tirets,
   .piste-vol-atterrit,
   .piste-vol-decolle,
+  .piste-vol-roule,
   .piste-vol-fumee i {
     animation: none;
   }
