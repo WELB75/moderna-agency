@@ -27,6 +27,7 @@ import type { TarificationReservation, TarificationVilla } from "@/lib/pricelabs
 import { joursVilla } from "@/lib/pricelabs/jours";
 import { formatHeureMaroc } from "@/lib/journal-format";
 import { NuitsIsoleesPanel } from "@/components/app/nuits-isolees-panel";
+import { IconeAppartement, IconeVilla } from "@/components/app/icones-logement";
 import { NuitsMinimumSheet, type CibleNuitsMin } from "@/components/app/nuits-minimum-sheet";
 import type { NuitIsolee, RapportNuitsIsolees } from "@/lib/beds24/nuits-isolees";
 
@@ -79,7 +80,9 @@ export function TarificationView({
   const [filtresOuverts, setFiltresOuverts] = useState(false);
   const [emplacementBarre, setEmplacementBarre] = useState<HTMLDivElement | null>(null);
   const [emplacementBarreBureau, setEmplacementBarreBureau] = useState<HTMLDivElement | null>(null);
-  const filtreActif = search.trim() !== "" || typeFiltre !== "tous";
+  // Pastille du bouton « Filtres » (téléphone seulement) : le type de logement n'y compte plus, il a
+  // ses propres boutons icônes, visibles à côté (2026-12-21).
+  const filtreActif = search.trim() !== "";
   // Grille vidée par un filtre : le panneau reste ouvert, sinon impossible de comprendre pourquoi.
   const filtresVisibles = filtresOuverts || (villasTarifs.length > 0 && villasFiltrees.length === 0);
   // Des nuits encore bloquées demandent une action : ce bandeau-là ne se cache pas.
@@ -146,6 +149,33 @@ export function TarificationView({
           qui décide où la grille pose ses boutons. */}
       <div className="flex items-center gap-2 min-[768px]:hidden">
         <div ref={setEmplacementBarre} className="flex min-w-0 flex-1 items-center gap-2" />
+        {/* Villas / appartements d'un toucher, sans ouvrir « Filtres » (2026-12-21, Fouad) : les
+            mêmes icônes que sur l'accueil. Retoucher l'icône active remet tous les logements. */}
+        {villasSeulement ? null : (
+          <div className="inline-flex shrink-0 rounded-lg border bg-muted p-0.5" role="group" aria-label="Type de logement">
+            {(
+              [
+                ["villa", "Villas", IconeVilla],
+                ["appartement", "Appartements", IconeAppartement],
+              ] as const
+            ).map(([value, label, Icone]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setTypeFiltre((t) => (t === value ? "tous" : value))}
+                aria-pressed={typeFiltre === value}
+                aria-label={label}
+                title={label}
+                className={cn(
+                  "flex h-8 w-9 items-center justify-center rounded-md transition-colors",
+                  typeFiltre === value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"
+                )}
+              >
+                <Icone className="h-5 w-5" aria-hidden />
+              </button>
+            ))}
+          </div>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -171,7 +201,7 @@ export function TarificationView({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {villasSeulement ? null : (
-          <div className="inline-flex rounded-lg border bg-muted p-0.5 text-sm" role="group" aria-label="Type de logement">
+          <div className="inline-flex rounded-lg border bg-muted p-0.5 text-sm max-[768px]:hidden" role="group" aria-label="Type de logement">
             {(
               [
                 ["tous", `Tous (${villasTarifs.length})`],
@@ -282,7 +312,15 @@ const DIMS_MOBILE: Dims = { col: 46, sidebar: 80, row: 44, headerMonth: 0, heade
 
 // « Villa Wimiliim » → « Wimiliim » dans la colonne étroite du téléphone (le nom complet reste en infobulle).
 function nomCompact(nom: string): string {
-  const court = nom.replace(/^villa\s+/i, "").trim();
+  const court = sansCosy(nom).replace(/^villa\s+/i, "").trim();
+  return court.length > 0 ? court : nom;
+}
+
+// « Mama cosy » → « Mama » dans la grille, sur téléphone comme sur ordinateur (2026-12-21, Fouad :
+// « on va enlever le mot cosy parce que ça prend trop de place », il faut pouvoir tout lire). Le
+// nom complet reste en infobulle et partout ailleurs dans l'app.
+function sansCosy(nom: string): string {
+  const court = nom.replace(/\s*\bcosy\b\s*/gi, " ").replace(/\s+/g, " ").trim();
   return court.length > 0 ? court : nom;
 }
 
@@ -677,7 +715,7 @@ function TarificationGrid({
                         <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
                       </div>
                     )}
-                    <span className={`min-w-0 flex-1 font-semibold ${compact ? "line-clamp-2 text-xs leading-tight" : "truncate text-[0.8125rem]"}`} title={v.nom}>{compact ? nomCompact(v.nom) : v.nom}</span>
+                    <span className={`min-w-0 flex-1 font-semibold ${compact ? "line-clamp-2 break-words text-xs leading-tight" : "truncate text-[0.8125rem]"}`} title={v.nom}>{compact ? nomCompact(v.nom) : sansCosy(v.nom)}</span>
                     {/* Prix PriceLabs indisponibles : petit signal dans la colonne des villas plutôt
                         qu'un texte dans la ligne, qui passait sous les barres de réservation. Le
                         détail (quelle erreur, de quand datent les prix affichés) est dans la ligne
@@ -687,7 +725,8 @@ function TarificationGrid({
                         <AlertTriangle className={`shrink-0 text-amber-500 ${compact ? "h-3.5 w-3.5" : "h-4 w-4"}`} />
                       </span>
                     ) : null}
-                    {lectureSeule ? null : (
+                    {/* Pas de chevron dans la colonne étroite du téléphone : sa place va au nom. */}
+                    {lectureSeule || compact ? null : (
                       <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform ${ouverte ? "rotate-180" : ""}`} />
                     )}
                   </button>
