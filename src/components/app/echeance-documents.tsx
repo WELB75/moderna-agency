@@ -28,7 +28,7 @@ export function EcheanceDocuments({
   ficheStatut: "complete" | "en_attente" | null;
   contratStatut: "signe" | "en_attente" | null;
   // « 5/6 passeports » : remplace alors « Fiche police » dans ce qui manque, comme dans la liste
-  // « À régler avant l'arrivée » (une seule façon de le dire sur l'accueil).
+  // « Avant l'arrivée » (une seule façon de le dire sur l'accueil).
   progression?: string | null;
   // "tuile" : deux lignes courtes pour une tuile étroite de l'agenda (ce qui manque, puis le délai).
   variant?: "ligne" | "pastille" | "tuile";
@@ -52,7 +52,7 @@ export function EcheanceDocuments({
     );
     // Limite J-1 dépassée (ou voyageur déjà là) : un bloc rouge plein, pas une ligne de texte parmi
     // les autres (Kamel, 2026-12-21 : « faut vraiment mettre l'urgence en valeur, faut qu'il
-    // relance le client »). Même rouge que la bande « Relancer » de « À régler avant l'arrivée ».
+    // relance le client »). Même rouge que la bande « Relancer » de « Avant l'arrivée ».
     const enRetard = e.etat === "retard" || e.etat === "arrive";
     return (
       <span className={cn("flex min-w-0 max-w-full items-start gap-1", enRetard ? "rounded-lg bg-red-600 px-2 py-1.5 font-semibold text-white" : ton, className)} title={e.detail} suppressHydrationWarning>

@@ -8,7 +8,7 @@ import { definirEcheanceMasquee } from "@/lib/actions/echeances-masquees";
 import { cn } from "@/lib/utils";
 import { compteurSectionClass, panneauUniClass, panneauUniIconeClass } from "@/components/app/dashboard-ui";
 
-// Bloc « À régler avant l'arrivée » : les N premières lignes puis « Voir plus · N autres
+// Bloc « Avant l'arrivée » : les N premières lignes puis « Voir plus · N autres
 // arrivées » (le bloc doit rester de la hauteur des tuiles Arrivées / Départs / Sur place, pas
 // quatre rangées de cartes — Fouad, 2026-10-31) ; avec la fenêtre de 20 jours (Fouad, 2026-11-01)
 // la liste cachée peut dépasser 10 lignes, donc le libellé du bouton donne juste le nombre, sans
@@ -74,7 +74,7 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
     return (
       <section aria-label="Prochaines échéances">
         <button type="button" onClick={() => setRetrait(true)} className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-          À régler avant l&apos;arrivée : {retirees.length} {retirees.length === 1 ? "arrivée retirée" : "arrivées retirées"} de la liste · Voir
+          Avant l&apos;arrivée : {retirees.length} {retirees.length === 1 ? "arrivée retirée" : "arrivées retirées"} de la liste · Voir
         </button>
       </section>
     );
@@ -90,7 +90,8 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
         <span className={panneauUniIconeClass}>
           <PlaneLanding className="h-3.5 w-3.5" aria-hidden />
         </span>
-        <h2 className="min-w-0 truncate text-[0.9375rem] font-semibold">À régler avant l&apos;arrivée</h2>
+        {/* 2026-12-21, Fouad : « À régler avant l'arrivée » était coupé sur téléphone : titre raccourci. */}
+        <h2 className="min-w-0 truncate text-[0.9375rem] font-semibold">Avant l&apos;arrivée</h2>
         <span className={compteurSectionClass}>{visibles.length}</span>
         {/* Les retards se comptent dès le titre, en rouge plein (Kamel, 2026-12-21 : « faut vraiment
             mettre l'urgence en valeur »). */}

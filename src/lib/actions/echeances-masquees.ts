@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { assurerTableEcheancesMasquees } from "@/lib/echeances-masquees";
 import { auteurConnecte } from "@/lib/journal";
 
-// Retirer une arrivée de la liste « À régler avant l'arrivée » de l'accueil, ou l'y remettre.
+// Retirer une arrivée de la liste « Avant l'arrivée » de l'accueil, ou l'y remettre.
 // Rien d'autre ne change : la réservation, ses documents et ses rappels restent tels quels.
 export async function definirEcheanceMasquee(reservationId: string, masquee: boolean): Promise<void> {
   await auth.protect();

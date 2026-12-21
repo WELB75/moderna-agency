@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 
-// Arrivées retirées à la main de la liste « À régler avant l'arrivée » de l'accueil (Kamel,
+// Arrivées retirées à la main de la liste « Avant l'arrivée » de l'accueil (Kamel,
 // 2026-12-20 : « donne-nous la possibilité de supprimer ceux qu'on souhaite, par exemple villa
 // Gaspard ne sert à rien là »). La réservation elle-même n'est pas touchée : seule la ligne de la
 // liste disparaît, pour toute l'équipe, et on peut la remettre. Table créée à la volée, comme les

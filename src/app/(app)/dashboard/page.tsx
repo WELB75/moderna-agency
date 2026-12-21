@@ -428,7 +428,7 @@ export default async function DashboardPage({
     );
   };
 
-  // Avancement des passeports (« 5/6 passeports »), le même que dans « À régler avant l'arrivée » :
+  // Avancement des passeports (« 5/6 passeports »), le même que dans « Avant l'arrivée » :
   // même lecture (mise en cache pour la requête, voir chargerArriveesDocuments), donc aucune
   // requête de plus. Une erreur de lecture n'empêche pas l'accueil de s'afficher.
   const progressionParResa = new Map<string, string | null>();
@@ -550,7 +550,7 @@ export default async function DashboardPage({
       {/* 2026-12-10 (Kamel : « la navigation de semaine en dessous du grand titre ») : le titre et
           les flèches « semaine précédente / suivante » sont toujours là, même en dehors de la
           semaine en cours ; compteurs et échéances restent propres à aujourd'hui. */}
-      <section className="space-y-3" aria-label="Aujourd'hui">
+      <section className="cascade space-y-3" aria-label="Aujourd'hui">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
             <div className="min-w-0 space-y-2">
               {/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : le bouton d'options (synchro,
@@ -609,7 +609,9 @@ export default async function DashboardPage({
       {/* 2026-12-17 (Kamel : « on perd trop d'espace », après le calendrier) : tout l'accueil
           resserré — moins de vide entre les blocs, lignes et cartes plus basses. */}
       <div className="flex flex-col gap-4">
-        <div className="space-y-4">
+        {/* Arrivée en cascade (globals.css) : la date et « Avant l'arrivée » d'abord, puis ces blocs
+            l'un après l'autre, puis les jours de l'agenda. */}
+        <div className="cascade space-y-4" style={{ "--cascade-debut": "140ms" } as React.CSSProperties}>
           <NouveautesVoyageur nouveautes={nouveautesVoyageurs} />
 
           <SurPlaceMaintenant reservations={toutesSurPlace} />
@@ -636,7 +638,7 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
     // complet reste à un clic.
     // 2026-12-20 au soir (Kamel : « même le Sur place maintenant faut le changer, le background
     // c'est pas top du tout », puis « mets des fonds unis ») : plus de dégradé bordeaux, un panneau
-    // uni (panneauUniClass), comme « À régler avant l'arrivée ».
+    // uni (panneauUniClass), comme « Avant l'arrivée ».
     <section id="sur-place" className={cn("scroll-mt-20", panneauUniClass)} aria-label="Clients sur place">
       <div className="flex items-center gap-2 px-4 pb-1 pt-3">
         <span className={panneauUniIconeClass}>
@@ -750,7 +752,7 @@ function Agenda({
   const total = parJour.reduce((n, j) => n + j.items.length, 0);
 
   return (
-    <section className="space-y-2.5" aria-label="Agenda de la semaine">
+    <section className="cascade space-y-2.5" style={{ "--cascade-debut": "280ms" } as React.CSSProperties} aria-label="Agenda de la semaine">
       {total === 0 ? (
         <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
           Aucun check-in ni check-out sur cette semaine.

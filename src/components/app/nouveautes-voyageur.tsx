@@ -16,7 +16,7 @@ import { MarquerActiviteVue } from "@/components/app/marquer-activite-vue";
 // mobile, faut que tout soit clair, uniforme, pas que ça déborde, et bien lisible [...] toujours
 // dans le minimalisme, clair au premier coup d'œil ». Le panneau vert listait une phrase entière
 // par évènement, avec les e-mails et la date complète : 22 lignes pour 6 voyageurs. Désormais :
-// - même gabarit que « À régler avant l'arrivée » : titre 15 px + nombre, un bloc blanc à lignes
+// - même gabarit que « Avant l'arrivée » : titre 15 px + nombre, un bloc blanc à lignes
 //   fines, liseré de type de logement, 3 voyageurs visibles puis « Voir plus » ;
 // - par voyageur : nom, logement, heure, puis des repères courts (icône + deux ou trois mots) —
 //   les « oui » d'abord, les refus grisés et barrés, plus d'e-mail (il reste sur la fiche) ;
@@ -61,7 +61,7 @@ export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperat
     // visible ». Le panneau teinté sable devient une photo de piscine et de transats, sous un voile
     // qui garde les lignes lisibles (FondSection). Seule section en photo (« garde que l'Espace
     // voyageur comme ça, le reste mets des fonds unis ») : elle coupe l'accueil entre deux panneaux
-    // unis, « À régler avant l'arrivée » au-dessus et « Sur place maintenant » en dessous.
+    // unis, « Avant l'arrivée » au-dessus et « Sur place maintenant » en dessous.
     <section className={panneauImageClass} aria-label="Nouveautés espace voyageur">
       <FondSection fond="voyageur" />
       <div className="flex items-center gap-2 pb-1 pl-4 pr-2 pt-3">
@@ -86,7 +86,7 @@ function LigneVoyageur({ reservationId, evts, commande, maintenant, temperature 
   const reperes = reperesDuVoyageur(evts, { sansCuisine: commande !== null });
   return (
     <div className="flex items-start gap-2.5 py-2 pl-4 pr-1.5 sm:pr-2.5">
-      {/* Villa ou appartement : même icône que dans « À régler avant l'arrivée », sans rond ni liseré. */}
+      {/* Villa ou appartement : même icône que dans « Avant l'arrivée », sans rond ni liseré. */}
       <PastilleType type={villaType} className="mt-0.5 text-white" />
       <div className="min-w-0 flex-1 py-0.5">
         <div className="flex items-baseline gap-x-2">

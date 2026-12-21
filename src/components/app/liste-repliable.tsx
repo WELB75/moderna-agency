@@ -4,7 +4,7 @@ import { Children, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
 // Liste dont seules les premières lignes sont montrées, puis « Voir plus · N autres … » — même
-// principe et même bouton que « À régler avant l'arrivée » (liste-echeances.tsx), sur téléphone
+// principe et même bouton que « Avant l'arrivée » (liste-echeances.tsx), sur téléphone
 // comme sur PC. Les lignes sont rendues côté serveur et passées en enfants.
 export function ListeRepliable({ children, visibles = 3, singulier, pluriel, className }: { children: ReactNode; visibles?: number; singulier: string; pluriel: string; className?: string }) {
   const [tout, setTout] = useState(false);
