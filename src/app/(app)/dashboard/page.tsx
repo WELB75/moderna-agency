@@ -40,7 +40,7 @@ import { ImportSuperhoteCsvDialog } from "@/components/app/import-superhote-csv-
 import { type PlanVilla } from "@/components/app/domaine-plan-moderna-ii";
 import { JourneeCompteurs, JourneeTitre } from "@/components/app/dashboard-overview";
 import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-documents";
-import { etatsProlongation, type EtatProlongation } from "@/lib/prolongations";
+import { etatsProlongation, liensProlongation, transfererMenageDepart, type EtatProlongation } from "@/lib/prolongations";
 import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
@@ -251,8 +251,19 @@ export default async function DashboardPage({
   const repasParReservation = await repasDesReservations(reservationIds);
   await semerServicesDepuisAffectations(db, upcoming.filter((r) => r.villaId !== VILLA_SOFYA_ID).map((r) => ({ id: r.id, checkIn: new Date(r.checkIn), checkOut: new Date(r.checkOut) })));
   const servicesParReservation = await servicesDesReservations(reservationIds);
-  // Villa Wimiliim : Aicha, femme de ménage fixe (voir equipe-villa-wimiliim.ts).
-  await synchroniserMenageWimiliim(db, upcoming.filter((r) => r.villaId === VILLA_WIMILIIM_ID).map((r) => r.id));
+  // Séjours prolongés (lib/prolongations.ts) : un seul ménage de fin de séjour, au vrai départ. Celui
+  // encore prévu au premier départ passe à la prolongation (ou disparaît si elle a déjà le sien) —
+  // rattrape aussi les prolongations faites avant cette règle (Fouad, 2026-12-21, Villa Sofya :
+  // Khaoula comptée au départ du séjour Airbnb ET à celui de la prolongation). Idempotent.
+  const liensProl = await liensProlongation(reservationIds);
+  const originesProlongees = new Set(liensProl.map((l) => l.origineId).filter((id): id is string => Boolean(id)));
+  for (const l of liensProl) {
+    if (!l.origineId) continue;
+    await transfererMenageDepart(l.origineId, l.prolongationId).catch((err) => console.error("Accueil : ménage du séjour prolongé non déplacé", err));
+  }
+  // Villa Wimiliim : Aicha, femme de ménage fixe (voir equipe-villa-wimiliim.ts) — jamais sur le
+  // premier départ d'un séjour prolongé (son ménage est celui de la prolongation).
+  await synchroniserMenageWimiliim(db, upcoming.filter((r) => r.villaId === VILLA_WIMILIIM_ID && !originesProlongees.has(r.id)).map((r) => r.id));
   const villaIdsForContrats = Array.from(new Set(upcoming.map((r) => r.villaId).filter((id): id is string => Boolean(id))));
   const [relatedFiches, relatedContrats, relatedAffectations, recapRows] = await Promise.all([
     reservationIds.length > 0

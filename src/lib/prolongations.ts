@@ -198,8 +198,11 @@ export async function transfererMenageDepart(origineId: string, prolongationId: 
       .innerJoin(personnel, eq(personnelAffectations.personnelId, personnel.id))
       .where(and(eq(personnelAffectations.reservationId, reservationId), eq(personnel.role, "menage"), ne(personnelAffectations.moment, "sejour")));
 
-  const [duPremier, deLaSuite] = await Promise.all([departMenage(origineId), departMenage(prolongationId)]);
+  const duPremier = await departMenage(origineId);
   const aDeplacer = duPremier.filter((a) => !a.faitAt && !a.payeAt);
+  // Rien de prévu au premier départ (cas courant, l'accueil repasse ici à chaque chargement) : seules
+  // d'éventuelles offres WhatsApp encore en cours pour ce jour-là sont arrêtées.
+  const deLaSuite = aDeplacer.length > 0 ? await departMenage(prolongationId) : [];
   let deplaces = 0;
   let retires = 0;
   const suiteADejaSonMenage = deLaSuite.length > 0;
