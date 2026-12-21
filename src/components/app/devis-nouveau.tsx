@@ -300,11 +300,22 @@ export function DevisNouveau({
                         ["d-fin", "Au", fin, "Départ"],
                       ] as const
                     ).map(([id, label, valeur, placeholder]) => (
-                      <div key={id} className="space-y-1.5">
+                      <div key={id} className="min-w-0 space-y-1.5">
                         <Label htmlFor={id}>{label}</Label>
                         <Button id={id} type="button" variant="outline" onClick={() => setCalendrierOuvert(true)} className={`w-full justify-start font-normal ${valeur ? "" : "text-muted-foreground"}`}>
                           <CalendarDays className="h-4 w-4" />
-                          {valeur ? format(parseISO(valeur), "EEE d MMM yyyy", { locale: fr }) : placeholder}
+                          {/* Téléphone : « lun. 21 déc. », sans l'année, pour tenir dans la demi-largeur (2026-12-21,
+                            Fouad : « ça déborde »). */}
+                          <span className="min-w-0 truncate">
+                            {valeur ? (
+                              <>
+                                <span className="sm:hidden">{format(parseISO(valeur), "EEE d MMM", { locale: fr })}</span>
+                                <span className="hidden sm:inline">{format(parseISO(valeur), "EEE d MMM yyyy", { locale: fr })}</span>
+                              </>
+                            ) : (
+                              placeholder
+                            )}
+                          </span>
                         </Button>
                       </div>
                     ))}
@@ -338,10 +349,14 @@ export function DevisNouveau({
         <Card>
           <CardContent className="space-y-4">
             <h2 className="text-base font-semibold">Lignes du devis</h2>
+            {/* Une ligne = libellé, quantité, prix, devise. Sur ordinateur sur une seule rangée ; sur
+                téléphone le libellé prend toute la largeur et les chiffres passent dessous : la
+                rangée unique (environ 330 px de colonnes fixes) débordait de l'écran (2026-12-21,
+                Fouad). */}
 
             {!extrasSeuls ? (
-            <div className="grid grid-cols-[1fr_5rem_7rem_4.5rem] items-end gap-2 text-sm">
-              <div>
+            <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_4rem] items-end gap-2 text-sm sm:grid-cols-[1fr_5rem_7rem_4.5rem]">
+              <div className="col-span-full sm:col-span-1">
                 <p className="font-medium">Nuitées</p>
                 <p className="text-xs text-muted-foreground">{nuits > 0 ? `${nuits} nuit${nuits > 1 ? "s" : ""}${prixProposeNuit != null && prixNuitManuel == null ? " · prix moyen PriceLabs" : ""}` : "Choisis les dates"}</p>
               </div>
@@ -352,8 +367,8 @@ export function DevisNouveau({
             ) : null}
 
             {!extrasSeuls ? (
-            <div className="grid grid-cols-[1fr_5rem_7rem_4.5rem] items-end gap-2 text-sm">
-              <label className="flex items-center gap-2">
+            <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_4rem] items-end gap-2 text-sm sm:grid-cols-[1fr_5rem_7rem_4.5rem]">
+              <label className="col-span-full flex items-center gap-2 sm:col-span-1">
                 <input type="checkbox" checked={menageActif} onChange={(e) => setMenageActif(e.target.checked)} className="h-4 w-4 accent-primary" />
                 <span>
                   <span className="font-medium">Ménage de fin de séjour</span>
@@ -367,8 +382,8 @@ export function DevisNouveau({
             ) : null}
 
             {extras.map((e) => (
-              <div key={e.cle} className="grid grid-cols-[1fr_5rem_7rem_4.5rem_2rem] items-center gap-2 text-sm">
-                <Input value={e.libelle} onChange={(ev) => majExtra(e.cle, { libelle: ev.target.value })} placeholder={e.type === "libre" ? "Description de la ligne" : ""} aria-label="Libellé" />
+              <div key={e.cle} className="grid grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_2.25rem] items-center gap-2 text-sm sm:grid-cols-[1fr_5rem_7rem_4.5rem_2rem] border-t pt-3 sm:border-t-0 sm:pt-0">
+                <Input value={e.libelle} onChange={(ev) => majExtra(e.cle, { libelle: ev.target.value })} placeholder={e.type === "libre" ? "Description de la ligne" : ""} aria-label="Libellé" className="col-span-full sm:col-span-1" />
                 <Input value={e.quantite} onChange={(ev) => majExtra(e.cle, { quantite: ev.target.value })} inputMode="decimal" aria-label="Quantité" className="text-right" />
                 <Input value={e.prix} onChange={(ev) => majExtra(e.cle, { prix: ev.target.value })} inputMode="decimal" aria-label="Prix unitaire" className="text-right" />
                 <Select value={e.devise} onValueChange={(d) => majExtra(e.cle, { devise: d })}>

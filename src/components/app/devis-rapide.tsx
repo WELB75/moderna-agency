@@ -150,7 +150,7 @@ export function DevisRapide({ villas, catalogue = [] }: { villas: TarificationVi
     <Card className="max-w-3xl">
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label>Logement</Label>
             <Select value={villaId} onValueChange={setVillaId}>
               <SelectTrigger className="w-full">
@@ -174,7 +174,7 @@ export function DevisRapide({ villas, catalogue = [] }: { villas: TarificationVi
                     ["devis-fin", "Au", fin, "Départ"],
                   ] as const
                 ).map(([id, label, valeur, placeholder]) => (
-                  <div key={id} className="space-y-1.5">
+                  <div key={id} className="min-w-0 space-y-1.5">
                     <Label htmlFor={id}>{label}</Label>
                     <Button
                       id={id}
@@ -184,7 +184,18 @@ export function DevisRapide({ villas, catalogue = [] }: { villas: TarificationVi
                       className={`w-full justify-start font-normal ${valeur ? "" : "text-muted-foreground"}`}
                     >
                       <CalendarDays className="h-4 w-4" />
-                      {valeur ? format(parseISO(valeur), "EEE d MMM yyyy", { locale: fr }) : placeholder}
+                      {/* Téléphone : « lun. 21 déc. », sans l'année, pour tenir dans la demi-largeur (2026-12-21,
+                            Fouad : « ça déborde »). */}
+                          <span className="min-w-0 truncate">
+                            {valeur ? (
+                              <>
+                                <span className="sm:hidden">{format(parseISO(valeur), "EEE d MMM", { locale: fr })}</span>
+                                <span className="hidden sm:inline">{format(parseISO(valeur), "EEE d MMM yyyy", { locale: fr })}</span>
+                              </>
+                            ) : (
+                              placeholder
+                            )}
+                          </span>
                     </Button>
                   </div>
                 ))}
@@ -296,7 +307,7 @@ export function DevisRapide({ villas, catalogue = [] }: { villas: TarificationVi
                           className="h-8 w-14 text-right"
                           onChange={(ev) => setExtrasChoisis((l) => l.map((y) => (y.id === x.id ? { ...y, quantite: Math.min(999, Math.max(1, Math.trunc(Number(ev.target.value)) || 1)) } : y)))}
                         />
-                        <span className="w-24 text-right font-medium">{formatPrix(prix * x.quantite, villa!.currency)}</span>
+                        <span className="w-20 shrink-0 text-right font-medium sm:w-24">{formatPrix(prix * x.quantite, villa!.currency)}</span>
                         <Button type="button" variant="ghost" size="sm" onClick={() => setExtrasChoisis((l) => l.filter((y) => y.id !== x.id))} aria-label="Retirer">
                           ×
                         </Button>
