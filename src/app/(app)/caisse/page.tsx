@@ -21,7 +21,7 @@ import { CaisseMouvementsList } from "@/components/app/caisse-mouvements-list";
 import { CaisseStats } from "@/components/app/caisse-stats";
 import { CaisseReconciliationButton } from "@/components/app/caisse-reconciliation-button";
 import { domaineEstActif, logementEstIntegre } from "@/lib/domaines-actifs";
-import { MOIS_TOUT, boundsToutHistorique, estToutHistorique, moisHref, optionsPeriodes, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
+import { moisHref, optionsPeriodes, periodeAncre, periodeBounds } from "@/lib/caisse-periode";
 import { SelecteurPeriode } from "@/components/app/selecteur-periode";
 import { CAISSES_PERSO, type CaissePerso } from "@/lib/caisses-perso";
 import { caisseSeuleDuCompte } from "@/lib/caisses-perso-acces";
@@ -48,10 +48,7 @@ export default async function CaissePage({
 
   const { mois } = await searchParams;
   const moisAncre = periodeAncre(mois);
-  const toutHistorique = estToutHistorique(mois);
-  const bornes = periodeBounds(moisAncre);
-  const { debut: debutMois, finExclusive: finMoisExclusive } = toutHistorique ? boundsToutHistorique() : bornes;
-  const finAffichee = bornes.finAffichee;
+  const { debut: debutMois, finExclusive: finMoisExclusive, finAffichee } = periodeBounds(moisAncre);
 
   const entries = (
     await db
@@ -210,7 +207,10 @@ export default async function CaissePage({
     );
   }
 
+  const especes = entriesSociete.filter((e) => e.moyenPaiement === "especes");
   const versementsProprio = await versementsPeriode(debutMois, finMoisExclusive).catch(() => []);
+  const virement = entriesSociete.filter((e) => e.moyenPaiement === "virement");
+  const carte = entriesSociete.filter((e) => e.moyenPaiement === "carte");
 
   return (
     <div className="space-y-6">
@@ -222,7 +222,6 @@ export default async function CaissePage({
         <div className="flex flex-col items-end gap-1">
           <div className="flex items-center gap-2">
             <div className="inline-flex items-center rounded-lg border bg-card p-0.5">
-              {toutHistorique ? null : (
               <Link
                 href={moisHref("/caisse", subMonths(moisAncre, 1))}
                 className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -231,16 +230,7 @@ export default async function CaissePage({
               >
                 <ChevronLeft className="h-4 w-4" />
               </Link>
-              )}
-<SelecteurPeriode
-  base="/caisse"
-  courant={toutHistorique ? MOIS_TOUT : format(moisAncre, "yyyy-MM")}
-  options={[
-    { valeur: MOIS_TOUT, libelle: "Tout l'historique" },
-    ...optionsPeriodes(moisAncre, (d) => format(d, "MMMM yyyy", { locale: fr })),
-  ]}
-/>
-              {toutHistorique ? null : (
+<SelecteurPeriode base="/caisse" courant={format(moisAncre, "yyyy-MM")} options={optionsPeriodes(moisAncre, (d) => format(d, "MMMM yyyy", { locale: fr }))} />
               <Link
                 href={moisHref("/caisse", addMonths(moisAncre, 1))}
                 className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -249,7 +239,6 @@ export default async function CaissePage({
               >
                 <ChevronRight className="h-4 w-4" />
               </Link>
-              )}
             </div>
             <Button asChild size="sm" variant="outline">
               <Link href={moisHref("/caisse/rapport", moisAncre)}>
@@ -265,9 +254,7 @@ export default async function CaissePage({
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            {toutHistorique
-              ? "Tous les mouvements, depuis le début"
-              : `${format(debutMois, "d MMM", { locale: fr })} → ${format(finAffichee, "d MMM yyyy", { locale: fr })}`}
+            {format(debutMois, "d MMM", { locale: fr })} → {format(finAffichee, "d MMM yyyy", { locale: fr })}
           </p>
         </div>
       </div>
@@ -281,9 +268,8 @@ export default async function CaissePage({
       </div>
 
 
-      <Tabs defaultValue="societe">
+      <Tabs defaultValue={CAISSES_PERSO[0]?.code ?? "proprios"}>
         <TabsList className="w-full flex-nowrap justify-start overflow-x-auto">
-          <TabsTrigger value="societe" className="shrink-0">Société</TabsTrigger>
           {CAISSES_PERSO.map((c) => (
             <TabsTrigger key={c.code} value={c.code} className="shrink-0">
               {c.nom}
@@ -292,24 +278,6 @@ export default async function CaissePage({
           <TabsTrigger value="proprios" className="shrink-0">Versements proprio</TabsTrigger>
           <TabsTrigger value="stats" className="shrink-0">Statistiques</TabsTrigger>
         </TabsList>
-        <TabsContent value="societe" className="space-y-10 pt-2">
-          {/* Espèces toujours ; virement et carte seulement s'ils ont déjà servi (une ligne chacun). */}
-          {(["especes", "virement", "carte"] as const)
-            .filter((m) => m === "especes" || entriesSocieteTout.some((e) => e.moyenPaiement === m))
-            .map((m) => (
-              <div key={m} className="space-y-2">
-                <p className="text-sm font-semibold">{{ especes: "Espèces", virement: "Virement bancaire", carte: "Carte bleue" }[m]}</p>
-                <CaissePanel
-                  entries={entriesSociete.filter((e) => e.moyenPaiement === m)}
-                  entriesRunningSociete={entriesSocieteTout.filter((e) => e.moyenPaiement === m)}
-                  resetAt={resetAtParMoyen[m] ?? null}
-                  villas={allVillas}
-                  reservations={recentReservations}
-                  moyenPaiement={m}
-                />
-              </div>
-            ))}
-        </TabsContent>
         {CAISSES_PERSO.map((c) => (
           <TabsContent key={c.code} value={c.code} className="pt-2">
             {panneauPersonne(c.code, c.nom)}
