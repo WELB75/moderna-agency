@@ -83,7 +83,13 @@ export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperat
 
 function LigneVoyageur({ reservationId, evts, commande, maintenant, temperature }: { reservationId: string; evts: NouveauteVoyageur[]; commande: CommandeCuisine | null; maintenant: Date; temperature: TemperaturePiscine | null }) {
   const { guestName, villaNom, villaType } = evts[0];
-  const reperes = reperesDuVoyageur(evts, { sansCuisine: commande !== null });
+  const tous = reperesDuVoyageur(evts, { sansCuisine: commande !== null });
+  // Le numéro de téléphone sur sa propre ligne, à part ; les services demandés ou refusés
+  // (cuisinière, bagages, transfert…) ensemble sur la ligne d'en dessous (2026-12-21, Fouad : « le
+  // numéro de téléphone, c'est quelque chose d'à part »). Ils ne se mélangent plus sur une même
+  // rangée qui passait à la ligne au hasard.
+  const telephones = tous.filter((r) => r.whatsapp);
+  const reperes = tous.filter((r) => !r.whatsapp);
   return (
     <div className="flex items-start gap-2.5 py-2 pl-4 pr-1.5 sm:pr-2.5">
       {/* Villa ou appartement : même icône que dans « Avant l'arrivée », sans rond ni liseré. */}
@@ -98,15 +104,20 @@ function LigneVoyageur({ reservationId, evts, commande, maintenant, temperature 
             {quandCourt(evts[0].createdAt, maintenant)}
           </time>
         </div>
+        {telephones.map((r) => (
+          <p key={r.id} className="mt-1 text-[0.8125rem] leading-snug">
+            <RepereVoyageur r={r} temperature={null} />
+          </p>
+        ))}
         {reperes.length > 0 ? (
-          <ul className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-[0.8125rem] leading-snug">
+          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[0.8125rem] leading-snug">
             {reperes.map((r) => (
               <li key={r.id} className="max-w-full">
                 <RepereVoyageur r={r} temperature={r.icone === "piscine" && r.ton !== "non" ? temperature : null} />
               </li>
             ))}
           </ul>
-        ) : commande ? null : (
+        ) : commande || telephones.length > 0 ? null : (
           <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">A complété son espace, rien à traiter.</p>
         )}
         {commande ? <CommandeCuisiniere c={commande} /> : null}
