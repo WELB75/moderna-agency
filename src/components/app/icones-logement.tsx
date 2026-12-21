@@ -5,7 +5,9 @@ import type { SVGProps } from "react";
 // les icônes Lucide du reste de l'app (grille 24, bouts ronds), pour qu'elles se mélangent sans
 // accroc :
 // - villa : la villa à toit plat, son palmier et l'eau de la piscine ;
-// - appartement : la porte-fenêtre et son balcon.
+// - appartement : une résidence, fenêtres à l'étage, rangée de balcons et porte d'entrée en bas.
+//   2026-12-21, Fouad : la première version (porte-fenêtre et balcon seuls) ne se lisait pas
+//   comme un appartement ; choisie parmi quatre propositions (porte, salon, résidence, clé).
 type Props = SVGProps<SVGSVGElement>;
 
 function Base({ children, strokeWidth = 1.6, ...props }: Props) {
@@ -37,13 +39,16 @@ export function IconeVilla(props: Props) {
 export function IconeAppartement(props: Props) {
   return (
     <Base {...props}>
-      {/* Porte-fenêtre */}
-      <path d="M7.5 13V5.5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2V13" />
-      <path d="M12 3.5V13" />
-      {/* Balcon */}
-      <path d="M3.5 13h17" />
-      <path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13" />
-      <path d="M9.5 13v7M14.5 13v7" />
+      {/* Résidence */}
+      <path d="M4 21V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v16" />
+      <path d="M2.5 21h19" />
+      {/* Fenêtres de l'étage */}
+      <rect x="7" y="7" width="3.5" height="3.5" rx=".5" />
+      <rect x="13.5" y="7" width="3.5" height="3.5" rx=".5" />
+      {/* Balcons */}
+      <path d="M6 13.5h12M7 13.5v2.5M10 13.5v2.5M14 13.5v2.5M17 13.5v2.5" />
+      {/* Porte d'entrée */}
+      <path d="M10.5 21v-3h3v3" />
     </Base>
   );
 }

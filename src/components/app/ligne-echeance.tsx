@@ -50,7 +50,7 @@ import { originApp } from "@/lib/app-origin";
 //
 // 2026-12-21, Kamel, capture de la liste : « c'est pas propre niveau couleur, on s'y retrouve pas ».
 // - plus de liseré de couleur à gauche, plus de rond de couleur ni de pastel : le type de logement
-//   est une icône seule, dans la couleur du texte (villa au palmier, porte-fenêtre au balcon) ;
+//   est une icône seule, dans la couleur du texte (villa au palmier, résidence aux balcons) ;
 // - la couleur ne dit plus que l'état : vert = fait, ambre = en cours, rouge = en retard ;
 // - « quand une personne est en retard niveau fiche police, faut vraiment mettre l'urgence en
 //   valeur, faut qu'il relance le client » : une arrivée dont la limite J-1 est dépassée prend un

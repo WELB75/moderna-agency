@@ -70,7 +70,7 @@ export const pastilleOutilClass =
 // traits fins pastel, retire-les, je veux pas de cercle de couleur, et change les couleurs pastel
 // j'aime pas. Il faut des icônes propres d'une villa et d'un appartement, et non d'une maison et
 // d'un immeuble. » Donc : plus de liseré, plus de rond, plus de pastel. Le type se lit à la FORME
-// de l'icône seule (icones-logement.tsx : villa au palmier et à la piscine, porte-fenêtre au balcon
+// de l'icône seule (icones-logement.tsx : villa au palmier et à la piscine, résidence aux balcons
 // pour l'appartement), dessinée dans la couleur du texte. La couleur est réservée à l'ÉTAT : vert
 // = fait, ambre = en cours, rouge = en retard.
 export type TypeLogement = "villa" | "appartement";
@@ -110,7 +110,7 @@ export const compteurSectionClass = "inline-flex h-[1.375rem] min-w-[1.375rem] s
 //   texte clair, quel que soit le thème de la page : la classe « dark » sur la section suffit, tous
 //   les éléments dedans prennent leurs couleurs du thème sombre. La photo est un fichier déjà
 //   réduit de public/fonds (aucune transformation d'image Vercel) ;
-// - « À régler avant l'arrivée » et « Sur place maintenant » sont des panneaux unis (panneauUniClass),
+// - « Avant l'arrivée » et « Sur place maintenant » sont des panneaux unis (panneauUniClass),
 //   même gabarit : l'icône dans un rond, le titre et le nombre à l'intérieur, les lignes dessous.
 //   Plus de dégradé (le bordeaux de « Sur place » : « c'est pas top du tout »).
 export const FONDS_SECTION = {
