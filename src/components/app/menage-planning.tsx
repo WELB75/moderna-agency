@@ -63,7 +63,7 @@ export function MenagePlanning({
   const [faits, setFaits] = useState<Record<string, boolean>>(Object.fromEntries(assignes.map((a) => [a.affectationId, Boolean(a.faitAt)])));
 
   const jours = useMemo(() => joursDuSejour(new Date(checkIn), new Date(checkOut)), [checkIn, checkOut]);
-  // Rafraîchissement 100 MAD partout ; ménage 200 MAD en villa, 150 MAD en appartement cosy.
+  // Rafraîchissement 100 MAD partout ; ménage 200 MAD en villa, 100 MAD en appartement cosy.
   const tarifMenage = tarifMenageJournalier(villa);
 
   function signaler(r: { ok: boolean; erreur?: string; avertissement?: string }) {

@@ -30,11 +30,12 @@ export function nbRepasCuisine(a: { nbJours: number | null; avecDejeuner: boolea
 export const TARIF_CUISINE_PETIT_DEJEUNER = 100;
 export const TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER = 200;
 
-// Appartements « cosy » (domaine Noria) : ménage à 150 MAD, quel que soit le nombre de chambres
-// (Kamel, 2026-12-20 : « pour le ménage appartement c'est 150 MAD, que les appartements cosy »).
-// Remplace l'ancien barème 100 MAD / 150 MAD selon 1 ou 2 chambres (2026-09-29). Les villas et les
+// Appartements « cosy » (domaine Noria) : ménage à 100 MAD, quel que soit le nombre de chambres.
+// 2026-12-21, Fouad (après la remarque sur Touria à Lina cosy, « c'est que 100dh ») : « pour les
+// appartements le ménage c'est 100 MAD ». Remplace les 150 MAD du 2026-12-20 (Kamel), eux-mêmes à
+// la place de l'ancien barème 100 / 150 MAD selon 1 ou 2 chambres (2026-09-29). Les villas et les
 // autres appartements (ex. Prestigia) restent à 200 MAD. Le rafraîchissement est à 100 MAD partout.
-export const TARIF_MENAGE_COSY = 150;
+export const TARIF_MENAGE_COSY = 100;
 
 export type VillaTarifContext = { domaineNom: string | null; nbChambres: number | null };
 
