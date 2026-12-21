@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { ChevronDown, PlaneLanding } from "lucide-react";
+import { ChevronDown, PlaneLanding, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { LigneEcheance, type LigneEcheanceProps } from "@/components/app/ligne-echeance";
 import { definirEcheanceMasquee } from "@/lib/actions/echeances-masquees";
@@ -28,7 +28,16 @@ import { compteurSectionClass, panneauUniClass, panneauUniIconeClass } from "@/c
 // Kamel, 2026-12-09 : « mets-en que 3 principaux, ensuite on descend pour les autres ».
 const VISIBLES = 3;
 
-export type LigneListe = LigneEcheanceProps & { masquee: boolean };
+// enRetard : limite J-1 dépassée au chargement de la page (compté dans le titre).
+export type LigneListe = LigneEcheanceProps & { masquee: boolean; enRetard?: boolean };
+
+// Les propriétés de la ligne, sans celles qui ne servent qu'à la liste.
+function ligneProps(l: LigneListe): LigneEcheanceProps {
+  const { masquee, enRetard, ...reste } = l;
+  void masquee;
+  void enRetard;
+  return reste;
+}
 
 export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
   const [tout, setTout] = useState(false);
@@ -41,6 +50,7 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
 
   const visibles = etat.filter((l) => !l.masquee);
   const retirees = etat.filter((l) => l.masquee);
+  const nbRetards = visibles.filter((l) => l.enRetard).length;
   // En mode retrait : d'abord celles de la liste, puis celles déjà retirées (à remettre).
   const affichees = retrait ? [...visibles, ...retirees] : visibles;
   const cachees = retrait ? [] : visibles.slice(VISIBLES);
@@ -80,8 +90,17 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
         <span className={panneauUniIconeClass}>
           <PlaneLanding className="h-3.5 w-3.5" aria-hidden />
         </span>
-        <h2 className="text-[0.9375rem] font-semibold">À régler avant l&apos;arrivée</h2>
+        <h2 className="min-w-0 truncate text-[0.9375rem] font-semibold">À régler avant l&apos;arrivée</h2>
         <span className={compteurSectionClass}>{visibles.length}</span>
+        {/* Les retards se comptent dès le titre, en rouge plein (Kamel, 2026-12-21 : « faut vraiment
+            mettre l'urgence en valeur »). */}
+        {nbRetards > 0 ? (
+          <span className="inline-flex h-[1.375rem] shrink-0 items-center gap-1 rounded-full bg-red-600 px-2 text-xs font-semibold leading-none text-white">
+            <TriangleAlert className="h-3 w-3" aria-hidden />
+            {nbRetards}
+            <span className="max-sm:sr-only">en retard</span>
+          </span>
+        ) : null}
         <button
           type="button"
           onClick={() => setRetrait((r) => !r)}
@@ -104,7 +123,7 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
         {affichees.map((l, i) => (
           <LigneEcheance
             key={l.reservationId}
-            {...l}
+            {...ligneProps(l)}
             masquee={!retrait && !tout && i >= VISIBLES}
             retrait={retrait ? (l.masquee ? "remettre" : "retirer") : null}
             onRetrait={() => changer(l)}

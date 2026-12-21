@@ -1,16 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Geist_Mono } from "next/font/google";
+import { Inter, Geist_Mono } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { RechargerSiVersionPerimee } from "@/components/app/recharger-si-version-perimee";
 import "./globals.css";
 
-// Charte Superhosts (2026-10-20) : même police que superhosts.ma, Figtree (voir --font-sans dans
-// globals.css). next/font l'héberge avec le site au moment du build : aucune requête vers Google
-// Fonts côté visiteur, pas de saut visuel. Geist Mono reste pour le code/mono (--font-mono).
-const figtree = Figtree({
-  variable: "--font-figtree",
+// Police de l'app. Charte Superhosts du 2026-10-20 : Figtree, comme superhosts.ma.
+// 2026-12-21, Kamel : « faut changer les fonts, que ce soit niveau chiffres ou écriture [...]
+// j'insiste, c'est important pour comprendre tout d'un coup d'œil ». Figtree est une police de
+// titres, ronde, aux chiffres larges : dans des lignes serrées (heures, compteurs, montants) elle
+// se lit mal en petit. Inter est dessinée pour les interfaces : lettres et chiffres nets dès 11 px,
+// chiffres de même largeur (les colonnes d'heures et de montants s'alignent), graisses franches.
+// Les chiffres de même largeur sont demandés une fois pour toutes dans globals.css (html).
+// next/font l'héberge avec le site au moment du build : aucune requête vers Google Fonts côté
+// visiteur, pas de saut visuel. Geist Mono reste pour le code/mono (--font-mono).
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
 });
@@ -49,7 +55,7 @@ export default function RootLayout({
   return (
     <html
       lang="fr"
-      className={`${figtree.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full w-full flex flex-col overflow-x-clip">

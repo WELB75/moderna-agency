@@ -3,12 +3,13 @@
 import { Fragment, useEffect, useState } from "react";
 import Link from "@/components/app/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Menu } from "lucide-react";
+import { Map as Carte, Menu } from "lucide-react";
 import { Logo } from "@/components/app/logo";
 import { cn } from "@/lib/utils";
 import { useDemandesEnAttente, useMessagesARepondre } from "@/lib/use-messages-a-repondre";
 import { navItemsPourRole, isNavItemActive, mobileLabels, mobilePrimaryHrefs } from "@/components/app/nav-items";
 import { useRoleAcces } from "@/components/app/role-provider";
+import { menuVisible } from "@/lib/acces-roles";
 import { MenuTiroir } from "@/components/app/menu-tiroir";
 
 // Vrai tant que le clavier du téléphone est sorti. La barre est fixée en bas de la page, et sur
@@ -59,7 +60,10 @@ function useClavierOuvert(): boolean {
 
 // Case de la barre : une icône dans une capsule, sans mot dessous (le nom est lu par les lecteurs
 // d'écran et s'affiche au survol). La page ouverte a sa capsule pleine.
-const caseClass = "relative flex h-12 w-full items-center justify-center rounded-full outline-none transition-[background-color,color,scale] active:scale-95 focus-visible:ring-2 focus-visible:ring-ring/60 data-[pending=true]:bg-foreground/10 data-[pending=true]:text-foreground";
+const caseClass = "relative flex h-11 w-full items-center justify-center rounded-full outline-none transition-[background-color,color,scale] active:scale-95 focus-visible:ring-2 focus-visible:ring-ring/60 data-[pending=true]:bg-foreground/10 data-[pending=true]:text-foreground";
+// Largeur d'une case : 44 px, ou moins sur un écran très étroit pour que les sept cases tiennent
+// toujours dans la largeur (rien ne dépasse).
+const caseLargeur = "w-[min(2.75rem,calc((100vw-3rem)/7))] shrink-0";
 const caseActive = "bg-foreground/[0.12] text-foreground";
 const caseInactive = "text-foreground/70";
 const pastilleClass = "absolute right-1/2 top-1.5 flex h-4 min-w-4 translate-x-[1.375rem] items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold leading-none text-primary-foreground ring-2 ring-background";
@@ -79,8 +83,8 @@ export function BottomNav() {
     .map((href) => navItems.find((item) => item.href === href))
     .filter((item): item is (typeof navItems)[number] => Boolean(item));
   const overflowItems = navItems.filter((item) => !mobilePrimaryHrefs.includes(item.href));
-  // « Nouvelle réservation » a sa propre case dans la barre : « Plus » ne s'allume pas pour elle.
-  const isOverflowActive = overflowItems.some((item) => item.href !== "/reservations/nouvelle" && isNavItemActive(pathname, searchParams, item.href));
+  // « Nouvelle réservation » et la carte de l'équipe ont leur propre case dans la barre : « Menu » ne s'allume pas pour elles.
+  const isOverflowActive = overflowItems.some((item) => item.href !== "/reservations/nouvelle" && isNavItemActive(pathname, searchParams, item.href)) && !(pathname === "/personnel" && searchParams.get("onglet") === "carte");
   const overflowBadge = (unreadChatCount > 0 && overflowItems.some((item) => item.href === "/chat") ? unreadChatCount : 0) + (overflowItems.some((item) => item.href === "/demandes") ? demandesEnAttente : 0);
   const overflowHasUnread = overflowBadge > 0;
 
@@ -93,12 +97,18 @@ export function BottomNav() {
   // « Nouvelle réservation » reste aussi dans la grille « Plus » ci-dessous (navItemsPourRole la garde).
   const montrerNouvelleResa = role !== "proprietaire" && role !== "prestataire";
   const surNouvelleResa = pathname === "/reservations/nouvelle";
-  // Après « Calendrier », avant « Messages » : le geste de création au milieu des pages du quotidien.
-  const rangNouvelleResa = Math.min(2, primaryItems.length);
+  // 2026-12-21, Kamel : « l'icône réservation, faut qu'elle soit au centre, donc on va ajouter
+  // l'icône carte pour avoir la carte des femmes de ménage et cuisinières ». Sept cases : Accueil,
+  // Calendrier, Messages, [Nouvelle réservation], Devis, Carte, Menu — trois de chaque côté du logo.
+  const rangNouvelleResa = Math.min(3, primaryItems.length);
+  // Carte du personnel : l'onglet « Carte » de « Ménages et équipe », en plein écran.
+  const HREF_CARTE = "/personnel?onglet=carte";
+  const montrerCarte = menuVisible(role, HREF_CARTE);
+  const surCarte = isNavItemActive(pathname, searchParams, HREF_CARTE);
   const caseNouvelleResa = montrerNouvelleResa ? (
-    <li className="w-[3.125rem] shrink-0">
+    <li className={caseLargeur}>
       <Link href="/reservations/nouvelle" title="Nouvelle réservation" aria-label="Nouvelle réservation" aria-current={surNouvelleResa ? "page" : undefined} className={cn(caseClass, surNouvelleResa ? caseActive : caseInactive)}>
-        <Logo size={30} className="rounded-[0.5625rem] shadow-[0_2px_8px_rgba(102,0,51,0.35)] dark:ring-1 dark:ring-white/15" />
+        <Logo size={28} className="rounded-[0.5625rem] shadow-[0_2px_8px_rgba(102,0,51,0.35)] dark:ring-1 dark:ring-white/15" />
       </Link>
     </li>
   ) : null;
@@ -130,7 +140,7 @@ export function BottomNav() {
             return (
               <Fragment key={item.href}>
                 {rang === rangNouvelleResa ? caseNouvelleResa : null}
-                <li className="w-[3.125rem] shrink-0">
+                <li className={caseLargeur}>
                   <Link href={item.href} title={nom} aria-label={badgeCount > 0 ? `${nom}, ${badgeCount} en attente` : nom} aria-current={active ? "page" : undefined} className={cn(caseClass, active ? caseActive : caseInactive)}>
                     <Icon className="h-[1.375rem] w-[1.375rem] shrink-0" strokeWidth={active ? 2.25 : 1.9} aria-hidden />
                     {badgeCount > 0 ? <span className={pastilleClass}>{badgeCount}</span> : null}
@@ -140,8 +150,15 @@ export function BottomNav() {
             );
           })}
           {primaryItems.length <= rangNouvelleResa ? caseNouvelleResa : null}
+          {montrerCarte ? (
+            <li className={caseLargeur}>
+              <Link href={HREF_CARTE} title="Carte de l'équipe" aria-label="Carte des femmes de ménage et des cuisinières" aria-current={surCarte ? "page" : undefined} className={cn(caseClass, surCarte ? caseActive : caseInactive)}>
+                <Carte className="h-[1.375rem] w-[1.375rem] shrink-0" strokeWidth={surCarte ? 2.25 : 1.9} aria-hidden />
+              </Link>
+            </li>
+          ) : null}
           {overflowItems.length > 0 && (
-            <li className="w-[3.125rem] shrink-0">
+            <li className={caseLargeur}>
               <button
                 type="button"
                 onClick={() => setOpen(true)}

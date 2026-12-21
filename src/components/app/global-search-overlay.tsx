@@ -25,8 +25,8 @@ const TYPE_LABELS: Record<SearchResult["type"], string> = {
 // une animation fluide et smooth pour taper le nom, la villa ou autre ». Au repos il n'y a plus
 // qu'une loupe dans l'en-tête. Au toucher, le champ se déploie en cercle depuis la loupe et
 // recouvre l'en-tête (classe .recherche-entete, globals.css), le curseur déjà dedans : sur
-// téléphone le clavier sort dans le même geste. « Annuler », Échap, un toucher ailleurs ou la
-// sortie du champ resté vide le replient.
+// téléphone le clavier sort dans le même geste. La croix du champ, Échap, un toucher ailleurs ou
+// la sortie du champ resté vide le replient.
 // Clavier : ⌘K / Ctrl+K déploie le champ, ↑ ↓ choisissent un résultat, Entrée l'ouvre, Échap ferme
 // la liste puis le champ.
 export function GlobalSearchOverlay() {
@@ -185,12 +185,15 @@ export function GlobalSearchOverlay() {
       {/* Le champ, posé sur la rangée de l'en-tête (le <header> est son repère). Toujours dans la
           page, pour pouvoir y poser le curseur dans le geste même du toucher ; replié, il est
           invisible et hors d'atteinte (inert). */}
-      <div ref={panneauRef} className="recherche-entete absolute inset-x-0 bottom-0 z-10 flex h-14 items-center gap-1 bg-background pl-4 pr-2 md:pl-6 md:pr-4" data-ouverte={deplie} inert={!deplie}>
-        <div className="recherche-entete-champ flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-muted px-3.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-primary/20">
+      <div ref={panneauRef} className="recherche-entete absolute inset-x-0 bottom-0 z-10 flex h-14 items-center bg-background px-3 md:px-6" data-ouverte={deplie} inert={!deplie}>
+        {/* 2026-12-21, Kamel, capture de la recherche d'Airbnb à l'appui (« comme ceci ») : une
+            capsule blanche au contour net, la loupe, une phrase qui dit quoi chercher, et la croix
+            à droite dans le champ. La croix efface ce qui est tapé, puis referme la recherche. */}
+        <div className="recherche-entete-champ flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full border-[1.5px] border-foreground bg-background pl-4 pr-1.5 text-sm">
           {loading && assez ? (
-            <Loader2 className="h-[1.125rem] w-[1.125rem] shrink-0 animate-spin text-muted-foreground" aria-hidden />
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin text-muted-foreground" aria-hidden />
           ) : (
-            <Search className="h-[1.125rem] w-[1.125rem] shrink-0 text-muted-foreground" strokeWidth={iconeEnteteTrait} aria-hidden />
+            <Search className="h-5 w-5 shrink-0 text-foreground" strokeWidth={iconeEnteteTrait} aria-hidden />
           )}
           <input
             ref={inputRef}
@@ -211,29 +214,25 @@ export function GlobalSearchOverlay() {
             onFocus={() => setOpen(true)}
             onBlur={onBlur}
             onKeyDown={onKeyDown}
-            // « Voyageur, villa, intervention… » était coupé sur téléphone (« interventic ») : trois
-            // mots courts qui disent ce qu'on peut taper, et qui tiennent dans le champ (2026-12-04).
-            placeholder="Voyageur, villa, appart, n°…"
-            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm [&::-webkit-search-cancel-button]:hidden"
+            // Une phrase courte qui dit quoi taper, et qui tient dans le champ sur téléphone.
+            placeholder="Rechercher par nom ou logement"
+            className="min-w-0 flex-1 text-ellipsis bg-transparent text-base outline-none placeholder:text-muted-foreground max-md:placeholder:text-[0.9375rem] md:text-sm [&::-webkit-search-cancel-button]:hidden"
           />
-          {query ? (
-            <button
-              type="button"
-              aria-label="Effacer la recherche"
-              onClick={() => {
-                setQuery("");
-                setResults([]);
-                inputRef.current?.focus();
-              }}
-              className="-mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          ) : null}
+          <button
+            type="button"
+            aria-label={query ? "Effacer la recherche" : "Fermer la recherche"}
+            title={query ? "Effacer" : "Fermer"}
+            onClick={() => {
+              if (!query) return replier();
+              setQuery("");
+              setResults([]);
+              inputRef.current?.focus();
+            }}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.07]"
+          >
+            <X className="h-[1.125rem] w-[1.125rem]" strokeWidth={2} />
+          </button>
         </div>
-        <button type="button" onClick={replier} className="h-10 shrink-0 rounded-full px-3 text-sm font-medium text-foreground/80 transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
-          Annuler
-        </button>
       </div>
 
       {afficherListe && deplie ? (

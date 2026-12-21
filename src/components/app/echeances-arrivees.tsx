@@ -82,6 +82,8 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
         ficheId: a.fiche?.id ?? null,
         ficheEnvoyee: a.ficheEnvoyee,
         numeroManquant: a.numeroManquant,
+        guestPhone: a.guestPhone,
+        enRetard: a.echeance.etat === "retard" || a.echeance.etat === "arrive",
         contratRequis: a.contratRequis,
         cautionStatut: a.cautionStatut,
         cautionMontant: Number(a.caution) > 0 ? Number(a.caution) : null,

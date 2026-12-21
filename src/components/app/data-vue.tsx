@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Download, Mail, MessageCircle } from "lucide-react";
 import Link from "@/components/app/link";
 import { CanalDot } from "@/components/app/canal-badge";
-import { LISERE_TYPE } from "@/components/app/dashboard-ui";
+import { PastilleType } from "@/components/app/dashboard-ui";
 import { DataFiltres } from "@/components/app/data-filtres";
 import { filtrerClients, lienData, synthese, type ClientData, type FiltresData, type TypeData } from "@/lib/data-clients";
 import { toWhatsAppUrl } from "@/lib/phone";
@@ -121,8 +121,9 @@ export function DataVue({ tous, filtres, page }: { tous: ClientData[]; filtres: 
             {/* Téléphone et tablette : une carte fine par client. */}
             <ul className="divide-y overflow-hidden rounded-2xl border bg-card lg:hidden">
               {visibles.map((c) => (
-                <li key={c.id} className={cn("border-l-[3px] px-3 py-2.5", liserePour(c))}>
+                <li key={c.id} className="px-3 py-2.5">
                   <div className="flex items-baseline gap-2">
+                    <TypeClient c={c} />
                     <Link href={`/reservations/${c.id}`} className="min-w-0 truncate text-sm font-semibold underline-offset-4 hover:underline">
                       {c.nom}
                     </Link>
@@ -154,8 +155,9 @@ export function DataVue({ tous, filtres, page }: { tous: ClientData[]; filtres: 
                 <tbody className="divide-y">
                   {visibles.map((c) => (
                     <tr key={c.id} className="align-top">
-                      <td className={cn("border-l-[3px] py-2 pl-[calc(1rem-3px)] pr-2", liserePour(c))}>
+                      <td className="py-2 pl-4 pr-2">
                         <div className="flex items-center gap-1.5">
+                          <TypeClient c={c} />
                           <Link href={`/reservations/${c.id}`} className="min-w-0 truncate font-semibold underline-offset-4 hover:underline" title={c.nom}>
                             {c.nom}
                           </Link>
@@ -197,7 +199,7 @@ export function DataVue({ tous, filtres, page }: { tous: ClientData[]; filtres: 
   );
 }
 
-// « Villa Tania » → « Tania » : le liseré dit déjà villa ou appartement.
+// « Villa Tania » → « Tania » : l'icône devant le nom dit déjà villa ou appartement.
 function court(logement: string): string {
   return logement.replace(/^Villa\s+/i, "");
 }
@@ -206,11 +208,11 @@ function sejoursTexte(c: ClientData): string {
   return `${c.nbSejours} séjour${c.nbSejours > 1 ? "s" : ""} · ${c.nbNuits} nuit${c.nbNuits > 1 ? "s" : ""}`;
 }
 
-// Même code couleur que le tableau de bord (LISERE_TYPE : rose poudré = villa, bleu ciel =
-// appartement), celui du séjour le plus récent quand le client a fait les deux.
-function liserePour(c: ClientData): string {
-  if (c.types.length === 0) return LISERE_TYPE.inconnu;
-  return c.types[0] === "villa" ? LISERE_TYPE.villa : LISERE_TYPE.appartement;
+// Même icône que sur le tableau de bord (villa ou appartement, sans couleur), celle du séjour le
+// plus récent quand le client a fait les deux.
+function TypeClient({ c }: { c: ClientData }) {
+  if (c.types.length === 0) return null;
+  return <PastilleType type={c.types[0] === "villa" ? "villa" : "appartement"} className="h-4 w-4 self-center text-muted-foreground" />;
 }
 
 function Chiffre({ valeur, label, detail }: { valeur: string; label: string; detail?: string }) {

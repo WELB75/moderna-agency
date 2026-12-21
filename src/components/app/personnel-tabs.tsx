@@ -31,6 +31,13 @@ export function PersonnelTabs({
   const router = useRouter();
   const pathname = usePathname();
   const [value, setValue] = useState(defaultTab);
+  // L'onglet demandé par l'URL a changé alors que la page est déjà ouverte (ex. l'icône « Carte »
+  // de la barre du bas touchée depuis « Ménages et équipe ») : on le suit.
+  const [demande, setDemande] = useState(defaultTab);
+  if (defaultTab !== demande) {
+    setDemande(defaultTab);
+    setValue(defaultTab);
+  }
 
   function handleChange(nextValue: string) {
     setValue(nextValue);
