@@ -58,7 +58,7 @@ import { FicheSejour } from "@/components/app/fiche-sejour";
 import { CuisinePlanning } from "@/components/app/cuisine-planning";
 import { MenagePlanning } from "@/components/app/menage-planning";
 import { DecomptePersonnel } from "@/components/app/decompte-personnel";
-import { SectionLabel, TYPE_LOGEMENT, actionRapideClass, actionRapideIconeClass } from "@/components/app/dashboard-ui";
+import { SectionLabel, numeroLogementClass, actionRapideClass, actionRapideIconeClass } from "@/components/app/dashboard-ui";
 import {
   InlineAlert,
   LienPlateforme,
@@ -162,11 +162,11 @@ export function ReservationAgendaCard({
     // peut pas se mesurer lui-même.
     <div className="@container">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 @min-[50rem]:gap-y-1.5 @min-[50rem]:px-4 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
-        {/* Le carré du numéro porte le code de l'accueil : rose poudré = villa, bleu ciel = appartement. */}
+        {/* Le carré du numéro : neutre, le même pour une villa et un appartement (plus de pastel, 2026-12-21). */}
         <span
           className={cn(
-            "col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg px-1.5 text-sm font-semibold tabular-nums shadow-sm @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7",
-            TYPE_LOGEMENT[r.villaType === "appartement" ? "appartement" : "villa"].pastille
+            "col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg px-1.5 text-sm font-semibold tabular-nums @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7",
+            numeroLogementClass
           )}
         >
           {r.villaNumero?.trim() && r.villaNumero.trim() !== "?" ? r.villaNumero.trim() : <BedDouble className="h-5 w-5" />}
@@ -189,7 +189,7 @@ export function ReservationAgendaCard({
         {/* Départ : jour et heure, puis le temps qu'il reste. */}
         <div className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs @min-[50rem]:gap-x-4 @min-[50rem]:text-sm @min-[50rem]:col-start-3 @min-[50rem]:col-end-4 @min-[50rem]:row-start-1">
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <PlaneTakeoff className="h-3.5 w-3.5 text-primary dark:text-pink-300" />
+            <PlaneTakeoff className="h-3.5 w-3.5 text-orange-500 dark:text-orange-400" />
             <span className="font-medium first-letter:uppercase">{format(target, "EEE d MMM", { locale: fr })}</span>
             <span className="tabular-nums text-muted-foreground">{format(target, "HH:mm")}</span>
           </span>
@@ -221,9 +221,9 @@ export function ReservationAgendaCard({
                 ? "bg-yellow-400/15 text-yellow-700 dark:text-yellow-400"
                 : arrivee
                   ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                  : // Un départ n'est pas une alerte : gris. Le rouge reste réservé à ce qui
-                    // demande une action (ménage non assigné, retard, numéro manquant).
-                    "bg-muted text-foreground/80"
+                  : // Départ : orange, comme son avion (2026-12-21) ; arrivée : vert. Le rouge reste
+                    // réservé à ce qui demande une action (ménage non assigné, retard, numéro manquant).
+                    "bg-orange-500/10 text-orange-700 dark:text-orange-400"
             )}
           >
             {/* Kamel, 2026-12-10 : l'avion qui atterrit pour les arrivées (celui qui décolle sert aux départs). */}
@@ -299,8 +299,14 @@ export function ReservationAgendaCard({
             <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground" />
           </span>
         )}
-        {/* L'avion s'approche de Marrakech à mesure que l'arrivée approche. */}
-        {arrivee ? <PisteVol arrivee={new Date(r.checkIn)} reservationId={r.id} volInitial={r.vol ?? null} jaune={isBloque || isProprietaire} /> : null}
+        {/* Toujours une piste, pour que deux tuiles voisines aient le même pied (Kamel, 2026-12-21) :
+            l'avion vert descend sur Marrakech à mesure que l'arrivée approche ; pour un départ, en
+            miroir, l'avion orange roule vers son décollage. */}
+        {arrivee ? (
+          <PisteVol quand={new Date(r.checkIn)} reservationId={r.id} volInitial={r.vol ?? null} jaune={isBloque || isProprietaire} />
+        ) : (
+          <PisteVol sens="depart" quand={target} jaune={isBloque || isProprietaire} />
+        )}
       </div>
     </div>
   );
@@ -390,7 +396,7 @@ export function ReservationAgendaCard({
           {arrivee ? (
             // Suivi en direct seulement s'il y a un vol : sans vol, la piste de la tuile interroge
             // déjà le serveur, celle de la fiche reste un simple dessin.
-            <PisteVol arrivee={new Date(r.checkIn)} reservationId={r.vol ? r.id : undefined} volInitial={r.vol ?? null} jaune={isBloque || isProprietaire} className="border-t border-border px-4 py-2.5" />
+            <PisteVol quand={new Date(r.checkIn)} reservationId={r.vol ? r.id : undefined} volInitial={r.vol ?? null} jaune={isBloque || isProprietaire} className="border-t border-border px-4 py-2.5" />
           ) : null}
           {/* Repères à lire, pas à toucher : en texte, sans cadre. */}
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-4 py-2.5 text-sm">

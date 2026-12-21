@@ -5,7 +5,7 @@ import { commandesCuisine, type NouveauteVoyageur } from "@/lib/activite-voyageu
 import { concerneCuisiniere, quandCourt, reperesDuVoyageur, type CommandeCuisine, type IconeRepere, type Repere } from "@/lib/nouveautes-voyageur-resume";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
-import { FondSection, LISERE_TYPE, PastilleType, compteurSectionClass, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
+import { FondSection, PastilleType, compteurSectionClass, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
 import { ListeRepliable } from "@/components/app/liste-repliable";
 import { MarquerActiviteVue } from "@/components/app/marquer-activite-vue";
 
@@ -38,7 +38,6 @@ const ICONES: Record<IconeRepere, LucideIcon> = {
   service: ConciergeBell,
 };
 
-const LISERE = LISERE_TYPE;
 
 export async function NouveautesVoyageur({ nouveautes }: { nouveautes: NouveauteVoyageur[] }) {
   if (nouveautes.length === 0) return null;
@@ -86,9 +85,9 @@ function LigneVoyageur({ reservationId, evts, commande, maintenant, temperature 
   const { guestName, villaNom, villaType } = evts[0];
   const reperes = reperesDuVoyageur(evts, { sansCuisine: commande !== null });
   return (
-    <div className={cn("flex items-start gap-2.5 border-l-[3px] py-2 pl-3 pr-1.5 sm:pr-2.5", LISERE[villaType ?? "inconnu"])}>
-      {/* Villa ou appartement : même pastille que dans « À régler avant l'arrivée ». */}
-      <PastilleType type={villaType} className="mt-0.5" />
+    <div className="flex items-start gap-2.5 py-2 pl-4 pr-1.5 sm:pr-2.5">
+      {/* Villa ou appartement : même icône que dans « À régler avant l'arrivée », sans rond ni liseré. */}
+      <PastilleType type={villaType} className="mt-0.5 text-white" />
       <div className="min-w-0 flex-1 py-0.5">
         <div className="flex items-baseline gap-x-2">
           <Link href={`/reservations/${reservationId}`} className="min-w-0 truncate text-sm font-semibold underline-offset-4 hover:underline">

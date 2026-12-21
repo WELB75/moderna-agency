@@ -55,6 +55,8 @@ export type ArriveeDocuments = {
   ficheEnvoyee: boolean;
   // Pas de numéro WhatsApp sur la réservation : à récupérer pour envoyer le premier message.
   numeroManquant: boolean;
+  // Numéro WhatsApp du voyageur (null s'il manque) : pour le relancer d'un toucher quand ses documents sont en retard.
+  guestPhone: string | null;
   // La réservation porte le nom ou le numéro du propriétaire du logement : ni documents ni numéro à réclamer.
   sejourProprietaire: boolean;
   villaId: string | null;
@@ -205,6 +207,7 @@ export const chargerArriveesDocuments = cache(async function chargerArriveesDocu
       sejourProprietaire: estProprietaireDuLogement({ guestName: r.guestName, guestPhone, proprietaireNom, proprietaireTelephone }),
       ficheEnvoyee: Boolean(messageArriveeEnvoyeAt),
       numeroManquant: !guestPhone?.trim(),
+      guestPhone: guestPhone?.trim() || null,
       fiche,
       contrat,
       // Statut d'affichage : « complete » en base dès que les adultes sont là (la sécurité est

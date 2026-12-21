@@ -8,7 +8,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans:
-    var(--font-figtree), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-geist-mono), Menlo, Consolas, ui-monospace, monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -324,6 +324,9 @@ html[data-taille-texte="tres-grand"] {
   }
   html {
     @apply font-sans;
+    /* Chiffres de même largeur partout (Inter, 2026-12-21) : les heures, les compteurs et les
+       montants s'alignent d'une ligne à l'autre et ne bougent pas quand un chrono tourne. */
+    font-variant-numeric: tabular-nums;
     /* clip et non hidden : hidden ferait de <html> un conteneur de défilement et casserait le
        position: sticky de la barre latérale et de l'en-tête. */
     overflow-x: clip;
@@ -387,33 +390,93 @@ svg.lucide[stroke-width="2"] {
   stroke-width: 1.5;
 }
 
-/* Piste de vol des arrivées (components/app/piste-vol.tsx). */
+/* Piste de vol des arrivées et des départs (components/app/piste-vol.tsx). */
 .piste-vol-tirets {
   background-image: repeating-linear-gradient(to right, color-mix(in oklab, currentColor 45%, transparent) 0 5px, transparent 5px 11px);
   background-size: 11px 1px;
   color: var(--muted-foreground);
   animation: piste-vol-defile 1.2s linear infinite;
 }
-.piste-vol-avion {
-  animation: piste-vol-tangage 3.2s ease-in-out infinite;
+/* Départ : la piste est en miroir, les tirets filent vers la gauche. */
+.piste-vol-tirets-retour {
+  animation-direction: reverse;
+}
+/* Arrivée : l'avion, nez vers le bas, glisse vers le sol puis reprend sa descente. */
+.piste-vol-atterrit {
+  animation: piste-vol-atterrit 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+/* Départ : l'avion, cabré, grimpe (vers la gauche) puis reprend sa montée. */
+.piste-vol-decolle {
+  animation: piste-vol-decolle 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+/* Fumée du décollage : trois bouffées derrière l'avion (à droite, un peu plus bas), qui gonflent
+   et s'effacent l'une après l'autre. */
+.piste-vol-fumee {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  color: var(--muted-foreground);
+}
+.piste-vol-fumee i {
+  position: absolute;
+  left: 8px;
+  top: 2.5px;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0;
+  animation: piste-vol-fumee 1.8s ease-out infinite;
+}
+.piste-vol-fumee i:nth-child(2) {
+  animation-delay: 0.6s;
+}
+.piste-vol-fumee i:nth-child(3) {
+  animation-delay: 1.2s;
 }
 @keyframes piste-vol-defile {
   to {
     background-position-x: 11px;
   }
 }
-@keyframes piste-vol-tangage {
+@keyframes piste-vol-atterrit {
   0%,
   100% {
-    transform: translateY(0) rotate(0deg);
+    transform: translate(-1.5px, -2px) rotate(-3deg);
   }
   50% {
-    transform: translateY(-1.5px) rotate(-5deg);
+    transform: translate(1.5px, 1.5px) rotate(3deg);
+  }
+}
+@keyframes piste-vol-decolle {
+  0%,
+  100% {
+    transform: translate(1.5px, 1.5px) rotate(-3deg);
+  }
+  50% {
+    transform: translate(-2px, -2.5px) rotate(4deg);
+  }
+}
+@keyframes piste-vol-fumee {
+  0% {
+    transform: translate(0, 0) scale(0.35);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(11px, 4px) scale(1.9);
+    opacity: 0;
   }
 }
 /* 2026-12-17 (Kamel : « rends ça plus fluide ») : sur téléphone, les tirets ne défilent plus.
    L'animation de background-position redessine chaque piste à chaque image et saccadait le
-   défilement de l'accueil. L'avion (transform, peu coûteux) garde son tangage. */
+   défilement de l'accueil. Les avions et la fumée (transform et opacité, peu coûteux) restent
+   animés. */
 @media (hover: none), (max-width: 767px) {
   .piste-vol-tirets {
     animation: none;
@@ -421,7 +484,9 @@ svg.lucide[stroke-width="2"] {
 }
 @media (prefers-reduced-motion: reduce) {
   .piste-vol-tirets,
-  .piste-vol-avion {
+  .piste-vol-atterrit,
+  .piste-vol-decolle,
+  .piste-vol-fumee i {
     animation: none;
   }
 }

@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "@/components/app/link";
-import { FileSignature, FileText, MessageCircleWarning, PlaneLanding, ShieldCheck, Undo2, X, type LucideIcon } from "lucide-react";
+import { FileSignature, FileText, MessageCircle, MessageCircleWarning, PlaneLanding, ShieldCheck, TriangleAlert, Undo2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { LISERE_TYPE, PastilleType } from "@/components/app/dashboard-ui";
+import { PastilleType } from "@/components/app/dashboard-ui";
 import { nowInMorocco, formatUtcDayMonthTime } from "@/lib/now";
 import { calculerEcheance, dureeCourte, echeanceDocuments } from "@/lib/echeance-documents";
+import { messageRelanceDocuments } from "@/lib/message-relance-documents";
+import { toWhatsAppUrl } from "@/lib/phone";
+import { originApp } from "@/lib/app-origin";
 
 // Ligne « Prochaines échéances » (accueil). Fouad, 2026-10-31 : les premières tuiles (une carte
 // par arrivée, gros chiffre, fond rouge entier) faisaient « des gros blocs » sur PC et des bulles
@@ -44,6 +47,16 @@ import { calculerEcheance, dureeCourte, echeanceDocuments } from "@/lib/echeance
 // Mode retrait (liste-echeances.tsx) : la ligne n'ouvre plus la réservation, un toucher la retire
 // de la liste ou l'y remet.
 //
+//
+// 2026-12-21, Kamel, capture de la liste : « c'est pas propre niveau couleur, on s'y retrouve pas ».
+// - plus de liseré de couleur à gauche, plus de rond de couleur ni de pastel : le type de logement
+//   est une icône seule, dans la couleur du texte (villa au palmier, porte-fenêtre au balcon) ;
+// - la couleur ne dit plus que l'état : vert = fait, ambre = en cours, rouge = en retard ;
+// - « quand une personne est en retard niveau fiche police, faut vraiment mettre l'urgence en
+//   valeur, faut qu'il relance le client » : une arrivée dont la limite J-1 est dépassée prend un
+//   fond rouge, son chrono grossit, et une bande dit ce qui manque avec un bouton plein « Relancer »
+//   qui ouvre WhatsApp sur le voyageur, message prérempli (lib/message-relance-documents.ts).
+//
 // Client pour le tic ; suppressHydrationWarning parce que la seconde diffère entre serveur et navigateur.
 
 // Devise de la caution : euros par défaut, dirhams quand la réservation est saisie en MAD / DH.
@@ -53,9 +66,6 @@ function symboleDevise(devise: string | null | undefined): string {
 }
 
 export const SEUIL_CHRONO_MS = 24 * 60 * 60 * 1000;
-
-// Villa ou appartement : pastille + liseré, code commun à tout l'accueil (dashboard-ui.tsx).
-const LISERE = LISERE_TYPE;
 
 const TEXTE = {
   neutre: "text-muted-foreground",
@@ -92,6 +102,8 @@ export type LigneEcheanceProps = {
   ficheId: string | null;
   ficheEnvoyee: boolean;
   numeroManquant?: boolean;
+  // Numéro WhatsApp du voyageur, pour le bouton « Relancer » d'une arrivée en retard.
+  guestPhone?: string | null;
   // Faux pour un séjour Famille : le contrat n'est pas demandé.
   contratRequis?: boolean;
   cautionStatut?: "recue" | "a_recevoir" | "aucune";
@@ -111,6 +123,7 @@ export function LigneEcheance({
   nomsRecus = [],
   ficheEnvoyee,
   numeroManquant = false,
+  guestPhone = null,
   contratRequis = true,
   cautionStatut = "aucune",
   cautionMontant = null,
@@ -179,7 +192,8 @@ export function LigneEcheance({
       : cautionStatut === "a_recevoir"
         ? `Caution${cautionMontant ? ` ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(cautionMontant)} ${symboleDevise(cautionDevise)}` : ""}`
         : "Sans caution";
-  const lisere = LISERE[villaType ?? "inconnu"];
+  // Limite J-1 dépassée (ou voyageur déjà là) : le client est à relancer, tout de suite.
+  const enRetard = e.etat === "retard" || e.etat === "arrive";
 
   const ficheEtat: EtatBadge = ficheOk ? "ok" : passeportsRecus ? "partiel" : ficheEnAttenteEnvoyee ? "envoye" : tone === "urgent" ? "urgent" : "afaire";
   const contratEtat: EtatBadge = !contratRequis ? "na" : contratOk ? "ok" : tone === "urgent" ? "urgent" : "afaire";
@@ -213,54 +227,43 @@ export function LigneEcheance({
   );
   const delai = (
     <>
-      <span className={cn("block text-[0.78125rem] leading-tight tabular-nums", TEXTE[tone])} suppressHydrationWarning>
+      <span className={cn("block leading-tight tabular-nums", enRetard ? "text-[0.9375rem] font-bold" : "text-[0.8125rem]", TEXTE[tone])} suppressHydrationWarning>
         {valeur}
       </span>
-      <span className="block text-[0.65625rem] leading-tight text-muted-foreground">{titre}</span>
+      <span className={cn("block text-[0.6875rem] leading-tight", enRetard ? "font-medium text-red-600 dark:text-red-400" : "text-muted-foreground")}>{titre}</span>
     </>
   );
 
   const classes = cn(
-    // Une ligne de grille dans le bloc, séparée de la suivante par un filet, le liseré à gauche
-    // (rose poudré = villa, bleu ciel = appartement, pastels depuis le 20 déc. 2026).
+    // Une ligne de grille dans le bloc. Plus de liseré de couleur à gauche (Kamel, 2026-12-21).
     // Colonnes fixes ou en fr sur PC, jamais « auto » : chaque ligne est sa propre grille, et une
     // colonne auto prenait une largeur différente selon le texte, donc rien n'était aligné d'une
     // ligne à l'autre (Fouad, 2026-10-31 : « tout doit être droit, bien propre et aligné »). Les
     // badges ont chacun leur colonne de largeur fixe, calés à gauche.
-    // Téléphone : point, texte, délai (calé à droite, donc aligné d'une ligne à l'autre) ;
-    // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 8 colonnes.
-    // 2026-12-21 (Kamel : « quand il y a Amal cosy avec l'icône immeuble, en bas il y a un espace
-    // blanc, on perd beaucoup de place ») : sous xl, plus de colonne réservée à la pastille — elle
-    // se met devant le nom, sur sa ligne, et les lignes suivantes repartent du bord gauche.
-    "relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-l-[3px] border-b-border px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-muted/40 active:bg-muted/60",
+    // Téléphone : texte, délai (calé à droite, donc aligné d'une ligne à l'autre) ;
+    // PC étroit (sm → xl) : 2 colonnes, deux lignes de texte ; PC large (xl+) : les 8 colonnes.
+    // Sous xl, pas de colonne réservée à l'icône du type : elle se met devant le nom, sur sa ligne
+    // (Kamel, 2026-12-21 : « en bas il y a un espace blanc, on perd beaucoup de place »).
+    "relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 px-4 py-2.5 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.06]",
     "sm:grid-cols-[minmax(0,1fr)_7rem] sm:gap-x-3 sm:py-2",
     "xl:min-h-[46px] xl:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_8rem] xl:py-0",
-    lisere,
     // Mode retrait : la place de la croix à droite ; une arrivée déjà retirée est grisée.
     retrait && "pr-11",
-    retrait === "remettre" && "opacity-55",
-    // En dernier : tailwind-merge garde la dernière classe `display`, donc placé avant « grid »
-    // le masquage était silencieusement écarté et toutes les lignes s'affichaient.
-    masquee && "hidden"
+    retrait === "remettre" && "opacity-55"
   );
+  // L'enveloppe porte le filet entre deux arrivées, le fond rouge d'un retard et le masquage
+  // (« Voir plus ») : la bande « Relancer » est sous la ligne, hors de son lien.
+  const enveloppe = cn("border-b border-border last:border-b-0", enRetard && !retrait && "bg-red-500/[0.07] dark:bg-red-500/[0.12]", masquee && "hidden");
 
-  // Pastille du type, avec le point d'urgence à son coin. Dans sa colonne sur PC large ; devant le
-  // nom, plus petite, en dessous.
-  const pastille = (taille: string) => (
-    <span className="relative shrink-0">
-      <PastilleType type={villaType} className={taille} />
-      {tone === "urgent" || tone === "attente" ? (
-        <span className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ring-2 ring-card", tone === "urgent" ? "bg-red-500 motion-safe:animate-pulse" : "bg-amber-500")} aria-hidden />
-      ) : null}
-    </span>
-  );
-  const pastilleEnLigne = pastille("h-5 w-5 rounded-md [&>svg]:h-3 [&>svg]:w-3");
+  // Icône du type de logement, seule : sans rond, sans couleur.
+  const pastilleEnLigne = <PastilleType type={villaType} className="h-[1.125rem] w-[1.125rem]" />;
 
   const contenu = (
     <>
-      {/* Villa ou appartement, d'un coup d'œil ; quand ça presse, un point rouge (ou ambre) vient
-          se poser au coin de la pastille. */}
-      <span className="hidden xl:block">{pastille("")}</span>
+      {/* Villa ou appartement, d'un coup d'œil. */}
+      <span className="hidden xl:block">
+        <PastilleType type={villaType} />
+      </span>
 
       {/* ---- Téléphone : deux lignes, même gabarit qu'« Espace voyageur » ---- */}
       <span className="contents sm:hidden">
@@ -275,7 +278,7 @@ export function LigneEcheance({
         {/* À droite : le délai, puis le jour et l'heure d'arrivée, jamais coupés (Kamel, 2026-12-04 :
             « on ne voit pas 15 heures quand le nom est trop grand »). */}
         <span className="space-y-1.5 text-right">
-          <span className={cn("block text-[0.8125rem] leading-tight tabular-nums", TEXTE[tone])} suppressHydrationWarning>
+          <span className={cn("block leading-tight tabular-nums", enRetard ? "text-[0.9375rem] font-bold" : "text-[0.8125rem]", TEXTE[tone])} suppressHydrationWarning>
             {valeur}
           </span>
           <span className="flex items-center justify-end gap-1 whitespace-nowrap text-[0.6875rem] leading-tight tabular-nums text-muted-foreground" title="Arrivée">
@@ -344,21 +347,55 @@ export function LigneEcheance({
 
   if (retrait) {
     return (
-      <button
-        type="button"
-        onClick={onRetrait}
-        className={classes}
-        title={retrait === "retirer" ? "Retirer de la liste" : "Remettre dans la liste"}
-        aria-label={`${retrait === "retirer" ? "Retirer de la liste" : "Remettre dans la liste"} : ${villaNom}, ${guestName}`}
-      >
-        {contenu}
-      </button>
+      <div className={enveloppe}>
+        <button
+          type="button"
+          onClick={onRetrait}
+          className={classes}
+          title={retrait === "retirer" ? "Retirer de la liste" : "Remettre dans la liste"}
+          aria-label={`${retrait === "retirer" ? "Retirer de la liste" : "Remettre dans la liste"} : ${villaNom}, ${guestName}`}
+        >
+          {contenu}
+        </button>
+      </div>
     );
   }
+
+  // Ce qui manque, en clair, pour la bande d'un retard : « Fiche police en retard », « Arrivé sans
+  // fiche police ni contrat ».
+  const quoi = e.manquants.map((m) => m.toLowerCase());
+  const motif = e.etat === "arrive" ? `Arrivé sans ${quoi.join(" ni ")}` : `${e.manquants.join(" et ").replace(" et Contrat", " et contrat")} en retard`;
+  const relance = guestPhone
+    ? toWhatsAppUrl(guestPhone, messageRelanceDocuments({ guestName, checkIn, manquants: e.manquants, lien: `${originApp()}/sejour/${reservationId}` }))
+    : null;
+  const boutonRelance = "ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-red-600 px-3.5 text-[0.8125rem] font-semibold text-white shadow-sm transition-[background-color,scale] hover:bg-red-700 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600";
+
   return (
-    <Link href={`/reservations/${reservationId}`} title={e.detail} className={classes}>
-      {contenu}
-    </Link>
+    <div className={enveloppe}>
+      <Link href={`/reservations/${reservationId}`} title={e.detail} className={classes}>
+        {contenu}
+      </Link>
+      {enRetard ? (
+        <div className="flex items-center gap-2 px-4 pb-2.5 xl:pl-[3.375rem]">
+          <span className="flex min-w-0 items-center gap-1.5 text-[0.8125rem] font-semibold leading-tight text-red-700 dark:text-red-300">
+            <TriangleAlert className="h-4 w-4 shrink-0 motion-safe:animate-pulse" aria-hidden />
+            <span className="truncate">{motif}</span>
+          </span>
+          {relance ? (
+            <a href={relance} target="_blank" rel="noopener noreferrer" className={boutonRelance} title={`Relancer ${guestName} sur WhatsApp`} suppressHydrationWarning>
+              <MessageCircle className="h-4 w-4" aria-hidden />
+              Relancer<span className="max-sm:sr-only"> le client</span>
+            </a>
+          ) : (
+            // Pas de numéro WhatsApp : la relance part de la réservation (messagerie de la plateforme).
+            <Link href={`/reservations/${reservationId}`} className={boutonRelance} title={`Relancer ${guestName}`}>
+              <MessageCircle className="h-4 w-4" aria-hidden />
+              Relancer<span className="max-sm:sr-only"> le client</span>
+            </Link>
+          )}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

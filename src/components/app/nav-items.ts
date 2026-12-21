@@ -117,10 +117,10 @@ export function menuLateralPourRole(role: RoleAcces): { action: NavItem | null; 
   return { action, principales, secondaires };
 }
 
-// Les 4 entrées visibles en permanence dans la barre du bas sur téléphone ; le reste passe
-// dans "Plus". Kamel, 2026-12-04 : « à la place d'Hébergements tu mets Devis, comme ça on peut
-// faire un devis rapide » (Hébergements reste dans « Plus »). Messages reste au centre : le
-// bouton flottant « + » (nouvelle réservation) est posé juste au-dessus (voir bottom-nav.tsx).
+// Les 4 pages visibles en permanence dans la barre du bas sur téléphone ; le reste passe dans le
+// menu. Kamel, 2026-12-04 : « à la place d'Hébergements tu mets Devis, comme ça on peut faire un
+// devis rapide ». La barre y ajoute trois cases à elle (bottom-nav.tsx) : le logo « Nouvelle
+// réservation » au centre, la carte de l'équipe, et le menu.
 export const mobilePrimaryHrefs = ["/dashboard", "/calendrier", "/chat", "/devis"];
 
 // Libellés raccourcis pour la barre du bas (« Tableau de bord » et « Devis rapide » y étaient coupés).

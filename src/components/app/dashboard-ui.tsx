@@ -1,4 +1,5 @@
-import { Building2, ChevronDown, Home, type LucideIcon } from "lucide-react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
+import { IconeAppartement, IconeVilla } from "@/components/app/icones-logement";
 import { cn } from "@/lib/utils";
 
 // Petits éléments partagés par les blocs de l'accueil (2026-10-21, refonte "épurée") : une seule
@@ -63,32 +64,33 @@ export function RowTitle({ children, sub }: { children: React.ReactNode; sub?: R
 export const pastilleOutilClass =
   "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:h-6 sm:px-2 sm:text-[0.6875rem]";
 
-// Villa ou appartement : UN code pour tout l'accueil (2026-12-20, Kamel : « il faut bien distinguer
-// entre appart et villa, cale aussi une légende pour qu'ils comprennent, mais là il n'y a pas assez
-// de contraste »). Jusque-là seul un liseré de 3 px le disait (bordeaux = villa, turquoise =
-// appartement), et la légende avait été retirée le 4 décembre. Désormais une pastille pleine avec
-// une icône — maison bordeaux pour une villa, immeuble turquoise pour un appartement — reprise
-// dans « À régler avant l'arrivée », « Espace voyageur » et « Sur place ». Le liseré reste.
-// 2026-12-21, Kamel : la légende « Villa / Appartement » sous le premier titre est retirée (« on
-// perd beaucoup de place en accumulant tout ça ») ; l'icône maison / immeuble parle d'elle-même et
-// son nom reste au survol.
+// Villa ou appartement. Historique : un liseré de 3 px (oct. 2026), puis une pastille pleine
+// bordeaux / turquoise (20 déc.), puis des pastels rose poudré / bleu ciel (20 déc. au soir).
+// 2026-12-21, Kamel : « c'est pas propre niveau couleur, on s'y retrouve pas. Je veux plus de
+// traits fins pastel, retire-les, je veux pas de cercle de couleur, et change les couleurs pastel
+// j'aime pas. Il faut des icônes propres d'une villa et d'un appartement, et non d'une maison et
+// d'un immeuble. » Donc : plus de liseré, plus de rond, plus de pastel. Le type se lit à la FORME
+// de l'icône seule (icones-logement.tsx : villa au palmier et à la piscine, porte-fenêtre au balcon
+// pour l'appartement), dessinée dans la couleur du texte. La couleur est réservée à l'ÉTAT : vert
+// = fait, ambre = en cours, rouge = en retard.
 export type TypeLogement = "villa" | "appartement";
-// 2026-12-20 au soir, Kamel : « change les couleurs des villas et apparts, j'aime pas, je veux de la
-// couleur pastel ». Bordeaux plein et turquoise plein remplacés par deux pastels opposés (rose
-// poudré = villa, bleu ciel = appartement), les mêmes en thème clair et sombre ; l'icône et le
-// chiffre restent foncés pour être lus d'un coup d'œil.
 export const TYPE_LOGEMENT = {
-  villa: { nom: "Villa", Icone: Home, pastille: "bg-rose-200 text-rose-950", lisere: "border-l-rose-300" },
-  appartement: { nom: "Appartement", Icone: Building2, pastille: "bg-sky-200 text-sky-950", lisere: "border-l-sky-300" },
+  villa: { nom: "Villa", Icone: IconeVilla },
+  appartement: { nom: "Appartement", Icone: IconeAppartement },
 } as const;
-export const LISERE_TYPE = { villa: TYPE_LOGEMENT.villa.lisere, appartement: TYPE_LOGEMENT.appartement.lisere, inconnu: "border-l-border" } as const;
 
+// Carré neutre du numéro de logement (« Sur place maintenant ») : le même pour une villa et un
+// appartement, sans couleur de type.
+export const numeroLogementClass = "bg-foreground/[0.07] text-foreground";
+
+// Icône du type, seule (le nom « Pastille » est resté de l'époque du rond de couleur). 20 px par
+// défaut ; la taille et la couleur se règlent par className.
 export function PastilleType({ type, className }: { type: TypeLogement | null | undefined; className?: string }) {
-  if (!type) return <span className={cn("h-6 w-6 shrink-0", className)} aria-hidden />;
+  if (!type) return <span className={cn("h-5 w-5 shrink-0", className)} aria-hidden />;
   const t = TYPE_LOGEMENT[type];
   return (
-    <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-lg [text-shadow:none]", t.pastille, className)} title={t.nom}>
-      <t.Icone className="h-3.5 w-3.5" aria-label={t.nom} />
+    <span className="inline-flex shrink-0 [text-shadow:none]" title={t.nom}>
+      <t.Icone className={cn("h-5 w-5 text-foreground", className)} role="img" aria-label={t.nom} />
     </span>
   );
 }

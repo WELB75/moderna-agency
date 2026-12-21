@@ -50,16 +50,20 @@ export function EcheanceDocuments({
       e.tone === "urgent" && "font-medium text-red-600 dark:text-red-400",
       e.tone === "neutre" && "text-muted-foreground"
     );
+    // Limite J-1 dépassée (ou voyageur déjà là) : un bloc rouge plein, pas une ligne de texte parmi
+    // les autres (Kamel, 2026-12-21 : « faut vraiment mettre l'urgence en valeur, faut qu'il
+    // relance le client »). Même rouge que la bande « Relancer » de « À régler avant l'arrivée ».
+    const enRetard = e.etat === "retard" || e.etat === "arrive";
     return (
-      <span className={cn("flex min-w-0 max-w-full items-start gap-1", ton, className)} title={e.detail} suppressHydrationWarning>
+      <span className={cn("flex min-w-0 max-w-full items-start gap-1", enRetard ? "rounded-lg bg-red-600 px-2 py-1.5 font-semibold text-white" : ton, className)} title={e.detail} suppressHydrationWarning>
         {icone(e, "mt-px h-3.5 w-3.5 shrink-0")}
         <span className="min-w-0 leading-tight">
           <span className="line-clamp-2" suppressHydrationWarning>
             {manquants.length > 0 ? manquants.join(" + ") : e.label}
           </span>
           {manquants.length > 0 ? (
-            <span className="block truncate font-normal opacity-80" suppressHydrationWarning>
-              {e.etat === "arrive" ? "Voyageur arrivé" : e.label}
+            <span className={enRetard ? "block font-medium" : "block truncate font-normal opacity-80"} suppressHydrationWarning>
+              {e.etat === "arrive" ? "Voyageur arrivé · à relancer" : enRetard ? `${e.label} · à relancer` : e.label}
             </span>
           ) : null}
         </span>
