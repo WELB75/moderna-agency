@@ -84,6 +84,19 @@ export function programmerSonCaisse(ctx: ContexteAudio, debut: number = ctx.curr
   tintement(ctx, sortie, debut + 0.215, 2637, 0.3, 1.05); // mi : le « ching » qui reste
 }
 
+// Tintement des autres notifications (message, espace voyageur, urgence, annonce) quand l'app est
+// à l'écran (Kamel, 2026-12-21 : « je veux du son avec la notif »). Deux notes montantes, sans le
+// déclic de tiroir : on distingue à l'oreille une alerte d'une réservation qui tombe.
+export const DUREE_SON_NOTIFICATION = 0.95;
+
+export function programmerSonNotification(ctx: ContexteAudio, debut: number = ctx.currentTime): void {
+  const sortie = ctx.createGain();
+  sortie.gain.value = 0.85;
+  sortie.connect(ctx.destination);
+  tintement(ctx, sortie, debut, 1319, 0.3, 0.5); // mi
+  tintement(ctx, sortie, debut + 0.14, 1760, 0.28, 0.8); // la
+}
+
 // ---------------------------------------------------------------------------------------------
 // Dans la page
 
@@ -125,6 +138,17 @@ export function jouerSonCaisse(): boolean {
   if (!contexte || contexte.state !== "running") return false;
   try {
     programmerSonCaisse(contexte);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Même règle pour le tintement des autres notifications.
+export function jouerSonNotification(): boolean {
+  if (!contexte || contexte.state !== "running") return false;
+  try {
+    programmerSonNotification(contexte);
     return true;
   } catch {
     return false;

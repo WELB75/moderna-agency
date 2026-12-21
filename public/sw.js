@@ -5,6 +5,26 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
+// Demande à une fenêtre de l'app, à l'écran, de jouer le son de la notification (bruit de caisse
+// pour une réservation, tintement pour le reste). Elle répond si elle l'a vraiment joué : son coupé
+// sur cet appareil, page qui n'a pas encore le droit d'émettre du son, ou ancienne version de
+// l'app = pas de réponse, et c'est alors le son du téléphone qui sonne. Jamais de notification muette.
+function demanderSon(fenetre, son) {
+  return new Promise((resolve) => {
+    try {
+      const canal = new MessageChannel();
+      const minuterie = setTimeout(() => resolve(false), 400);
+      canal.port1.onmessage = (e) => {
+        clearTimeout(minuterie);
+        resolve(Boolean(e.data && e.data.joue));
+      };
+      fenetre.postMessage({ type: "son-superhosts", son }, [canal.port2]);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
 self.addEventListener("push", (event) => {
   let charge = {};
   try {
@@ -18,19 +38,29 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
       const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      // L'app est à l'écran et va jouer son propre son (nouvelle réservation = bruit de caisse) :
-      // la notification s'affiche sans le son du système, pour ne pas en entendre deux à la fois.
-      const appVisible = fenetres.some((f) => f.visibilityState === "visible");
-      await self.registration.showNotification(titre, {
+      // L'app est à l'écran : elle joue son propre son, et la notification s'affiche alors sans
+      // celui du téléphone (pour ne pas en entendre deux). Sinon le téléphone sonne normalement.
+      const visible = fenetres.find((f) => f.visibilityState === "visible");
+      const sonJoue = visible ? await demanderSon(visible, son) : false;
+      const tag = typeof charge.tag === "string" && charge.tag ? charge.tag : null;
+      const options = {
         body: typeof charge.corps === "string" ? charge.corps : "",
-        tag: typeof charge.tag === "string" ? charge.tag : undefined,
         icon: "/icons/icon-192.png",
         badge: "/icons/badge-96.png",
-        silent: Boolean(son && appVisible),
+        silent: sonJoue,
         data: { lien },
-      });
-      // L'app est ouverte quelque part : sa cloche se met à jour sans attendre, et elle joue le son.
-      for (const f of fenetres) f.postMessage({ type: "notification-superhosts", son, tag: typeof charge.tag === "string" ? charge.tag : null });
+      };
+      if (tag) {
+        // Une notification qui en remplace une autre (même étiquette) doit sonner elle aussi.
+        options.tag = tag;
+        options.renotify = !sonJoue;
+      }
+      // Vibration (Android ; ignorée ailleurs).
+      if (!sonJoue) options.vibrate = [180, 80, 180];
+      await self.registration.showNotification(titre, options);
+      // L'app est ouverte quelque part : sa cloche se met à jour sans attendre. Le son a déjà été
+      // demandé ci-dessus : `son` reste vide ici pour qu'aucune fenêtre ne le rejoue.
+      for (const f of fenetres) f.postMessage({ type: "notification-superhosts", son: null, tag });
     })()
   );
 });
