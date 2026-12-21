@@ -134,7 +134,7 @@ export function AccesEquipeGestion({ lignes, moiEmail, logements }: { lignes: Li
               <select
                 value={roleNouveau}
                 onChange={(e) => setRoleNouveau(e.target.value as RoleChoix)}
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm sm:h-9"
                 aria-label="Rôle"
               >
                 {ROLES.map((r) => (
@@ -143,7 +143,7 @@ export function AccesEquipeGestion({ lignes, moiEmail, logements }: { lignes: Li
                   </option>
                 ))}
               </select>
-              <Button type="submit" disabled={isPending || !email.trim() || (roleNouveau === "proprietaire" && villasNouveau.length === 0)}>
+              <Button type="submit" className="max-sm:h-10" disabled={isPending || !email.trim() || (roleNouveau === "proprietaire" && villasNouveau.length === 0)}>
                 Autoriser
               </Button>
             </div>
@@ -177,7 +177,7 @@ function ChoixRole({
   const [choisis, setChoisis] = useState<string[]>(villaIds);
   const roleAffiche = enCours ?? role;
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex min-w-0 flex-col gap-2 sm:w-44 ${roleAffiche === "proprietaire" ? "max-sm:basis-full!" : ""}`}>
       <select
         value={roleAffiche}
         disabled={disabled}
@@ -189,7 +189,7 @@ function ChoixRole({
             onChange(r, []);
           }
         }}
-        className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
         aria-label="Rôle"
       >
         {ROLES.map((r) => (
@@ -244,17 +244,20 @@ function Ligne({ ligne, moi, logements, children }: { ligne: LigneAcces; moi?: b
   const decision = quand(ligne.decideLe);
   const nomsLogements = ligne.role === "proprietaire" && logements ? ligne.villaIds.map((id) => logements.find((l) => l.id === id)?.nom).filter(Boolean) : [];
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-          <span className="break-all">{ligne.nom ?? ligne.email}</span>
+    // Téléphone (Fouad, 2026-12-21 : « la section accès est pas adaptée à la version smartphone ») :
+    // le compte sur toute la largeur, puis les actions dessous, sur toute la largeur aussi. Côte à
+    // côte seulement à partir d'un écran assez large.
+    <div className="flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center">
+      <div className="min-w-0 sm:flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
+          <span className="min-w-0 break-words [overflow-wrap:anywhere]">{ligne.nom ?? ligne.email}</span>
           {ligne.statut === "autorise" ? <Badge variant={ligne.role === "admin" ? "secondary" : "outline"}>{libelleRole(ligne.role)}</Badge> : null}
           {ligne.permanent ? <Badge variant="outline">Permanent</Badge> : null}
           {moi ? <Badge variant="outline">Vous</Badge> : null}
         </p>
         {nomsLogements.length > 0 ? <p className="text-xs text-muted-foreground">{nomsLogements.join(", ")}</p> : null}
-        <p className="break-all text-xs text-muted-foreground">{ligne.email}</p>
-        <p className="text-xs text-muted-foreground">
+        {ligne.nom ? <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{ligne.email}</p> : null}
+        <p className="mt-0.5 text-xs text-muted-foreground empty:hidden">
           {ligne.statut === "en_attente"
             ? tentative
               ? `Dernière tentative de connexion : ${tentative}`
@@ -264,7 +267,7 @@ function Ligne({ ligne, moi, logements, children }: { ligne: LigneAcces; moi?: b
               : null}
         </p>
       </div>
-      {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
+      {children ? <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto sm:flex-nowrap sm:shrink-0 [&>*]:flex-1 sm:[&>*]:flex-none max-sm:[&_button]:h-10 max-sm:[&_select]:h-10">{children}</div> : null}
     </div>
   );
 }
