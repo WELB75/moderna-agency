@@ -1012,13 +1012,17 @@ svg.lucide[stroke-width="2"] {
 
 /* Arrivée sur l'accueil (2026-12-21, Fouad : « que ça apparaisse du haut jusqu'en bas [...] ça
    arrive petit à petit, en fondu ») : chaque enfant direct d'un conteneur « cascade » glisse de
-   quelques pixels et apparaît en fondu, l'un après l'autre (70 ms d'écart). --cascade-debut décale
-   un groupe pour qu'il suive le précédent. Ne se rejoue pas quand l'accueil se rafraîchit après
+   quelques pixels et apparaît en fondu, l'un après l'autre. Ralenti le jour même (Fouad : « ça
+   arrive trop vite, c'est trop speed ») : 0,7 s par bloc, 180 ms d'écart (--cascade-pas).
+   --cascade-debut décale un groupe pour qu'il suive le précédent (compté en pas). Ne se rejoue pas quand l'accueil se rafraîchit après
    un enregistrement (les blocs restent en place), seulement quand on y arrive. Dernière image sans
    transform : aucun effet durable sur les éléments collants ou fixes à l'intérieur. */
+.cascade {
+  --cascade-pas: 180ms;
+}
 .cascade > * {
-  animation: cascade-entree 420ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-  animation-delay: calc(var(--cascade-debut, 0ms) + var(--cascade-i, 7) * 70ms);
+  animation: cascade-entree 700ms cubic-bezier(0.25, 0.6, 0.3, 1) both;
+  animation-delay: calc((var(--cascade-debut, 0) + var(--cascade-i, 7)) * var(--cascade-pas));
 }
 .cascade > :nth-child(1) { --cascade-i: 0; }
 .cascade > :nth-child(2) { --cascade-i: 1; }
@@ -1027,10 +1031,11 @@ svg.lucide[stroke-width="2"] {
 .cascade > :nth-child(5) { --cascade-i: 4; }
 .cascade > :nth-child(6) { --cascade-i: 5; }
 .cascade > :nth-child(7) { --cascade-i: 6; }
+.cascade > :nth-child(n + 8) { --cascade-i: 7; }
 @keyframes cascade-entree {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-12px);
   }
   to {
     opacity: 1;

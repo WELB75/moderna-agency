@@ -611,7 +611,7 @@ export default async function DashboardPage({
       <div className="flex flex-col gap-4">
         {/* Arrivée en cascade (globals.css) : la date et « Avant l'arrivée » d'abord, puis ces blocs
             l'un après l'autre, puis les jours de l'agenda. */}
-        <div className="cascade space-y-4" style={{ "--cascade-debut": "140ms" } as React.CSSProperties}>
+        <div className="cascade space-y-4" style={{ "--cascade-debut": 2 } as React.CSSProperties}>
           <NouveautesVoyageur nouveautes={nouveautesVoyageurs} />
 
           <SurPlaceMaintenant reservations={toutesSurPlace} />
@@ -752,7 +752,7 @@ function Agenda({
   const total = parJour.reduce((n, j) => n + j.items.length, 0);
 
   return (
-    <section className="cascade space-y-2.5" style={{ "--cascade-debut": "280ms" } as React.CSSProperties} aria-label="Agenda de la semaine">
+    <section className="cascade space-y-2.5" style={{ "--cascade-debut": 4 } as React.CSSProperties} aria-label="Agenda de la semaine">
       {total === 0 ? (
         <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
           Aucun check-in ni check-out sur cette semaine.
