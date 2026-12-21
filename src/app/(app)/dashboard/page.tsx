@@ -45,6 +45,7 @@ import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
 import { volsParReservation } from "@/lib/vols";
 import { RowIcon, RowTitle, compteurSectionClass, panneauUniClass, panneauUniIconeClass } from "@/components/app/dashboard-ui";
+import { IconeAppartement, IconeVilla } from "@/components/app/icones-logement";
 import { cn } from "@/lib/utils";
 import { type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import { BedDouble, Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
@@ -647,14 +648,36 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
         <h2 className="text-[0.9375rem] font-semibold">Sur place maintenant</h2>
         <span className={compteurSectionClass}>{resas.length}</span>
       </div>
-      <div className="divide-y border-t">
-        {resas.map((r) => (
-          <ReservationAgendaCard key={`surplace-${r.id}`} r={r} kind="in" surPlace />
-        ))}
-      </div>
+      {/* 2026-12-21, Fouad : « entre les appartements et les villas, je m'y perds ». Deux groupes,
+          Villas puis Appartements, chacun avec son icône (celles de l'accueil) et son nombre ; un
+          logement sans type connu va dans « Autres ». Dans chaque groupe, toujours trié par départ. */}
+      {GROUPES_SUR_PLACE.map((g) => {
+        const lignes = resas.filter((r) => (r.villaType ?? null) === g.type);
+        if (lignes.length === 0) return null;
+        return (
+          <div key={g.cle} role="group" aria-label={g.nom}>
+            <div className="flex items-center gap-2 border-t bg-muted/60 px-4 py-1.5">
+              {g.Icone ? <g.Icone className="h-[1.125rem] w-[1.125rem] text-foreground" aria-hidden /> : null}
+              <h3 className="text-[0.8125rem] font-semibold">{g.nom}</h3>
+              <span className="text-xs font-medium tabular-nums text-muted-foreground">{lignes.length}</span>
+            </div>
+            <div className="divide-y border-t">
+              {lignes.map((r) => (
+                <ReservationAgendaCard key={`surplace-${r.id}`} r={r} kind="in" surPlace />
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </section>
   );
 }
+
+const GROUPES_SUR_PLACE = [
+  { cle: "villa", type: "villa", nom: "Villas", Icone: IconeVilla },
+  { cle: "appartement", type: "appartement", nom: "Appartements", Icone: IconeAppartement },
+  { cle: "autre", type: null, nom: "Autres", Icone: null },
+] as const;
 
 // Navigation de semaine, à la suite de la date. Les flèches gardent l'onglet actif (même URL,
 // paramètre semaine). 2026-12-21 (Kamel : « 8 arrivées et 9 départs, retire-le, laisse que les
