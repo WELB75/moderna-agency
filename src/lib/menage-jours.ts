@@ -82,7 +82,7 @@ export async function deplacerServices(reservationId: string, ancienPersonnelId:
   }
 }
 
-// Tarif du ménage (100 MAD en appartement cosy, 200 MAD ailleurs) du logement d'une réservation.
+// Tarif du ménage (100 ou 150 MAD en appartement cosy selon 1 ou 2 chambres, 200 MAD ailleurs) du logement d'une réservation.
 export async function tarifMenageDeLaReservation(reservationId: string): Promise<number> {
   const [r] = await getDb()
     .select({ domaineNom: domaines.nom, nbChambres: villas.nbChambres })
@@ -95,7 +95,7 @@ export async function tarifMenageDeLaReservation(reservationId: string): Promise
 }
 
 // Remet les lignes historiques (moment « sejour ») d'équerre avec le détail, pour les personnes données :
-// - jours > 0 : nbJours = nombre de jours, montantMenage = somme des tarifs (100 rafraîchissement, 200 ou 100 ménage) ;
+// - jours > 0 : nbJours = nombre de jours, montantMenage = somme des tarifs (100 rafraîchissement, 200, 150 ou 100 ménage) ;
 // - plus aucun jour : ligne supprimée si elle n'est ni payée ni confirmée, sinon gardée avec
 //   montantMenage = 0 (on ne supprime jamais une ligne payée).
 export async function synchroniserAffectationsMenage(reservationId: string, personnelIds: string[]): Promise<{ dejaPayee: boolean }> {

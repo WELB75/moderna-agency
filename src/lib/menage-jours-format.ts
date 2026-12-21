@@ -3,7 +3,7 @@
 // que le planning de cuisine repas par repas. Fonctions PURES (aucun accès base, testées avec
 // node --test) ; la base est dans lib/menage-jours.ts.
 // Tarifs payés à la femme de ménage pour un jour de service pendant le séjour : le rafraîchissement
-// est à 100 MAD partout ; le ménage vaut 200 MAD en villa et 100 MAD dans un appartement cosy
+// est à 100 MAD partout ; le ménage vaut 200 MAD en villa et 100 ou 150 MAD dans un appartement cosy (1 ou 2 chambres)
 // (tarifMenage, voir tarifMenageJournalier dans personnel-tarifs.ts).
 export const TARIF_RAFRAICHISSEMENT = 100;
 export const TARIF_MENAGE_JOUR = 200;

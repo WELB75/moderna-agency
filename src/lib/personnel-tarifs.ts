@@ -30,12 +30,15 @@ export function nbRepasCuisine(a: { nbJours: number | null; avecDejeuner: boolea
 export const TARIF_CUISINE_PETIT_DEJEUNER = 100;
 export const TARIF_CUISINE_PETIT_DEJEUNER_DEJEUNER = 200;
 
-// Appartements « cosy » (domaine Noria) : ménage à 100 MAD, quel que soit le nombre de chambres.
-// 2026-12-21, Fouad (après la remarque sur Touria à Lina cosy, « c'est que 100dh ») : « pour les
-// appartements le ménage c'est 100 MAD ». Remplace les 150 MAD du 2026-12-20 (Kamel), eux-mêmes à
-// la place de l'ancien barème 100 / 150 MAD selon 1 ou 2 chambres (2026-09-29). Les villas et les
+// Appartements « cosy » (domaine Noria) : ménage à 100 MAD pour 1 chambre, 150 MAD pour 2 chambres
+// (Kamel, 2026-09-29 : « 100 MAD pour une chambre et 150 MAD pour les deux chambres »). Le 2026-12-20
+// tout était passé à 150, puis le 2026-12-21 tout à 100 (Touria à Lina cosy, 1 chambre : « c'est
+// que 100dh ») — jusqu'à ce qu'Imen rappelle le même jour que l'Amal cosy (2 chambres) est à 150 :
+// le barème selon la taille revient. Le nombre de chambres est celui de la fiche du logement
+// (villas.nb_chambres) ; non renseigné, l'appartement compte pour 1 chambre. Les villas et les
 // autres appartements (ex. Prestigia) restent à 200 MAD. Le rafraîchissement est à 100 MAD partout.
 export const TARIF_MENAGE_COSY = 100;
+export const TARIF_MENAGE_COSY_2_CHAMBRES = 150;
 
 export type VillaTarifContext = { domaineNom: string | null; nbChambres: number | null };
 
@@ -43,7 +46,8 @@ export type VillaTarifContext = { domaineNom: string | null; nbChambres: number 
 // que le ménage soit confirmé fait (ex. "cash à prévoir" sur le tableau de bord) — montantMenageDu
 // ne convient pas là puisqu'il renvoie toujours 0 tant que faitAt est vide.
 export function tarifMenageJournalier(villa: VillaTarifContext | null): number {
-  return villa?.domaineNom === "Noria" ? TARIF_MENAGE_COSY : TARIF_MENAGE;
+  if (villa?.domaineNom !== "Noria") return TARIF_MENAGE;
+  return (villa.nbChambres ?? 1) >= 2 ? TARIF_MENAGE_COSY_2_CHAMBRES : TARIF_MENAGE_COSY;
 }
 
 // Le ménage est dû dès qu'il est confirmé fait (pas juste affecté) — c'est le moment où,
