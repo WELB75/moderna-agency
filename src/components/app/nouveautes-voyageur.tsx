@@ -5,7 +5,7 @@ import { commandesCuisine, type NouveauteVoyageur } from "@/lib/activite-voyageu
 import { concerneCuisiniere, quandCourt, reperesDuVoyageur, type CommandeCuisine, type IconeRepere, type Repere } from "@/lib/nouveautes-voyageur-resume";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
-import { FondSection, LISERE_TYPE, PastilleType, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
+import { FondSection, LISERE_TYPE, PastilleType, compteurSectionClass, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
 import { ListeRepliable } from "@/components/app/liste-repliable";
 import { MarquerActiviteVue } from "@/components/app/marquer-activite-vue";
 
@@ -70,7 +70,7 @@ export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperat
           <Palmtree className="h-3.5 w-3.5" aria-hidden />
         </span>
         <h2 className="truncate text-[0.9375rem] font-semibold text-white">Espace voyageur</h2>
-        <span className="shrink-0 text-sm tabular-nums text-white/85">· {parResa.size}</span>
+        <span className={cn(compteurSectionClass, "border-white/50 text-white")}>{parResa.size}</span>
         <MarquerActiviteVue reservationId={null} label="Tout vu" className="ml-auto shrink-0 border-0 bg-transparent px-2 text-white/85 hover:text-white" />
       </div>
       <ListeRepliable visibles={VISIBLES} singulier="autre voyageur" pluriel="autres voyageurs" className="[&>button]:border-white/10 [&>button]:text-white/85 [&>div]:divide-white/10">

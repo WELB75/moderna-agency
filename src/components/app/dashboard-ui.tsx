@@ -68,8 +68,10 @@ export const pastilleOutilClass =
 // de contraste »). Jusque-là seul un liseré de 3 px le disait (bordeaux = villa, turquoise =
 // appartement), et la légende avait été retirée le 4 décembre. Désormais une pastille pleine avec
 // une icône — maison bordeaux pour une villa, immeuble turquoise pour un appartement — reprise
-// dans « À régler avant l'arrivée », « Espace voyageur » et « Sur place », plus la légende sous le
-// premier titre. Le liseré reste, dans les mêmes couleurs pleines.
+// dans « À régler avant l'arrivée », « Espace voyageur » et « Sur place ». Le liseré reste.
+// 2026-12-21, Kamel : la légende « Villa / Appartement » sous le premier titre est retirée (« on
+// perd beaucoup de place en accumulant tout ça ») ; l'icône maison / immeuble parle d'elle-même et
+// son nom reste au survol.
 export type TypeLogement = "villa" | "appartement";
 // 2026-12-20 au soir, Kamel : « change les couleurs des villas et apparts, j'aime pas, je veux de la
 // couleur pastel ». Bordeaux plein et turquoise plein remplacés par deux pastels opposés (rose
@@ -91,19 +93,10 @@ export function PastilleType({ type, className }: { type: TypeLogement | null | 
   );
 }
 
-// Légende du code villa / appartement.
-export function LegendeTypes({ className }: { className?: string }) {
-  return (
-    <p className={cn("flex items-center gap-x-3 text-xs font-medium text-foreground/85", className)}>
-      {(["villa", "appartement"] as const).map((type) => (
-        <span key={type} className="inline-flex items-center gap-1.5">
-          <PastilleType type={type} className="h-[1.125rem] w-[1.125rem] rounded-md [&>svg]:h-3 [&>svg]:w-3" />
-          {TYPE_LOGEMENT[type].nom}
-        </span>
-      ))}
-    </p>
-  );
-}
+// Nombre d'un titre de section, dans un cercle au contour fin (2026-12-21, Kamel : « le chiffre
+// 17, mets-le dans un cercle par exemple (contour) »). Le même pour les trois sections ; sur la
+// photo d'« Espace voyageur », le contour et le chiffre passent en blanc.
+export const compteurSectionClass = "inline-flex h-[1.375rem] min-w-[1.375rem] shrink-0 items-center justify-center rounded-full border border-foreground/30 px-1.5 text-xs font-semibold tabular-nums leading-none";
 
 // Sections de l'accueil. 2026-12-20 au soir, Kamel : « quand je parle de background je parle
 // d'image, limite même une image avec une légère animation, tout en rendant le texte visible »,

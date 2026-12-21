@@ -229,8 +229,11 @@ export function LigneEcheance({
     // badges ont chacun leur colonne de largeur fixe, calés à gauche.
     // Téléphone : point, texte, délai (calé à droite, donc aligné d'une ligne à l'autre) ;
     // PC étroit (sm → xl) : 3 colonnes, deux lignes de texte ; PC large (xl+) : les 8 colonnes.
-    "relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-l-[3px] border-b-border px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-muted/40 active:bg-muted/60",
-    "sm:grid-cols-[1.5rem_minmax(0,1fr)_7rem] sm:gap-x-3 sm:py-2",
+    // 2026-12-21 (Kamel : « quand il y a Amal cosy avec l'icône immeuble, en bas il y a un espace
+    // blanc, on perd beaucoup de place ») : sous xl, plus de colonne réservée à la pastille — elle
+    // se met devant le nom, sur sa ligne, et les lignes suivantes repartent du bord gauche.
+    "relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-l-[3px] border-b-border px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-muted/40 active:bg-muted/60",
+    "sm:grid-cols-[minmax(0,1fr)_7rem] sm:gap-x-3 sm:py-2",
     "xl:min-h-[46px] xl:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_8rem] xl:py-0",
     lisere,
     // Mode retrait : la place de la croix à droite ; une arrivée déjà retirée est grisée.
@@ -241,22 +244,30 @@ export function LigneEcheance({
     masquee && "hidden"
   );
 
+  // Pastille du type, avec le point d'urgence à son coin. Dans sa colonne sur PC large ; devant le
+  // nom, plus petite, en dessous.
+  const pastille = (taille: string) => (
+    <span className="relative shrink-0">
+      <PastilleType type={villaType} className={taille} />
+      {tone === "urgent" || tone === "attente" ? (
+        <span className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ring-2 ring-card", tone === "urgent" ? "bg-red-500 motion-safe:animate-pulse" : "bg-amber-500")} aria-hidden />
+      ) : null}
+    </span>
+  );
+  const pastilleEnLigne = pastille("h-5 w-5 rounded-md [&>svg]:h-3 [&>svg]:w-3");
+
   const contenu = (
     <>
       {/* Villa ou appartement, d'un coup d'œil ; quand ça presse, un point rouge (ou ambre) vient
           se poser au coin de la pastille. */}
-      <span className="relative shrink-0 self-start sm:self-center">
-        <PastilleType type={villaType} />
-        {tone === "urgent" || tone === "attente" ? (
-          <span className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ring-2 ring-card", tone === "urgent" ? "bg-red-500 motion-safe:animate-pulse" : "bg-amber-500")} aria-hidden />
-        ) : null}
-      </span>
+      <span className="hidden xl:block">{pastille("")}</span>
 
       {/* ---- Téléphone : deux lignes, même gabarit qu'« Espace voyageur » ---- */}
       <span className="contents sm:hidden">
         <span className="min-w-0 space-y-1.5">
-          <span className="flex min-w-0 items-baseline gap-x-2">
-            <span className="max-w-[62%] shrink-0 truncate text-[0.875rem] font-semibold leading-tight">{villaNom}</span>
+          <span className="flex min-w-0 items-center gap-x-2">
+            {pastilleEnLigne}
+            <span className="max-w-[58%] shrink-0 truncate text-[0.875rem] font-semibold leading-tight">{villaNom}</span>
             <span className="min-w-0 truncate text-[0.8125rem] leading-tight text-muted-foreground">{guestName}</span>
           </span>
           <span className="flex min-w-0 items-center gap-x-3 overflow-hidden">{badges}</span>
@@ -277,7 +288,8 @@ export function LigneEcheance({
       {/* ---- PC étroit (sm → xl) : deux lignes, rien de tronqué ---- */}
       <span className="hidden sm:contents xl:hidden">
         <span className="min-w-0 space-y-1">
-          <span className="flex min-w-0 items-baseline gap-x-2">
+          <span className="flex min-w-0 items-center gap-x-2">
+            {pastilleEnLigne}
             <span className="min-w-0 truncate text-[0.8125rem] font-semibold leading-tight">{villaNom}</span>
             <span className="min-w-0 truncate text-[0.8125rem] leading-tight text-foreground">{guestName}</span>
           </span>
@@ -310,7 +322,7 @@ export function LigneEcheance({
       {/* Qui a déjà scanné : les autres sont ceux à relancer. Sur téléphone, une ligne coupée
           proprement ; sur PC, en entier. */}
       {nomsRecus.length > 0 ? (
-        <span className="col-start-2 col-end-[-1] truncate text-[0.6875rem] leading-tight text-muted-foreground max-sm:mt-1.5 sm:overflow-visible sm:whitespace-normal sm:leading-snug">
+        <span className="col-start-1 col-end-[-1] xl:col-start-2 truncate text-[0.6875rem] leading-tight text-muted-foreground max-sm:mt-1.5 sm:overflow-visible sm:whitespace-normal sm:leading-snug">
           Ont scanné : <span className="text-foreground">{nomsRecus.join(", ")}</span>
         </span>
       ) : null}
