@@ -10,11 +10,27 @@ import { TirerPourRecharger } from "@/components/app/tirer-pour-recharger";
 import { clePubliqueVapid, notificationsDuCompte } from "@/lib/notifications";
 import { perimetreDesEmails } from "@/lib/perimetre-logements";
 import { peutRecevoir } from "@/lib/notifications-regles";
+import { Suspense } from "react";
+import { EcranLancement } from "@/components/app/ecran-lancement";
 
 // Toutes les pages dépendent de données live (DB + session) : jamais de rendu statique.
 export const dynamic = "force-dynamic";
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+// Écran de lancement (2026-12-21, Fouad) : les chargements ci-dessous (session, droits, journal,
+// cloche) prennent un moment, surtout à l'ouverture de l'app installée. Sans cette limite
+// <Suspense>, le serveur n'envoyait rien avant qu'ils soient finis (loading.tsx ne couvre pas le
+// layout de son propre dossier) et l'iPhone restait sur un écran noir. Le fallback part tout de
+// suite ; il ne s'affiche qu'à l'ouverture ou au rechargement complet, jamais en passant d'une page
+// à l'autre (le layout reste alors en place).
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<EcranLancement />}>
+      <EspaceEquipe>{children}</EspaceEquipe>
+    </Suspense>
+  );
+}
+
+async function EspaceEquipe({ children }: { children: React.ReactNode }) {
   // Double contrôle (le premier est dans src/proxy.ts) : seuls les comptes de l'équipe voient le
   // back-office, voir src/lib/acces.ts.
   const { userId } = await auth();
@@ -44,6 +60,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <BottomNav />
     </div>
+    {/* Le lancement s'efface en fondu par-dessus l'app qui vient d'arriver. */}
+    <EcranLancement sortie />
     </RoleProvider>
   );
 }

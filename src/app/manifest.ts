@@ -11,7 +11,9 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",
-    background_color: "#ffffff",
+    // Bordeaux comme l'écran de lancement (components/app/ecran-lancement.tsx) : sur Android, l'écran
+    // d'ouverture du système puis celui de l'app se suivent sans flash blanc.
+    background_color: "#660033",
     theme_color: "#660033",
     lang: "fr",
     icons: [
