@@ -301,7 +301,7 @@ export function ReservationAgendaCard({
         )}
         {/* Toujours une piste, pour que deux tuiles voisines aient le même pied (Kamel, 2026-12-21) :
             l'avion vert descend sur Marrakech à mesure que l'arrivée approche ; pour un départ, en
-            miroir, l'avion orange roule vers son décollage. */}
+            miroir, la voiture orange roule vers l'aéroport où l'attend son avion. */}
         {arrivee ? (
           <PisteVol quand={new Date(r.checkIn)} reservationId={r.id} volInitial={r.vol ?? null} jaune={isBloque || isProprietaire} />
         ) : (

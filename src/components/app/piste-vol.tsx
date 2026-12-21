@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plane, PlaneLanding, PlaneTakeoff } from "lucide-react";
+import { Plane, PlaneLanding } from "lucide-react";
 import { nowInMorocco } from "@/lib/now";
 import { cn } from "@/lib/utils";
 import type { VolReservation } from "@/lib/vols";
@@ -20,11 +20,33 @@ import { TableauVol } from "@/components/app/tableau-vol";
 // haut avec un peu de fumée, et celui de l'arrivée en vert comme l'arrivée, incliné en mode
 // atterrissage. » Donc deux sens, en miroir l'un de l'autre :
 // - arrivée : l'avion vert va vers la droite, nez vers le bas, et descend sur « RAK » à droite ;
-// - départ : « RAK » est à gauche, l'avion orange roule vers lui depuis la droite à mesure que le
-//   départ approche, nez vers le haut, et laisse de petites bouffées de fumée derrière lui.
-// Animations dans globals.css (tirets qui défilent, descente, montée, fumée), coupées si
-// l'appareil demande moins de mouvement.
+// - départ : « RAK » est à gauche, en orange.
+// Le même jour, devant le résultat sur son téléphone : « la fumée c'est pour les deux. Par contre
+// c'est pas logique pour les départs, ça va rejoindre un avion : ça fait deux avions, un statique
+// et l'autre en mouvement. RAK pour un départ, au pire faut remplacer par une voiture ? Genre il
+// va bientôt prendre l'avion via l'aéroport. Je te laisse réfléchir à la meilleure solution. »
+// Un seul avion par piste, donc, et une histoire qui se lit dans l'ordre :
+// - départ : c'est une VOITURE qui roule vers l'aéroport à mesure que le départ approche ; à
+//   « RAK » l'attend son avion, cabré, moteurs en route (c'est lui qui est animé et qui fume, à la
+//   place de la petite icône fixe de décollage) ;
+// - arrivée : l'avion laisse lui aussi sa fumée derrière lui.
+// Animations dans globals.css (tirets qui défilent, descente, montée, fumée, roulis de la
+// voiture), coupées si l'appareil demande moins de mouvement.
 const FENETRE_MS = 7 * 24 * 3600 * 1000;
+
+// La voiture du départ : silhouette pleine, comme l'avion, pour se lire en tout petit ; les vitres
+// et le creux des roues reprennent le fond de la tuile. Dessinée capot à droite (elle est retournée
+// à l'affichage, puisqu'elle roule vers la gauche).
+function Voiture({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path fill="currentColor" d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.400.900l-1.400 2.900A3.700 3.700 0 0 0 2 12v4c0 .600.400 1 1 1Z" />
+      <path fill="var(--card)" stroke="none" d="M5.600 8.600h3.200v2.200H4.500ZM10.300 8.600h1.900l2.100 2.200h-4Z" />
+      <circle cx="7" cy="17" r="2" fill="var(--card)" />
+      <circle cx="17" cy="17" r="2" fill="var(--card)" />
+    </svg>
+  );
+}
 
 const TEINTES = {
   arrivee: { avion: "text-emerald-600 dark:text-emerald-400", trait: "bg-emerald-500/70", repere: "text-emerald-700 dark:text-emerald-400" },
@@ -57,16 +79,32 @@ export function PisteVol({ quand, sens = "arrivee", className, jaune = false, re
   const retard = reel ? retardArriveeMin(reel) : null;
   const heureArrivee = reel ? hhmmMaroc(new Date(arriveeMs(reel)).toISOString()) : null;
   const teinte = TEINTES[jaune ? "jaune" : sens];
-  // Position de l'avion sur la piste, depuis la gauche : en miroir pour un départ.
+  // Position de l'avion (ou de la voiture) sur la piste, depuis la gauche : en miroir pour un départ.
   const position = `${(depart ? 1 - avancement : avancement) * 100}%`;
   const fait = `${avancement * 100}%`;
 
+  const fumee = (classe?: string) => (
+    <span className={cn("piste-vol-fumee", classe)} aria-hidden>
+      <i />
+      <i />
+      <i />
+    </span>
+  );
+
+  // Le repère au bout de la piste. Arrivée : l'icône d'atterrissage et « RAK ». Départ : « RAK »
+  // et l'avion qui attend le voyageur — le seul avion de la piste, cabré, avec sa fumée tant que
+  // le départ n'a pas eu lieu.
   const repere = (
     <span className={cn("inline-flex shrink-0 items-center gap-1 text-[0.625rem] font-semibold tracking-[0.12em]", fini ? teinte.repere : "text-muted-foreground")}>
       {depart ? (
         <>
           RAK
-          <PlaneTakeoff className="h-3 w-3" />
+          <span className={cn("relative ml-0.5 mr-2.5 block", teinte.avion)}>
+            {!fini ? fumee() : null}
+            <span className={cn("block", !fini && "piste-vol-decolle")}>
+              <Plane className="h-4 w-4 rotate-[247deg] fill-current" strokeWidth={1.5} />
+            </span>
+          </span>
         </>
       ) : (
         <>
@@ -83,24 +121,27 @@ export function PisteVol({ quand, sens = "arrivee", className, jaune = false, re
     <div className="flex items-center gap-2" aria-hidden>
       {depart ? repere : null}
       <div className="relative h-5 min-w-0 flex-1">
-        {/* Le chemin déjà fait : trait plein, derrière l'avion. */}
+        {/* Le chemin déjà fait : trait plein, derrière l'avion ou la voiture. */}
         <div className={cn("absolute top-1/2 h-px -translate-y-1/2", depart ? "right-0" : "left-0", teinte.trait)} style={{ width: fait }} />
-        {/* Le chemin restant : tirets qui avancent vers Marrakech. */}
+        {/* Le chemin restant : tirets qui avancent vers l'aéroport. */}
         {!fini ? <div className={cn("piste-vol-tirets absolute top-1/2 h-px -translate-y-1/2", depart ? "piste-vol-tirets-retour left-0" : "right-0")} style={depart ? { right: fait } : { left: fait }} /> : null}
-        {/* L'avion, collé à l'avancement. Arrivée : nez à droite, incliné vers le sol. Départ : nez
-            à gauche, cabré, avec sa fumée. Au bout de la piste, il est à plat et immobile. */}
-        <span className={cn("absolute top-1/2 -translate-x-1/2 -translate-y-1/2", teinte.avion)} style={{ left: position }}>
-          {depart && !fini ? (
-            <span className="piste-vol-fumee" aria-hidden>
-              <i />
-              <i />
-              <i />
+        {/* Ce qui avance sur la piste. Arrivée : l'avion, nez à droite, incliné vers le sol, sa
+            fumée derrière lui ; posé, il est à plat et immobile. Départ : la voiture qui emmène le
+            voyageur à l'aéroport, les roues sur le trait. */}
+        {depart ? (
+          <span className={cn("absolute top-1/2 -translate-x-1/2 -translate-y-[80%]", teinte.avion)} style={{ left: position }}>
+            <span className={cn("block", !fini && "piste-vol-roule")}>
+              <Voiture className="h-[1.125rem] w-[1.125rem] -scale-x-100" />
             </span>
-          ) : null}
-          <span className={cn("block", !fini && (depart ? "piste-vol-decolle" : "piste-vol-atterrit"))}>
-            <Plane className={cn("h-4 w-4 fill-current", depart ? (fini ? "rotate-[225deg]" : "rotate-[247deg]") : fini ? "rotate-45" : "rotate-[62deg]")} strokeWidth={1.5} />
           </span>
-        </span>
+        ) : (
+          <span className={cn("absolute top-1/2 -translate-x-1/2 -translate-y-1/2", teinte.avion)} style={{ left: position }}>
+            {!fini ? fumee("piste-vol-fumee-arrivee") : null}
+            <span className={cn("block", !fini && "piste-vol-atterrit")}>
+              <Plane className={cn("h-4 w-4 fill-current", fini ? "rotate-45" : "rotate-[62deg]")} strokeWidth={1.5} />
+            </span>
+          </span>
+        )}
       </div>
       {depart ? null : repere}
     </div>
