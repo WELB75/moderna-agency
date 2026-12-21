@@ -14,8 +14,9 @@ import type { RoleAcces } from "@/lib/acces-roles";
 // - on l'ouvre en glissant le doigt vers la droite n'importe où sur la page (il suit le doigt), ou
 //   par le bouton menu de la barre du bas, ou par le logo en haut à gauche ;
 // - on le referme en le glissant vers la gauche, en touchant la page à côté, ou par Échap ;
-// - dedans : les pages du quotidien en grand, puis le reste par section — tout le menu, une page
-//   par ligne.
+// - dedans : les pages du quotidien en haut, puis le reste par section — tout le menu, une page
+//   par ligne, toutes à la même taille (2026-12-21, Fouad : les pages principales en gros, « j'aime
+//   pas trop ce truc-là »).
 // Le glissement ne démarre pas : à moins de 24 px du bord gauche (c'est le geste « retour » de
 // l'iPhone), dans une zone qui défile de côté (calendrier, carrousels), sur une carte, dans un
 // champ, ni quand une fenêtre est ouverte.
@@ -147,7 +148,7 @@ export function MenuTiroir({ role, ouvert, onOuvert, pastilles }: { role: RoleAc
 
   const fermer = () => onOuvert(false);
 
-  function ligne(item: NavItem, grande: boolean) {
+  function ligne(item: NavItem, principale: boolean) {
     const active = isNavItemActive(pathname, searchParams, item.href);
     const Icone = item.icon;
     const n = pastilles[item.href] ?? 0;
@@ -158,13 +159,12 @@ export function MenuTiroir({ role, ouvert, onOuvert, pastilles }: { role: RoleAc
           onClick={fermer}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "flex items-center rounded-2xl px-3 outline-none transition-colors active:bg-foreground/[0.07] focus-visible:ring-2 focus-visible:ring-ring/60 data-[pending=true]:bg-foreground/[0.07]",
-            grande ? "h-[3.25rem] gap-4 text-[1.3125rem] font-medium tracking-tight" : "h-11 gap-3.5 text-[1.0625rem]",
+            "flex h-11 items-center gap-3.5 rounded-2xl px-3 text-[1.0625rem] outline-none transition-colors active:bg-foreground/[0.07] focus-visible:ring-2 focus-visible:ring-ring/60 data-[pending=true]:bg-foreground/[0.07]",
             active ? "text-primary dark:text-pink-300" : "text-foreground"
           )}
         >
-          <Icone className={cn("shrink-0", grande ? "h-[1.625rem] w-[1.625rem]" : "h-5 w-5 text-muted-foreground", active && "text-current")} strokeWidth={1.75} aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{grande ? (mobileLabels[item.href] ?? item.label) : item.label}</span>
+          <Icone className={cn("h-5 w-5 shrink-0 text-muted-foreground", active && "text-current")} strokeWidth={1.75} aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{principale ? (mobileLabels[item.href] ?? item.label) : item.label}</span>
           {n > 0 ? <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[0.6875rem] font-semibold leading-none text-primary-foreground">{n}</span> : null}
         </Link>
       </li>
@@ -186,7 +186,7 @@ export function MenuTiroir({ role, ouvert, onOuvert, pastilles }: { role: RoleAc
         className="menu-tiroir fixed inset-y-0 left-0 z-[61] flex w-[min(86vw,23rem)] flex-col bg-background outline-none"
       >
         <nav aria-label="Toutes les pages" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-28 pt-safe-plus-2">
-          <ul className="pt-3">{principales.map((i) => ligne(i, true))}</ul>
+          <ul className="pt-2">{principales.map((i) => ligne(i, true))}</ul>
           {secondaires.map((g) => (
             <div key={g.label} className="mt-6">
               <p className="px-3 pb-1 text-[0.9375rem] font-medium text-muted-foreground">{g.label}</p>
