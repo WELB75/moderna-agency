@@ -199,7 +199,7 @@ export function OptionsFacturees({
           const occupe = enCours && actif === o.categorie;
           const d = ligne ? deviseDeLigne(ligne, devise) : deviseExtras;
           return (
-            <li key={o.categorie} className={`md:flex md:items-center ${ligne ? "bg-primary/[0.04]" : ""}`}>
+            <li key={o.categorie} className={`@container ${ligne ? "bg-primary/[0.04]" : ""}`}>
               <button
                 type="button"
                 role="checkbox"
@@ -207,7 +207,7 @@ export function OptionsFacturees({
                 aria-label={o.label}
                 disabled={enCours}
                 onClick={() => agir(o.categorie, () => basculerOptionFacturee(reservationId, o.categorie, deviseExtras))}
-                className="flex min-h-10 w-full items-center gap-2.5 px-3 py-2 text-left disabled:opacity-60 md:w-auto md:min-w-0 md:flex-1"
+                className="flex min-h-10 w-full items-center gap-2.5 px-3 py-2 text-left disabled:opacity-60"
               >
                 <Coche active={Boolean(ligne)} />
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
@@ -216,48 +216,52 @@ export function OptionsFacturees({
                 </span>
               </button>
               {ligne ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2.5 pl-[2.375rem] pr-3 md:shrink-0 md:justify-end md:pb-0 md:pl-0">
-                  <Calcul
-                    cle={o.categorie}
-                    quantite={ligne.quantite}
-                    prix={ligne.prixUnitaire}
-                    unite={o.parJour ? "j" : null}
-                    symbole={symbole(d)}
-                    devise={codeDevise(d)}
-                    onDevise={(v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { devise: v }))}
-                    libelle={o.label}
-                    desactive={enCours}
-                    maxQuantite={90}
-                    onQuantite={(v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { quantite: v }))}
-                    onPrix={(v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { prixUnitaire: v }))}
-                  />
-                  {o.categorie === "cuisine" ? (
-                    <span className="inline-flex rounded-lg bg-muted p-0.5" role="radiogroup" aria-label="Formule de la cuisinière">
-                      {FORMULES_CUISINE.map((f) => {
-                        const choisie = formuleCuisine(ligne.libelle) === f;
-                        const tarif = prixFormuleCuisine(tarifs, f);
-                        return (
-                          <button
-                            key={f}
-                            type="button"
-                            role="radio"
-                            aria-checked={choisie}
-                            disabled={enCours}
-                            title={`${f}${tarif !== null ? ` : ${formaterMontant(tarif, d)} par jour` : ""}`}
-                            onClick={() => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { formule: f }))}
-                            className={`h-6 rounded-md px-2 text-[0.6875rem] font-medium transition-colors disabled:opacity-60 ${choisie ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                          >
-                            {FORMULE_COURTE[f]}
-                          </button>
-                        );
-                      })}
-                    </span>
-                  ) : null}
-                  <NoteLigne {...noteDe(ligne)} />
-                  <MargeExtra {...margeDe(ligne)} />
-                  <PiecesJointes {...piecesDe(ligne)} />
-                  <Reglement {...reglement(ligne)} />
-                </div>
+                <DetailLigne
+                  calcul={{
+                    cle: o.categorie,
+                    quantite: ligne.quantite,
+                    prix: ligne.prixUnitaire,
+                    unite: o.parJour ? "j" : null,
+                    symbole: symbole(d),
+                    devise: codeDevise(d),
+                    onDevise: (v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { devise: v })),
+                    libelle: o.label,
+                    desactive: enCours,
+                    maxQuantite: 90,
+                    onQuantite: (v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { quantite: v })),
+                    onPrix: (v) => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { prixUnitaire: v })),
+                  }}
+                  formule={
+                    o.categorie === "cuisine" ? (
+                      // Téléphone : les trois formules sur toute la largeur, sous le calcul (boutons
+                      // faciles à toucher). Bloc large : à la suite du calcul, sur la même ligne.
+                      <span className="order-last mr-1.5 flex w-[calc(100%-0.375rem)] rounded-lg bg-muted p-0.5 @xl:order-none @xl:mr-0 @xl:inline-flex @xl:w-auto" role="radiogroup" aria-label="Formule de la cuisinière">
+                        {FORMULES_CUISINE.map((f) => {
+                          const choisie = formuleCuisine(ligne.libelle) === f;
+                          const tarif = prixFormuleCuisine(tarifs, f);
+                          return (
+                            <button
+                              key={f}
+                              type="button"
+                              role="radio"
+                              aria-checked={choisie}
+                              disabled={enCours}
+                              title={`${f}${tarif !== null ? ` : ${formaterMontant(tarif, d)} par jour` : ""}`}
+                              onClick={() => agir(o.categorie, () => modifierOptionFacturee(reservationId, o.categorie, { formule: f }))}
+                              className={`h-7 flex-1 rounded-md px-2 text-[0.6875rem] font-medium transition-colors disabled:opacity-60 @xl:h-6 @xl:flex-none ${choisie ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                              {FORMULE_COURTE[f]}
+                            </button>
+                          );
+                        })}
+                      </span>
+                    ) : null
+                  }
+                  note={noteDe(ligne)}
+                  marge={margeDe(ligne)}
+                  pieces={piecesDe(ligne)}
+                  reglement={reglement(ligne)}
+                />
               ) : null}
             </li>
           );
@@ -267,10 +271,11 @@ export function OptionsFacturees({
           if (l.categorie !== "autre") return null;
           const d = deviseDeLigne(l, devise);
           return (
-            <li key={`${l.id ?? i}`} className="bg-primary/[0.04] md:flex md:items-center">
-              <div className="flex min-h-10 items-center gap-2.5 py-1 pl-3 pr-1.5 md:min-w-0 md:flex-1">
+            <li key={`${l.id ?? i}`} className="@container bg-primary/[0.04]">
+              <div className="flex min-h-10 items-center gap-2.5 py-1.5 pl-3 pr-1.5">
                 <Coche active />
-                <span className="min-w-0 flex-1 truncate">{l.libelle}</span>
+                {/* Un nom long passe sur deux lignes au lieu d'être coupé (« Transfert aéroport aller-re… »). */}
+                <span className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">{l.libelle}</span>
                 <span className="shrink-0 font-medium tabular-nums">{enCours && actif === `libre-${i}` ? "…" : formaterMontant(montantLigne(l), d)}</span>
                 <button
                   type="button"
@@ -278,31 +283,31 @@ export function OptionsFacturees({
                   title="Retirer"
                   disabled={enCours}
                   onClick={() => agir(`libre-${i}`, () => retirerOptionLibre(reservationId, i))}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+                  className={BOUTON_ICONE}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2.5 pl-[2.375rem] pr-3 md:shrink-0 md:justify-end md:pb-0 md:pl-0">
-                <Calcul
-                  cle={`libre-${i}`}
-                  quantite={l.quantite}
-                  prix={l.prixUnitaire}
-                  unite={null}
-                  symbole={symbole(d)}
-                  devise={codeDevise(d)}
-                  onDevise={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { devise: v }))}
-                  libelle={l.libelle}
-                  desactive={enCours}
-                  maxQuantite={365}
-                  onQuantite={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { quantite: v }))}
-                  onPrix={(v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { prixUnitaire: v }))}
-                />
-                <NoteLigne {...noteDe(l)} />
-                <MargeExtra {...margeDe(l)} />
-                <PiecesJointes {...piecesDe(l)} />
-                <Reglement {...reglement(l)} />
-              </div>
+              <DetailLigne
+                calcul={{
+                  cle: `libre-${i}`,
+                  quantite: l.quantite,
+                  prix: l.prixUnitaire,
+                  unite: null,
+                  symbole: symbole(d),
+                  devise: codeDevise(d),
+                  onDevise: (v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { devise: v })),
+                  libelle: l.libelle,
+                  desactive: enCours,
+                  maxQuantite: 365,
+                  onQuantite: (v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { quantite: v })),
+                  onPrix: (v) => agir(`libre-${i}`, () => modifierOptionLibre(reservationId, i, { prixUnitaire: v })),
+                }}
+                note={noteDe(l)}
+                marge={margeDe(l)}
+                pieces={piecesDe(l)}
+                reglement={reglement(l)}
+              />
             </li>
           );
         })}
@@ -373,34 +378,36 @@ export function OptionsFacturees({
       ) : null}
 
       {/* Total + son bouton, sur une barre. Airbnb / Booking : seuls les extras restent à encaisser. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-muted/60 py-1.5 pl-3 pr-1.5 text-sm">
-        {plateforme ? (
-          <>
-            <span className="mr-auto shrink-0 whitespace-nowrap font-medium">{extrasSoldes ? "Encaissé" : "À encaisser"}</span>
-            <span className={`font-semibold tabular-nums ${!extrasTexte || extrasSoldes ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
-              {aDesExtras && extrasTexte ? (extrasSoldes || reste === 0 ? extrasTexte : resteTexte) : "Aucun extra"}
-            </span>
-            {aDesExtras && extrasTexte && !extrasSoldes && resteTexte !== extrasTexte ? <span className="text-xs text-muted-foreground">sur {extrasTexte}</span> : null}
-          </>
-        ) : (
-          <>
-            <span className="min-w-0 flex-1 font-medium">Total {totalTexte}</span>
+      {/* 2026-12-21 (Kamel : « rien ne se chevauche ») : sur téléphone le total se repliait sur
+          quatre lignes, coincé par le reste. Le total d'un côté, « reste + bouton » de l'autre :
+          s'ils ne tiennent pas ensemble, le second groupe passe dessous, d'un bloc, aligné à droite. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-muted/60 py-1.5 pl-3 pr-1.5 text-sm">
+        <span className="min-w-0 font-medium">{plateforme ? (extrasSoldes ? "Encaissé" : "À encaisser") : `Total ${totalTexte}`}</span>
+        <span className="ml-auto flex min-h-7 min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+          {plateforme ? (
+            <>
+              <span className={`font-semibold tabular-nums ${!extrasTexte || extrasSoldes ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
+                {aDesExtras && extrasTexte ? (extrasSoldes || reste === 0 ? extrasTexte : resteTexte) : "Aucun extra"}
+              </span>
+              {aDesExtras && extrasTexte && !extrasSoldes && resteTexte !== extrasTexte ? <span className="text-xs text-muted-foreground">sur {extrasTexte}</span> : null}
+            </>
+          ) : (
             <span className={`tabular-nums ${reste > 0 ? "font-semibold text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>{reste > 0 ? `Reste ${resteTexte}` : "Soldé"}</span>
-          </>
-        )}
-        {(plateforme ? Boolean(extrasTexte) && (soldeManuel || reste > 0) : peutSolder) ? (
-          <button
-            type="button"
-            disabled={enCours}
-            onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
-          >
-            {soldeManuel ? <Undo2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
-            {soldeManuel ? "Annuler" : plateforme ? "Tout encaissé" : "Soldé"}
-          </button>
-        ) : (
-          <span className="w-1.5" aria-hidden />
-        )}
+          )}
+          {(plateforme ? Boolean(extrasTexte) && (soldeManuel || reste > 0) : peutSolder) ? (
+            <button
+              type="button"
+              disabled={enCours}
+              onClick={() => agir("solde", () => definirSoldeReservation(reservationId, !soldeManuel))}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+            >
+              {soldeManuel ? <Undo2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+              {soldeManuel ? "Annuler" : plateforme ? "Tout encaissé" : "Soldé"}
+            </button>
+          ) : (
+            <span className="w-1.5" aria-hidden />
+          )}
+        </span>
       </div>
 
       {lienDetail ? (
@@ -414,6 +421,68 @@ export function OptionsFacturees({
 }
 
 const CHAMP = "h-7 rounded-md border border-border bg-background px-1.5 text-center text-[0.8125rem] tabular-nums text-foreground disabled:opacity-60";
+// Toutes les petites icônes du bloc (crayon, trombone, croix) : même carré de 28 px, même survol.
+const BOUTON_ICONE = "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40";
+
+// Sous le nom d'une option cochée (à cocher ou libre : même forme).
+// 2026-12-21 (Kamel, capture de la Villa Sofya : « y a un souci », noms des options disparus, montants
+// et règlements les uns sur les autres) : la mise « tout sur une ligne » se déclenchait d'après la
+// largeur de l'ÉCRAN (md:), alors que la fiche s'ouvre dans un panneau étroit même sur ordinateur.
+// Le calcul écrasait le nom et le règlement sortait de la carte. Désormais une seule forme, partout,
+// en lignes droites qui ne peuvent pas se chevaucher :
+//   1. nom ......................... total
+//   2. 4 j × 300 MAD ............... crayon, trombone (toujours au même endroit, à droite)
+//   3. note, pièces jointes, coût et marge, règlement : chacun sur sa ligne.
+// La seule chose qui s'adapte (à la largeur du BLOC, pas de l'écran : @container) est la formule
+// de la cuisinière.
+function DetailLigne({
+  calcul,
+  formule,
+  note,
+  marge,
+  pieces,
+  reglement,
+}: {
+  calcul: React.ComponentProps<typeof Calcul>;
+  formule?: React.ReactNode;
+  note: { note: string; desactive: boolean; libelle: string; onNoter: (note: string) => void };
+  marge: React.ComponentProps<typeof MargeExtra>;
+  pieces: React.ComponentProps<typeof BoutonPieces> & { onRetirer: (url: string) => void };
+  reglement: React.ComponentProps<typeof Reglement>;
+}) {
+  const [noteOuverte, setNoteOuverte] = useState(false);
+  return (
+    <div className="flex flex-col gap-1.5 pb-2.5 pl-[2.375rem] pr-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <Calcul {...calcul} />
+        {formule}
+        <span className="ml-auto flex shrink-0 items-center">
+          <button
+            type="button"
+            disabled={note.desactive}
+            onClick={() => setNoteOuverte(true)}
+            aria-label={note.note ? `Modifier la note : ${note.libelle}` : `Ajouter une note : ${note.libelle}`}
+            title={note.note ? "Modifier la note" : "Ajouter une note"}
+            className={BOUTON_ICONE}
+          >
+            <Pencil className={`h-3.5 w-3.5 ${note.note ? "text-amber-600 dark:text-amber-400" : ""}`} />
+          </button>
+          <BoutonPieces pieces={pieces.pieces} desactive={pieces.desactive} onAjouter={pieces.onAjouter} />
+        </span>
+      </div>
+      <div className="space-y-1.5 pr-1.5 empty:hidden">
+        <NoteLigne {...note} edition={noteOuverte} onFermer={() => setNoteOuverte(false)} />
+        <ListePieces pieces={pieces.pieces} desactive={pieces.desactive} onRetirer={pieces.onRetirer} />
+        {marge.marge ? (
+          <div>
+            <MargeExtra {...marge} />
+          </div>
+        ) : null}
+        <Reglement {...reglement} />
+      </div>
+    </div>
+  );
+}
 
 const FORMULE_COURTE: Record<(typeof FORMULES_CUISINE)[number], string> = {
   "Petit-déjeuner": "Petit-déj",
@@ -453,63 +522,48 @@ const libelleReception = (p: PaiementExtra) =>
 // Équipe qui peut avoir l'argent en main (Kamel, 2026-12-10) ; « autre » pour le reste.
 const ENCAISSEURS = ["Kamel", "Mohamed", "Imane"];
 
+// Pastille d'état d'un paiement (chez qui est l'argent) : passe à la ligne plutôt que de déborder.
+const PASTILLE = "min-w-0 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium";
+
 const CHAMP_REGLEMENT = "h-8 rounded-md border border-border bg-background px-1.5 text-[0.8125rem] text-foreground disabled:opacity-60";
 
 // Petit crayon : une note libre par prestation (Kamel, 2026-12-10 : « piscine chauffée à encaisser,
 // mais pas encore fait parce que la piscine n'est pas chaude »). La note s'affiche en permanence
 // sous la ligne ; le crayon l'ouvre en édition, Entrée enregistre, Échap annule.
-function NoteLigne({ note, desactive, libelle, onNoter }: { note: string; desactive: boolean; libelle: string; onNoter: (note: string) => void }) {
-  const [edition, setEdition] = useState(false);
+function NoteLigne({ note, desactive, libelle, onNoter, edition, onFermer }: { note: string; desactive: boolean; libelle: string; onNoter: (note: string) => void; edition: boolean; onFermer: () => void }) {
+  if (edition) return <NoteEdition note={note} desactive={desactive} libelle={libelle} onNoter={onNoter} onFermer={onFermer} />;
+  return note ? <p className="whitespace-pre-wrap text-xs italic text-muted-foreground [overflow-wrap:anywhere]">{note}</p> : null;
+}
+
+function NoteEdition({ note, desactive, libelle, onNoter, onFermer }: { note: string; desactive: boolean; libelle: string; onNoter: (note: string) => void; onFermer: () => void }) {
   const [texte, setTexte] = useState(note);
   return (
-    <>
-      <button
-        type="button"
-        disabled={desactive}
-        onClick={() => {
-          setTexte(note);
-          setEdition(true);
+    <form
+      className="flex items-center gap-1.5 text-xs"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onFermer();
+        if (texte.trim() !== note.trim()) onNoter(texte);
+      }}
+    >
+      <input
+        autoFocus
+        value={texte}
+        onChange={(e) => setTexte(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onFermer();
         }}
-        aria-label={note ? `Modifier la note : ${libelle}` : `Ajouter une note : ${libelle}`}
-        title={note ? "Modifier la note" : "Ajouter une note"}
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
-      >
-        <Pencil className={`h-3.5 w-3.5 ${note ? "text-amber-600 dark:text-amber-400" : ""}`} />
+        maxLength={300}
+        placeholder="Note sur cette prestation…"
+        aria-label={`Note : ${libelle}`}
+        disabled={desactive}
+        className={`${CHAMP_REGLEMENT} min-w-0 flex-1`}
+      />
+      <button type="submit" disabled={desactive} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 font-medium text-foreground hover:bg-muted disabled:opacity-50">
+        <Check className="h-3.5 w-3.5" />
+        OK
       </button>
-      {edition ? (
-        <form
-          className="flex basis-full items-center gap-1.5 text-xs"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setEdition(false);
-            if (texte.trim() !== note.trim()) onNoter(texte);
-          }}
-        >
-          <input
-            autoFocus
-            value={texte}
-            onChange={(e) => setTexte(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setTexte(note);
-                setEdition(false);
-              }
-            }}
-            maxLength={300}
-            placeholder="Note sur cette prestation…"
-            aria-label={`Note : ${libelle}`}
-            disabled={desactive}
-            className={`${CHAMP_REGLEMENT} min-w-0 flex-1`}
-          />
-          <button type="submit" disabled={desactive} className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-background px-2 font-medium text-foreground hover:bg-muted disabled:opacity-50">
-            <Check className="h-3.5 w-3.5" />
-            OK
-          </button>
-        </form>
-      ) : note ? (
-        <p className="basis-full whitespace-pre-wrap text-xs italic text-muted-foreground">{note}</p>
-      ) : null}
-    </>
+    </form>
   );
 }
 
@@ -559,61 +613,71 @@ function Reglement({
   const devise = codeDevise(deviseLigne);
 
   return (
-    <div className="basis-full space-y-1.5 text-xs">
+    <div className="space-y-1.5 text-xs">
       {paiements.length > 0 ? (
-        <ul className="space-y-0.5">
+        <ul className="space-y-1.5">
           {paiements.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
-              <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
-              <span className="min-w-0">
-                <span className="font-medium tabular-nums text-foreground">{formaterMontant(p.montant, p.devise)}</span> · {libelleMoyen(p.moyen)}
-                {codeDevise(p.devise) !== codeDevise(deviseLigne) ? " · autre devise que la ligne, non compté" : ""}
-                {!solde && parEtQuand([p]) ? ` · ${parEtQuand([p])}` : ""}
-              </span>
-              <button
-                type="button"
-                disabled={desactive}
-                onClick={() => onRetirer(p.id)}
-                aria-label={`Retirer le paiement de ${formaterMontant(p.montant, p.devise)} : ${ligne.libelle}`}
-                title="Retirer ce paiement"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-40"
-              >
-                <X className="h-3 w-3" />
-              </button>
-              <PiecesJointes pieces={p.piecesJointes ?? []} desactive={desactive} onAjouter={(urls) => onAjouterPieces(p.id, urls)} onRetirer={(url) => onRetirerPiece(p.id, url)} />
-              {/* Deux états sans ambiguïté (Kamel, 2026-12-15) : « Encaissé par X, pas encore reçu par le
-                  proprio » puis « Reçu par le proprio : virement / espèces le … ». Un extra payé
-                  directement au propriétaire est déjà reçu. Même texte dans la compta (Sanaa). */}
-              {p.moyen === "proprietaire" ? (
-                <span className="min-w-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[0.6875rem] font-medium text-emerald-700 max-md:basis-full dark:text-emerald-400">Payé directement au proprio</span>
-              ) : p.reverseMode ? (
-                <button
-                  type="button"
-                  disabled={desactive}
-                  onClick={() => onReverser(p.id, null)}
-                  title="Annuler : le proprio n'a pas reçu"
-                  className="min-w-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-left text-[0.6875rem] font-medium text-emerald-700 hover:bg-emerald-500/20 max-md:basis-full dark:text-emerald-400"
-                >
-                  {libelleReception(p)}
-                </button>
-              ) : reverserId === p.id ? (
-                <span className="flex min-w-0 flex-wrap items-center gap-1 max-md:basis-full">
-                  <span className="text-[0.6875rem] text-muted-foreground">Le proprio a reçu par :</span>
-                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "virement"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[0.6875rem] font-medium text-foreground hover:bg-muted">Virement</button>
-                  <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "especes"); }} className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[0.6875rem] font-medium text-foreground hover:bg-muted">Espèces</button>
-                  <button type="button" onClick={() => setReverserId(null)} aria-label="Fermer" className="text-[0.6875rem] text-muted-foreground hover:text-foreground">Annuler</button>
+            // 2026-12-21 (Kamel, capture : le paiement, sa croix, son trombone et « pas encore reçu par
+            // le proprio » sur une seule ligne qui sortait de la carte, « Proprio a reçu » coupé).
+            // Deux lignes droites, à toutes les largeurs : le paiement avec ses deux icônes calées à
+            // droite, puis dessous où en est l'argent (chez qui, reçu par le proprio ou non).
+            <li key={p.id} className="space-y-1 text-muted-foreground">
+              <div className="flex items-center gap-1.5">
+                <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <span className="font-medium tabular-nums text-foreground">{formaterMontant(p.montant, p.devise)}</span> · {libelleMoyen(p.moyen)}
+                  {codeDevise(p.devise) !== codeDevise(deviseLigne) ? " · autre devise que la ligne, non compté" : ""}
+                  {!solde && parEtQuand([p]) ? ` · ${parEtQuand([p])}` : ""}
                 </span>
-              ) : (
-                // 2026-12-20 (Kamel, capture de la Wimiliim : « c'est mal proportionné ») : cette
-                // mention ne pouvait pas se replier et sortait de la carte, « Proprio a reçu » coupé
-                // par le bord. Sur téléphone elle prend sa propre ligne et passe à la ligne au besoin.
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 max-md:basis-full">
-                  <span className="min-w-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-700 dark:text-amber-400">{libelleEnAttenteProprio(p)}</span>
-                  <button type="button" disabled={desactive} onClick={() => setReverserId(p.id)} className="text-[0.6875rem] font-medium text-foreground underline underline-offset-2 hover:no-underline">
-                    Proprio a reçu
+                <span className="flex shrink-0 items-center">
+                  <BoutonPieces pieces={p.piecesJointes ?? []} desactive={desactive} onAjouter={(urls) => onAjouterPieces(p.id, urls)} />
+                  <button
+                    type="button"
+                    disabled={desactive}
+                    onClick={() => onRetirer(p.id)}
+                    aria-label={`Retirer le paiement de ${formaterMontant(p.montant, p.devise)} : ${ligne.libelle}`}
+                    title="Retirer ce paiement"
+                    className={BOUTON_ICONE}
+                  >
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </span>
-              )}
+              </div>
+              <div className="space-y-1.5 pl-[1.125rem] pr-1.5">
+                <ListePieces pieces={p.piecesJointes ?? []} desactive={desactive} onRetirer={(url) => onRetirerPiece(p.id, url)} />
+                {/* Deux états sans ambiguïté (Kamel, 2026-12-15) : « Encaissé par X, pas encore reçu par le
+                    proprio » puis « Reçu par le proprio : virement / espèces le … ». Un extra payé
+                    directement au propriétaire est déjà reçu. Même texte dans la compta (Sanaa). */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {p.moyen === "proprietaire" ? (
+                    <span className={`${PASTILLE} bg-emerald-500/10 text-emerald-700 dark:text-emerald-400`}>Payé directement au proprio</span>
+                  ) : p.reverseMode ? (
+                    <button
+                      type="button"
+                      disabled={desactive}
+                      onClick={() => onReverser(p.id, null)}
+                      title="Annuler : le proprio n'a pas reçu"
+                      className={`${PASTILLE} bg-emerald-500/10 text-left text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400`}
+                    >
+                      {libelleReception(p)}
+                    </button>
+                  ) : reverserId === p.id ? (
+                    <>
+                      <span className="text-[0.6875rem] text-muted-foreground">Le proprio a reçu par :</span>
+                      <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "virement"); }} className="rounded-md border border-border bg-background px-2 py-1 text-[0.6875rem] font-medium text-foreground hover:bg-muted">Virement</button>
+                      <button type="button" disabled={desactive} onClick={() => { setReverserId(null); onReverser(p.id, "especes"); }} className="rounded-md border border-border bg-background px-2 py-1 text-[0.6875rem] font-medium text-foreground hover:bg-muted">Espèces</button>
+                      <button type="button" onClick={() => setReverserId(null)} aria-label="Fermer" className="py-1 text-[0.6875rem] text-muted-foreground hover:text-foreground">Annuler</button>
+                    </>
+                  ) : (
+                    <>
+                      <span className={`${PASTILLE} bg-amber-500/10 text-amber-700 dark:text-amber-400`}>{libelleEnAttenteProprio(p)}</span>
+                      <button type="button" disabled={desactive} onClick={() => setReverserId(p.id)} className="py-0.5 text-[0.6875rem] font-medium text-foreground underline underline-offset-2 hover:no-underline">
+                        Proprio a reçu
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
             </li>
           ))}
         </ul>
@@ -694,7 +758,9 @@ function Reglement({
 // Pièces jointes d'une prestation (Kamel, 2026-12-12 : visibles avant tout encaissement) et d'un paiement (Kamel, 2026-12-11 : « il faut avoir la possibilité d'ajouter une
 // pièce jointe ») : un trombone qui envoie photo ou PDF (reçu, argent remis, preuve de virement) ;
 // chaque fichier reste ouvrable d'un clic et retirable d'une croix.
-function PiecesJointes({ pieces, desactive, onAjouter, onRetirer }: { pieces: string[]; desactive: boolean; onAjouter: (urls: string[]) => void; onRetirer: (url: string) => void }) {
+// 2026-12-21 : le trombone et la liste des pièces sont deux morceaux, pour que le trombone reste
+// à sa place (à droite de la ligne) et que les pièces s'alignent dessous, sans décalage.
+function BoutonPieces({ pieces, desactive, onAjouter }: { pieces: string[]; desactive: boolean; onAjouter: (urls: string[]) => void }) {
   const [envoi, setEnvoi] = useState(false);
   async function choisir(e: React.ChangeEvent<HTMLInputElement>) {
     const fichiers = Array.from(e.target.files ?? []);
@@ -715,20 +781,25 @@ function PiecesJointes({ pieces, desactive, onAjouter, onRetirer }: { pieces: st
     }
   }
   return (
-    <>
-      <label title="Ajouter une pièce jointe (reçu, photo, preuve de virement)" className={cn("flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1 hover:bg-muted hover:text-foreground max-md:h-8 max-md:px-1.5", (desactive || envoi) && "pointer-events-none opacity-40")}>
-        {envoi ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3 max-md:h-3.5 max-md:w-3.5" />}
-        {pieces.length > 0 ? <span className="text-[0.6875rem] tabular-nums">{pieces.length}</span> : null}
-        <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={choisir} disabled={desactive || envoi} aria-label="Ajouter une pièce jointe" />
-      </label>
-      {pieces.length > 0 ? (
-        <span className="flex basis-full flex-wrap items-center gap-2 pl-[18px]">
-          {pieces.map((url, i) => (
-            <Piece key={url} url={url} rang={i + 1} desactive={desactive} onRetirer={() => onRetirer(url)} />
-          ))}
-        </span>
-      ) : null}
-    </>
+    <label
+      title="Ajouter une pièce jointe (reçu, photo, preuve de virement)"
+      className={cn("flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center gap-0.5 rounded-md px-1 text-muted-foreground hover:bg-muted hover:text-foreground", (desactive || envoi) && "pointer-events-none opacity-40")}
+    >
+      {envoi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Paperclip className="h-3.5 w-3.5" />}
+      {pieces.length > 0 ? <span className="text-[0.6875rem] tabular-nums">{pieces.length}</span> : null}
+      <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={choisir} disabled={desactive || envoi} aria-label="Ajouter une pièce jointe" />
+    </label>
+  );
+}
+
+function ListePieces({ pieces, desactive, onRetirer }: { pieces: string[]; desactive: boolean; onRetirer: (url: string) => void }) {
+  if (pieces.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+      {pieces.map((url, i) => (
+        <Piece key={url} url={url} rang={i + 1} desactive={desactive} onRetirer={() => onRetirer(url)} />
+      ))}
+    </div>
   );
 }
 
@@ -885,7 +956,7 @@ function MargeExtra({ marge, desactive, onCout }: { marge: MargeLigne | undefine
   if (edition) {
     return (
       <form
-        className="flex items-center gap-1.5 text-[0.6875rem]"
+        className="flex flex-wrap items-center gap-1.5 text-[0.6875rem]"
         onSubmit={(e) => {
           e.preventDefault();
           const v = saisie.trim() === "" ? null : Number(saisie.replace(",", "."));
@@ -917,7 +988,7 @@ function MargeExtra({ marge, desactive, onCout }: { marge: MargeLigne | undefine
         setEdition(true);
       }}
       title="Corriger le coût de cette prestation"
-      className="rounded-md bg-muted px-1.5 py-0.5 text-[0.6875rem] tabular-nums text-muted-foreground hover:text-foreground disabled:opacity-50"
+      className="rounded-md bg-muted px-1.5 py-0.5 text-left text-[0.6875rem] tabular-nums text-muted-foreground hover:text-foreground disabled:opacity-50"
     >
       {marge.coutMad == null ? (
         "Coût à saisir"
