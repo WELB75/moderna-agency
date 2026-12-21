@@ -368,6 +368,9 @@ export function OptionsFacturees({
       {incluses.length > 0 ? (
         <p className="px-1 text-xs text-muted-foreground">Compris dans le loyer : {incluses.map((o) => o.label.charAt(0).toLowerCase() + o.label.slice(1)).join(", ")}.</p>
       ) : null}
+      {tarifs.menageFinDejaPaye && !lignes.some((l) => l.categorie === "menage") ? (
+        <p className="px-1 text-xs text-muted-foreground">Prolongation : ménage de fin de séjour déjà payé au premier séjour, rien à refacturer.</p>
+      ) : null}
 
       {/* Total + son bouton, sur une barre. Airbnb / Booking : seuls les extras restent à encaisser. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-muted/60 py-1.5 pl-3 pr-1.5 text-sm">

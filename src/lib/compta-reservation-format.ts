@@ -322,6 +322,9 @@ export type TarifsOptions = {
   menageJournalier: number | null;
   menageJournalierIncluse: boolean; // femme de ménage comprise dans le loyer (Villa Sofya)
   menageFinIncluse?: boolean; // ménage de fin de séjour compris dans le loyer, rien à facturer en plus (Villa Sofya)
+  // Prolongation d'un séjour : le ménage de fin de séjour a déjà été payé au premier séjour, il n'est
+  // pas refacturé (Fouad, 2026-12-21 : « ça a déjà été payé, à la base […] on va pas le refacturer »).
+  menageFinDejaPaye?: boolean;
 };
 
 // Tarifs en euros ; chaque tarif a aussi son prix fixe en dirhams (compta-reservation.ts, PRIX_MAD),
@@ -341,7 +344,7 @@ export const OPTIONS_RAPIDES: { categorie: CategorieLigne; label: string; parJou
 export function prixOption(categorie: CategorieLigne, tarifs: TarifsOptions, fraisMenage: number | null): number | null {
   switch (categorie) {
     case "menage":
-      if (tarifs.menageFinIncluse) return null;
+      if (tarifs.menageFinIncluse || tarifs.menageFinDejaPaye) return null;
       return fraisMenage && fraisMenage > 0 ? fraisMenage : tarifs.menage;
     case "cuisine":
       return tarifs.cuisineIncluse ? null : tarifs.cuisine;

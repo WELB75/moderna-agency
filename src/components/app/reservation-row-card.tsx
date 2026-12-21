@@ -139,6 +139,12 @@ export type ReservationRow = {
     modeReglement: string | null;
     remarqueInterne: string | null;
   } | null;
+  // Prolongations (accueil seulement, voir lib/prolongations.ts) : la suite d'un séjour n'a ni
+  // documents ni compte à rebours ; « probable » propose le bouton « C'est une prolongation » ; un
+  // séjour prolongé n'a pas de vrai départ (le voyageur reste jusqu'à `prolongeeJusquAu`).
+  prolongation?: boolean;
+  prolongationProbable?: boolean;
+  prolongeeJusquAu?: Date | null;
 };
 
 // Vignette ronde d'un logement : sa photo si elle existe, sinon son numéro seul, avec dans les

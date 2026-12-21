@@ -7,6 +7,7 @@ import { villaEstGeree } from "@/lib/domaines-actifs";
 import { sejourSansVoyageur } from "@/lib/conditions-sejour";
 import { nomCourt, voyageursDistincts } from "@/lib/fiche-police-progression";
 import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
+import { liensProlongation } from "@/lib/prolongations";
 
 // Arrivées à venir et état de leurs documents (fiche police, contrat, caution) — source commune
 // des tuiles « Prochaines échéances » de l'accueil et du bloc « Fiche police, contrat et caution »
@@ -79,7 +80,7 @@ export const chargerArriveesDocuments = cache(async function chargerArriveesDocu
   const debut = startOfDay(now);
   const fin = endOfDay(addDays(now, nbJours - 1));
 
-  const arrivees = (
+  const arriveesBrutes = (
     await db
       .select({
         id: reservations.id,
@@ -106,6 +107,12 @@ export const chargerArriveesDocuments = cache(async function chargerArriveesDocu
       .where(and(ne(reservations.status, "annulee"), gte(reservations.checkIn, debut), lte(reservations.checkIn, fin)))
       .orderBy(asc(reservations.checkIn))
   ).filter((r) => villaEstGeree(r.villaNom) && arriveeASuivre(r));
+
+  // Prolongation d'un séjour (Fouad, 2026-12-21 : « faut pas remettre fiche police, tout ça ») : le
+  // voyageur est déjà sur place, ses documents ont été faits au premier séjour. Retirée ici, elle
+  // disparaît de « Avant l'arrivée », des rappels et du suivi de la sécurité d'un coup.
+  const prolongees = new Set((await liensProlongation(arriveesBrutes.map((r) => r.id))).map((l) => l.prolongationId));
+  const arrivees = arriveesBrutes.filter((r) => !prolongees.has(r.id));
 
   const ids = arrivees.map((r) => r.id);
   const villaIds = Array.from(new Set(arrivees.map((r) => r.villaId).filter((id): id is string => Boolean(id))));

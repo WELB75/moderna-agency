@@ -24,6 +24,7 @@ import {
 import { convertirDetailNote, lireDetailNote } from "@/lib/compta-note";
 import { paiementsExtrasDeLaReservation } from "@/lib/encaissements-db";
 import { calculerRevenusPlateforme, estCanalPlateforme, prixBeds24DeRawData, transmisParPlateforme, type RevenusPlateforme, type TransmisPlateforme } from "@/lib/revenus-plateforme";
+import { estProlongationConfirmee } from "@/lib/prolongations";
 
 // Lignes facturées au client pour une réservation (le "devis détaillé" de la comptable). Table
 // créée à la volée, comme acces_equipe et equipiers_tournees : pas de migration à lancer sur Neon.
@@ -449,6 +450,8 @@ export async function chargerContexteOptions(reservationId: string, deviseTarifs
     .limit(1);
   if (!r) return null;
   const devise = r.devise || "EUR";
+  const tarifs = tarifsEnDevise(tarifsOptionsLogement({ villaId: r.villaId, type: r.type ?? null, repasInclus: Boolean(r.repasInclus) }), deviseTarifs || devise);
+  if (await estProlongationConfirmee(reservationId)) tarifs.menageFinDejaPaye = true;
   return {
     devise,
     canal: r.canal,
@@ -458,7 +461,7 @@ export async function chargerContexteOptions(reservationId: string, deviseTarifs
     montantPaye: r.montantPaye != null ? Number(r.montantPaye) : null,
     fraisMenage: r.fraisMenage != null ? Number(r.fraisMenage) : null,
     deviseTarifs: deviseDesTarifs(deviseTarifs || devise),
-    tarifs: tarifsEnDevise(tarifsOptionsLogement({ villaId: r.villaId, type: r.type ?? null, repasInclus: Boolean(r.repasInclus) }), deviseTarifs || devise),
+    tarifs,
   };
 }
 

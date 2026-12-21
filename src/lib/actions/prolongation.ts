@@ -14,6 +14,7 @@ import { auteurConnecte, journaliser, type Beds24Statut } from "@/lib/journal";
 import { notifierKamelTelegram } from "@/lib/telegram";
 import { initiateMenageRequest } from "@/lib/whatsapp-agent/staff";
 import { deleteReservation } from "@/lib/actions/reservations";
+import { transfererMenageDepart } from "@/lib/prolongations";
 
 // Prolongation d'un séjour — Kamel, 2026-10-28 : un client Airbnb/Booking qui prolonge sort du
 // cadre de la plateforme, donc la suite est une réservation en direct, et "le principal c'est que
@@ -25,7 +26,8 @@ import { deleteReservation } from "@/lib/actions/reservations";
 // déclencher le verrou anti-abus d'Airbnb (voir createReservation). On crée donc une réservation
 // "Direct" séparée pour les nuits en plus (rawData.prolongationDe renvoie à l'originale), et on
 // ferme ces nuits dans Beds24. Annuler = supprimer cette réservation (deleteReservation rouvre les
-// nuits et retire le ménage affecté).
+// nuits ; le ménage passé au nouveau départ revient au départ initial). Cette réservation est une
+// prolongation confirmée (lib/prolongations.ts) : ni documents ni second ménage.
 //
 // Réservation déjà directe : on repousse simplement son départ (historique dans
 // rawData.prolongations), on ferme les nuits ajoutées ; annuler remet l'ancien départ, le prix
@@ -292,9 +294,18 @@ export async function prolongerSejour(
   }
 
   // Ménage de fin de séjour : pour une prolongation directe il suit déjà la réservation (même
-  // ligne, nouvelle date). Pour une extension séparée, on en sollicite un pour le nouveau départ ;
-  // celui du départ initial (réservation plateforme) reste à retirer à la main.
-  if (mode === "extension" && r.villaNom) {
+  // ligne, nouvelle date). Pour une extension séparée, un seul ménage aussi (Fouad, 2026-12-21 :
+  // « pas 2 fois ménage de fin de séjour ») : celui du départ initial passe au nouveau départ, et on
+  // ne sollicite quelqu'un que s'il n'y en avait pas.
+  let menageDeplace = false;
+  if (mode === "extension") {
+    try {
+      menageDeplace = (await transfererMenageDepart(r.id, cibleId)).deplaces > 0;
+    } catch (err) {
+      console.error("Prolongation : ménage du départ initial non déplacé", err);
+    }
+  }
+  if (mode === "extension" && r.villaNom && !menageDeplace) {
     try {
       await initiateMenageRequest(cibleId, r.villaNom, r.villaNumero ?? null, nouveauDepart);
     } catch (err) {
@@ -319,7 +330,7 @@ export async function prolongerSejour(
   );
 
   revaliderTout();
-  return { id: cibleId, mode, beds24Statut, beds24Detail, menageAChecker: mode === "extension" };
+  return { id: cibleId, mode, beds24Statut, beds24Detail, menageAChecker: mode === "extension" && !menageDeplace };
 }
 
 // Revient en arrière : supprime la réservation de prolongation (mode extension, ses nuits sont
@@ -378,6 +389,8 @@ export async function annulerProlongation(
       .where(and(eq(reservations.id, entreeId), sql`${reservations.rawData}->'prolongationDe'->>'origineId' = ${reservationId}`))
       .limit(1);
     if (!ext) throw new Error("Prolongation introuvable (déjà annulée ?).");
+    // Le ménage passé au nouveau départ revient au départ initial avant la suppression.
+    await transfererMenageDepart(ext.id, r.id).catch((err) => console.error("Annulation prolongation : ménage non remis au départ initial", err));
     await deleteReservation(ext.id);
     beds24Detail = "Prolongation supprimée, nuits rouvertes dans Beds24 (Airbnb + Booking.com) et ménage retiré.";
     resume = `${r.guestName} · prolongation du ${jjmm(jour(ext.checkIn))} au ${jjmm(jour(ext.checkOut))} annulée`;

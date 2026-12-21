@@ -19,6 +19,7 @@ import {
   Moon,
   PlaneLanding,
   PlaneTakeoff,
+  Repeat,
   UserCheck,
   Users,
   Wallet,
@@ -37,6 +38,7 @@ import { DepartureMessageButton } from "@/components/app/departure-message-butto
 import { StayRatingButton } from "@/components/app/stay-rating-button";
 import { EditReservationTimeDialog } from "@/components/app/edit-reservation-time-dialog";
 import { ProlongerSejourDialog } from "@/components/app/prolonger-sejour-dialog";
+import { ProlongationButton } from "@/components/app/prolongation-button";
 import { ValidateCheckinCheckoutButton } from "@/components/app/validate-checkin-checkout-button";
 import { BoutonMaintenance } from "@/components/app/bouton-maintenance";
 import { FichePoliceStatusChip } from "@/components/app/fiche-police-status-chip";
@@ -109,7 +111,13 @@ export function ReservationAgendaCard({
 }) {
   const isIn = kind === "in";
   const enteteDepart = !isIn || surPlace;
-  const target = enteteDepart ? new Date(r.checkOut) : new Date(r.checkIn);
+  // Prolongation (Fouad, 2026-12-21) : la suite d'un séjour n'est pas une vraie arrivée (ni
+  // documents, ni compte à rebours, ni message de bienvenue), et le séjour prolongé n'a pas de vrai
+  // départ (ni ménage, ni message de départ : le voyageur reste jusqu'à `prolongee`).
+  const estProlongation = Boolean(r.prolongation);
+  const prolongee = r.prolongeeJusquAu ? new Date(r.prolongeeJusquAu) : null;
+  // Sur place, un séjour prolongé affiche son vrai départ (celui de la prolongation).
+  const target = enteteDepart ? (surPlace && prolongee ? prolongee : new Date(r.checkOut)) : new Date(r.checkIn);
   const isProprietaire = estProprietaireDuLogement(r);
   const valideAt = isIn ? r.checkinValideAt : r.checkoutValideAt;
   const validePar = isIn ? r.checkinValidePar : r.checkoutValidePar;
@@ -120,7 +128,11 @@ export function ReservationAgendaCard({
   const statuts = resumeStatuts(r, kind);
   // Blocage (dates fermées, séjour propriétaire importé...) : pas de voyageur, donc ni fiche
   // police ni contrat à suivre.
-  const suivreDocuments = isIn && !surPlace && !isProprietaire && !isBloque;
+  const suivreDocuments = isIn && !surPlace && !isProprietaire && !isBloque && !estProlongation;
+  // Arrivée qui ressemble à une prolongation pas encore marquée : le bouton sort tout seul.
+  const proposerProlongation = isIn && !surPlace && !isProprietaire && !isBloque && !estProlongation && Boolean(r.prolongationProbable);
+  // Départ qui n'en est pas un : le séjour continue dans sa prolongation.
+  const departProlonge = !isIn && prolongee !== null;
   // Somme à récupérer auprès du client, dès le résumé (pas pour un blocage ni un séjour propriétaire).
   // Reste affichée après la validation du check-in / check-out : une somme due ne doit pas
   // disparaître parce que le client est parti, seulement quand elle est encaissée.
@@ -142,7 +154,10 @@ export function ReservationAgendaCard({
         { kind: "in", valideAt: r.checkinValideAt, validePar: r.checkinValidePar },
         { kind: "out", valideAt: r.checkoutValideAt, validePar: r.checkoutValidePar },
       ]
-    : [{ kind, valideAt, validePar }];
+    : // La suite d'un séjour n'a pas de check-in à valider : le voyageur est déjà là.
+      estProlongation && isIn
+      ? []
+      : [{ kind, valideAt, validePar }];
   // Codes d'accès du logement, dans un ordre fixe.
   const codes = [
     r.codeBoitier ? { nom: "Boîtier", titre: "Code du boîtier à clés", icone: KeyRound, valeur: r.codeBoitier } : null,
@@ -227,8 +242,14 @@ export function ReservationAgendaCard({
             )}
           >
             {/* Kamel, 2026-12-10 : l'avion qui atterrit pour les arrivées (celui qui décolle sert aux départs). */}
-            {arrivee ? <PlaneLanding className="h-3.5 w-3.5" /> : <PlaneTakeoff className="h-3.5 w-3.5" />}
-            {arrivee ? "Arrivée" : "Départ"}
+            {(arrivee && estProlongation) || departProlonge ? (
+              <Repeat className="h-3.5 w-3.5" />
+            ) : arrivee ? (
+              <PlaneLanding className="h-3.5 w-3.5" />
+            ) : (
+              <PlaneTakeoff className="h-3.5 w-3.5" />
+            )}
+            {arrivee ? (estProlongation ? "Prolongation" : "Arrivée") : departProlonge ? "Prolongé" : "Départ"}
           </p>
         </div>
         <VillaVignette photoUrl={r.villaPhotoUrl} numero={r.villaNumero} nom={r.villaNom} type={r.villaType} size="sm" />
@@ -269,6 +290,7 @@ export function ReservationAgendaCard({
           </span>
         ) : null}
         {numeroManquant ? <StatutMini icon={MessageCircleWarning} label="Numéro à ajouter" tone="urgent" /> : null}
+        {proposerProlongation ? <ProlongationButton reservationId={r.id} estProlongation={false} variant="tuile" /> : null}
         {/* Fiche police + contrat : un seul compte à rebours jusqu'à la limite J-1 (24 h avant l'arrivée). */}
         {suivreDocuments ? (
           <EcheanceDocuments variant="tuile" checkIn={new Date(r.checkIn)} ficheStatut={r.ficheStatut} contratStatut={r.contratStatut} progression={r.ficheProgression} />
@@ -292,6 +314,17 @@ export function ReservationAgendaCard({
           <span className="flex items-center gap-1 whitespace-nowrap font-medium text-emerald-700 dark:text-emerald-400">
             <CircleCheck className="h-3.5 w-3.5 shrink-0" />
             Fait · {formatUtcTime(faitAt)}
+          </span>
+        ) : arrivee && estProlongation ? (
+          // Pas de compte à rebours pour une prolongation : le voyageur est déjà là.
+          <span className="flex items-center gap-1 whitespace-nowrap font-medium text-emerald-700 dark:text-emerald-400">
+            <Repeat className="h-3.5 w-3.5 shrink-0" />
+            Déjà sur place
+          </span>
+        ) : prolongee && departProlonge ? (
+          <span className="flex min-w-0 items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+            <Repeat className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate first-letter:uppercase">Reste jusqu&apos;au {format(prolongee, "EEE d MMM", { locale: fr })}</span>
           </span>
         ) : (
           <span className="flex items-center gap-1 whitespace-nowrap">
@@ -377,6 +410,7 @@ export function ReservationAgendaCard({
     >
       {/* ---- Corps de la fiche : des blocs, tous au même pas ---- */}
       <div className="space-y-5 px-4 pb-8 pt-4 md:px-5">
+        {proposerProlongation ? <ProlongationButton reservationId={r.id} estProlongation={false} variant="bandeau" /> : null}
         {/* Le séjour, en billet : arrivée → départ, puis les repères à lire (voyageurs, codes). */}
         <section className={carteBloc}>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 py-3.5">
@@ -400,10 +434,22 @@ export function ReservationAgendaCard({
           ) : null}
           {/* Repères à lire, pas à toucher : en texte, sans cadre. */}
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-4 py-2.5 text-sm">
-            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-              <Hourglass className="h-3.5 w-3.5" aria-hidden />
-              <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-sm font-normal text-muted-foreground" />
-            </span>
+            {arrivee && estProlongation ? (
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+                <Repeat className="h-3.5 w-3.5" aria-hidden />
+                Prolongation : le voyageur est déjà sur place
+              </span>
+            ) : departProlonge && prolongee ? (
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+                <Repeat className="h-3.5 w-3.5" aria-hidden />
+                Prolongé : reste jusqu&apos;au {format(prolongee, "EEEE d MMMM", { locale: fr })}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <Hourglass className="h-3.5 w-3.5" aria-hidden />
+                <Countdown target={target} className="h-auto border-0 bg-transparent p-0 text-sm font-normal text-muted-foreground" />
+              </span>
+            )}
             {r.nbAdultes !== null || r.nbEnfants !== null ? (
               <span className="inline-flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
@@ -482,7 +528,7 @@ export function ReservationAgendaCard({
         ) : null}
 
         {/* Documents (un départ n'a ni fiche police ni contrat à montrer) */}
-        {isIn && !isProprietaire ? (
+        {isIn && !isProprietaire && !estProlongation ? (
           <Bloc titre="Documents">
             <div className={cn(carteBloc, "divide-y divide-border")}>
               <FichePoliceStatusChip variant="ligne" reservationId={r.id} villaId={r.villaId} ficheId={r.ficheId} ficheStatut={r.ficheStatut} progression={r.ficheProgression} />
@@ -501,7 +547,16 @@ export function ReservationAgendaCard({
             qu'on remet à chacune, ce que le client paie, ce que Moderna garde). */}
         <Bloc titre="Équipe">
           <div className="space-y-3 [&>section]:rounded-2xl [&>section]:border [&>section]:border-border [&>section]:bg-card [&>section]:shadow-[0_1px_2px_rgba(15,26,23,0.04)]">
-            {!isIn ? (
+            {departProlonge && prolongee ? (
+              // Séjour prolongé : un seul ménage de fin de séjour, au vrai départ (Fouad, 2026-12-21).
+              <p className={cn(carteBloc, "flex items-start gap-2 px-4 py-3 text-sm text-muted-foreground")}>
+                <BrushCleaning className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <span>
+                  Pas de ménage ce jour-là : le séjour est prolongé. Le ménage de fin de séjour se fait au départ du{" "}
+                  <span className="font-medium text-foreground">{format(prolongee, "EEEE d MMMM", { locale: fr })}</span>.
+                </span>
+              </p>
+            ) : !isIn ? (
               // Uniquement le ménage de départ sur un départ : la femme de ménage "pendant le
               // séjour" n'a plus sa place une fois le client parti (Kamel, 2026-08-16).
               <div className={cn(carteBloc, "p-4")}>
@@ -586,7 +641,7 @@ export function ReservationAgendaCard({
 
         {/* Messages : un départ propriétaire n'a aucun message à envoyer, pas de bloc dans ce cas.
             Le lien du séjour seul se copie depuis les actions rapides (« Lien séjour »). */}
-        {isIn || !isProprietaire ? (
+        {(isIn || !isProprietaire) && !departProlonge ? (
           <Bloc titre="Messages">
             {/* Tous de la même largeur et de la même hauteur : un par ligne sur téléphone (40 px,
                 à hauteur de doigt), deux par ligne dans le volet de l'ordinateur. Le libellé est
@@ -594,7 +649,8 @@ export function ReservationAgendaCard({
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2 max-md:[&_button]:h-10 [&>*]:min-w-0 [&>button]:w-full [&>button]:justify-start [&>div]:w-full [&>div>button:first-child]:min-w-0 [&>div>button:first-child]:flex-1 [&>div>button:first-child]:justify-start">
               {isIn ? (
                 <>
-                  {r.villaId ? (
+                  {/* Prolongation : le voyageur a déjà eu son message d'arrivée et la sécurité le connaît. */}
+                  {r.villaId && !estProlongation ? (
                     <ArrivalMessageButton
                       reservationId={r.id}
                       villaId={r.villaId}
@@ -622,7 +678,7 @@ export function ReservationAgendaCard({
                       devise={r.devisePaiement}
                     />
                   ) : null}
-                  {r.villaId && r.domaineSecuritePhone ? (
+                  {r.villaId && r.domaineSecuritePhone && !estProlongation ? (
                     <SecurityMessageButton
                       securityPhone={r.domaineSecuritePhone}
                       guestName={r.guestName}
@@ -682,6 +738,7 @@ export function ReservationAgendaCard({
         <section className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 border-t border-border pt-3 max-md:[&>*]:h-10 max-sm:[&>*]:px-1.5">
           {r.villaId ? <BoutonMaintenance villaId={r.villaId} /> : null}
           <ProlongerSejourDialog reservationId={r.id} checkOut={new Date(r.checkOut)} />
+          {isIn && !isBloque && !isProprietaire && !proposerProlongation ? <ProlongationButton reservationId={r.id} estProlongation={estProlongation} variant="outil" /> : null}
           <EditReservationTimeDialog reservationId={r.id} checkIn={new Date(r.checkIn)} checkOut={new Date(r.checkOut)} />
           <ConfirmDeleteButton
             action={deleteReservation.bind(null, r.id)}
@@ -730,6 +787,9 @@ function resumeStatuts(r: ReservationRow, kind: "in" | "out"): StatutMiniProps[]
     if (r.cuisineAssignes.length > 0) {
       out.push({ icon: ChefHat, label: `Cuisine : ${r.cuisineAssignes.map((a) => a.nom.split(" ")[0]).join(", ")}`, tone: "ok" });
     }
+  } else if (r.prolongeeJusquAu) {
+    // Séjour prolongé : pas de ménage ce jour-là, il se fait au vrai départ.
+    out.push({ icon: BrushCleaning, label: "Pas de ménage (prolongé)", tone: "ok" });
   } else {
     const assignes = r.menageDepartAssignes;
     if (assignes.length === 0) {

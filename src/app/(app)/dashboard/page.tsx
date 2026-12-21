@@ -40,6 +40,7 @@ import { ImportSuperhoteCsvDialog } from "@/components/app/import-superhote-csv-
 import { type PlanVilla } from "@/components/app/domaine-plan-moderna-ii";
 import { JourneeCompteurs, JourneeTitre } from "@/components/app/dashboard-overview";
 import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-documents";
+import { etatsProlongation, type EtatProlongation } from "@/lib/prolongations";
 import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
@@ -441,6 +442,16 @@ export default async function DashboardPage({
     for (const a of docs) progressionParResa.set(a.id, progressionFiche(a.fiche));
   }
 
+  // Prolongations (Fouad, 2026-12-21) : la suite d'un séjour n'a ni documents ni compte à rebours,
+  // et le séjour qu'elle prolonge n'a pas de vrai départ. Une erreur de lecture n'empêche jamais
+  // l'accueil de s'afficher (rien n'est alors considéré comme prolongé).
+  const etatsProl = await etatsProlongation(
+    upcoming.map((r) => ({ id: r.id, villaId: r.villaId, checkIn: new Date(r.checkIn), checkOut: new Date(r.checkOut), guestName: r.guestName, guestPhone: r.guestPhone }))
+  ).catch((err) => {
+    console.error("Accueil : prolongations illisibles", err);
+    return new Map<string, EtatProlongation>();
+  });
+
   const upcomingWithDocs = upcoming.map((r) => {
     const ficheStatut = ficheStatutByReservation.get(r.id) ?? null;
     const ficheId = ficheIdByReservation.get(r.id) ?? null;
@@ -487,6 +498,9 @@ export default async function DashboardPage({
       cashAPrevoir,
       clientConnu,
       recap: recapByReservation.get(r.id) ?? null,
+      prolongation: etatsProl.get(r.id)?.prolongation ?? false,
+      prolongationProbable: etatsProl.get(r.id)?.prolongationProbable ?? false,
+      prolongeeJusquAu: etatsProl.get(r.id)?.prolongeePar?.checkOut ?? null,
     };
   });
 
@@ -497,6 +511,11 @@ export default async function DashboardPage({
   // Clients encore dans les villas (arrivés, check-out pas validé), épinglés en haut de l'accueil
   // pour pouvoir modifier/ajouter des choses pendant le séjour (Kamel, 2026-11-15). Les blocages
   // (dates fermées) n'ont pas de voyageur, donc exclus.
+  const suiteCommencee = (id: string) => {
+    const suiteId = etatsProl.get(id)?.prolongeePar?.id;
+    const suite = suiteId ? upcomingWithDocs.find((s) => s.id === suiteId) : undefined;
+    return Boolean(suite && new Date(suite.checkIn) <= now);
+  };
   const surPlaceByDomaine = new Map(
     DASHBOARD_DOMAINES.map((d) => [
       d,
@@ -507,7 +526,9 @@ export default async function DashboardPage({
             new Date(r.checkIn) <= now &&
             !r.checkoutValideAt &&
             new Date(r.checkOut) >= startOfDay(now) &&
-            !(r.canal && normaliseCanal(r.canal) === "bloque")
+            !(r.canal && normaliseCanal(r.canal) === "bloque") &&
+            // Séjour prolongé dont la suite a commencé : le voyageur n'apparaît qu'une fois, sur la suite.
+            !suiteCommencee(r.id)
         )
         .sort((a, b) => new Date(a.checkOut).getTime() - new Date(b.checkOut).getTime()),
     ])
