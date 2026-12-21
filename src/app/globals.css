@@ -706,3 +706,73 @@ svg.lucide[stroke-width="2"] {
 @media (prefers-reduced-motion: reduce) {
   .fond-section-image { animation: none; }
 }
+
+/* Recherche de l'en-tête (global-search-overlay.tsx) : le champ se déploie en cercle depuis la
+   loupe (--origine = centre de la loupe, posé au toucher), son contenu glisse en place ; au
+   repli, le cercle se referme sur la loupe. */
+.recherche-entete {
+  clip-path: circle(0 at var(--origine, 100%) 50%);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 300ms cubic-bezier(0.4, 0, 0.6, 1),
+    opacity 120ms linear 180ms;
+}
+.recherche-entete[data-ouverte="true"] {
+  clip-path: circle(150% at var(--origine, 100%) 50%);
+  opacity: 1;
+  pointer-events: auto;
+  transition:
+    clip-path 480ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 60ms linear;
+}
+.recherche-entete-champ {
+  translate: 0.75rem 0;
+  transition: translate 300ms cubic-bezier(0.4, 0, 0.6, 1);
+}
+.recherche-entete[data-ouverte="true"] .recherche-entete-champ {
+  translate: 0 0;
+  transition: translate 480ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.recherche-entete-liste {
+  animation: recherche-entete-liste 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes recherche-entete-liste {
+  from { opacity: 0; translate: 0 -0.375rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recherche-entete,
+  .recherche-entete-champ,
+  .recherche-entete[data-ouverte="true"],
+  .recherche-entete[data-ouverte="true"] .recherche-entete-champ { transition: none; }
+  .recherche-entete-liste { animation: none; }
+}
+
+/* Menu en tiroir du téléphone (menu-tiroir.tsx). Fermé : hors écran à gauche, voile transparent.
+   Pendant le glissement, la position est posée en ligne par le script (sans transition). */
+.menu-tiroir {
+  transform: translate3d(-100%, 0, 0);
+  transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+.menu-tiroir[data-ouvert="true"] {
+  transform: translate3d(0, 0, 0);
+}
+.menu-tiroir[data-visible="true"] {
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
+}
+.menu-tiroir-voile {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.menu-tiroir-voile[data-ouvert="true"] {
+  pointer-events: auto;
+}
+.menu-tiroir-voile[data-ouvert="true"]:not([style*="opacity"]) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-tiroir,
+  .menu-tiroir-voile { transition: none; }
+}

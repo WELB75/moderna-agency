@@ -38,10 +38,10 @@ export function JourneeTitre({ now }: { now: Date }) {
   return (
     // 2026-12-04 (Kamel) : plus de « Bonjour Kamel », puis plus de prénom du tout (« retire le
     // prénom, ça ne sert à rien ») — pour toute l'équipe. La date est le titre.
-    <h1 className="min-w-0 text-xl font-semibold leading-tight tracking-tight md:text-2xl lg:shrink-0">
-      {premiereMajuscule(format(now, "EEEE d MMMM", { locale: fr }))}
-      <span className="ml-1.5 font-normal text-muted-foreground">{format(now, "yyyy")}</span>
-    </h1>
+    // 2026-12-21 (Kamel : « Lundi 21 décembre c'est trop gros, retire 2026, comme ça tu mets sur
+    // la même ligne "Cette semaine" ») : plus d'année, un corps plus petit ; la navigation de
+    // semaine vient à sa suite sur la même ligne (page.tsx).
+    <h1 className="min-w-0 text-base font-semibold leading-tight tracking-tight md:text-lg">{premiereMajuscule(format(now, "EEEE d MMMM", { locale: fr }))}</h1>
   );
 }
 

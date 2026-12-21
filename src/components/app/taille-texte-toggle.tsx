@@ -1,10 +1,11 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Check } from "lucide-react";
+import { ALargeSmall, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { iconeEnteteClass, iconeEnteteTrait } from "@/components/app/entete-icone";
 
 // Kamel, 2026-12-17 : « il faut la possibilité d'augmenter un peu la taille des fonts
 // manuellement ». Trois tailles, retenues sur l'appareil (localStorage) : chacun règle son
@@ -52,13 +53,11 @@ export function TailleTexteToggle() {
           type="button"
           variant="ghost"
           size="icon"
-          className="size-10 md:size-8"
+          className={iconeEnteteClass}
           aria-label="Taille du texte"
           title="Taille du texte"
         >
-          <span className="text-[0.8125rem] font-semibold leading-none tracking-tight">
-            A<span className="text-[0.625rem]">A</span>
-          </span>
+          <ALargeSmall className="h-5 w-5" strokeWidth={iconeEnteteTrait} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">

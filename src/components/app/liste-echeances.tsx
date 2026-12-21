@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { LigneEcheance, type LigneEcheanceProps } from "@/components/app/ligne-echeance";
 import { definirEcheanceMasquee } from "@/lib/actions/echeances-masquees";
 import { cn } from "@/lib/utils";
-import { LegendeTypes, panneauUniClass, panneauUniIconeClass } from "@/components/app/dashboard-ui";
+import { compteurSectionClass, panneauUniClass, panneauUniIconeClass } from "@/components/app/dashboard-ui";
 
 // Bloc « À régler avant l'arrivée » : les N premières lignes puis « Voir plus · N autres
 // arrivées » (le bloc doit rester de la hauteur des tuiles Arrivées / Départs / Sur place, pas
@@ -76,14 +76,12 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
     <section aria-label="Prochaines échéances" className={panneauUniClass}>
       {/* Même gabarit que « Sur place maintenant » : l'icône dans un rond, le titre 15 px gras, le
           nombre ; le bouton du mode retrait à droite, sur la même ligne. */}
-      <div className="flex min-h-8 flex-wrap items-center gap-x-2 pb-1 pl-4 pr-2 pt-2.5">
+      <div className="flex min-h-8 items-center gap-x-2 pb-1.5 pl-4 pr-2 pt-2.5">
         <span className={panneauUniIconeClass}>
           <PlaneLanding className="h-3.5 w-3.5" aria-hidden />
         </span>
         <h2 className="text-[0.9375rem] font-semibold">À régler avant l&apos;arrivée</h2>
-        <span className="text-sm tabular-nums text-muted-foreground">· {visibles.length}</span>
-        {/* Légende du code villa / appartement : sous le titre sur téléphone, à sa suite sur ordinateur. */}
-        <LegendeTypes className="order-last basis-full pb-1 pt-0.5 sm:order-none sm:ml-3 sm:basis-auto sm:py-0" />
+        <span className={compteurSectionClass}>{visibles.length}</span>
         <button
           type="button"
           onClick={() => setRetrait((r) => !r)}

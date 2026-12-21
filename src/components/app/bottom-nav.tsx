@@ -3,18 +3,13 @@
 import { Fragment, useEffect, useState } from "react";
 import Link from "@/components/app/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { MoreHorizontal } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Logo } from "@/components/app/logo";
 import { cn } from "@/lib/utils";
 import { useDemandesEnAttente, useMessagesARepondre } from "@/lib/use-messages-a-repondre";
 import { navItemsPourRole, isNavItemActive, mobileLabels, mobilePrimaryHrefs } from "@/components/app/nav-items";
 import { useRoleAcces } from "@/components/app/role-provider";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { MenuTiroir } from "@/components/app/menu-tiroir";
 
 // Vrai tant que le clavier du téléphone est sorti. La barre est fixée en bas de la page, et sur
 // iPhone le clavier ne redimensionne pas la page : pendant la saisie, une barre fixée en bas se
@@ -66,7 +61,7 @@ function useClavierOuvert(): boolean {
 // d'écran et s'affiche au survol). La page ouverte a sa capsule pleine.
 const caseClass = "relative flex h-12 w-full items-center justify-center rounded-full outline-none transition-[background-color,color,scale] active:scale-95 focus-visible:ring-2 focus-visible:ring-ring/60 data-[pending=true]:bg-foreground/10 data-[pending=true]:text-foreground";
 const caseActive = "bg-foreground/[0.12] text-foreground";
-const caseInactive = "text-muted-foreground";
+const caseInactive = "text-foreground/70";
 const pastilleClass = "absolute right-1/2 top-1.5 flex h-4 min-w-4 translate-x-[1.375rem] items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold leading-none text-primary-foreground ring-2 ring-background";
 
 export function BottomNav() {
@@ -101,7 +96,7 @@ export function BottomNav() {
   // Après « Calendrier », avant « Messages » : le geste de création au milieu des pages du quotidien.
   const rangNouvelleResa = Math.min(2, primaryItems.length);
   const caseNouvelleResa = montrerNouvelleResa ? (
-    <li className="min-w-0 flex-1">
+    <li className="w-[3.125rem] shrink-0">
       <Link href="/reservations/nouvelle" title="Nouvelle réservation" aria-label="Nouvelle réservation" aria-current={surNouvelleResa ? "page" : undefined} className={cn(caseClass, surNouvelleResa ? caseActive : caseInactive)}>
         <Logo size={30} className="rounded-[0.5625rem] shadow-[0_2px_8px_rgba(102,0,51,0.35)] dark:ring-1 dark:ring-white/15" />
       </Link>
@@ -113,7 +108,9 @@ export function BottomNav() {
       {/* 2026-12-20 au soir, Kamel (capture d'Instagram à l'appui) : « je veux une barre flottante
           pour les menus en bas, comme Instagram ». La bande pleine largeur collée au bord devient
           une capsule détachée des bords, translucide, avec une ombre ; les icônes seules, celle de
-          la page ouverte dans une capsule pleine. Le <nav> lui-même ne capte aucun toucher : la
+          la page ouverte dans une capsule pleine. 2026-12-21 : « trop large [...] faut qu'elle soit
+          translucide comme sur Instagram » — des cases de largeur fixe (la capsule fait la largeur
+          de ses icônes, plus celle de l'écran) et un fond à moitié transparent sur flou fort. Le <nav> lui-même ne capte aucun toucher : la
           page reste utilisable à gauche et à droite de la capsule.
           Elle se retire pendant la saisie au clavier (useClavierOuvert). */}
       <nav
@@ -124,7 +121,7 @@ export function BottomNav() {
         )}
         inert={clavierOuvert}
       >
-        <ul className="pointer-events-auto flex w-full max-w-md items-center gap-0.5 rounded-full border border-black/[0.06] bg-background/85 p-1.5 shadow-[0_10px_30px_-6px_rgba(15,10,13,0.28),0_2px_6px_rgba(15,10,13,0.08)] backdrop-blur-xl dark:border-white/10 dark:bg-[#231d21]/85 dark:shadow-[0_10px_30px_-6px_rgba(0,0,0,0.7)]">
+        <ul className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-black/[0.07] bg-white/60 p-1.5 shadow-[0_10px_30px_-6px_rgba(15,10,13,0.28),0_2px_6px_rgba(15,10,13,0.08)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/[0.12] dark:bg-[#2a2327]/60 dark:shadow-[0_10px_30px_-6px_rgba(0,0,0,0.7)]">
           {primaryItems.map((item, rang) => {
             const active = isNavItemActive(pathname, searchParams, item.href);
             const Icon = item.icon;
@@ -133,7 +130,7 @@ export function BottomNav() {
             return (
               <Fragment key={item.href}>
                 {rang === rangNouvelleResa ? caseNouvelleResa : null}
-                <li className="min-w-0 flex-1">
+                <li className="w-[3.125rem] shrink-0">
                   <Link href={item.href} title={nom} aria-label={badgeCount > 0 ? `${nom}, ${badgeCount} en attente` : nom} aria-current={active ? "page" : undefined} className={cn(caseClass, active ? caseActive : caseInactive)}>
                     <Icon className="h-[1.375rem] w-[1.375rem] shrink-0" strokeWidth={active ? 2.25 : 1.9} aria-hidden />
                     {badgeCount > 0 ? <span className={pastilleClass}>{badgeCount}</span> : null}
@@ -144,16 +141,17 @@ export function BottomNav() {
           })}
           {primaryItems.length <= rangNouvelleResa ? caseNouvelleResa : null}
           {overflowItems.length > 0 && (
-            <li className="min-w-0 flex-1">
+            <li className="w-[3.125rem] shrink-0">
               <button
                 type="button"
                 onClick={() => setOpen(true)}
-                title="Plus"
-                aria-label={overflowHasUnread ? `Plus, ${overflowBadge} en attente` : "Plus"}
+                title="Menu"
+                aria-label={overflowHasUnread ? `Menu, ${overflowBadge} en attente` : "Menu"}
+                aria-expanded={open}
                 aria-haspopup="dialog"
                 className={cn(caseClass, isOverflowActive ? caseActive : caseInactive)}
               >
-                <MoreHorizontal className="h-[1.375rem] w-[1.375rem] shrink-0" strokeWidth={isOverflowActive ? 2.25 : 1.9} aria-hidden />
+                <Menu className="h-[1.375rem] w-[1.375rem] shrink-0" strokeWidth={isOverflowActive ? 2.25 : 1.9} aria-hidden />
                 {overflowHasUnread ? <span className={pastilleClass}>{overflowBadge}</span> : null}
               </button>
             </li>
@@ -161,42 +159,9 @@ export function BottomNav() {
         </ul>
       </nav>
 
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="md:hidden">
-          <SheetHeader>
-            <SheetTitle>Plus</SheetTitle>
-          </SheetHeader>
-          {/* 2026-12-04 : une grille d'icônes sur trois colonnes au lieu d'une longue liste à
-              faire défiler — tout le menu tient sur un écran de téléphone. */}
-          <ul className="grid grid-cols-3 gap-2 px-4 pb-safe-or-6">
-            {overflowItems.map((item) => {
-              const active = isNavItemActive(pathname, searchParams, item.href);
-              const Icon = item.icon;
-              const badgeCount = item.href === "/chat" ? unreadChatCount : item.href === "/demandes" ? demandesEnAttente : 0;
-              return (
-                <li key={item.href} className="min-w-0">
-                  <Link
-                    href={item.href}
-                    onClick={() => setOpen(false)}
-                    className={cn(
-                      "relative flex h-full min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl px-1.5 py-2.5 text-center text-xs font-medium leading-tight transition-colors data-[pending=true]:bg-primary/10 data-[pending=true]:text-primary",
-                      active ? "bg-primary/10 text-primary" : "bg-muted/50 text-foreground active:bg-muted"
-                    )}
-                  >
-                    <Icon className="h-5 w-5 shrink-0" />
-                    <span className="line-clamp-2">{item.label}</span>
-                    {badgeCount > 0 ? (
-                      <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.6875rem] font-semibold text-primary-foreground">
-                        {badgeCount}
-                      </span>
-                    ) : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </SheetContent>
-      </Sheet>
+      {/* « Plus » n'ouvre plus une grille d'icônes : le menu complet sort en tiroir de la gauche
+          (au bouton, ou en glissant le doigt vers la droite sur la page). */}
+      <MenuTiroir role={role} ouvert={open} onOuvert={setOpen} pastilles={{ "/chat": unreadChatCount, "/demandes": demandesEnAttente }} />
     </>
   );
 }

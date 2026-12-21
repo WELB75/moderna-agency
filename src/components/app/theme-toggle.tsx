@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { iconeEnteteClass, iconeEnteteTrait } from "@/components/app/entete-icone";
 
 const noopSubscribe = () => () => {};
 
@@ -27,13 +28,13 @@ export function ThemeToggle() {
       type="button"
       variant="ghost"
       size="icon"
-      className="size-10 md:size-8"
+      className={iconeEnteteClass}
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
       title={isDark ? "Mode clair" : "Mode sombre"}
       disabled={!mounted}
     >
-      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+      {isDark ? <Sun className="h-5 w-5" strokeWidth={iconeEnteteTrait} /> : <Moon className="h-5 w-5" strokeWidth={iconeEnteteTrait} />}
     </Button>
   );
 }

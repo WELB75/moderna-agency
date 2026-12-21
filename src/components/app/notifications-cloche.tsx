@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellRing, CalendarCheck, Megaphone, MessageSquare, Send, Smartphone, TriangleAlert, type LucideIcon } from "lucide-react";
+import { iconeEnteteClass, iconeEnteteTrait } from "@/components/app/entete-icone";
 import { toast } from "sonner";
 import Link from "@/components/app/link";
 import { Button } from "@/components/ui/button";
@@ -283,10 +284,10 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   return (
     <Popover open={ouvert} onOpenChange={ouvrir}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" className="relative size-10 md:size-8" aria-label={compteur > 0 ? `Notifications : ${compteur} nouvelle${compteur > 1 ? "s" : ""}` : "Notifications"} title="Notifications">
-          <Bell className="h-[1.125rem] w-[1.125rem]" />
+        <Button type="button" variant="ghost" size="icon" className={iconeEnteteClass} aria-label={compteur > 0 ? `Notifications : ${compteur} nouvelle${compteur > 1 ? "s" : ""}` : "Notifications"} title="Notifications">
+          <Bell className="h-5 w-5" strokeWidth={iconeEnteteTrait} />
           {compteur > 0 ? (
-            <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold leading-none text-primary-foreground ring-2 ring-background md:-right-1 md:-top-1">
+            <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold leading-none text-primary-foreground ring-2 ring-background">
               {compteur > 9 ? "9+" : compteur}
             </span>
           ) : null}

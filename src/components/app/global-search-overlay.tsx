@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "@/components/app/link";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { SearchResult } from "@/lib/actions/search";
+import { Button } from "@/components/ui/button";
+import { iconeEnteteClass, iconeEnteteTrait } from "@/components/app/entete-icone";
 
 const TYPE_LABELS: Record<SearchResult["type"], string> = {
   logement: "Logement",
@@ -18,8 +21,14 @@ const TYPE_LABELS: Record<SearchResult["type"], string> = {
 // Recherche globale de l'en-tête : on tape directement dans la barre et les résultats s'affichent
 // en dessous, au fil de la frappe — plus de fenêtre plein écran avec fond flouté (Kamel,
 // 2026-11-03 : "ici je veux plus cet effet, je veux la recherche ajax direct ici").
-// Clavier : ⌘K / Ctrl+K place le curseur dans la barre, ↑ ↓ choisissent un résultat, Entrée
-// l'ouvre, Échap ferme la liste.
+// 2026-12-21, Kamel : « mets que l'icône loupe pour la recherche, et quand on clique dessus on a
+// une animation fluide et smooth pour taper le nom, la villa ou autre ». Au repos il n'y a plus
+// qu'une loupe dans l'en-tête. Au toucher, le champ se déploie en cercle depuis la loupe et
+// recouvre l'en-tête (classe .recherche-entete, globals.css), le curseur déjà dedans : sur
+// téléphone le clavier sort dans le même geste. « Annuler », Échap, un toucher ailleurs ou la
+// sortie du champ resté vide le replient.
+// Clavier : ⌘K / Ctrl+K déploie le champ, ↑ ↓ choisissent un résultat, Entrée l'ouvre, Échap ferme
+// la liste puis le champ.
 export function GlobalSearchOverlay() {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -27,7 +36,10 @@ export function GlobalSearchOverlay() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(-1);
+  const [deplie, setDeplie] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const boutonRef = useRef<HTMLButtonElement>(null);
+  const panneauRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const requete = useRef(0);
   const listId = useId();
@@ -35,27 +47,52 @@ export function GlobalSearchOverlay() {
   const q = query.trim();
   const assez = q.length >= 2;
 
-  // ⌘K / Ctrl+K : met le curseur dans la barre.
+  // Déploie le champ depuis la loupe. Le curseur est posé dans le même geste que le toucher
+  // (flushSync rend le champ utilisable tout de suite) : c'est la condition pour que l'iPhone
+  // sorte son clavier.
+  const deplier = useCallback(() => {
+    const bouton = boutonRef.current;
+    const panneau = panneauRef.current;
+    if (bouton && panneau) {
+      const rb = bouton.getBoundingClientRect();
+      const rp = panneau.getBoundingClientRect();
+      panneau.style.setProperty("--origine", `${Math.round(rb.left + rb.width / 2 - rp.left)}px`);
+    }
+    flushSync(() => setDeplie(true));
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+
+  const replier = useCallback(() => {
+    setDeplie(false);
+    setOpen(false);
+    setActive(-1);
+    setQuery("");
+    setResults([]);
+    inputRef.current?.blur();
+  }, []);
+
+  // ⌘K / Ctrl+K : déploie le champ.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        inputRef.current?.focus();
-        inputRef.current?.select();
+        deplier();
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [deplier]);
 
-  // Clic en dehors : referme la liste.
+  // Toucher en dehors : replie le champ.
   useEffect(() => {
+    if (!deplie) return;
     function onPointerDown(e: PointerEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) replier();
     }
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, []);
+  }, [deplie, replier]);
 
   // Recherche en direct, avec un court délai. Le numéro de requête évite qu'une réponse lente
   // d'une frappe précédente écrase le résultat de la frappe en cours.
@@ -86,17 +123,27 @@ export function GlobalSearchOverlay() {
   }
 
   function ouvrir(r: SearchResult) {
-    fermer();
-    setQuery("");
-    setResults([]);
-    inputRef.current?.blur();
+    replier();
     router.push(r.href);
+  }
+
+  // Sortie du champ (clavier refermé par « OK », par exemple) alors qu'il est vide : on replie.
+  // Un instant plus tard, pour laisser « Effacer » ou « Annuler » reprendre la main.
+  function onBlur() {
+    window.setTimeout(() => {
+      const actif = document.activeElement;
+      if (inputRef.current?.value.trim() || (actif && containerRef.current?.contains(actif))) return;
+      replier();
+    }, 180);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Escape") {
-      if (open) fermer();
-      else inputRef.current?.blur();
+      if (open && assez) fermer();
+      else {
+        replier();
+        boutonRef.current?.focus();
+      }
       return;
     }
     if (!assez || results.length === 0) return;
@@ -120,61 +167,80 @@ export function GlobalSearchOverlay() {
   const resultatsAJour = assez ? results : [];
 
   return (
-    <div ref={containerRef} className="relative w-full">
-      <div className="flex h-10 w-full items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 md:h-9">
-        {loading && assez ? (
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />
-        ) : (
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-        )}
-        <input
-          ref={inputRef}
-          type="search"
-          role="combobox"
-          aria-expanded={afficherListe}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          aria-label="Rechercher un voyageur, une villa, un appartement, un numéro ou une intervention"
-          autoComplete="off"
-          enterKeyHint="search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={onKeyDown}
-          // « Voyageur, villa, intervention… » était coupé sur téléphone (« interventic ») : trois
-          // mots courts qui disent ce qu'on peut taper, et qui tiennent dans le champ (2026-12-04).
-          placeholder="Voyageur, villa, appart, n°…"
-          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm [&::-webkit-search-cancel-button]:hidden"
-        />
-        {query ? (
-          <button
-            type="button"
-            aria-label="Effacer la recherche"
-            onClick={() => {
-              setQuery("");
-              setResults([]);
-              inputRef.current?.focus();
+    <div ref={containerRef} className="contents">
+      <Button
+        ref={boutonRef}
+        type="button"
+        variant="ghost"
+        size="icon"
+        className={iconeEnteteClass}
+        onClick={deplier}
+        aria-label="Rechercher un voyageur, une villa, un appartement, un numéro ou une intervention"
+        aria-expanded={deplie}
+        title="Rechercher (⌘K)"
+      >
+        <Search className="h-5 w-5" strokeWidth={iconeEnteteTrait} />
+      </Button>
+
+      {/* Le champ, posé sur la rangée de l'en-tête (le <header> est son repère). Toujours dans la
+          page, pour pouvoir y poser le curseur dans le geste même du toucher ; replié, il est
+          invisible et hors d'atteinte (inert). */}
+      <div ref={panneauRef} className="recherche-entete absolute inset-x-0 bottom-0 z-10 flex h-14 items-center gap-1 bg-background pl-4 pr-2 md:pl-6 md:pr-4" data-ouverte={deplie} inert={!deplie}>
+        <div className="recherche-entete-champ flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-muted px-3.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-primary/20">
+          {loading && assez ? (
+            <Loader2 className="h-[1.125rem] w-[1.125rem] shrink-0 animate-spin text-muted-foreground" aria-hidden />
+          ) : (
+            <Search className="h-[1.125rem] w-[1.125rem] shrink-0 text-muted-foreground" strokeWidth={iconeEnteteTrait} aria-hidden />
+          )}
+          <input
+            ref={inputRef}
+            type="search"
+            role="combobox"
+            aria-expanded={afficherListe}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+            aria-label="Rechercher un voyageur, une villa, un appartement, un numéro ou une intervention"
+            autoComplete="off"
+            enterKeyHint="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
             }}
-            className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        ) : (
-          <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[0.6875rem] font-medium text-muted-foreground sm:inline-block">
-            ⌘K
-          </kbd>
-        )}
+            onFocus={() => setOpen(true)}
+            onBlur={onBlur}
+            onKeyDown={onKeyDown}
+            // « Voyageur, villa, intervention… » était coupé sur téléphone (« interventic ») : trois
+            // mots courts qui disent ce qu'on peut taper, et qui tiennent dans le champ (2026-12-04).
+            placeholder="Voyageur, villa, appart, n°…"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Effacer la recherche"
+              onClick={() => {
+                setQuery("");
+                setResults([]);
+                inputRef.current?.focus();
+              }}
+              className="-mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : null}
+        </div>
+        <button type="button" onClick={replier} className="h-10 shrink-0 rounded-full px-3 text-sm font-medium text-foreground/80 transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
+          Annuler
+        </button>
       </div>
 
-      {afficherListe ? (
+      {afficherListe && deplie ? (
         <div
           id={listId}
           role="listbox"
-          className="fixed inset-x-3 top-safe-header z-50 max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg md:absolute md:inset-x-0 md:top-full md:mt-1.5 md:max-h-96"
+          className="recherche-entete-liste absolute inset-x-3 top-full z-50 mt-1.5 max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg md:inset-x-6 md:max-h-96"
         >
           {resultatsAJour.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">{loading ? "Recherche…" : `Aucun résultat pour « ${q} ».`}</p>
@@ -190,11 +256,7 @@ export function GlobalSearchOverlay() {
                 >
                   <Link
                     href={r.href}
-                    onClick={() => {
-                      fermer();
-                      setQuery("");
-                      setResults([]);
-                    }}
+                    onClick={replier}
                     onMouseEnter={() => setActive(i)}
                     className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors ${i === active ? "bg-muted" : "hover:bg-muted/60"}`}
                   >

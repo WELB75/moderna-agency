@@ -44,7 +44,7 @@ import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
 import { volsParReservation } from "@/lib/vols";
-import { RowIcon, RowTitle, panneauUniClass, panneauUniIconeClass } from "@/components/app/dashboard-ui";
+import { RowIcon, RowTitle, compteurSectionClass, panneauUniClass, panneauUniIconeClass } from "@/components/app/dashboard-ui";
 import { cn } from "@/lib/utils";
 import { type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import { BedDouble, Wrench, ChevronLeft, ChevronRight, CircleCheck, MoreVertical, Home } from "lucide-react";
@@ -557,8 +557,13 @@ export default async function DashboardPage({
                   import) monte à droite de la date. Il occupait seul une rangée entière, d'où une
                   bande vide au-dessus de « Sur place maintenant ». Marges négatives : la rangée garde
                   la hauteur du titre. */}
-              <div className="flex items-center justify-between gap-2">
-                <JourneeTitre now={now} />
+              <div className="flex items-center justify-between gap-1">
+                {/* 2026-12-21 (Kamel) : la date et « Cette semaine » sur la même ligne. Si la date
+                    est trop longue pour l'écran (ou le texte agrandi), la navigation passe dessous. */}
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-2">
+                  <JourneeTitre now={now} />
+                  <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+                </div>
                 {/* Synchro/import : rarement utilisés au quotidien, repliés derrière un seul bouton. */}
                 <details className="group relative -my-2 -mr-2 shrink-0">
                   <summary
@@ -586,7 +591,6 @@ export default async function DashboardPage({
                   </div>
                 </details>
               </div>
-              <SemaineNav offsetSemaines={offsetSemaines} rangeStart={rangeStart} rangeEnd={rangeEnd} reservations={toutesResas} />
             </div>
             {offsetSemaines === 0 ? (
               <div aria-label="Votre journée" className="min-w-0 lg:max-w-[28rem]">
@@ -639,7 +643,7 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
           <BedDouble className="h-3.5 w-3.5" />
         </span>
         <h2 className="text-[0.9375rem] font-semibold">Sur place maintenant</h2>
-        <span className="text-sm text-muted-foreground">· {resas.length}</span>
+        <span className={compteurSectionClass}>{resas.length}</span>
       </div>
       <div className="divide-y border-t">
         {resas.map((r) => (
@@ -650,41 +654,31 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
   );
 }
 
-// En-tête de l'agenda : navigation de semaine à gauche, bilan de la semaine (arrivées/départs du
-// domaine affiché) à droite. Les flèches gardent l'onglet actif (même URL, paramètre semaine).
-function SemaineNav({
-  offsetSemaines,
-  rangeStart,
-  rangeEnd,
-  reservations: resas,
-}: {
-  offsetSemaines: number;
-  rangeStart: Date;
-  rangeEnd: Date;
-  reservations: ReservationRow[];
-}) {
-  const nbIn = resas.filter((r) => new Date(r.checkIn) >= rangeStart && new Date(r.checkIn) <= rangeEnd).length;
-  const nbOut = resas.filter((r) => new Date(r.checkOut) >= rangeStart && new Date(r.checkOut) <= rangeEnd).length;
+// Navigation de semaine, à la suite de la date. Les flèches gardent l'onglet actif (même URL,
+// paramètre semaine). 2026-12-21 (Kamel : « 8 arrivées et 9 départs, retire-le, laisse que les
+// arrivées, départs et sur place ») : plus de bilan de la semaine à droite, les trois compteurs du
+// jour suffisent.
+function SemaineNav({ offsetSemaines, rangeStart, rangeEnd }: { offsetSemaines: number; rangeStart: Date; rangeEnd: Date }) {
   const hrefSemaine = (n: number) => (n === 0 ? "/dashboard" : `/dashboard?semaine=${n}`);
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="inline-flex h-8 items-center rounded-lg border border-border bg-card p-0.5">
+    <>
+      <div className="inline-flex h-8 shrink-0 items-center rounded-full border border-border bg-card p-0.5">
         <Link
           href={hrefSemaine(offsetSemaines - 1)}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label="Semaine précédente"
           title="Semaine précédente"
         >
           <ChevronLeft className="h-4 w-4" />
         </Link>
-        <h2 className="px-1 text-sm font-semibold tracking-tight sm:text-[0.9375rem]">
+        <h2 className="px-0.5 text-[0.8125rem] font-semibold tracking-tight sm:text-sm">
           {offsetSemaines === 0
             ? "Cette semaine"
             : `${format(rangeStart, "d MMM", { locale: fr })} – ${format(rangeEnd, "d MMM yyyy", { locale: fr })}`}
         </h2>
         <Link
           href={hrefSemaine(offsetSemaines + 1)}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label="Semaine suivante"
           title="Semaine suivante"
         >
@@ -696,14 +690,7 @@ function SemaineNav({
           Revenir à aujourd&apos;hui
         </Link>
       ) : null}
-      <span className="ml-auto text-xs text-muted-foreground">
-        {nbIn + nbOut === 0
-          ? "Rien de prévu"
-          : [nbIn > 0 ? `${nbIn} arrivée${nbIn > 1 ? "s" : ""}` : null, nbOut > 0 ? `${nbOut} départ${nbOut > 1 ? "s" : ""}` : null]
-              .filter(Boolean)
-              .join(" · ")}
-      </span>
-    </div>
+    </>
   );
 }
 
@@ -801,7 +788,9 @@ function Agenda({
                 <span className="text-sm text-muted-foreground">
                   {format(bloc.day, semaineCourante && (isToday(bloc.day) || isTomorrow(bloc.day)) ? "EEEE d MMMM" : "d MMMM", { locale: fr })}
                 </span>
-                <span className="ml-auto text-xs text-muted-foreground">
+                {/* Bilan de la semaine : à droite sur ordinateur ; sur téléphone la ligne est prise par la
+          date et la navigation, et l'agenda dessous le détaille jour par jour. */}
+      <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">
                   {nbIn > 0 ? `${nbIn} arrivée${nbIn > 1 ? "s" : ""}` : null}
                   {nbIn > 0 && nbOut > 0 ? " · " : null}
                   {nbOut > 0 ? `${nbOut} départ${nbOut > 1 ? "s" : ""}` : null}
