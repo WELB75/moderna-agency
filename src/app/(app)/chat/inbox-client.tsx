@@ -259,21 +259,21 @@ const LigneConversation = memo(function LigneConversation({
         onClick={() => onSelect(c.key)}
         className={cn(
           "relative flex w-full gap-3 border-b border-border px-4 py-3 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_5.5rem]",
-          active ? "bg-accent/70 dark:bg-accent" : "hover:bg-muted/60"
+          active ? "bg-accent/70 dark:bg-accent" : nonLue ? "bg-primary/[0.05] hover:bg-primary/[0.08]" : "hover:bg-muted/60"
         )}
       >
         {active ? <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-primary" aria-hidden /> : null}
         <Avatar name={c.name} channel={c.channel} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <p className={cn("truncate text-sm", nonLue ? "font-bold" : "font-semibold")}>{c.name}</p>
+            <p className={cn("truncate text-[0.9375rem]", nonLue ? "font-bold" : "font-medium")}>{c.name}</p>
             <span className={cn("shrink-0 text-xs tabular-nums", nonLue ? "font-semibold text-primary" : "text-muted-foreground")}>
               {formatTime(c.lastAt)}
             </span>
           </div>
           <div className="mt-0.5 flex items-center gap-2">
-            <p className={cn("min-w-0 flex-1 truncate text-sm", nonLue ? "text-foreground" : "text-muted-foreground")}>{apercuTexte}</p>
-            {nonLue ? <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Non lu" /> : null}
+            <p className={cn("min-w-0 flex-1 truncate text-sm", nonLue ? "font-medium text-foreground" : "text-muted-foreground")}>{apercuTexte}</p>
+            {nonLue ? <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" aria-label="Non lu" /> : null}
           </div>
           <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", STATUS_DOT[c.status])} aria-hidden />
@@ -309,10 +309,48 @@ export function InboxClient({
   // retour. Ordinateur : liste et conversation côte à côte.
   const estMobile = useEstMobile();
   const [mobileOuvert, setMobileOuvert] = useState(Boolean(initialKey));
+  // Conversation ouverte par un toucher (ou arrivée par un lien ?conv=) : seule celle-là compte
+  // comme lue. Avant, la première de la liste, sélectionnée d'office, était marquée lue au
+  // chargement de la page, même sur téléphone où on ne l'avait pas ouverte (2026-12-21, Fouad).
+  const [ouverteParToi, setOuverteParToi] = useState<string | null>(initialKey ?? null);
+
+  // Retour en arrière sur téléphone (2026-12-21, Fouad : « qu'on puisse revenir en arrière
+  // facilement »). Ouvrir une conversation ajoute une entrée à l'historique (?conv=) : le bouton
+  // retour du téléphone, le geste retour et la flèche en haut ramènent à la liste au lieu de
+  // quitter les Messages. Un glissement du doigt vers la droite sur la conversation fait pareil.
+  const entreePoussee = useRef(false);
   const ouvrirConversation = useCallback((key: string) => {
     setSelectedKey(key);
+    setOuverteParToi(key);
     setMobileOuvert(true);
+    if (window.matchMedia("(max-width: 767px)").matches && !entreePoussee.current) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("conv", key);
+      window.history.pushState(null, "", url);
+      entreePoussee.current = true;
+    }
   }, []);
+  const retourALaListe = useCallback(() => {
+    if (entreePoussee.current) {
+      window.history.back(); // popstate referme la conversation
+      return;
+    }
+    setMobileOuvert(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("conv")) {
+      url.searchParams.delete("conv");
+      window.history.replaceState(null, "", url);
+    }
+  }, []);
+  useEffect(() => {
+    function surRetour() {
+      entreePoussee.current = false;
+      setMobileOuvert(new URL(window.location.href).searchParams.has("conv"));
+    }
+    window.addEventListener("popstate", surRetour);
+    return () => window.removeEventListener("popstate", surRetour);
+  }, []);
+  const glissement = useRef<{ x: number; y: number } | null>(null);
 
   // Suivi "lu" : une conversation affichée à l'écran est marquée lue (la pastille du menu
   // descend). Sur mobile, la conversation n'est "affichée" qu'une fois ouverte.
@@ -335,20 +373,27 @@ export function InboxClient({
 
   const selected = conversations.find((c) => c.key === selectedKey) ?? null;
 
-  const aLire = selected && (!estMobile || mobileOuvert) && estNonLue(selected) ? selected.key : null;
+  // Envoie aussi l'heure du dernier message vu (voir lib/actions/messages-lus.ts). La conversation
+  // n'est comptée lue ici qu'une fois la lecture enregistrée : en cas d'échec, elle reste non lue
+  // au lieu de paraître lue puis de redevenir non lue au chargement suivant.
+  const aLire =
+    selected && selected.key === ouverteParToi && (!estMobile || mobileOuvert) && estNonLue(selected) ? selected : null;
+  const aLireCle = aLire?.key ?? null;
+  const aLireDernier = aLire?.lastAt ?? null;
   useEffect(() => {
-    if (!aLire) return;
+    if (!aLireCle) return;
     fetch("/api/messages/lue", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ key: aLire }),
+      body: JSON.stringify({ key: aLireCle, lastAt: aLireDernier }),
     })
-      .then(() => {
-        setLus((prev) => new Set(prev).add(aLire));
+      .then((r) => {
+        if (!r.ok) return;
+        setLus((prev) => new Set(prev).add(aLireCle));
         window.dispatchEvent(new Event("messages-lus"));
       })
       .catch(() => {});
-  }, [aLire]);
+  }, [aLireCle, aLireDernier]);
 
   // Le fil s'ouvre sur le message le plus récent (en bas), comme dans une messagerie.
   const filMessagesRef = useRef<HTMLDivElement>(null);
@@ -439,7 +484,14 @@ export function InboxClient({
         <div className="space-y-3 border-b border-border px-4 pb-3 pt-4">
           <div className="flex items-baseline justify-between gap-3">
             <h1 className="text-lg font-semibold tracking-tight">Messages</h1>
-            <p className={cn("text-xs", nonLusCount > 0 ? "font-medium text-foreground" : "text-muted-foreground")}>{sousTitre}</p>
+            <p
+              className={cn(
+                "text-xs",
+                nonLusCount > 0 ? "rounded-full bg-primary px-2 py-0.5 font-semibold text-primary-foreground" : "text-muted-foreground"
+              )}
+            >
+              {sousTitre}
+            </p>
           </div>
           {notice ? <p className="text-xs text-amber-700 dark:text-amber-400">{notice}</p> : null}
 
@@ -512,7 +564,7 @@ export function InboxClient({
                   )}
                 >
                   {f.value !== "all" ? <CanalDot source={f.value} size="xs" /> : null}
-                  {f.value === "all" ? f.label : null}
+                  {f.value === "booking" ? "Booking" : f.label}
                 </button>
               );
             })}
@@ -572,17 +624,36 @@ export function InboxClient({
       </div>
 
       {/* ---- Conversation ---- */}
-      <div className={cn("min-w-0 flex-1 flex-col md:flex", mobileOuvert ? "flex" : "hidden")}>
+      <div
+        className={cn("min-w-0 flex-1 flex-col md:flex", mobileOuvert ? "flex" : "hidden")}
+        // Sur téléphone, glisser vers la droite ramène à la liste (et n'ouvre pas le menu latéral).
+        data-sans-tiroir=""
+        onTouchStart={(e) => {
+          const cible = e.target instanceof Element ? e.target : null;
+          glissement.current =
+            e.touches.length === 1 && !cible?.closest("textarea, input, select")
+              ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+              : null;
+        }}
+        onTouchEnd={(e) => {
+          const d = glissement.current;
+          glissement.current = null;
+          if (!d || !estMobile || !mobileOuvert) return;
+          const dx = e.changedTouches[0].clientX - d.x;
+          const dy = e.changedTouches[0].clientY - d.y;
+          if (dx > 80 && Math.abs(dy) < dx * 0.5) retourALaListe();
+        }}
+      >
         {selected ? (
           <>
             <div className="flex items-center gap-2 border-b border-border px-2 py-2.5 md:gap-3 md:px-4">
               <button
                 type="button"
-                onClick={() => setMobileOuvert(false)}
+                onClick={retourALaListe}
                 aria-label="Retour à la liste des conversations"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-muted md:hidden"
+                className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:bg-muted md:hidden"
               >
-                <ArrowLeft className="h-5 w-5" />
+                <ArrowLeft className="h-6 w-6" />
               </button>
               <Avatar name={selected.name} channel={selected.channel} size="lg" />
               <div className="min-w-0 flex-1">
