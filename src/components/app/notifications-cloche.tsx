@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { abonnerPush, desabonnerPush, envoyerAnnonceEquipe, envoyerTestPush, marquerVues } from "@/lib/actions/notifications";
 import { useRoleAcces } from "@/components/app/role-provider";
 import { LONGUEUR_MAX_ANNONCE, quandNotif, type CategorieNotif } from "@/lib/notifications-regles";
-import { jouerSonCaisse, preparerSonCaisse, reglerSonCaisse, sonCaisseActif } from "@/lib/son-caisse";
+import { jouerSonCaisse, jouerSonNotification, preparerSonCaisse, reglerSonCaisse, sonCaisseActif } from "@/lib/son-caisse";
 import type { NotificationApp } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
@@ -123,7 +123,7 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   const admin = useRoleAcces() === "admin";
   const [annonceOuverte, setAnnonceOuverte] = useState(false);
   const [annonce, setAnnonce] = useState("");
-  // Son de caisse à chaque nouvelle réservation (réglage de cet appareil, actif par défaut).
+  // Sons de l'app à chaque notification (réglage de cet appareil, actif par défaut).
   const sonActif = useSyncExternalStore(suivreReglageSon, sonCaisseActif, () => true);
   const plusRecente = items[0]?.id ?? "aucune";
   const compteur = vuJusqua === plusRecente ? 0 : nonLues;
@@ -142,7 +142,16 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
   // (toutes ses requêtes) pour une pastille — la liste arrive déjà à jour à chaque navigation.
   useEffect(() => {
     const surMessage = (e: MessageEvent) => {
+      // Le service worker demande à l'app de jouer le son d'une notification qui arrive (caisse
+      // pour une réservation, tintement pour le reste). On répond si on l'a vraiment joué : sinon
+      // c'est le son du téléphone qui sonne (public/sw.js).
+      if (e.data?.type === "son-superhosts") {
+        const joue = sonCaisseActif() && (e.data.son === "caisse" ? jouerSonCaisse() : jouerSonNotification());
+        e.ports[0]?.postMessage({ joue });
+        return;
+      }
       if (e.data?.type !== "notification-superhosts") return;
+      // Ancien service worker (pas encore mis à jour sur cet appareil) : il passe le son ici.
       if (e.data.son === "caisse" && sonCaisseActif()) jouerSonCaisse();
       // L'essai de la cloche ne crée rien dans la liste : inutile de la relire.
       if (e.data.tag === "test") return;
@@ -374,10 +383,10 @@ export function NotificationsCloche({ items, nonLues, clePublique }: { items: No
 
         <label className="flex cursor-pointer items-center justify-between gap-3 border-b px-4 py-2.5 text-[0.8125rem] leading-snug">
           <span className="min-w-0">
-            Son de caisse à chaque nouvelle réservation
-            <span className="block text-xs text-muted-foreground">Quand Superhosts est ouvert sur cet appareil.</span>
+            Sons de l&apos;app à chaque notification
+            <span className="block text-xs text-muted-foreground">Caisse pour une réservation, tintement pour le reste. App fermée : le son du téléphone.</span>
           </span>
-          <Switch checked={sonActif} onCheckedChange={changerSon} aria-label="Son de caisse à chaque nouvelle réservation" />
+          <Switch checked={sonActif} onCheckedChange={changerSon} aria-label="Sons de l'app à chaque notification" />
         </label>
 
         {items.length === 0 ? (
