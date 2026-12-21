@@ -182,11 +182,14 @@ export function TarificationView({
           onClick={() => setFiltresOuverts((o) => !o)}
           aria-expanded={filtresVisibles}
           aria-controls="calendrier-filtres"
-          title="Recherche, type de logement, prix et nuits isolées"
-          className="relative"
+          title="Recherche, prix et nuits isolées"
+          // Icône seule (2026-12-21, Fouad : le mois « on le voit pas beaucoup ») : le mot « Filtres »
+          // prenait la place du sélecteur de mois sur la même ligne.
+          size="icon"
+          className="relative shrink-0"
         >
           <SlidersHorizontal className="h-4 w-4" />
-          <span className="max-[380px]:sr-only">Filtres</span>
+          <span className="sr-only">Filtres</span>
           {filtreActif ? <span aria-hidden className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" /> : null}
           {filtreActif ? <span className="sr-only">(filtre actif)</span> : null}
         </Button>
@@ -631,7 +634,9 @@ function TarificationGrid({
       </Button>
       <Select value={format(dateEnTete, "yyyy-MM")} onValueChange={allerAuMois}>
         <SelectTrigger aria-label="Aller au mois" className={compact ? "w-40 min-w-0 flex-1 capitalize" : "w-40 capitalize"}>
-          <SelectValue />
+          {/* Téléphone : le mois seul (« décembre »), sans l'année, pour qu'il se lise en entier
+              sur la ligne (2026-12-21, Fouad). La liste garde « décembre 2026 ». */}
+          <SelectValue>{compact ? format(dateEnTete, "MMMM", { locale: fr }) : undefined}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {moisGroupes.map((m) => (
