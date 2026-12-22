@@ -6,12 +6,29 @@ import { getDb } from "@/db";
 // la fiche du logement, avec sa date de relevé. Table créée à la volée.
 export const TEMPERATURE_CIBLE = 30;
 
+// Relevés transmis à distance, quand personne ne peut les saisir sur la fiche (Fouad, 2026-12-22, au
+// téléphone : « la Villa Tania […] elle est à 29 degrés 4 », « la Villa Wimiliim […] 28 degrés 9 »).
+// Posés à la première lecture, seulement s'ils sont plus récents que le relevé enregistré : une
+// saisie faite ensuite sur la fiche l'emporte toujours. Idempotent.
+const RELEVES_TRANSMIS: { villaId: string; valeur: number; le: string }[] = [
+  { villaId: "e7df576b-111b-4fcd-874b-c6885a6b95cb", valeur: 29.4, le: "2026-12-22T00:10:00Z" }, // Villa Tania (n°3)
+  { villaId: "ea6cd59d-287b-41f8-8d4f-aa147b93d083", valeur: 28.9, le: "2026-12-22T00:11:00Z" }, // Villa Wimiliim (n°16)
+];
+
 let tablePrete: Promise<void> | null = null;
 function assurerTable(): Promise<void> {
   if (!tablePrete) {
     tablePrete = getDb()
       .execute(sql`CREATE TABLE IF NOT EXISTS piscine_temperature (villa_id uuid PRIMARY KEY, temperature numeric(4,1) NOT NULL, releve_at timestamptz NOT NULL DEFAULT now())`)
-      .then(() => undefined)
+      .then(async () => {
+        for (const r of RELEVES_TRANSMIS) {
+          await getDb().execute(sql`
+            INSERT INTO piscine_temperature (villa_id, temperature, releve_at) VALUES (${r.villaId}, ${r.valeur}, ${r.le}::timestamptz)
+            ON CONFLICT (villa_id) DO UPDATE SET temperature = EXCLUDED.temperature, releve_at = EXCLUDED.releve_at
+            WHERE piscine_temperature.releve_at < EXCLUDED.releve_at
+          `);
+        }
+      })
       .catch((e) => {
         tablePrete = null;
         throw e;
