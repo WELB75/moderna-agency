@@ -26,6 +26,8 @@ import { TableauVol } from "@/components/app/tableau-vol";
 // et l'autre en mouvement. RAK pour un départ, au pire faut remplacer par une voiture ? Genre il
 // va bientôt prendre l'avion via l'aéroport. Je te laisse réfléchir à la meilleure solution. »
 // Un seul avion par piste, donc, et une histoire qui se lit dans l'ordre :
+// 2026-12-22, Kamel : « l'avion dans Départ doit être dans l'autre sens, vu qu'il repart » : il est
+// donc retourné, nez à droite, et sa fumée part à gauche.
 // - départ : c'est une VOITURE qui roule vers l'aéroport à mesure que le départ approche ; à
 //   « RAK » l'attend son avion, cabré, moteurs en route (c'est lui qui est animé et qui fume, à la
 //   place de la petite icône fixe de décollage) ;
@@ -99,10 +101,10 @@ export function PisteVol({ quand, sens = "arrivee", className, jaune = false, re
       {depart ? (
         <>
           RAK
-          <span className={cn("relative ml-0.5 mr-2.5 block", teinte.avion)}>
-            {!fini ? fumee() : null}
+          <span className={cn("relative ml-2.5 mr-0.5 block", teinte.avion)}>
+            {!fini ? fumee("piste-vol-fumee-depart") : null}
             <span className={cn("block", !fini && "piste-vol-decolle")}>
-              <Plane className="h-4 w-4 rotate-[247deg] fill-current" strokeWidth={1.5} />
+              <Plane className="h-4 w-4 rotate-[23deg] fill-current" strokeWidth={1.5} />
             </span>
           </span>
         </>
