@@ -405,7 +405,7 @@ svg.lucide[stroke-width="2"] {
 .piste-vol-atterrit {
   animation: piste-vol-atterrit 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-/* Départ : l'avion qui attend à « RAK », cabré, grimpe (vers la gauche) puis reprend sa montée. */
+/* Départ : l'avion qui attend à « RAK », cabré, nez à droite, grimpe puis reprend sa montée. */
 .piste-vol-decolle {
   animation: piste-vol-decolle 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
@@ -425,6 +425,10 @@ svg.lucide[stroke-width="2"] {
   height: 0;
   color: var(--muted-foreground);
   --fx: 1;
+  --fy: 1;
+}
+.piste-vol-fumee-depart {
+  --fx: -1;
   --fy: 1;
 }
 .piste-vol-fumee-arrivee {
@@ -466,10 +470,10 @@ svg.lucide[stroke-width="2"] {
 @keyframes piste-vol-decolle {
   0%,
   100% {
-    transform: translate(1.5px, 1.5px) rotate(-3deg);
+    transform: translate(-1.5px, 1.5px) rotate(3deg);
   }
   50% {
-    transform: translate(-2px, -2.5px) rotate(4deg);
+    transform: translate(2px, -2.5px) rotate(-4deg);
   }
 }
 @keyframes piste-vol-roule {
