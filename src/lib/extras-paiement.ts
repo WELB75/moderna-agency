@@ -5,14 +5,14 @@ import { getDb } from "@/db";
 import { reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
 import { getBaseUrl } from "@/lib/base-url";
-import { getStripe } from "@/lib/caution/stripe";
+import { compteExtrasSepare, getStripe, getStripeExtras } from "@/lib/caution/stripe";
 import { eurDepuisMad } from "@/lib/services-catalogue";
 
 // Paiement en ligne des extras (services et activités confirmés) depuis l'espace voyageur
 // /sejour/[id] — pendant de la Guest Page SuperHote (« catalogue d'extras commandés et payés en
 // autonomie »). Parcours : l'équipe confirme une demande en posant un montant en dirhams (/demandes)
 // -> la demande passe « à payer » -> le voyageur clique « Payer » dans son espace -> Stripe Checkout
-// (même compte Stripe que la caution) -> webhook / retour sur la page -> demandes marquées payées.
+// (compte Stripe des extras, voir getStripeExtras) -> webhook / retour sur la page -> demandes marquées payées.
 //
 // Stripe encaisse en euros (compte déjà réglé ainsi pour les cautions) : le montant est converti au
 // taux fixe de l'app (11 MAD = 1 €, voir devises.ts) ; le montant en dirhams reste la
@@ -77,7 +77,7 @@ export async function creerSessionPaiementExtras(reservationId: string): Promise
   const chemin = `/sejour/${reservationId}`;
   const villa = resa.villaNom ?? "Superhosts";
 
-  const session = await getStripe().checkout.sessions.create({
+  const session = await getStripeExtras().checkout.sessions.create({
     mode: "payment",
     client_reference_id: reservationId,
     customer_email: resa.guestEmail && /\S+@\S+\.\S+/.test(resa.guestEmail) ? resa.guestEmail : undefined,
@@ -111,11 +111,22 @@ export async function creerSessionPaiementExtras(reservationId: string): Promise
 
 const idDe = (v: string | { id: string } | null | undefined): string | null => (typeof v === "string" ? v : (v?.id ?? null));
 
+// Un voyageur peut finir de payer une session ouverte avant le changement de compte : si le compte des
+// extras ne la connaît pas, on la cherche sur le compte des cautions.
+async function relireSession(id: string): Promise<Stripe.Checkout.Session> {
+  try {
+    return await getStripeExtras().checkout.sessions.retrieve(id);
+  } catch (err) {
+    if (!compteExtrasSepare() || (err as { code?: string }).code !== "resource_missing") throw err;
+    return getStripe().checkout.sessions.retrieve(id);
+  }
+}
+
 // Appelé par le webhook Stripe ET au retour du voyageur (idempotent) : relit la session chez
 // Stripe, et si elle est payée, marque les demandes concernées comme réglées.
 export async function enregistrerPaiementExtras(checkoutSessionId: string): Promise<{ payee: boolean; reservationId: string | null }> {
   await assurerColonnesExtras();
-  const session = await getStripe().checkout.sessions.retrieve(checkoutSessionId);
+  const session = await relireSession(checkoutSessionId);
   if (session.metadata?.type !== METADATA_TYPE_EXTRAS) return { payee: false, reservationId: null };
   const reservationId = session.metadata.reservationId ?? null;
   if (session.payment_status !== "paid" || !reservationId) return { payee: false, reservationId };

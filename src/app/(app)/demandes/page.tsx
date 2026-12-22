@@ -7,10 +7,11 @@ import { DemandeMessageEquipe, SupprimerDemande } from "@/components/app/demande
 import { CopierLienServices } from "@/components/app/copier-lien-services";
 import { DemandePhotoBagages } from "@/components/app/demande-photo-bagages";
 import { EtapeBagages } from "@/components/app/etape-bagages";
-import { codeRetrait, HEURE_FLEXIBLE, SERVICES_BAGAGES, SERVICES_CONSIGNE } from "@/lib/services-catalogue";
+import { codeRetrait, HEURE_FLEXIBLE, montantEstime, SERVICES_BAGAGES, SERVICES_CONSIGNE } from "@/lib/services-catalogue";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
 import { coursesParCoursier, estCuisiniere, jourLong, messageCoursier, messageCuisiniere, partiesNote } from "@/lib/demandes-message";
 import { nowInMorocco } from "@/lib/now";
+import { joursFacturesSejour, piscineToutLeSejour } from "@/lib/piscine-sejour";
 
 export const dynamic = "force-dynamic";
 
@@ -90,13 +91,17 @@ export default async function DemandesPage() {
     const cuisine = estCuisiniere(r.serviceKey);
     const resa = { guestName: r.guestName, villaNom: r.villaNom, villaNumero: r.villaNumero, checkIn: String(r.checkIn), checkOut: String(r.checkOut) };
     const cuisiniere = cuisiniereParResa.get(r.reservationId);
+    const jours = piscineToutLeSejour(r.serviceKey, r.note) ? joursFacturesSejour(r.checkIn, r.checkOut) : undefined;
+    const prixJour = jours ? montantEstime(r.serviceKey, r.nb) : null;
     return (
       <li key={r.id} className="px-3 py-3 sm:px-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        {/* Le texte garde toute la largeur et les actions passent dessous : côte à côte, le formulaire de
+            prix écrasait le texte jusqu'à un mot par ligne (2026-12-22). */}
+        <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <p className="flex min-h-9 flex-wrap items-center gap-2 text-sm font-semibold">
               {r.label}
-              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${CLASSE[r.statut]}`}>{LIBELLE[r.statut]}</span>
+              <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${CLASSE[r.statut]}`}>{LIBELLE[r.statut]}</span>
               {r.montantMad ? (
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.paiement === "payee" ? "bg-emerald-100 text-emerald-800" : r.paiement === "a_payer" ? "bg-sky-100 text-sky-800" : "bg-muted text-muted-foreground"}`}>
                   {r.montantMad.toLocaleString("fr-FR")} MAD · {r.paiement === "payee" ? "payé en ligne" : r.paiement === "a_payer" ? "à payer en ligne" : "sur place"}
@@ -104,7 +109,7 @@ export default async function DemandesPage() {
               ) : null}
             </p>
             <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground capitalize">{jourLong(r.jour)}</span> · {r.heure === HEURE_FLEXIBLE ? "heure à convenir" : r.heure.replace(":", "h")} · {r.nb} personne{r.nb > 1 ? "s" : ""}
+              <span className="font-medium text-foreground capitalize">{jourLong(r.jour)}</span> · {jours ? "" : `${r.heure === HEURE_FLEXIBLE ? "heure à convenir" : r.heure.replace(":", "h")} · `}{r.nb} personne{r.nb > 1 ? "s" : ""}
             </p>
             {cuisine && Object.keys(p).length > 0 ? (
               <ul className="space-y-0.5 text-sm">
@@ -121,14 +126,24 @@ export default async function DemandesPage() {
             ) : r.note ? (
               <p className="text-sm text-amber-700 dark:text-amber-400">{r.note}</p>
             ) : null}
+            {jours && prixJour && r.statut === "demandee" ? (
+              <p className="text-sm tabular-nums">
+                <span className="font-semibold">{(jours * prixJour).toLocaleString("fr-FR")} MAD</span>
+                <span className="text-muted-foreground"> · {jours} jour{jours > 1 ? "s" : ""} × {prixJour.toLocaleString("fr-FR")} MAD</span>
+              </p>
+            ) : null}
             {SERVICES_BAGAGES.has(r.serviceKey) && !compact ? <DemandePhotoBagages id={r.id} photoUrl={r.photoUrl} /> : null}
             {SERVICES_CONSIGNE.has(r.serviceKey) && r.statut !== "refusee" && (!compact || r.bagageEtape === "pris") ? <EtapeBagages id={r.id} etape={r.bagageEtape} code={codeRetrait(r.id)} /> : null}
           </div>
-          <div className="flex shrink-0 flex-wrap items-start gap-1">
-            {!compact ? <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={Boolean(r.cuisiniereIncluse) && cuisine} /> : null}
+          <div className="shrink-0">
             <SupprimerDemande id={r.id} libelle={`${r.label} — ${r.guestName}`} />
           </div>
         </div>
+        {!compact ? (
+          <div className="mt-2">
+            <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={Boolean(r.cuisiniereIncluse) && cuisine} jours={jours} />
+          </div>
+        ) : null}
         {!compact && cuisine ? (
           <DemandeMessageEquipe
             messageCuisiniere={messageCuisiniere({ serviceKey: r.serviceKey, serviceLabel: r.label, jour: r.jour, heure: r.heure, nbPersonnes: r.nb, note: r.note }, resa)}

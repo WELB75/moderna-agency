@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { getStripe, secretWebhookStripe, StripeConfigError } from "@/lib/caution/stripe";
+import { getStripe, getStripeExtras, secretWebhookStripe, secretWebhookStripeExtras, StripeConfigError } from "@/lib/caution/stripe";
 import { enregistrerSessionTerminee, traiterEmpreinteAnnulee, traiterEmpreinteCapturee } from "@/lib/caution/service";
 import { enregistrerPaiementExtras, estSessionExtras } from "@/lib/extras-paiement";
 
@@ -12,19 +12,36 @@ export const maxDuration = 30;
 // STRIPE_WEBHOOK_SECRET : sans elle valide, la requête est rejetée et rien n'est lu.
 // Route publique (voir proxy.ts), donc la signature est la seule protection.
 export async function POST(req: NextRequest) {
-  let event: Stripe.Event;
+  let event: Stripe.Event | null = null;
+  let compteExtras = false; // événement signé par le compte Stripe des extras (LLC)
   try {
     const signature = req.headers.get("stripe-signature");
     if (!signature) return NextResponse.json({ error: "Signature manquante." }, { status: 400 });
     // Corps brut obligatoire : la signature porte sur les octets exacts reçus.
     const corps = await req.text();
-    event = await getStripe().webhooks.constructEventAsync(corps, signature, secretWebhookStripe());
+    const secretExtras = secretWebhookStripeExtras();
+    if (secretExtras) {
+      try {
+        event = await getStripeExtras().webhooks.constructEventAsync(corps, signature, secretExtras);
+        compteExtras = true;
+      } catch {
+        // pas signé par ce compte : on vérifie avec celui des cautions
+      }
+    }
+    if (!event) event = await getStripe().webhooks.constructEventAsync(corps, signature, secretWebhookStripe());
   } catch (err) {
     if (err instanceof StripeConfigError) return NextResponse.json({ error: err.message }, { status: 500 });
     return NextResponse.json({ error: "Signature invalide." }, { status: 400 });
   }
 
   try {
+    // Compte des extras : seuls les paiements de l'espace voyageur le concernent, jamais les cautions.
+    if (compteExtras) {
+      if (event.type === "checkout.session.completed" && estSessionExtras(event.data.object as Stripe.Checkout.Session)) {
+        await enregistrerPaiementExtras((event.data.object as Stripe.Checkout.Session).id);
+      }
+      return NextResponse.json({ received: true });
+    }
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;

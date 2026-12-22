@@ -22,6 +22,7 @@ export function DemandeServiceActions({
   nbPersonnes = 1,
   montantMad,
   inclus = false,
+  jours,
 }: {
   id: string;
   statut: Statut;
@@ -31,10 +32,13 @@ export function DemandeServiceActions({
   montantMad?: number | null;
   // Cuisinière incluse dans le loyer de cette villa : pas de prix pré-rempli (règlement sur place = rien).
   inclus?: boolean;
+  // Piscine chauffée « tout le séjour » : nombre de jours facturés, le prix du jour est multiplié.
+  jours?: number;
 }) {
   const [enCours, startTransition] = useTransition();
   const [saisie, setSaisie] = useState(false);
-  const estimation = serviceKey && !inclus ? montantEstime(serviceKey, nbPersonnes) : null;
+  const prixJour = serviceKey && !inclus ? montantEstime(serviceKey, nbPersonnes) : null;
+  const estimation = prixJour !== null ? prixJour * (jours ?? 1) : null;
   const [montant, setMontant] = useState<string>(montantMad != null ? String(montantMad) : estimation != null ? String(estimation) : "");
 
   function changer(s: Statut, m?: number | null) {
@@ -59,34 +63,51 @@ export function DemandeServiceActions({
   }
 
   if (saisie) {
+    const saisi = Number(montant.replace(/\s/g, "").replace(",", "."));
     return (
       <form
-        className="flex flex-wrap items-center gap-1.5"
+        className="space-y-3 rounded-xl border bg-muted/40 p-3"
         onSubmit={(e) => {
           e.preventDefault();
           confirmerAvecMontant();
         }}
       >
-        <div className="relative">
-          <Input
-            autoFocus
-            inputMode="numeric"
-            value={montant}
-            onChange={(e) => setMontant(e.target.value)}
-            placeholder="Sur place"
-            className="h-9 w-32 pr-11"
-            aria-label="Montant en dirhams"
-          />
-          <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">MAD</span>
+        {statut === "confirmee" && jours && prixJour ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+            <span className="text-muted-foreground tabular-nums">
+              {jours} jour{jours > 1 ? "s" : ""} × {prixJour.toLocaleString("fr-FR")} MAD <span className="text-xs">(départ non compté)</span>
+            </span>
+            {estimation !== null && saisi !== estimation ? (
+              <button type="button" className="font-semibold text-primary tabular-nums underline-offset-4 hover:underline" onClick={() => setMontant(String(estimation))}>
+                Mettre {estimation.toLocaleString("fr-FR")} MAD
+              </button>
+            ) : (
+              <span className="font-semibold tabular-nums">{estimation?.toLocaleString("fr-FR")} MAD</span>
+            )}
+          </div>
+        ) : null}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+          <div className="relative col-span-2 sm:w-44">
+            <Input
+              autoFocus
+              inputMode="numeric"
+              value={montant}
+              onChange={(e) => setMontant(e.target.value)}
+              placeholder="Sur place"
+              className="h-10 pr-12 font-semibold tabular-nums"
+              aria-label="Montant total en dirhams"
+            />
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">MAD</span>
+          </div>
+          <Button type="submit" className="h-10" disabled={enCours}>
+            <Check className="h-4 w-4" />
+            Confirmer
+          </Button>
+          <Button type="button" variant="ghost" className="h-10 text-muted-foreground" disabled={enCours} onClick={() => setSaisie(false)}>
+            Annuler
+          </Button>
         </div>
-        <Button type="submit" size="sm" className="h-9" disabled={enCours}>
-          <Check className="h-3.5 w-3.5" />
-          Confirmer
-        </Button>
-        <Button type="button" size="sm" variant="ghost" className="h-9 text-muted-foreground" disabled={enCours} onClick={() => setSaisie(false)}>
-          Annuler
-        </Button>
-        <p className="basis-full text-xs text-muted-foreground">Avec un montant, le voyageur peut payer en ligne depuis son espace. Vide = règlement sur place.</p>
+        <p className="text-xs text-muted-foreground">Le voyageur paie ce montant en ligne depuis son espace. Laisse vide pour un règlement sur place.</p>
       </form>
     );
   }
