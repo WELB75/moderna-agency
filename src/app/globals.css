@@ -397,10 +397,6 @@ svg.lucide[stroke-width="2"] {
   color: var(--muted-foreground);
   animation: piste-vol-defile 1.2s linear infinite;
 }
-/* Départ : la piste est en miroir, les tirets filent vers la gauche. */
-.piste-vol-tirets-retour {
-  animation-direction: reverse;
-}
 /* Arrivée : l'avion, nez vers le bas, glisse vers le sol puis reprend sa descente. */
 .piste-vol-atterrit {
   animation: piste-vol-atterrit 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
@@ -414,7 +410,7 @@ svg.lucide[stroke-width="2"] {
   animation: piste-vol-roule 0.9s ease-in-out infinite;
 }
 /* Fumée : trois bouffées derrière l'avion, qui gonflent et s'effacent l'une après l'autre. Au
-   départ, l'avion regarde à gauche, cabré : la fumée part à droite, un peu plus bas. À l'arrivée
+   départ, l'avion regarde à droite, cabré : la fumée part à gauche, un peu plus bas. À l'arrivée
    (.piste-vol-fumee-arrivee), il descend vers la droite : elle reste derrière, à gauche, un peu
    plus haut. La direction tient dans --fx / --fy. */
 .piste-vol-fumee {
