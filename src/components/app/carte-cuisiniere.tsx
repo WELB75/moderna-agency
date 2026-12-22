@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBasket, X } from "lucide-react";
 import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, TAUX_MAD_PAR_EUR, type ArticleCarte, type TypeVillaCuisine, eurDepuisMad } from "@/lib/services-catalogue";
-import { FORMULES_PETIT_DEJ, boissonsChaudes, personnesFormules, prixFormulesMad, texteFormules, type ChoixFormules, type CleFormule } from "@/lib/formules-petit-dej";
+import { CREDITS_FORMULES, FORMULES_PETIT_DEJ, boissonsChaudes, personnesFormules, prixFormulesMad, texteFormules, type ChoixFormules, type CleFormule } from "@/lib/formules-petit-dej";
 import { cn } from "@/lib/utils";
 import { Prix } from "@/components/app/prix";
 import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
@@ -143,6 +143,7 @@ const T = {
     cafes: "Combien de cafés ?",
     cafesTexte: (the: number, cafe: number) => `Thé : ${the} · Café : ${cafe}`,
     manqueFormule: "Choisissez une formule de petit-déjeuner.",
+    photos: "Photos d'illustration :",
     plat: "Plat principal",
     platTexte: "Un seul plat par jour, servi avec une entrée.",
     memePlat: "Le même chaque jour",
@@ -188,6 +189,7 @@ const T = {
     cafes: "How many coffees?",
     cafesTexte: (the: number, cafe: number) => `Tea: ${the} · Coffee: ${cafe}`,
     manqueFormule: "Choose a breakfast option.",
+    photos: "Photos for illustration:",
     plat: "Main dish",
     platTexte: "One dish per day, served with a starter.",
     memePlat: "Same dish every day",
@@ -312,22 +314,28 @@ function ListeFormules({ formules, cafes, nb, onChange, langue, t }: { formules:
         {FORMULES_PETIT_DEJ.map((f) => {
           const n = formules[f.key] ?? 0;
           return (
-            <li key={f.key} className={cn("px-4 py-3.5", n > 0 && "bg-neutral-50")}>
-              <button type="button" aria-pressed={n > 0} onClick={() => choisir(f.key)} className="flex w-full items-start gap-3 text-left">
-                <IconeCarteRepas cle={f.icone} className={cn("mt-0.5 h-6 w-6 shrink-0", teinteIcone(n > 0))} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="text-[0.9375rem] font-semibold">{tr(f, langue)}</span>
-                    <span className="shrink-0 whitespace-nowrap text-[0.9375rem] font-semibold tabular-nums">{f.mad} MAD</span>
-                  </span>
-                  <span className="mt-0.5 flex items-start justify-between gap-3">
-                    <span className="min-w-0 text-xs leading-relaxed text-neutral-600">{f.articles.map((a) => tr(a, langue)).join(" · ")}</span>
-                    <span className="shrink-0 whitespace-nowrap text-[0.6875rem] leading-relaxed text-neutral-500">≈ {enEuros(f.mad)} €</span>
+            <li key={f.key} className={cn("px-4 py-4", n > 0 && "bg-neutral-50")}>
+              <button type="button" aria-pressed={n > 0} onClick={() => choisir(f.key)} className="block w-full text-left">
+                <span className={cn("relative block overflow-hidden rounded-xl", n > 0 && "ring-2 ring-neutral-900")}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- photo locale déjà compressée, sans transformation Vercel */}
+                  <img src={f.photo} alt="" loading="lazy" className="block h-36 w-full object-cover" />
+                  {n > 0 ? (
+                    <span className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-neutral-900 text-white">
+                      <Check className="h-4 w-4" />
+                    </span>
+                  ) : null}
+                </span>
+                <span className="mt-3 flex items-baseline justify-between gap-3">
+                  <span className="text-[1.0625rem] font-semibold tracking-tight">{tr(f, langue)}</span>
+                  <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+                    <span className="text-[1.0625rem] font-semibold">{f.mad} MAD</span>
+                    <span className="ml-1.5 text-xs text-neutral-500">≈ {enEuros(f.mad)} €</span>
                   </span>
                 </span>
+                <span className="mt-1 block text-[0.8125rem] leading-relaxed text-neutral-600">{f.articles.map((a) => tr(a, langue)).join(" · ")}</span>
               </button>
               {n > 0 ? (
-                <div className="mt-2.5 flex items-center justify-between pl-9">
+                <div className="mt-3 flex items-center justify-between">
                   <span className="text-xs text-neutral-600">{t.personnes}</span>
                   <Stepper valeur={n} onChange={(v) => changer({ ...formules, [f.key]: v })} max={30 - personnesFormules(formules) + n} />
                 </div>
@@ -345,6 +353,9 @@ function ListeFormules({ formules, cafes, nb, onChange, langue, t }: { formules:
           <Stepper valeur={cafes} onChange={(v) => onChange(formules, v)} max={chaudes} />
         </div>
       ) : null}
+      <p className="border-t border-neutral-200 px-4 py-2.5 text-[0.625rem] leading-snug text-neutral-400">
+        {t.photos} {CREDITS_FORMULES}
+      </p>
     </div>
   );
 }
