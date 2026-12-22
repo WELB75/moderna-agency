@@ -203,7 +203,8 @@ export function resumerCommandeCuisine(lignes: LigneCuisine[]): CommandeCuisine 
   if (actives.length === 0) return null;
   const notes = actives.map((l) => rubriquesNote(l.note));
   const premiere = (cle: string) => notes.map((n) => n[cle]).find(Boolean) ?? null;
-  const courses = premiere("Courses");
+  // Les courses du petit-déjeuner sont comprises dans la formule : le choix du voyageur (déjeuner) prime.
+  const courses = notes.map((n) => n["Courses"]).find((c) => c && !/comprises/i.test(c)) ?? premiere("Courses");
 
   const repas: RepasCuisine[] = [];
   for (const type of ["petit-dejeuner", "dejeuner"] as const) {

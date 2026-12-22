@@ -137,32 +137,8 @@ export const TARIF_CUISINIERE_JOUR_MAD = prixEur(30); // pour tout le groupe, pa
 // pluriel, pour la note lue par l'équipe (« 2 Verres de thé à la menthe »).
 export type ArticleCarte = { key: string; fr: string; en: string; detail?: { fr: string; en: string }; pluriel?: string };
 
-// Petit-déjeuner rangé par familles (Kamel, 2026-12-18) : le thé et le jus se commandent AU VERRE
-// (pas à la théière), confiture, miel, beurre, huile d'olive et Nutella sont servis en petits pots.
-export type GroupePetitDej = { key: string; fr: string; en: string; sous?: { fr: string; en: string }; articles: string[] };
-export const GROUPES_PETIT_DEJ: GroupePetitDej[] = [
-  { key: "crepes", fr: "Crêpes et galettes", en: "Pancakes & flatbreads", articles: ["msemen", "baghrir", "harcha", "crepes"] },
-  { key: "oeufs", fr: "Œufs et fromage", en: "Eggs & cheese", articles: ["omelette", "fromage"] },
-  { key: "pots", fr: "Petits pots", en: "Small pots", sous: { fr: "À tartiner ou pour tremper. 1 = un petit pot.", en: "To spread or dip. 1 = one small pot." }, articles: ["confiture", "miel", "beurre", "huile-olive", "nutella"] },
-  { key: "verres", fr: "Thé et jus", en: "Tea & juice", sous: { fr: "Au verre, pas à la théière. 1 = un verre.", en: "By the glass, not by the pot. 1 = one glass." }, articles: ["the-menthe", "jus-orange"] },
-];
-
 export const CARTE_REPAS = {
-  petitDejeuner: [
-    { key: "msemen", fr: "Msemen", en: "Msemen", detail: { fr: "Crêpe feuilletée, dorée à la poêle", en: "Flaky square flatbread, pan-fried" } },
-    { key: "baghrir", fr: "Baghrir", en: "Baghrir", detail: { fr: "Crêpe aux mille trous, moelleuse", en: "Spongy thousand-hole pancake" } },
-    { key: "harcha", fr: "Harcha", en: "Harcha", detail: { fr: "Galette de semoule, dorée à la poêle", en: "Pan-fried semolina flatbread" } },
-    { key: "crepes", fr: "Crêpes ou pancakes", en: "Crêpes or pancakes" },
-    { key: "omelette", fr: "Omelette", en: "Omelette" },
-    { key: "fromage", fr: "Fromage", en: "Cheese" },
-    { key: "confiture", fr: "Confiture", en: "Jam" },
-    { key: "miel", fr: "Miel", en: "Honey" },
-    { key: "beurre", fr: "Beurre", en: "Butter" },
-    { key: "huile-olive", fr: "Huile d'olive", en: "Olive oil" },
-    { key: "nutella", fr: "Nutella", en: "Nutella" },
-    { key: "the-menthe", fr: "Verre de thé", en: "Glass of tea", detail: { fr: "Thé à la menthe", en: "Mint tea" }, pluriel: "Verres de thé" },
-    { key: "jus-orange", fr: "Verre de jus d'orange", en: "Glass of orange juice", detail: { fr: "Fraîchement pressé", en: "Freshly squeezed" }, pluriel: "Verres de jus d'orange" },
-  ] as ArticleCarte[],
+  // Petit-déjeuner : quatre formules, voir lib/formules-petit-dej.ts.
   // Un seul plat principal par jour.
   platsPrincipaux: [
     { key: "poulet-roti", fr: "Poulet rôti (Jaj Mhamar)", en: "Roast chicken (Jaj Mhamar)" },
