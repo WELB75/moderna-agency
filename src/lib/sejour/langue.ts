@@ -72,6 +72,7 @@ const LIBELLES: Record<string, Autres> = {
   Jam: l("Mermelada", "Marmelade", "Marmellata", "Compota"),
   Butter: l("Mantequilla", "Butter", "Burro", "Manteiga"),
   Honey: l("Miel", "Honig", "Miele", "Mel"),
+  Egg: l("Huevo", "Ei", "Uovo", "Ovo"),
   Cheese: l("Queso", "Käse", "Formaggio", "Queijo"),
   "Olive oil": l("Aceite de oliva", "Olivenöl", "Olio d'oliva", "Azeite"),
   "Mint tea": l("Té a la menta", "Minztee", "Tè alla menta", "Chá de menta"),

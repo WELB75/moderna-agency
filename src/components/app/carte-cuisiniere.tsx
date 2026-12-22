@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBasket, X } from "lucide-react";
 import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, TAUX_MAD_PAR_EUR, type ArticleCarte, type TypeVillaCuisine, eurDepuisMad } from "@/lib/services-catalogue";
-import { CREDITS_FORMULES, FORMULES_PETIT_DEJ, boissonsChaudes, personnesFormules, prixFormulesMad, texteFormules, type ChoixFormules, type CleFormule } from "@/lib/formules-petit-dej";
+import { CREDITS_FORMULES, FORMULES_PETIT_DEJ, PRIX_SUPPLEMENT_MAD, SUPPLEMENTS_PETIT_DEJ, boissonsChaudes, personnesFormules, prixFormulesMad, prixSupplementsMad, texteFormules, type ChoixFormules, type ChoixSupplements, type CleFormule } from "@/lib/formules-petit-dej";
 import { cn } from "@/lib/utils";
 import { Prix } from "@/components/app/prix";
 import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
@@ -30,7 +30,7 @@ export type RepasChoix = { actif: boolean; jours: string[]; heure: string };
 export type CommandeCuisine = {
   nb: number;
   courses: Courses;
-  petitDej: RepasChoix & { formules: ChoixFormules; cafes: number };
+  petitDej: RepasChoix & { formules: ChoixFormules; cafes: number; supplements: ChoixSupplements };
   dejeuner: RepasChoix & { platCommun: string | null; parJour: boolean; platParJour: Record<string, string>; accompagnements: Record<string, number> };
   boissons: Record<string, number>;
   note: string;
@@ -45,7 +45,7 @@ export function commandeVide(nb: number, jours: string[]): CommandeCuisine {
   return {
     nb,
     courses: "coursier",
-    petitDej: { actif: true, jours: unJour, heure: "09:00", formules: {}, cafes: 0 },
+    petitDej: { actif: true, jours: unJour, heure: "09:00", formules: {}, cafes: 0, supplements: {} },
     dejeuner: { actif: true, jours: unJour, heure: "13:00", platCommun: null, parJour: false, platParJour: {}, accompagnements: {} },
     boissons: {},
     note: "",
@@ -65,9 +65,9 @@ export function joursFactures(c: CommandeCuisine): number {
   return s.size;
 }
 
-// Un montant par jour de petit-déjeuner : les formules, en plus de la cuisinière.
+// Un montant par jour de petit-déjeuner : les formules et leurs suppléments, en plus de la cuisinière.
 export function montantsFormules(c: CommandeCuisine): number[] {
-  const parJour = c.petitDej.actif ? prixFormulesMad(c.petitDej.formules) : 0;
+  const parJour = c.petitDej.actif ? prixFormulesMad(c.petitDej.formules) + prixSupplementsMad(c.petitDej.supplements) : 0;
   return parJour > 0 ? c.petitDej.jours.map(() => parJour) : [];
 }
 
@@ -106,7 +106,7 @@ export function lignesCommande(c: CommandeCuisine): LigneCommande[] {
   const fin = [boissons ? `Boissons : ${boissons}` : "", c.note.trim() ? `Précision : ${c.note.trim()}` : ""].filter(Boolean);
   const lignes: LigneCommande[] = [];
   if (c.petitDej.actif) {
-    const pd = texteFormules(c.petitDej.formules, c.petitDej.cafes);
+    const pd = texteFormules(c.petitDej.formules, c.petitDej.cafes, c.petitDej.supplements);
     for (const jour of c.petitDej.jours) lignes.push({ serviceKey: "cuisiniere-petit-dejeuner", jour, heure: c.petitDej.heure, nbPersonnes: personnesFormules(c.petitDej.formules), note: ["Courses : comprises dans la formule, par notre coursier", `Petit-déjeuner : ${pd}`, ...fin].join(" | ") });
   }
   if (c.dejeuner.actif) {
@@ -143,6 +143,8 @@ const T = {
     cafes: "Combien de cafés ?",
     cafesTexte: (the: number, cafe: number) => `Thé : ${the} · Café : ${cafe}`,
     manqueFormule: "Choisissez une formule de petit-déjeuner.",
+    supplements: "Suppléments",
+    supplementsTexte: `${PRIX_SUPPLEMENT_MAD} MAD la portion, par jour, en plus de la formule.`,
     photos: "Photos d'illustration :",
     plat: "Plat principal",
     platTexte: "Un seul plat par jour, servi avec une entrée.",
@@ -189,6 +191,8 @@ const T = {
     cafes: "How many coffees?",
     cafesTexte: (the: number, cafe: number) => `Tea: ${the} · Coffee: ${cafe}`,
     manqueFormule: "Choose a breakfast option.",
+    supplements: "Extras",
+    supplementsTexte: `${PRIX_SUPPLEMENT_MAD} MAD per portion and per day, on top of your breakfast.`,
     photos: "Photos for illustration:",
     plat: "Main dish",
     platTexte: "One dish per day, served with a starter.",
@@ -298,7 +302,7 @@ const enEuros = (mad: number) => (mad / TAUX_MAD_PAR_EUR).toLocaleString("fr-FR"
 
 // Les quatre formules (Kamel, 2026-12-22). Toucher une formule la donne à tout le groupe ; le
 // compteur sert aux groupes mélangés (4 Marocaine, 2 Express).
-function ListeFormules({ formules, cafes, nb, onChange, langue, t }: { formules: ChoixFormules; cafes: number; nb: number; onChange: (f: ChoixFormules, cafes: number) => void; langue: Langue; t: Textes }) {
+function ListeFormules({ formules, cafes, supplements, nb, onChange, onSupplements, langue, t }: { formules: ChoixFormules; cafes: number; supplements: ChoixSupplements; nb: number; onChange: (f: ChoixFormules, cafes: number) => void; onSupplements: (s: ChoixSupplements) => void; langue: Langue; t: Textes }) {
   const chaudes = boissonsChaudes(formules);
   const changer = (f: ChoixFormules) => onChange(f, Math.min(cafes, boissonsChaudes(f)));
   // Déjà choisie : on la retire. Il reste des personnes sans formule : elles prennent celle-ci. Tout
@@ -352,6 +356,12 @@ function ListeFormules({ formules, cafes, nb, onChange, langue, t }: { formules:
           </span>
           <Stepper valeur={cafes} onChange={(v) => onChange(formules, v)} max={chaudes} />
         </div>
+      ) : null}
+      {personnesFormules(formules) > 0 ? (
+        <section className="border-t border-neutral-200">
+          <Bandeau titre={t.supplements} sous={t.supplementsTexte} />
+          <ListeQuantites articles={SUPPLEMENTS_PETIT_DEJ} valeurs={supplements} onChange={onSupplements} langue={langue} />
+        </section>
       ) : null}
       <p className="border-t border-neutral-200 px-4 py-2.5 text-[0.625rem] leading-snug text-neutral-400">
         {t.photos} {CREDITS_FORMULES}
@@ -530,7 +540,7 @@ export function CarteCuisiniere({
             <div>
               <Etiquette sous={t.composerTexte}>{t.composer}</Etiquette>
               <div className="mt-2">
-                <ListeFormules formules={b.petitDej.formules} cafes={b.petitDej.cafes} nb={b.nb} onChange={(formules, cafes) => maj({ petitDej: { ...b.petitDej, formules, cafes } })} langue={langue} t={t} />
+                <ListeFormules formules={b.petitDej.formules} cafes={b.petitDej.cafes} supplements={b.petitDej.supplements} onSupplements={(supplements) => maj({ petitDej: { ...b.petitDej, supplements } })} nb={b.nb} onChange={(formules, cafes) => maj({ petitDej: { ...b.petitDej, formules, cafes } })} langue={langue} t={t} />
               </div>
             </div>
           </BlocRepas>

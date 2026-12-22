@@ -67,6 +67,24 @@ export const FORMULES_PETIT_DEJ: Formule[] = [
 // (CC BY 2.0) oblige à citer son auteur ; les trois autres sont sous Licence Unsplash.
 export const CREDITS_FORMULES = "Christopher Chung, Natalia Gusakova, Dad hotel (Unsplash), Sharon Hahn Darlin (CC BY 2.0)";
 
+// Suppléments (Kamel, 2026-12-22) : on ne compose plus à la pièce, on ajoute à sa formule. 10 MAD la
+// portion, par jour, le même prix pour tous. key = icône de icones-carte-repas.tsx.
+export const PRIX_SUPPLEMENT_MAD = 10;
+export type Supplement = { key: string; fr: string; en: string; pluriel: string };
+export const SUPPLEMENTS_PETIT_DEJ: Supplement[] = [
+  { key: "omelette", fr: "Œuf", en: "Egg", pluriel: "œufs" },
+  { key: "fromage", fr: "Fromage", en: "Cheese", pluriel: "parts de fromage" },
+  { key: "huile-olive", fr: "Huile d'olive", en: "Olive oil", pluriel: "portions d'huile d'olive" },
+  { key: "miel", fr: "Miel", en: "Honey", pluriel: "portions de miel" },
+  { key: "beurre", fr: "Beurre", en: "Butter", pluriel: "portions de beurre" },
+  { key: "msemen", fr: "Msemen", en: "Msemen", pluriel: "msemen" },
+];
+export type ChoixSupplements = Record<string, number>;
+
+export function prixSupplementsMad(s: ChoixSupplements = {}): number {
+  return SUPPLEMENTS_PETIT_DEJ.reduce((t, x) => t + (s[x.key] ?? 0) * PRIX_SUPPLEMENT_MAD, 0);
+}
+
 export type ChoixFormules = Partial<Record<CleFormule, number>>;
 
 const choisies = (c: ChoixFormules) => FORMULES_PETIT_DEJ.map((f) => ({ f, nb: c[f.key] ?? 0 })).filter((x) => x.nb > 0);
@@ -87,7 +105,7 @@ export function boissonsChaudes(c: ChoixFormules): number {
 
 // La phrase lue par l'équipe et la cuisinière (toujours en français) : les formules, le montant, puis
 // les quantités à préparer, additionnées d'une formule à l'autre.
-export function texteFormules(c: ChoixFormules, cafes: number): string {
+export function texteFormules(c: ChoixFormules, cafes: number, supplements: ChoixSupplements = {}): string {
   const liste = choisies(c);
   const quantites = new Map<string, { n: number; pluriel: string }>();
   const table = new Set<string>();
@@ -107,5 +125,7 @@ export function texteFormules(c: ChoixFormules, cafes: number): string {
   ajouter("café", "cafés", nbCafes);
   const aPreparer = [...quantites].map(([nom, q]) => `${q.n} ${q.n > 1 ? q.pluriel : nom}`);
   if (table.size > 0) aPreparer.push(`pour la table ${[...table].join(", ")}`);
-  return `${liste.map(({ f, nb }) => `${nb} × ${f.fr}`).join(", ")} (${prixFormulesMad(c)} MAD par jour). À préparer : ${aPreparer.join(", ")}`;
+  const sup = SUPPLEMENTS_PETIT_DEJ.filter((x) => (supplements[x.key] ?? 0) > 0).map((x) => `${supplements[x.key]} ${supplements[x.key] > 1 ? x.pluriel : x.fr.toLowerCase()}`);
+  const enPlus = sup.length > 0 ? `. Suppléments : ${sup.join(", ")}` : "";
+  return `${liste.map(({ f, nb }) => `${nb} × ${f.fr}`).join(", ")} (${prixFormulesMad(c) + prixSupplementsMad(supplements)} MAD par jour). À préparer : ${aPreparer.join(", ")}${enPlus}`;
 }
