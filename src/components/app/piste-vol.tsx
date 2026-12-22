@@ -20,14 +20,17 @@ import { TableauVol } from "@/components/app/tableau-vol";
 // haut avec un peu de fumée, et celui de l'arrivée en vert comme l'arrivée, incliné en mode
 // atterrissage. » Donc deux sens, en miroir l'un de l'autre :
 // - arrivée : l'avion vert va vers la droite, nez vers le bas, et descend sur « RAK » à droite ;
-// - départ : « RAK » est à gauche, en orange.
+// - départ : en orange, « RAK » est à droite aussi (voir plus bas).
 // Le même jour, devant le résultat sur son téléphone : « la fumée c'est pour les deux. Par contre
 // c'est pas logique pour les départs, ça va rejoindre un avion : ça fait deux avions, un statique
 // et l'autre en mouvement. RAK pour un départ, au pire faut remplacer par une voiture ? Genre il
 // va bientôt prendre l'avion via l'aéroport. Je te laisse réfléchir à la meilleure solution. »
 // Un seul avion par piste, donc, et une histoire qui se lit dans l'ordre :
-// 2026-12-22, Kamel : « l'avion dans Départ doit être dans l'autre sens, vu qu'il repart » : il est
-// donc retourné, nez à droite, et sa fumée part à gauche.
+// 2026-12-22, Kamel, devant la voiture qui « roulait à contre-sens » : « c'est la voiture qui va vers
+// l'avion ; l'avion reste au terminal de RAK à droite et la voiture part de gauche pour se retrouver
+// à droite ». Le départ n'est donc plus en miroir : comme l'arrivée, tout avance de gauche à
+// droite et « RAK » est à droite ; la voiture roule capot en avant, l'avion attend nez à droite,
+// sa fumée derrière lui.
 // - départ : c'est une VOITURE qui roule vers l'aéroport à mesure que le départ approche ; à
 //   « RAK » l'attend son avion, cabré, moteurs en route (c'est lui qui est animé et qui fume, à la
 //   place de la petite icône fixe de décollage) ;
@@ -37,8 +40,8 @@ import { TableauVol } from "@/components/app/tableau-vol";
 const FENETRE_MS = 7 * 24 * 3600 * 1000;
 
 // La voiture du départ : silhouette pleine, comme l'avion, pour se lire en tout petit ; les vitres
-// et le creux des roues reprennent le fond de la tuile. Dessinée capot à droite (elle est retournée
-// à l'affichage, puisqu'elle roule vers la gauche).
+// et le creux des roues reprennent le fond de la tuile. Dessinée capot à droite, elle roule vers la
+// droite, sans être retournée.
 function Voiture({ className }: { className?: string }) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
@@ -81,8 +84,8 @@ export function PisteVol({ quand, sens = "arrivee", className, jaune = false, re
   const retard = reel ? retardArriveeMin(reel) : null;
   const heureArrivee = reel ? hhmmMaroc(new Date(arriveeMs(reel)).toISOString()) : null;
   const teinte = TEINTES[jaune ? "jaune" : sens];
-  // Position de l'avion (ou de la voiture) sur la piste, depuis la gauche : en miroir pour un départ.
-  const position = `${(depart ? 1 - avancement : avancement) * 100}%`;
+  // Position de l'avion (ou de la voiture) sur la piste, depuis la gauche : même sens au départ et à l'arrivée.
+  const position = `${avancement * 100}%`;
   const fait = `${avancement * 100}%`;
 
   const fumee = (classe?: string) => (
@@ -93,20 +96,20 @@ export function PisteVol({ quand, sens = "arrivee", className, jaune = false, re
     </span>
   );
 
-  // Le repère au bout de la piste. Arrivée : l'icône d'atterrissage et « RAK ». Départ : « RAK »
-  // et l'avion qui attend le voyageur — le seul avion de la piste, cabré, avec sa fumée tant que
-  // le départ n'a pas eu lieu.
+  // Le repère au bout de la piste, à droite. Arrivée : l'icône d'atterrissage et « RAK ». Départ :
+  // l'avion qui attend le voyageur, nez à droite — le seul avion de la piste, cabré, avec sa fumée
+  // derrière lui tant que le départ n'a pas eu lieu — puis « RAK ».
   const repere = (
     <span className={cn("inline-flex shrink-0 items-center gap-1 text-[0.625rem] font-semibold tracking-[0.12em]", fini ? teinte.repere : "text-muted-foreground")}>
       {depart ? (
         <>
-          RAK
           <span className={cn("relative ml-2.5 mr-0.5 block", teinte.avion)}>
             {!fini ? fumee("piste-vol-fumee-depart") : null}
             <span className={cn("block", !fini && "piste-vol-decolle")}>
               <Plane className="h-4 w-4 rotate-[23deg] fill-current" strokeWidth={1.5} />
             </span>
           </span>
+          RAK
         </>
       ) : (
         <>
@@ -121,19 +124,18 @@ export function PisteVol({ quand, sens = "arrivee", className, jaune = false, re
   return (
     <div className={className} suppressHydrationWarning>
     <div className="flex items-center gap-2" aria-hidden>
-      {depart ? repere : null}
       <div className="relative h-5 min-w-0 flex-1">
         {/* Le chemin déjà fait : trait plein, derrière l'avion ou la voiture. */}
-        <div className={cn("absolute top-1/2 h-px -translate-y-1/2", depart ? "right-0" : "left-0", teinte.trait)} style={{ width: fait }} />
+        <div className={cn("absolute left-0 top-1/2 h-px -translate-y-1/2", teinte.trait)} style={{ width: fait }} />
         {/* Le chemin restant : tirets qui avancent vers l'aéroport. */}
-        {!fini ? <div className={cn("piste-vol-tirets absolute top-1/2 h-px -translate-y-1/2", depart ? "piste-vol-tirets-retour left-0" : "right-0")} style={depart ? { right: fait } : { left: fait }} /> : null}
+        {!fini ? <div className="piste-vol-tirets absolute right-0 top-1/2 h-px -translate-y-1/2" style={{ left: fait }} /> : null}
         {/* Ce qui avance sur la piste. Arrivée : l'avion, nez à droite, incliné vers le sol, sa
             fumée derrière lui ; posé, il est à plat et immobile. Départ : la voiture qui emmène le
             voyageur à l'aéroport, les roues sur le trait. */}
         {depart ? (
           <span className={cn("absolute top-1/2 -translate-x-1/2 -translate-y-[80%]", teinte.avion)} style={{ left: position }}>
             <span className={cn("block", !fini && "piste-vol-roule")}>
-              <Voiture className="h-[1.125rem] w-[1.125rem] -scale-x-100" />
+              <Voiture className="h-[1.125rem] w-[1.125rem]" />
             </span>
           </span>
         ) : (
@@ -145,7 +147,7 @@ export function PisteVol({ quand, sens = "arrivee", className, jaune = false, re
           </span>
         )}
       </div>
-      {depart ? null : repere}
+      {repere}
     </div>
     {reel && vol ? <TableauVol vol={reel} numero={vol.numero} compact className="mt-2" /> : null}
     </div>
