@@ -15,7 +15,7 @@ import { CARTE_DE, CARTE_ES, CARTE_IT, CARTE_PT } from "@/lib/sejour/textes-cart
 import { Prix } from "@/components/app/prix";
 import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
-import { CarteCuisiniere, joursFactures, lignesCommande, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
+import { CarteCuisiniere, joursFactures, lignesCommande, montantsFormules, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
 import { cn } from "@/lib/utils";
 import type { ExtraVoyageur } from "@/lib/extras-voyageur";
 import { TXT_ANNULATION } from "@/lib/sejour/textes-annulation";
@@ -375,6 +375,7 @@ export function CarteVoyageur({
   // la cuisinière est chiffré.
   const montants = [
     ...(cuisine && !cuisiniereIncluse ? Array<number>(joursFactures(cuisine)).fill(TARIF_CUISINIERE_JOUR_MAD) : []),
+    ...(cuisine ? montantsFormules(cuisine) : []),
     ...Object.entries(choix).map(([k, c]) => (SERVICES_BAGAGES.has(k) ? prixBagagesMad(k, nbBagages(c)) : PRIX_AFFICHES.has(k) ? (TARIFS[k]?.mad ?? 0) : 0)),
   ];
   const total = montants.reduce((s, m) => s + m, 0);
