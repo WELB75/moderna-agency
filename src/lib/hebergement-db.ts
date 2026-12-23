@@ -1,0 +1,189 @@
+import { sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { optionsValides, type Hebergement, type OptionId, type StatutDemande } from "@/lib/hebergement-regles";
+
+// Tables de l'espace hébergements, créées à la volée comme les codes promo (pas de migration).
+let prete: Promise<void> | null = null;
+
+export function assurerTablesHebergement(): Promise<void> {
+  if (!prete) {
+    prete = (async () => {
+      const db = getDb();
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS hebergement_fiches (
+          villa_id uuid PRIMARY KEY,
+          publie boolean NOT NULL DEFAULT false,
+          resume text NOT NULL DEFAULT '',
+          capacite integer,
+          options jsonb NOT NULL DEFAULT '[]'::jsonb,
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )
+      `);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS hebergement_demandes (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          villa_id uuid NOT NULL,
+          arrivee date NOT NULL,
+          depart date NOT NULL,
+          voyageurs integer NOT NULL,
+          nom text NOT NULL,
+          telephone text,
+          email text,
+          message text,
+          code_promo text,
+          promo_pourcentage integer NOT NULL DEFAULT 0,
+          total_eur numeric(10,2) NOT NULL,
+          plateforme_eur numeric(10,2) NOT NULL,
+          statut text NOT NULL DEFAULT 'nouvelle',
+          reservation_id uuid,
+          traite_par text,
+          traite_at timestamptz,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )
+      `);
+    })().catch((e) => {
+      prete = null;
+      throw e;
+    });
+  }
+  return prete;
+}
+
+type Ligne = Record<string, unknown>;
+
+export type FicheEquipe = {
+  villaId: string;
+  nom: string;
+  type: "villa" | "appartement";
+  chambres: number | null;
+  publie: boolean;
+  resume: string;
+  capacite: number | null;
+  options: OptionId[];
+  photo: string | null;
+};
+
+export async function listerFiches(): Promise<FicheEquipe[]> {
+  await assurerTablesHebergement();
+  const r = await getDb().execute(sql`
+    SELECT v.id, v.nom, v.type, v.nb_chambres, v.photo_url, f.publie, f.resume, f.capacite, f.options
+    FROM villas v LEFT JOIN hebergement_fiches f ON f.villa_id = v.id
+    ORDER BY v.nom
+  `);
+  return (r.rows as Ligne[]).map((l) => ({
+    villaId: String(l.id),
+    nom: String(l.nom),
+    type: l.type === "appartement" ? "appartement" : "villa",
+    chambres: l.nb_chambres == null ? null : Number(l.nb_chambres),
+    publie: Boolean(l.publie),
+    resume: String(l.resume ?? ""),
+    capacite: l.capacite == null ? null : Number(l.capacite),
+    options: optionsValides(l.options),
+    photo: (l.photo_url as string | null) ?? null,
+  }));
+}
+
+export async function enregistrerFiche(f: { villaId: string; publie: boolean; resume: string; capacite: number | null; options: OptionId[] }): Promise<void> {
+  await assurerTablesHebergement();
+  await getDb().execute(sql`
+    INSERT INTO hebergement_fiches (villa_id, publie, resume, capacite, options, updated_at)
+    VALUES (${f.villaId}, ${f.publie}, ${f.resume.slice(0, 600)}, ${f.capacite}, ${JSON.stringify(f.options)}::jsonb, now())
+    ON CONFLICT (villa_id) DO UPDATE SET publie = EXCLUDED.publie, resume = EXCLUDED.resume,
+      capacite = EXCLUDED.capacite, options = EXCLUDED.options, updated_at = now()
+  `);
+}
+
+export type HebergementPublic = Hebergement & { photo: string | null; galerie: string[] };
+
+function depuisLigne(l: Ligne): HebergementPublic {
+  const chambres = l.nb_chambres == null ? 1 : Number(l.nb_chambres);
+  return {
+    id: String(l.id),
+    type: l.type === "appartement" ? "appartement" : "villa",
+    nom: String(l.nom),
+    resume: String(l.resume ?? ""),
+    chambres,
+    capacite: l.capacite == null ? Math.max(2, chambres * 2) : Number(l.capacite),
+    options: optionsValides(l.options),
+    photo: (l.photo_url as string | null) ?? null,
+    galerie: Array.isArray(l.gallery_urls) ? (l.gallery_urls as string[]).filter((u) => typeof u === "string").slice(0, 12) : [],
+  };
+}
+
+// Seuls les logements publiés par l'équipe sont visibles : jamais de code, d'adresse exacte ni de propriétaire.
+export async function hebergementsPublies(): Promise<HebergementPublic[]> {
+  await assurerTablesHebergement();
+  const r = await getDb().execute(sql`
+    SELECT v.id, v.nom, v.type, v.nb_chambres, v.photo_url, v.gallery_urls, f.resume, f.capacite, f.options
+    FROM hebergement_fiches f JOIN villas v ON v.id = f.villa_id
+    WHERE f.publie = true ORDER BY v.nom
+  `);
+  return (r.rows as Ligne[]).map(depuisLigne);
+}
+
+export async function hebergementPublie(id: string): Promise<HebergementPublic | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return (await hebergementsPublies()).find((h) => h.id === id) ?? null;
+}
+
+export type DemandeHebergement = {
+  id: string;
+  villaId: string;
+  villaNom: string;
+  arrivee: string;
+  depart: string;
+  voyageurs: number;
+  nom: string;
+  telephone: string | null;
+  email: string | null;
+  message: string | null;
+  codePromo: string | null;
+  totalEur: number;
+  plateformeEur: number;
+  statut: StatutDemande;
+  reservationId: string | null;
+  createdAt: Date;
+};
+
+export async function creerDemande(d: Omit<DemandeHebergement, "id" | "villaNom" | "statut" | "reservationId" | "createdAt"> & { promoPourcentage: number }): Promise<string> {
+  await assurerTablesHebergement();
+  const r = await getDb().execute(sql`
+    INSERT INTO hebergement_demandes (villa_id, arrivee, depart, voyageurs, nom, telephone, email, message, code_promo, promo_pourcentage, total_eur, plateforme_eur)
+    VALUES (${d.villaId}, ${d.arrivee}, ${d.depart}, ${d.voyageurs}, ${d.nom}, ${d.telephone || null}, ${d.email || null}, ${d.message || null}, ${d.codePromo}, ${d.promoPourcentage}, ${d.totalEur}, ${d.plateformeEur})
+    RETURNING id
+  `);
+  return String((r.rows as Ligne[])[0].id);
+}
+
+export async function listerDemandes(): Promise<DemandeHebergement[]> {
+  await assurerTablesHebergement();
+  const r = await getDb().execute(sql`
+    SELECT d.*, v.nom AS villa_nom, d.arrivee::text AS arrivee_t, d.depart::text AS depart_t
+    FROM hebergement_demandes d JOIN villas v ON v.id = d.villa_id
+    ORDER BY (d.statut = 'nouvelle') DESC, d.created_at DESC LIMIT 200
+  `);
+  return (r.rows as Ligne[]).map((l) => ({
+    id: String(l.id),
+    villaId: String(l.villa_id),
+    villaNom: String(l.villa_nom),
+    arrivee: String(l.arrivee_t),
+    depart: String(l.depart_t),
+    voyageurs: Number(l.voyageurs),
+    nom: String(l.nom),
+    telephone: (l.telephone as string | null) ?? null,
+    email: (l.email as string | null) ?? null,
+    message: (l.message as string | null) ?? null,
+    codePromo: (l.code_promo as string | null) ?? null,
+    totalEur: Number(l.total_eur),
+    plateformeEur: Number(l.plateforme_eur),
+    statut: (l.statut as StatutDemande) ?? "nouvelle",
+    reservationId: (l.reservation_id as string | null) ?? null,
+    createdAt: new Date(l.created_at as string),
+  }));
+}
+
+export async function compterDemandesNouvelles(): Promise<number> {
+  await assurerTablesHebergement();
+  const r = await getDb().execute(sql`SELECT count(*)::int AS n FROM hebergement_demandes WHERE statut = 'nouvelle'`);
+  return Number((r.rows as Ligne[])[0]?.n ?? 0);
+}

@@ -573,6 +573,13 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
       <Horaires d={d} t={t} />
 
       {d.codePromo ? <CartePromo promo={d.codePromo} langue={langue} /> : null}
+      <a
+        href={d.codePromo ? `/hebergements?code=${encodeURIComponent(d.codePromo.code)}` : "/hebergements"}
+        className="mx-6 mt-4 flex items-center justify-between border border-neutral-900 px-5 py-4 text-[0.8125rem] font-semibold uppercase tracking-[0.12em]"
+      >
+        <span>{langue === "fr" ? "Réserver votre prochain séjour" : "Book your next stay"}</span>
+        <span aria-hidden>&rarr;</span>
+      </a>
 
       <PropositionsVoyageur reservationId={d.reservationId} langue={langue} propositions={d.propositions} piscineAnimee={d.piscineAnimee} piscineTemperature={d.piscineTemperature} versExtras={() => aller("extras")} />
 
