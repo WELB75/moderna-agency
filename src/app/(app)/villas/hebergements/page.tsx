@@ -71,7 +71,7 @@ export default async function PageHebergementsEquipe() {
                 </div>
                 <Button type="submit">Enregistrer</Button>
               </form>
-              <HebergementPhotosImport villaId={f.villaId} nbPhotos={f.nbPhotos} airbnb={f.airbnb} />
+              <HebergementPhotosImport villaId={f.villaId} nbPhotos={f.nbPhotos} photos={f.photos} airbnb={f.airbnb} />
             </CardContent>
           </Card>
         ))}

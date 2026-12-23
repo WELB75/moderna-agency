@@ -16,6 +16,13 @@ test("photos d'une page Airbnb : ordre gardé, sans doublon, sans photo de profi
   assert.deepEqual(photosDansPageAirbnb(html), [p("a"), p("b"), p("c"), p("z", "99")]);
 });
 
+test("photos d'une page Airbnb : numéro d'annonce en clair ou encodé, même annonce", () => {
+  const clair = (n: string) => `https://a0.muscache.com/im/pictures/hosting/Hosting-42/original/${n}.jpeg`;
+  const encode = (n: string, id = "42") => `https://a0.muscache.com/im/pictures/hosting/Hosting-${btoa(`StaySupplyListing:${id}`)}/original/${n}.jpeg`;
+  const html = [clair("a"), encode("b"), clair("c"), encode("d"), encode("z", "99"), encode("a")].map((u) => `"${u}"`).join(",");
+  assert.deepEqual(photosDansPageAirbnb(html, "42"), [clair("a"), encode("b"), clair("c"), encode("d")]);
+});
+
 test("liens collés : https seulement, pas de lien d'annonce ni d'adresse interne", () => {
   assert.deepEqual(liensPhotos("https://a.com/1.jpg\nhttp://a.com/2.jpg https://www.airbnb.fr/rooms/1 https://10.0.0.1/x.jpg\nhttps://a.com/1.jpg"), ["https://a.com/1.jpg"]);
 });
