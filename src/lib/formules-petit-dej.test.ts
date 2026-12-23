@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FORMULES_PETIT_DEJ, boissonsChaudes, personnesFormules, prixFormulesMad, texteFormules } from "./formules-petit-dej.ts";
+import { FORMULES_PETIT_DEJ, boissonsChaudes, personnesFormules, prixFormulesMad, prixSupplementsMad, texteFormules } from "./formules-petit-dej.ts";
 import { rubriquesNote, resumerCommandeCuisine } from "./nouveautes-voyageur-resume.ts";
 import { coursesParCoursier, messageCoursier, partiesNote } from "./demandes-message.ts";
 
@@ -50,4 +50,14 @@ test("les courses du déjeuner choisies par le voyageur passent avant celles de 
     { ...base, serviceKey: "cuisiniere-dejeuner", heure: "13:00", note: "Courses : faites par les voyageurs | Déjeuner : Kefta" },
   ] as Parameters<typeof resumerCommandeCuisine>[0])!;
   assert.equal(c.courses, "voyageurs");
+});
+
+test("suppléments : 10 MAD la portion, ajoutés au total et à la note", () => {
+  const sup = { omelette: 3, fromage: 1, "huile-olive": 2 };
+  assert.equal(prixSupplementsMad(sup), 60);
+  assert.equal(prixSupplementsMad(), 0);
+  const s = texteFormules({ marocaine: 2 }, 0, sup);
+  assert.match(s, /\(180 MAD par jour\)/);
+  assert.match(s, /\. Suppléments : 3 œufs, 1 fromage, 2 portions d'huile d'olive$/);
+  assert.doesNotMatch(texteFormules({ marocaine: 2 }, 0), /Suppléments/);
 });
