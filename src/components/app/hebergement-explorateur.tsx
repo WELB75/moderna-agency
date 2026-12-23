@@ -11,6 +11,17 @@ export type CarteHebergement = { id: string; type: "villa" | "appartement"; nom:
 const euro = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} €`;
 const champ = "h-12 w-full rounded-xl border border-[#dddddd] bg-white px-3 text-base text-[#222222] outline-none focus:border-[#660033]";
 
+function TuileDate({ libelle, valeur, min, onChange }: { libelle: string; valeur: string; min: string; onChange: (v: string) => void }) {
+  const texte = valeur ? new Date(`${valeur}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }) : null;
+  return (
+    <label className="relative block h-14 min-w-0 overflow-hidden rounded-2xl border border-[#dddddd] bg-white px-3 py-2 active:bg-[#f7f7f7]">
+      <span className="block text-[0.6875rem] font-semibold text-[#6a6a6a]">{libelle}</span>
+      <span className={`block truncate text-[0.9375rem] ${texte ? "font-semibold text-[#222222]" : "text-[#929292]"}`}>{texte ?? "Choisir"}</span>
+      <input type="date" value={valeur} min={min} onChange={(e) => onChange(e.target.value)} aria-label={libelle} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+    </label>
+  );
+}
+
 function Carrousel({ photos, nom, prioritaire }: { photos: string[]; nom: string; prioritaire: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
@@ -24,7 +35,7 @@ function Carrousel({ photos, nom, prioritaire }: { photos: string[]; nom: string
   if (total === 0) return <div className="aspect-[4/3] w-full bg-[#f1f1f1]" />;
   return (
     <div className="group relative">
-      <div ref={ref} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="flex aspect-[4/3] w-full snap-x snap-mandatory overflow-x-auto bg-[#f1f1f1] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={ref} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="flex aspect-[4/3] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-[#f1f1f1] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {photos.slice(0, total).map((u, k) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={u} src={u} alt={k === 0 ? nom : ""} loading={prioritaire && k === 0 ? "eager" : "lazy"} decoding="async" draggable={false} className="size-full shrink-0 snap-center object-cover" />
@@ -143,22 +154,25 @@ export function HebergementExplorateur(props: { hebergements: CarteHebergement[]
   const basculer = (o: OptionId) => setOptions((cur) => (cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o]));
   const reinitialiser = () => { setType(""); setChambres(0); setOptions([]); };
 
-  const puce = (actif: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors ${actif ? "border-[#660033] bg-[#660033] text-white" : "border-[#dddddd] bg-white text-[#222222]"}`;
+  const puce = (actif: boolean) => `inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium transition-colors ${actif ? "border-[#660033] bg-[#660033] text-white" : "border-[#dddddd] bg-white text-[#222222]"}`;
 
   return (
     <>
       <div className="sticky top-0 z-30 border-b border-[#ebebeb] bg-white/95 backdrop-blur">
-        <div className="mx-auto max-w-6xl space-y-3 px-4 py-3">
-          <div className="grid grid-cols-[1fr_1fr_5.5rem] gap-2 sm:grid-cols-[1fr_1fr_8rem_auto]">
-            <label className="min-w-0 text-xs font-semibold text-[#6a6a6a]">Arrivée<input type="date" value={arrivee} min={props.aujourdhui} onChange={(e) => { setArrivee(e.target.value); if (depart && e.target.value >= depart) setDepart(""); }} className={champ + " mt-1"} /></label>
-            <label className="min-w-0 text-xs font-semibold text-[#6a6a6a]">Départ<input type="date" value={depart} min={arrivee || props.aujourdhui} onChange={(e) => setDepart(e.target.value)} className={champ + " mt-1"} /></label>
-            <label className="min-w-0 text-xs font-semibold text-[#6a6a6a]">Voyageurs<input type="number" inputMode="numeric" min={1} max={40} value={voyageurs} onChange={(e) => setVoyageurs(e.target.value)} placeholder="2" className={champ + " mt-1"} /></label>
-            <button type="button" onClick={() => setFeuille(true)} className="relative col-span-3 inline-flex h-12 items-center justify-center gap-2 self-end rounded-xl border border-[#222222] px-4 text-sm font-semibold sm:col-span-1">
-              <SlidersHorizontal className="size-4" />Filtres{nbFiltres > 0 ? <span className="inline-flex size-5 items-center justify-center rounded-full bg-[#660033] text-xs text-white">{nbFiltres}</span> : null}
-            </button>
+        <div className="mx-auto max-w-6xl space-y-2.5 px-4 py-3">
+          <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+            <TuileDate libelle="Arrivée" valeur={arrivee} min={props.aujourdhui} onChange={(v) => { setArrivee(v); if (depart && v >= depart) setDepart(""); }} />
+            <TuileDate libelle="Départ" valeur={depart} min={arrivee || props.aujourdhui} onChange={setDepart} />
+            <div className="flex h-14 items-center rounded-2xl border border-[#dddddd] bg-white px-1">
+              <button type="button" aria-label="Un voyageur de moins" onClick={() => setVoyageurs(String(Math.max(1, (Number(voyageurs) || 2) - 1)))} className="inline-flex size-10 items-center justify-center rounded-full text-lg active:bg-[#f1f1f1]">&minus;</button>
+              <div className="min-w-9 text-center leading-tight"><span className="block text-base font-semibold">{Number(voyageurs) || 2}</span><span className="block text-[0.625rem] text-[#6a6a6a]">voyageurs</span></div>
+              <button type="button" aria-label="Un voyageur de plus" onClick={() => setVoyageurs(String(Math.min(40, (Number(voyageurs) || 2) + 1)))} className="inline-flex size-10 items-center justify-center rounded-full text-lg active:bg-[#f1f1f1]">+</button>
+            </div>
           </div>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button type="button" className={puce(type === "")} onClick={() => setType("")}>Tout</button>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button type="button" onClick={() => setFeuille(true)} aria-label="Filtres" className={`${puce(nbFiltres > 0)} gap-2`}>
+              <SlidersHorizontal className="size-4" />Filtres{nbFiltres > 0 ? <span className="inline-flex size-5 items-center justify-center rounded-full bg-white text-xs text-[#660033]">{nbFiltres}</span> : null}
+            </button>
             <button type="button" className={puce(type === "villa")} onClick={() => setType(type === "villa" ? "" : "villa")}>Villas</button>
             <button type="button" className={puce(type === "appartement")} onClick={() => setType(type === "appartement" ? "" : "appartement")}>Appartements</button>
             {OPTIONS_HEBERGEMENT.slice(0, 7).map((o) => <button key={o.id} type="button" className={puce(options.includes(o.id))} onClick={() => basculer(o.id)}>{o.libelle}</button>)}
