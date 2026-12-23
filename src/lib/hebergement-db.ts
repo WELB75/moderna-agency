@@ -68,6 +68,7 @@ export type FicheEquipe = {
   options: OptionId[];
   photo: string | null;
   nbPhotos: number;
+  photos: string[];
   airbnb: boolean; // un lien iCal Airbnb existe : les photos de l'annonce peuvent être importées
 };
 
@@ -89,6 +90,7 @@ export async function listerFiches(): Promise<FicheEquipe[]> {
     options: optionsValides(l.options),
     photo: (Array.isArray(l.photos) && typeof l.photos[0] === "string" ? (l.photos[0] as string) : null) ?? (l.photo_url as string | null) ?? null,
     nbPhotos: Array.isArray(l.photos) ? l.photos.length : 0,
+    photos: Array.isArray(l.photos) ? (l.photos as unknown[]).filter((u): u is string => typeof u === "string") : [],
     airbnb: Boolean(l.airbnb_id) || /\/ical\/\d+\.ics/.test(String(l.airbnb_ical_url ?? "")),
   }));
 }
@@ -110,6 +112,16 @@ export async function enregistrerPhotosFiche(villaId: string, photos: string[], 
     INSERT INTO hebergement_fiches (villa_id, photos, airbnb_id, updated_at) VALUES (${villaId}, ${JSON.stringify(photos)}::jsonb, ${airbnbId}, now())
     ON CONFLICT (villa_id) DO UPDATE SET photos = EXCLUDED.photos, airbnb_id = COALESCE(EXCLUDED.airbnb_id, hebergement_fiches.airbnb_id), updated_at = now()
   `);
+}
+
+// Retire une photo de la vitrine (photo d'un autre logement, doublon…). Rend le nombre restant.
+export async function retirerPhotoFiche(villaId: string, url: string): Promise<number> {
+  await assurerTablesHebergement();
+  const r = await getDb().execute(sql`
+    UPDATE hebergement_fiches SET photos = COALESCE((SELECT jsonb_agg(p ORDER BY n) FROM jsonb_array_elements(photos) WITH ORDINALITY AS t(p, n) WHERE p <> to_jsonb(${url}::text)), '[]'::jsonb), updated_at = now()
+    WHERE villa_id = ${villaId} RETURNING jsonb_array_length(photos) AS n
+  `);
+  return Number((r.rows as Ligne[])[0]?.n ?? 0);
 }
 
 // Annonce Airbnb du logement : le numéro retenu au dernier import, sinon son lien iCal Airbnb.

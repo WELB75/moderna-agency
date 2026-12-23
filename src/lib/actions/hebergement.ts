@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { nowInMorocco } from "@/lib/now";
 import { notifierKamelTelegram } from "@/lib/telegram";
 import { codePromoParCode, etatCode, marquerCodeUtilise, normaliserCode } from "@/lib/fidelisation";
-import { assurerTablesHebergement, creerDemande, enregistrerFiche, annonceAirbnb, enregistrerPhotosFiche, hebergementPublie } from "@/lib/hebergement-db";
+import { assurerTablesHebergement, creerDemande, enregistrerFiche, annonceAirbnb, enregistrerPhotosFiche, hebergementPublie, retirerPhotoFiche } from "@/lib/hebergement-db";
 import { adresseTelechargement, idAnnonceAirbnb, liensPhotos, photosDansPageAirbnb } from "@/lib/hebergement-photos";
 import { offrePourSejour } from "@/lib/hebergement-recherche";
 import { optionsValides, verifierDemande, verifierSejour } from "@/lib/hebergement-regles";
@@ -159,6 +159,15 @@ export async function importerPhotosHebergement(villaId: string, source: string)
   revalidatePath("/hebergements");
   revalidatePath("/villas/hebergements");
   return { ok: true, nombre: photos.length };
+}
+
+export async function retirerPhotoHebergement(villaId: string, url: string): Promise<{ ok: boolean; restantes: number }> {
+  await auth.protect();
+  if (!/^[0-9a-f-]{36}$/i.test(villaId) || !/^https:\/\//.test(url)) return { ok: false, restantes: 0 };
+  const restantes = await retirerPhotoFiche(villaId, url);
+  revalidatePath("/hebergements");
+  revalidatePath("/villas/hebergements");
+  return { ok: true, restantes };
 }
 
 export async function accepterDemandeHebergement(demandeId: string): Promise<{ ok: boolean; erreur?: string }> {

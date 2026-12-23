@@ -29,10 +29,25 @@ export function photosDansPageAirbnb(html: string, idAnnonce?: string | null): s
   }
   const annonce = toutes.filter((u) => /\/Hosting-/i.test(u));
   if (idAnnonce) {
-    const exactes = annonce.filter((u) => u.includes(`Hosting-${idAnnonce}/`));
-    if (exactes.length >= 3) return exactes.slice(0, PHOTOS_MAX);
+    // Airbnb écrit le numéro de l'annonce de deux façons dans l'adresse d'une photo : en clair
+    // (« Hosting-123/ ») ou encodé (« Hosting-U3Rhe… » = « StaySupplyListing:123 » en base64). Une
+    // même annonce mélange les deux : ne garder que la première forme perdait la moitié des photos.
+    const encode = btoa(`StaySupplyListing:${idAnnonce}`).replace(/=+$/, "");
+    const exactes = annonce.filter((u) => u.includes(`Hosting-${idAnnonce}/`) || u.includes(`Hosting-${encode}`));
+    if (exactes.length >= 3) return sansDoublonDeFichier(exactes).slice(0, PHOTOS_MAX);
   }
-  return (annonce.length >= 3 ? annonce : toutes).slice(0, PHOTOS_MAX);
+  return sansDoublonDeFichier(annonce.length >= 3 ? annonce : toutes).slice(0, PHOTOS_MAX);
+}
+
+// Une même photo peut apparaître sous deux adresses : on la reconnaît à son nom de fichier.
+function sansDoublonDeFichier(urls: string[]): string[] {
+  const vus = new Set<string>();
+  return urls.filter((u) => {
+    const fichier = u.slice(u.lastIndexOf("/") + 1);
+    if (vus.has(fichier)) return false;
+    vus.add(fichier);
+    return true;
+  });
 }
 
 // Liens de photos collés à la main, un par ligne : https uniquement, pas d'adresse interne.
