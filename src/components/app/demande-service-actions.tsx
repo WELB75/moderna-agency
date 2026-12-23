@@ -6,12 +6,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { changerStatutDemandeService } from "@/lib/actions/services-voyageur";
-import { montantEstime } from "@/lib/services-catalogue";
+import { eurDepuisMad, madDepuisEur, montantEstime } from "@/lib/services-catalogue";
 
 type Statut = "demandee" | "confirmee" | "refusee" | "terminee";
 type Paiement = "non_demande" | "a_payer" | "payee";
 
-// Confirmation avec montant (2026-12-05) : l'équipe pose le prix en dirhams au moment de confirmer ;
+// Confirmation avec montant (2026-12-05) : l'équipe pose le prix au moment de confirmer, en euros
+// (Kamel, 2026-12-23 ; la base garde les dirhams, au taux de l'agence) ;
 // pré-rempli avec l'estimation du catalogue, vide = à régler sur place / offert. Une fois payé en
 // ligne, plus de montant modifiable.
 export function DemandeServiceActions({
@@ -37,9 +38,10 @@ export function DemandeServiceActions({
 }) {
   const [enCours, startTransition] = useTransition();
   const [saisie, setSaisie] = useState(false);
-  const prixJour = serviceKey && !inclus ? montantEstime(serviceKey, nbPersonnes) : null;
+  const prixJourMad = serviceKey && !inclus ? montantEstime(serviceKey, nbPersonnes) : null;
+  const prixJour = prixJourMad !== null ? eurDepuisMad(prixJourMad) : null;
   const estimation = prixJour !== null ? prixJour * (jours ?? 1) : null;
-  const [montant, setMontant] = useState<string>(montantMad != null ? String(montantMad) : estimation != null ? String(estimation) : "");
+  const [montant, setMontant] = useState<string>(montantMad != null ? String(eurDepuisMad(montantMad)) : estimation != null ? String(estimation) : "");
 
   function changer(s: Statut, m?: number | null) {
     startTransition(async () => {
@@ -59,7 +61,7 @@ export function DemandeServiceActions({
       toast.error("Montant invalide.");
       return;
     }
-    changer("confirmee", n === null ? null : Math.round(n));
+    changer("confirmee", n === null ? null : madDepuisEur(Math.round(n)));
   }
 
   if (saisie) {
@@ -75,14 +77,14 @@ export function DemandeServiceActions({
         {statut === "confirmee" && jours && prixJour ? (
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
             <span className="text-muted-foreground tabular-nums">
-              {jours} jour{jours > 1 ? "s" : ""} × {prixJour.toLocaleString("fr-FR")} MAD <span className="text-xs">(départ non compté)</span>
+              {jours} jour{jours > 1 ? "s" : ""} × {prixJour.toLocaleString("fr-FR")} € <span className="text-xs">(départ non compté)</span>
             </span>
             {estimation !== null && saisi !== estimation ? (
               <button type="button" className="font-semibold text-primary tabular-nums underline-offset-4 hover:underline" onClick={() => setMontant(String(estimation))}>
-                Mettre {estimation.toLocaleString("fr-FR")} MAD
+                Mettre {estimation.toLocaleString("fr-FR")} €
               </button>
             ) : (
-              <span className="font-semibold tabular-nums">{estimation?.toLocaleString("fr-FR")} MAD</span>
+              <span className="font-semibold tabular-nums">{estimation?.toLocaleString("fr-FR")} €</span>
             )}
           </div>
         ) : null}
@@ -95,9 +97,9 @@ export function DemandeServiceActions({
               onChange={(e) => setMontant(e.target.value)}
               placeholder="Sur place"
               className="h-10 pr-12 font-semibold tabular-nums"
-              aria-label="Montant total en dirhams"
+              aria-label="Montant total en euros"
             />
-            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">MAD</span>
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">€</span>
           </div>
           <Button type="submit" className="h-10" disabled={enCours}>
             <Check className="h-4 w-4" />
