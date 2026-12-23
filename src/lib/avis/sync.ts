@@ -1,9 +1,11 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { reservations, villas } from "@/db/schema";
+import { domaines, reservations, villas } from "@/db/schema";
 import { Beds24ConfigError, beds24GetAirbnbReviews, beds24GetBookingReviews } from "@/lib/beds24/client";
 import { assurerTableAvis, enregistrerAvis } from "@/lib/avis/db";
 import { normaliserAvisAirbnb, normaliserAvisBooking } from "@/lib/avis/normaliser";
+import { messageErreurAvis } from "@/lib/avis/erreurs";
+import { logementEstIntegre } from "@/lib/domaines-actifs";
 
 export type ResultatSyncAvis = {
   success: boolean;
@@ -26,10 +28,15 @@ export async function synchroniserAvis(): Promise<ResultatSyncAvis> {
   const db = getDb();
   await assurerTableAvis();
 
-  const logements = await db
-    .select({ id: villas.id, nom: villas.nom, roomId: villas.beds24RoomId, propertyId: villas.beds24PropertyId })
-    .from(villas)
-    .where(isNotNull(villas.beds24RoomId));
+  // Mêmes logements que la page Avis : les logements retirés (VILLAS_MASQUEES, Prestigia) gardent
+  // leur chambre Beds24 en base, mais Beds24 peut refuser la lecture de leurs avis (« Invalid data »).
+  const logements = (
+    await db
+      .select({ id: villas.id, nom: villas.nom, type: villas.type, roomId: villas.beds24RoomId, propertyId: villas.beds24PropertyId, domaineNom: domaines.nom })
+      .from(villas)
+      .leftJoin(domaines, eq(villas.domaineId, domaines.id))
+      .where(isNotNull(villas.beds24RoomId))
+  ).filter((l) => logementEstIntegre({ ...l, beds24RoomId: l.roomId }));
 
   const dejaConnus = new Set(
     (((await db.execute(sql`SELECT DISTINCT villa_id FROM avis_plateformes WHERE villa_id IS NOT NULL`)) as unknown as { rows?: { villa_id: string }[] }).rows ?? []).map((r) => r.villa_id)
@@ -53,7 +60,8 @@ export async function synchroniserAvis(): Promise<ResultatSyncAvis> {
       }
     } catch (e) {
       if (e instanceof Beds24ConfigError) return { ...resultat, success: false, erreurs: [e.message] };
-      resultat.erreurs.push(`Airbnb ${l.nom} : ${e instanceof Error ? e.message.slice(0, 160) : "erreur"}`);
+      console.error(`[avis] Airbnb ${l.nom} (Beds24 ${l.roomId})`, e);
+      resultat.erreurs.push(messageErreurAvis("Airbnb", l.nom, e));
     }
 
     try {
@@ -83,7 +91,8 @@ export async function synchroniserAvis(): Promise<ResultatSyncAvis> {
       }
     } catch (e) {
       if (e instanceof Beds24ConfigError) return { ...resultat, success: false, erreurs: [e.message] };
-      resultat.erreurs.push(`Booking ${l.nom} : ${e instanceof Error ? e.message.slice(0, 160) : "erreur"}`);
+      console.error(`[avis] Booking.com ${l.nom} (Beds24 ${l.propertyId})`, e);
+      resultat.erreurs.push(messageErreurAvis("Booking.com", l.nom, e));
     }
   }
   resultat.success = resultat.erreurs.length < logements.length * 2 || logements.length === 0;

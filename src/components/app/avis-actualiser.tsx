@@ -14,7 +14,12 @@ export function AvisActualiser() {
         const r = await actualiserAvis();
         const total = r.airbnb.avis + r.booking.avis;
         if (!r.success) toast.error(r.erreurs[0] ?? "Synchronisation impossible.");
-        else if (r.erreurs.length > 0) toast.warning(`${total} avis lus, ${r.erreurs.length} logement(s) en erreur : ${r.erreurs[0]}`);
+        else if (r.erreurs.length > 0) {
+          toast.warning(`${total} avis lus, sauf pour :`, {
+            description: <ul className="space-y-1">{r.erreurs.map((e) => <li key={e}>{e}</li>)}</ul>,
+            duration: 12000,
+          });
+        }
         else toast.success(`${total} avis synchronisés (Airbnb ${r.airbnb.avis}, Booking.com ${r.booking.avis}).`);
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Synchronisation impossible.");
