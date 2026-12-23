@@ -56,6 +56,7 @@ export default async function VillasPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/villas/hebergements" className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium">Réservation en direct</Link>
+          <Link href="/villas/connexions" className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium">Nouveaux clients</Link>
           <AddDomaineDialog />
           <AddVillaDialog domaines={allDomaines} />
           <AddVillaDialog domaines={allDomaines} type="appartement" />

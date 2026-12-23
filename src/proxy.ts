@@ -37,6 +37,7 @@ const isPublicRoute = createRouteMatcher([
   "/bienvenue/(.*)",
   "/sejour/(.*)", // espace du voyageur : demandes de services et activités (UUID de la réservation dans l'adresse)
   "/r/(.*)",
+  "/connecter(.*)", // inscription et suivi des futurs clients (lien personnel par jeton)
   "/hebergements(.*)", // espace hébergements public : recherche et demande de réservation en direct
   "/s/(.*)", // récapitulatif d'une réservation directe (lien de partage par jeton)
   "/payer/(.*)",
