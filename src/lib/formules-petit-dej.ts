@@ -17,11 +17,11 @@ const FROMAGE_BLANC: ArticleFormule = { fr: "fromage blanc et granola", en: "fro
 
 export const FORMULES_PETIT_DEJ: Formule[] = [
   {
-    key: "express", fr: "L'Express", en: "Express", mad: 40, photo: "/sejour/formule-express.jpg",
+    key: "express", fr: "L'Express", en: "Express", mad: 40, photo: "/sejour/petit-dej-express.jpg",
     articles: [{ fr: "2 viennoiseries", en: "2 pastries", n: 2, equipe: "viennoiserie", equipePluriel: "viennoiseries" }, FROMAGE_BLANC, CHAUD, JUS],
   },
   {
-    key: "marocaine", fr: "La Marocaine", en: "Moroccan", mad: 60, photo: "/sejour/petit-dejeuner.jpg",
+    key: "marocaine", fr: "La Marocaine", en: "Moroccan", mad: 60, photo: "/sejour/petit-dej-marocaine.jpg",
     articles: [
       { fr: "msemen", en: "msemen", n: 1 },
       { fr: "baghrir", en: "baghrir", n: 1 },
@@ -38,7 +38,7 @@ export const FORMULES_PETIT_DEJ: Formule[] = [
     ],
   },
   {
-    key: "americaine", fr: "L'Américaine", en: "American", mad: 80, photo: "/sejour/formule-americaine.jpg",
+    key: "americaine", fr: "L'Américaine", en: "American", mad: 80, photo: "/sejour/petit-dej-americaine.jpg",
     articles: [
       { fr: "2 œufs", en: "2 eggs", n: 2, equipe: "œuf", equipePluriel: "œufs" },
       { fr: "saucisses", en: "sausages", n: 1, equipe: "part de saucisses", equipePluriel: "parts de saucisses" },
@@ -53,7 +53,7 @@ export const FORMULES_PETIT_DEJ: Formule[] = [
     ],
   },
   {
-    key: "healthy", fr: "La Healthy", en: "Healthy", mad: 60, photo: "/sejour/formule-healthy.jpg",
+    key: "healthy", fr: "La Healthy", en: "Healthy", mad: 60, photo: "/sejour/petit-dej-healthy.jpg",
     articles: [
       { fr: "salade de fruits", en: "fruit salad", n: 1, equipePluriel: "salades de fruits" },
       { fr: "assiette de légumes et 2 œufs", en: "vegetable plate with 2 eggs", n: 1, equipe: "assiette de légumes avec 2 œufs", equipePluriel: "assiettes de légumes avec 2 œufs" },
@@ -63,9 +63,9 @@ export const FORMULES_PETIT_DEJ: Formule[] = [
   },
 ];
 
-// Photos d'illustration, en attendant celles des vrais plateaux de la cuisinière. La photo marocaine
-// (CC BY 2.0) oblige à citer son auteur ; les trois autres sont sous Licence Unsplash.
-export const CREDITS_FORMULES = "Christopher Chung, Natalia Gusakova, Dad hotel (Unsplash), Sharon Hahn Darlin (CC BY 2.0)";
+// Photos d'illustration, en attendant celles des vrais plateaux de la cuisinière. Toutes
+// sous licence Pexels (nos 10069877, 14017952, 33254063, 30770320), recadrées au format de la carte.
+export const CREDITS_FORMULES = "cottonbro studio, Gül Işık, Synchronous NY, Noora (Pexels)";
 
 // Suppléments (Kamel, 2026-12-22) : on ne compose plus à la pièce, on ajoute à sa formule. 10 MAD la
 // portion, par jour, le même prix pour tous. key = icône de icones-carte-repas.tsx.

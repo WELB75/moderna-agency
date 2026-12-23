@@ -322,7 +322,7 @@ function ListeFormules({ formules, cafes, supplements, nb, onChange, onSupplemen
               <button type="button" aria-pressed={n > 0} onClick={() => choisir(f.key)} className="block w-full text-left">
                 <span className={cn("relative block overflow-hidden rounded-xl", n > 0 && "ring-2 ring-neutral-900")}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- photo locale déjà compressée, sans transformation Vercel */}
-                  <img src={f.photo} alt="" loading="lazy" className="block h-36 w-full object-cover" />
+                  <img src={f.photo} alt="" loading="lazy" className="block h-44 w-full object-cover" />
                   {n > 0 ? (
                     <span className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-neutral-900 text-white">
                       <Check className="h-4 w-4" />
