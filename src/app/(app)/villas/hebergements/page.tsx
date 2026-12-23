@@ -57,7 +57,7 @@ export default async function PageHebergementsEquipe() {
                   <p className="font-semibold">{f.nom} <span className="text-sm font-normal text-muted-foreground">{f.type === "villa" ? "Villa" : "Appartement"} · {f.chambres ?? "?"} ch.</span></p>
                   <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="publie" defaultChecked={f.publie} className="size-5" />Publié</label>
                 </div>
-                <textarea name="resume" defaultValue={f.resume} rows={3} maxLength={600} placeholder="Description courte affichée aux voyageurs (sans adresse exacte ni code)." className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                <textarea name="resume" defaultValue={f.resume} rows={3} maxLength={1200} placeholder="Description courte affichée aux voyageurs (sans adresse exacte ni code)." className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
                 <label className="flex items-center gap-2 text-sm">Capacité max.<input type="number" name="capacite" min={1} max={40} defaultValue={f.capacite ?? ""} placeholder={String(Math.max(2, (f.chambres ?? 1) * 2))} className="h-10 w-20 rounded-md border bg-background px-2" /></label>
                 <div className="flex flex-wrap gap-2">
                   {OPTIONS_HEBERGEMENT.map((o) => (

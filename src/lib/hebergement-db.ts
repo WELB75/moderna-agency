@@ -41,6 +41,8 @@ export function assurerTablesHebergement(): Promise<void> {
           created_at timestamptz NOT NULL DEFAULT now()
         )
       `);
+      await db.execute(sql`ALTER TABLE hebergement_fiches ADD COLUMN IF NOT EXISTS photos jsonb NOT NULL DEFAULT '[]'::jsonb`);
+      await db.execute(sql`ALTER TABLE hebergement_fiches ADD COLUMN IF NOT EXISTS chambres integer`);
     })().catch((e) => {
       prete = null;
       throw e;
@@ -87,7 +89,7 @@ export async function enregistrerFiche(f: { villaId: string; publie: boolean; re
   await assurerTablesHebergement();
   await getDb().execute(sql`
     INSERT INTO hebergement_fiches (villa_id, publie, resume, capacite, options, updated_at)
-    VALUES (${f.villaId}, ${f.publie}, ${f.resume.slice(0, 600)}, ${f.capacite}, ${JSON.stringify(f.options)}::jsonb, now())
+    VALUES (${f.villaId}, ${f.publie}, ${f.resume.slice(0, 1200)}, ${f.capacite}, ${JSON.stringify(f.options)}::jsonb, now())
     ON CONFLICT (villa_id) DO UPDATE SET publie = EXCLUDED.publie, resume = EXCLUDED.resume,
       capacite = EXCLUDED.capacite, options = EXCLUDED.options, updated_at = now()
   `);
@@ -97,6 +99,7 @@ export type HebergementPublic = Hebergement & { photo: string | null; galerie: s
 
 function depuisLigne(l: Ligne): HebergementPublic {
   const chambres = l.nb_chambres == null ? 1 : Number(l.nb_chambres);
+  const fiche = Array.isArray(l.photos) ? (l.photos as string[]).filter((u) => typeof u === "string") : [];
   return {
     id: String(l.id),
     type: l.type === "appartement" ? "appartement" : "villa",
@@ -105,8 +108,8 @@ function depuisLigne(l: Ligne): HebergementPublic {
     chambres,
     capacite: l.capacite == null ? Math.max(2, chambres * 2) : Number(l.capacite),
     options: optionsValides(l.options),
-    photo: (l.photo_url as string | null) ?? null,
-    galerie: Array.isArray(l.gallery_urls) ? (l.gallery_urls as string[]).filter((u) => typeof u === "string").slice(0, 12) : [],
+    photo: fiche[0] ?? (l.photo_url as string | null) ?? null,
+    galerie: (fiche.length > 0 ? fiche : Array.isArray(l.gallery_urls) ? (l.gallery_urls as string[]) : []).filter((u) => typeof u === "string").slice(0, 24),
   };
 }
 
@@ -114,7 +117,7 @@ function depuisLigne(l: Ligne): HebergementPublic {
 export async function hebergementsPublies(): Promise<HebergementPublic[]> {
   await assurerTablesHebergement();
   const r = await getDb().execute(sql`
-    SELECT v.id, v.nom, v.type, v.nb_chambres, v.photo_url, v.gallery_urls, f.resume, f.capacite, f.options
+    SELECT v.id, v.nom, v.type, COALESCE(f.chambres, v.nb_chambres) AS nb_chambres, v.photo_url, v.gallery_urls, f.photos, f.resume, f.capacite, f.options
     FROM hebergement_fiches f JOIN villas v ON v.id = f.villa_id
     WHERE f.publie = true ORDER BY v.nom
   `);
