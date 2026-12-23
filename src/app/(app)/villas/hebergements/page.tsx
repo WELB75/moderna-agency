@@ -9,7 +9,7 @@ import { listerDemandes, listerFiches } from "@/lib/hebergement-db";
 import { OPTIONS_HEBERGEMENT, SUIVI_DEMANDE } from "@/lib/hebergement-regles";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60; // import des photos Airbnb : jusqu'à 60 photos copiées d'un coup
+export const maxDuration = 60; // import des photos Airbnb : jusqu'à 100 photos copiées d'un coup
 const euro = (n: number) => `${n.toLocaleString("fr-FR")} €`;
 const jour = (iso: string) => iso.split("-").reverse().join("/");
 

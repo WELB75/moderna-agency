@@ -44,6 +44,9 @@ export function assurerTablesHebergement(): Promise<void> {
       `);
       await db.execute(sql`ALTER TABLE hebergement_fiches ADD COLUMN IF NOT EXISTS photos jsonb NOT NULL DEFAULT '[]'::jsonb`);
       await db.execute(sql`ALTER TABLE hebergement_fiches ADD COLUMN IF NOT EXISTS chambres integer`);
+      // Numéro de l'annonce Airbnb, retenu au premier import des photos : « Actualiser depuis
+      // Airbnb » marche ensuite en un clic.
+      await db.execute(sql`ALTER TABLE hebergement_fiches ADD COLUMN IF NOT EXISTS airbnb_id text`);
     })().catch((e) => {
       prete = null;
       throw e;
@@ -71,7 +74,7 @@ export type FicheEquipe = {
 export async function listerFiches(): Promise<FicheEquipe[]> {
   await assurerTablesHebergement();
   const r = await getDb().execute(sql`
-    SELECT v.id, v.nom, v.type, COALESCE(f.chambres, v.nb_chambres) AS nb_chambres, v.photo_url, v.airbnb_ical_url, f.publie, f.resume, f.capacite, f.options, f.photos
+    SELECT v.id, v.nom, v.type, COALESCE(f.chambres, v.nb_chambres) AS nb_chambres, v.photo_url, v.airbnb_ical_url, f.airbnb_id, f.publie, f.resume, f.capacite, f.options, f.photos
     FROM villas v LEFT JOIN hebergement_fiches f ON f.villa_id = v.id
     ORDER BY v.nom
   `);
@@ -86,7 +89,7 @@ export async function listerFiches(): Promise<FicheEquipe[]> {
     options: optionsValides(l.options),
     photo: (Array.isArray(l.photos) && typeof l.photos[0] === "string" ? (l.photos[0] as string) : null) ?? (l.photo_url as string | null) ?? null,
     nbPhotos: Array.isArray(l.photos) ? l.photos.length : 0,
-    airbnb: /\/ical\/\d+\.ics/.test(String(l.airbnb_ical_url ?? "")),
+    airbnb: Boolean(l.airbnb_id) || /\/ical\/\d+\.ics/.test(String(l.airbnb_ical_url ?? "")),
   }));
 }
 
@@ -101,17 +104,22 @@ export async function enregistrerFiche(f: { villaId: string; publie: boolean; re
 }
 
 // Photos de la fiche (copiées chez nous depuis l'annonce Airbnb, voir lib/hebergement-photos.ts).
-export async function enregistrerPhotosFiche(villaId: string, photos: string[]): Promise<void> {
+export async function enregistrerPhotosFiche(villaId: string, photos: string[], airbnbId: string | null = null): Promise<void> {
   await assurerTablesHebergement();
   await getDb().execute(sql`
-    INSERT INTO hebergement_fiches (villa_id, photos, updated_at) VALUES (${villaId}, ${JSON.stringify(photos)}::jsonb, now())
-    ON CONFLICT (villa_id) DO UPDATE SET photos = EXCLUDED.photos, updated_at = now()
+    INSERT INTO hebergement_fiches (villa_id, photos, airbnb_id, updated_at) VALUES (${villaId}, ${JSON.stringify(photos)}::jsonb, ${airbnbId}, now())
+    ON CONFLICT (villa_id) DO UPDATE SET photos = EXCLUDED.photos, airbnb_id = COALESCE(EXCLUDED.airbnb_id, hebergement_fiches.airbnb_id), updated_at = now()
   `);
 }
 
-export async function lienIcalAirbnb(villaId: string): Promise<string | null> {
-  const r = await getDb().execute(sql`SELECT airbnb_ical_url FROM villas WHERE id = ${villaId} LIMIT 1`);
-  return ((r.rows as Ligne[])[0]?.airbnb_ical_url as string | null) ?? null;
+// Annonce Airbnb du logement : le numéro retenu au dernier import, sinon son lien iCal Airbnb.
+export async function annonceAirbnb(villaId: string): Promise<string | null> {
+  await assurerTablesHebergement();
+  const r = await getDb().execute(sql`
+    SELECT f.airbnb_id, v.airbnb_ical_url FROM villas v LEFT JOIN hebergement_fiches f ON f.villa_id = v.id WHERE v.id = ${villaId} LIMIT 1
+  `);
+  const l = (r.rows as Ligne[])[0];
+  return (l?.airbnb_id as string | null) ?? (l?.airbnb_ical_url as string | null) ?? null;
 }
 
 export type HebergementPublic = Hebergement & { photo: string | null; galerie: string[] };
@@ -128,7 +136,7 @@ function depuisLigne(l: Ligne): HebergementPublic {
     capacite: l.capacite == null ? Math.max(2, chambres * 2) : Number(l.capacite),
     options: optionsValides(l.options),
     photo: fiche[0] ?? (l.photo_url as string | null) ?? null,
-    galerie: (fiche.length > 0 ? fiche : Array.isArray(l.gallery_urls) ? (l.gallery_urls as string[]) : []).filter((u) => typeof u === "string").slice(0, 80),
+    galerie: (fiche.length > 0 ? fiche : Array.isArray(l.gallery_urls) ? (l.gallery_urls as string[]) : []).filter((u) => typeof u === "string").slice(0, 100),
   };
 }
 

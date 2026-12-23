@@ -3,7 +3,7 @@
 // hebergement-photos.test.ts. Les photos sont toujours copiées chez nous (R2) : jamais un lien
 // vers Airbnb, qui change dès qu'une photo est remplacée.
 
-export const PHOTOS_MAX = 60;
+export const PHOTOS_MAX = 100; // le maximum d'une annonce Airbnb
 
 // Numéro d'annonce Airbnb dans un lien d'annonce (« /rooms/123 »), un lien iCal (« /ical/123.ics »)
 // ou tapé tel quel.

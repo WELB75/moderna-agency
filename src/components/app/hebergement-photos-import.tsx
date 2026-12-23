@@ -34,7 +34,7 @@ export function HebergementPhotosImport({ villaId, nbPhotos, airbnb }: { villaId
         </div>
       </div>
       {ouvert ? <textarea value={source} onChange={(e) => setSource(e.target.value)} rows={3} placeholder="Lien de l'annonce Airbnb, ou liens des photos (un par ligne)" className="w-full rounded-md border bg-background px-3 py-2 text-sm" /> : null}
-      {!airbnb && !ouvert ? <p className="text-xs text-muted-foreground">Pas de lien Airbnb sur ce logement : collez le lien de l&apos;annonce.</p> : null}
+      {!airbnb && !ouvert ? <p className="text-xs text-muted-foreground">Première fois : collez le lien de l&apos;annonce Airbnb. Ensuite, un clic suffit.</p> : null}
       {retour ? <p role="status" className={`text-sm ${retour.ok ? "text-emerald-700" : "text-red-700"}`}>{retour.texte}</p> : null}
     </div>
   );

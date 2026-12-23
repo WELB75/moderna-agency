@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { nowInMorocco } from "@/lib/now";
 import { notifierKamelTelegram } from "@/lib/telegram";
 import { codePromoParCode, etatCode, marquerCodeUtilise, normaliserCode } from "@/lib/fidelisation";
-import { assurerTablesHebergement, creerDemande, enregistrerFiche, enregistrerPhotosFiche, hebergementPublie, lienIcalAirbnb } from "@/lib/hebergement-db";
+import { assurerTablesHebergement, creerDemande, enregistrerFiche, annonceAirbnb, enregistrerPhotosFiche, hebergementPublie } from "@/lib/hebergement-db";
 import { adresseTelechargement, idAnnonceAirbnb, liensPhotos, photosDansPageAirbnb } from "@/lib/hebergement-photos";
 import { offrePourSejour } from "@/lib/hebergement-recherche";
 import { optionsValides, verifierDemande, verifierSejour } from "@/lib/hebergement-regles";
@@ -113,8 +113,9 @@ export async function importerPhotosHebergement(villaId: string, source: string)
   if (!/^[0-9a-f-]{36}$/i.test(villaId)) return { ok: false, erreur: "Logement invalide." };
   const saisie = String(source ?? "").trim();
   let liens = liensPhotos(saisie);
+  let annonce: string | null = null;
   if (liens.length === 0) {
-    const id = idAnnonceAirbnb(saisie) ?? idAnnonceAirbnb(await lienIcalAirbnb(villaId));
+    const id = idAnnonceAirbnb(saisie) ?? idAnnonceAirbnb(await annonceAirbnb(villaId));
     if (!id) return { ok: false, erreur: "Aucune annonce Airbnb reliée à ce logement : collez le lien de l'annonce." };
     try {
       const res = await fetch(`https://www.airbnb.fr/rooms/${id}`, {
@@ -123,6 +124,7 @@ export async function importerPhotosHebergement(villaId: string, source: string)
       });
       if (!res.ok) return { ok: false, erreur: `Airbnb n'a pas donné l'annonce (${res.status}). Collez les liens des photos, un par ligne.` };
       liens = photosDansPageAirbnb(await res.text(), id);
+      annonce = id;
     } catch {
       return { ok: false, erreur: "Airbnb n'a pas répondu. Réessayez, ou collez les liens des photos." };
     }
@@ -132,10 +134,10 @@ export async function importerPhotosHebergement(villaId: string, source: string)
   const { uploadBuffer } = await import("@/lib/storage/r2");
   const lot = Date.now();
   const stockees: (string | null)[] = Array.from({ length: liens.length }, () => null);
-  // Par paquets de 6 : assez rapide pour 60 photos, sans ouvrir 60 connexions d'un coup.
-  for (let debut = 0; debut < liens.length; debut += 6) {
+  // Par paquets de 10 : assez rapide pour 100 photos, sans ouvrir 100 connexions d'un coup.
+  for (let debut = 0; debut < liens.length; debut += 10) {
     await Promise.all(
-      liens.slice(debut, debut + 6).map(async (lien, k) => {
+      liens.slice(debut, debut + 10).map(async (lien, k) => {
         try {
           const res = await fetch(adresseTelechargement(lien), { signal: AbortSignal.timeout(20_000), headers: { accept: "image/jpeg,image/webp,image/png" } });
           const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
@@ -153,7 +155,7 @@ export async function importerPhotosHebergement(villaId: string, source: string)
   }
   const photos = stockees.filter((u): u is string => Boolean(u));
   if (photos.length < 3) return { ok: false, erreur: "Les photos n'ont pas pu être copiées. Réessayez dans un instant." };
-  await enregistrerPhotosFiche(villaId, photos);
+  await enregistrerPhotosFiche(villaId, photos, annonce);
   revalidatePath("/hebergements");
   revalidatePath("/villas/hebergements");
   return { ok: true, nombre: photos.length };
