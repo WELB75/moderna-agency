@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { messageErreurAvis } from "./erreurs.ts";
 import { normaliserAvisAirbnb, normaliserAvisBooking } from "./normaliser.ts";
 import { aTraiter, moyenne, parLogement, repartition, resumer, type AvisStat } from "./stats.ts";
 
@@ -75,4 +76,10 @@ test("à traiter : mauvaise note récente, sans réponse depuis plus de 48 h", (
   const r = aTraiter([avis({ note10: 4, publieAt: j(3) }), avis({ note10: 9, publieAt: j(1) }), avis({ note10: 9, publieAt: j(5), reponse: "ok" })], now);
   assert.equal(r.bas.length, 1);
   assert.equal(r.sansReponse.length, 1);
+});
+
+test("erreur Beds24 : message lisible, sans JSON", () => {
+  const refus = new Error('Beds24 GET /channels/airbnb/reviews a échoué : {"success":false,"type":"error","code":3000,"error":"Invalid data"}');
+  assert.equal(messageErreurAvis("Airbnb", "Villa Test", refus), "Villa Test (Airbnb) : refusé par Beds24, liaison à vérifier");
+  assert.equal(messageErreurAvis("Booking.com", "Villa Test", new Error("fetch failed")), "Villa Test (Booking.com) : lecture impossible, à réessayer");
 });
