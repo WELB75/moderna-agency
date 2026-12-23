@@ -7,7 +7,7 @@ import { DemandeMessageEquipe, SupprimerDemande } from "@/components/app/demande
 import { CopierLienServices } from "@/components/app/copier-lien-services";
 import { DemandePhotoBagages } from "@/components/app/demande-photo-bagages";
 import { EtapeBagages } from "@/components/app/etape-bagages";
-import { codeRetrait, HEURE_FLEXIBLE, montantEstime, SERVICES_BAGAGES, SERVICES_CONSIGNE } from "@/lib/services-catalogue";
+import { codeRetrait, eurDepuisMad, HEURE_FLEXIBLE, montantEstime, SERVICES_BAGAGES, SERVICES_CONSIGNE } from "@/lib/services-catalogue";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
 import { coursesParCoursier, estCuisiniere, jourLong, messageCoursier, messageCuisiniere, partiesNote } from "@/lib/demandes-message";
 import { nowInMorocco } from "@/lib/now";
@@ -92,7 +92,8 @@ export default async function DemandesPage() {
     const resa = { guestName: r.guestName, villaNom: r.villaNom, villaNumero: r.villaNumero, checkIn: String(r.checkIn), checkOut: String(r.checkOut) };
     const cuisiniere = cuisiniereParResa.get(r.reservationId);
     const jours = piscineToutLeSejour(r.serviceKey, r.note) ? joursFacturesSejour(r.checkIn, r.checkOut) : undefined;
-    const prixJour = jours ? montantEstime(r.serviceKey, r.nb) : null;
+    const prixJourMad = jours ? montantEstime(r.serviceKey, r.nb) : null;
+    const prixJour = prixJourMad !== null ? eurDepuisMad(prixJourMad) : null;
     return (
       <li key={r.id} className="px-3 py-3 sm:px-4">
         {/* Le texte garde toute la largeur et les actions passent dessous : côte à côte, le formulaire de
@@ -104,7 +105,7 @@ export default async function DemandesPage() {
               <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${CLASSE[r.statut]}`}>{LIBELLE[r.statut]}</span>
               {r.montantMad ? (
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.paiement === "payee" ? "bg-emerald-100 text-emerald-800" : r.paiement === "a_payer" ? "bg-sky-100 text-sky-800" : "bg-muted text-muted-foreground"}`}>
-                  {r.montantMad.toLocaleString("fr-FR")} MAD · {r.paiement === "payee" ? "payé en ligne" : r.paiement === "a_payer" ? "à payer en ligne" : "sur place"}
+                  {eurDepuisMad(r.montantMad).toLocaleString("fr-FR")} € · {r.paiement === "payee" ? "payé en ligne" : r.paiement === "a_payer" ? "à payer en ligne" : "sur place"}
                 </span>
               ) : null}
             </p>
@@ -128,8 +129,8 @@ export default async function DemandesPage() {
             ) : null}
             {jours && prixJour && r.statut === "demandee" ? (
               <p className="text-sm tabular-nums">
-                <span className="font-semibold">{(jours * prixJour).toLocaleString("fr-FR")} MAD</span>
-                <span className="text-muted-foreground"> · {jours} jour{jours > 1 ? "s" : ""} × {prixJour.toLocaleString("fr-FR")} MAD</span>
+                <span className="font-semibold">{(jours * prixJour).toLocaleString("fr-FR")} €</span>
+                <span className="text-muted-foreground"> · {jours} jour{jours > 1 ? "s" : ""} × {prixJour.toLocaleString("fr-FR")} €</span>
               </p>
             ) : null}
             {SERVICES_BAGAGES.has(r.serviceKey) && !compact ? <DemandePhotoBagages id={r.id} photoUrl={r.photoUrl} /> : null}

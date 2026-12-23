@@ -253,6 +253,11 @@ export function eurDepuisMad(mad: number): number {
   return Math.round(mad / TAUX_MAD_PAR_EUR);
 }
 
+// Prix saisi en euros par l'équipe → dirhams enregistrés (30 € = 330 MAD).
+export function madDepuisEur(eur: number): number {
+  return Math.round(eur * TAUX_MAD_PAR_EUR);
+}
+
 // Montant estimé pour un service coché (null si sur devis ou sans tarif).
 export function montantEstime(key: string, nbPersonnes: number): number | null {
   const t = TARIFS[key];
