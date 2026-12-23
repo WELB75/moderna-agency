@@ -1,25 +1,97 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDown } from "lucide-react";
+import { Logo } from "@/components/app/logo";
 import { envoyerDemandeHebergement } from "@/lib/actions/hebergement";
+import { drapeau, numeroComplet, PAYS, PAYS_AUTRES, PAYS_FREQUENTS, paysParLangue, type Pays } from "@/lib/pays-indicatifs";
 
-const champ = "h-12 w-full rounded-xl border border-[#dddddd] bg-white px-3 text-base text-[#222222]";
+// Demande de réservation (Kamel, 2026-12-23) : nom, téléphone avec le drapeau et l'indicatif du
+// pays, e-mail, message facultatif. Aucun paiement : l'équipe valide d'abord. À l'envoi, le logo
+// Superhosts s'envole dans les nuages, puis le voyageur revient à la liste des hébergements.
 
-export function HebergementReservation(props: { villaId: string; arrivee: string; depart: string; code: string; voyageursInitial: number; capacite: number }) {
+const champ = "h-12 w-full rounded-xl border bg-white px-3 text-base text-[#222222] outline-none focus:border-[#660033]";
+const DUREE_ENVOL_MS = 3400;
+
+function Nuage({ className, style }: { className: string; style: React.CSSProperties }) {
+  return (
+    <svg viewBox="0 0 120 60" aria-hidden className={`heb-envol-nuage absolute top-0 ${className}`} style={style}>
+      <path d="M28 52a19 19 0 1 1 7-36.7A27 27 0 0 1 86 20a16.5 16.5 0 1 1 4 32z" fill="#fff" />
+    </svg>
+  );
+}
+
+const NUAGES: { className: string; style: React.CSSProperties }[] = [
+  { className: "left-[4%] w-40 opacity-95", style: { animation: "heb-nuage 2.6s linear -0.4s infinite", ["--heb-dx" as string]: "-6vw" } },
+  { className: "right-[2%] w-56 opacity-90", style: { animation: "heb-nuage 3.4s linear -1.9s infinite", ["--heb-dx" as string]: "8vw" } },
+  { className: "left-[30%] w-28 opacity-80", style: { animation: "heb-nuage 2.1s linear -1.1s infinite", ["--heb-dx" as string]: "4vw" } },
+  { className: "right-[26%] w-36 opacity-85", style: { animation: "heb-nuage 2.9s linear -2.5s infinite", ["--heb-dx" as string]: "-5vw" } },
+  { className: "left-[-8%] w-64 opacity-90", style: { animation: "heb-nuage 3.8s linear -3.1s infinite", ["--heb-dx" as string]: "10vw" } },
+];
+
+export function EnvolDemande() {
+  useEffect(() => {
+    const avant = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = avant; };
+  }, []);
+  return (
+    <div className="fixed inset-0 z-[80] animate-[heb-voile_.3s_ease-out] overflow-hidden bg-gradient-to-b from-[#bfe0f7] via-[#e4f2fb] to-white" role="status" aria-live="assertive">
+      {NUAGES.map((n, k) => <Nuage key={k} {...n} />)}
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="heb-envol-logo drop-shadow-[0_18px_30px_rgba(102,0,51,0.35)]" style={{ animation: "heb-envol 2.7s cubic-bezier(.45,.05,.3,1) both" }}><Logo size={96} /></div>
+      </div>
+      <div className="absolute inset-x-0 top-[46%] z-10 px-8 text-center" style={{ animation: "heb-merci 3s ease-out both" }}>
+        <p className="text-2xl font-semibold text-[#222222]">Demande envoyée</p>
+        <p className="mx-auto mt-2 max-w-xs text-[0.9375rem] leading-snug text-[#4a4a4a]">Notre équipe vous répond très vite. Aucun paiement pour l&apos;instant.</p>
+      </div>
+    </div>
+  );
+}
+
+function Telephone({ erreur }: { erreur: boolean }) {
+  const [pays, setPays] = useState<Pays>(PAYS[0]);
+  const [sansImage, setSansImage] = useState(false);
+  const [numero, setNumero] = useState("");
+  // Pays probable d'après la langue du téléphone ; le voyageur peut toujours le changer.
+  useEffect(() => { setPays(paysParLangue(navigator.languages ?? [navigator.language])); }, []);
+  const option = (p: Pays) => <option key={p.iso} value={p.iso}>{drapeau(p.iso)} {p.nom} (+{p.indicatif})</option>;
+  return (
+    <div className={`flex h-12 overflow-hidden rounded-xl border bg-white focus-within:border-[#660033] ${erreur ? "border-[#c13515]" : "border-[#dddddd]"}`}>
+      <div className="relative flex shrink-0 items-center gap-1.5 border-r border-[#ebebeb] bg-[#fafafa] pl-3 pr-2">
+        {sansImage ? (
+          <span className="text-xl leading-none" aria-hidden>{drapeau(pays.iso)}</span>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`https://flagcdn.com/w40/${pays.iso.toLowerCase()}.png`} alt="" width={24} height={18} onError={() => setSansImage(true)} className="h-[1.125rem] w-6 rounded-[3px] object-cover shadow-[0_0_0_1px_rgba(0,0,0,0.08)]" />
+        )}
+        <span className="text-base font-medium tabular-nums text-[#222222]">+{pays.indicatif}</span>
+        <ChevronDown className="size-4 text-[#6a6a6a]" />
+        <select aria-label="Pays et indicatif" value={pays.iso} onChange={(e) => setPays(PAYS.find((p) => p.iso === e.target.value) ?? PAYS[0])} className="absolute inset-0 size-full cursor-pointer opacity-0">
+          <optgroup label="Les plus fréquents">{PAYS_FREQUENTS.map(option)}</optgroup>
+          <optgroup label="Tous les pays">{PAYS_AUTRES.map(option)}</optgroup>
+        </select>
+      </div>
+      <input type="tel" inputMode="tel" autoComplete="tel-national" required value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="6 12 34 56 78" aria-label="Numéro de téléphone" className="min-w-0 flex-1 bg-transparent px-3 text-base text-[#222222] outline-none placeholder:text-[#b0b0b0]" />
+      <input type="hidden" name="telephone" value={numeroComplet(pays.indicatif, numero)} />
+    </div>
+  );
+}
+
+export function HebergementReservation(props: { villaId: string; arrivee: string; depart: string; code: string; voyageurs: number; retour: string }) {
+  const router = useRouter();
   const [envoi, lancer] = useTransition();
   const [erreur, setErreur] = useState<{ texte: string; champ?: string } | null>(null);
-  const [fait, setFait] = useState(false);
+  const [envol, setEnvol] = useState(false);
 
-  if (fait) {
-    return (
-      <div className="rounded-2xl bg-[#f7f7f7] p-5 text-center">
-        <CheckCircle2 className="mx-auto size-8 text-[#660033]" />
-        <p className="mt-2 text-lg font-semibold text-[#222222]">Demande envoyée</p>
-        <p className="mt-1 text-sm text-[#6a6a6a]">Notre équipe confirme votre réservation très vite, avant tout paiement. Vous serez contacté par WhatsApp ou par e-mail.</p>
-      </div>
-    );
-  }
+  // Après l'envol, retour à l'écran de base : la liste, avec un rappel « Demande envoyée ».
+  useEffect(() => {
+    if (!envol) return;
+    const calme = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setTimeout(() => router.push(`/hebergements?${props.retour ? `${props.retour}&` : ""}envoye=1`), calme ? 2200 : DUREE_ENVOL_MS);
+    return () => clearTimeout(t);
+  }, [envol, router, props.retour]);
 
   function soumettre(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,27 +106,32 @@ export function HebergementReservation(props: { villaId: string; arrivee: string
         nom: String(f.get("nom") ?? ""),
         telephone: String(f.get("telephone") ?? ""),
         email: String(f.get("email") ?? ""),
-        voyageurs: Number(f.get("voyageurs")),
+        voyageurs: props.voyageurs,
         message: String(f.get("message") ?? ""),
         site: String(f.get("site") ?? ""),
-      });
-      if (r.ok) setFait(true);
+      }).catch(() => ({ ok: false as const, erreur: "Envoi impossible. Vérifiez votre connexion et réessayez.", champ: undefined }));
+      if (r.ok) setEnvol(true);
       else setErreur({ texte: r.erreur, champ: r.champ });
     });
   }
 
-  const err = (c: string) => (erreur?.champ === c ? " border-[#c13515]" : "");
+  const bord = (c: string) => (erreur?.champ === c ? " border-[#c13515]" : " border-[#dddddd]");
   return (
-    <form onSubmit={soumettre} className="space-y-3">
-      <label className="block space-y-1 text-sm font-medium">Nom complet<input name="nom" autoComplete="name" required className={champ + err("nom")} /></label>
-      <label className="block space-y-1 text-sm font-medium">WhatsApp ou téléphone<input name="telephone" type="tel" autoComplete="tel" inputMode="tel" className={champ + err("telephone")} /></label>
-      <label className="block space-y-1 text-sm font-medium">E-mail<input name="email" type="email" autoComplete="email" className={champ + err("email")} /></label>
-      <label className="block space-y-1 text-sm font-medium">Voyageurs<input name="voyageurs" type="number" inputMode="numeric" min={1} max={props.capacite} defaultValue={props.voyageursInitial} required className={champ + err("voyageurs")} /></label>
-      <label className="block space-y-1 text-sm font-medium">Message (facultatif)<textarea name="message" rows={3} maxLength={1000} className="w-full rounded-xl border border-[#dddddd] bg-white px-3 py-2 text-base" /></label>
-      <input name="site" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
-      {erreur ? <p role="alert" className="text-sm text-[#c13515]">{erreur.texte}</p> : null}
-      <button type="submit" disabled={envoi} className="h-12 w-full rounded-xl bg-[#660033] text-base font-semibold text-white disabled:opacity-60">{envoi ? "Envoi..." : "Envoyer la demande"}</button>
-      <p className="text-center text-xs text-[#929292]">Aucun paiement maintenant. L&apos;équipe confirme d&apos;abord.</p>
-    </form>
+    <>
+      <form onSubmit={soumettre} className="space-y-3.5">
+        <label className="block space-y-1.5 text-sm font-medium text-[#222222]">Nom complet<input name="nom" autoComplete="name" required minLength={2} className={champ + bord("nom")} /></label>
+        <div className="space-y-1.5 text-sm font-medium text-[#222222]">
+          <span>Téléphone (WhatsApp de préférence)</span>
+          <Telephone erreur={erreur?.champ === "telephone"} />
+        </div>
+        <label className="block space-y-1.5 text-sm font-medium text-[#222222]">E-mail<input name="email" type="email" autoComplete="email" inputMode="email" required className={champ + bord("email")} /></label>
+        <label className="block space-y-1.5 text-sm font-medium text-[#222222]">Message <span className="font-normal text-[#929292]">(facultatif)</span><textarea name="message" rows={3} maxLength={1000} className="w-full rounded-xl border border-[#dddddd] bg-white px-3 py-2.5 text-base outline-none focus:border-[#660033]" /></label>
+        <input name="site" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
+        {erreur ? <p role="alert" className="text-sm font-medium text-[#c13515]">{erreur.texte}</p> : null}
+        <button type="submit" disabled={envoi || envol} className="h-[3.25rem] w-full rounded-2xl bg-[#660033] text-base font-semibold text-white transition-opacity active:opacity-90 disabled:opacity-60">{envoi ? "Envoi..." : "Envoyer la demande"}</button>
+        <p className="text-center text-xs text-[#6a6a6a]">Aucun paiement maintenant : notre équipe confirme d&apos;abord votre séjour.</p>
+      </form>
+      {envol ? <EnvolDemande /> : null}
+    </>
   );
 }

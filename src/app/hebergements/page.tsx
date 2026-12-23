@@ -3,13 +3,18 @@ import { Logo } from "@/components/app/logo";
 import { CopierLienBouton } from "@/components/app/copier-lien-bouton";
 import { HebergementExplorateur } from "@/components/app/hebergement-explorateur";
 import { hebergementsPublies } from "@/lib/hebergement-db";
+import { calendrierPublic } from "@/lib/hebergement-calendrier-db";
 import { lireFiltres, REMISE_DIRECT_POURCENTAGE } from "@/lib/hebergement-regles";
 import { nowInMorocco } from "@/lib/now";
 
-export const metadata: Metadata = {
-  title: "Villas et appartements à Marrakech : réservez en direct",
-  description: "Réservez directement, sans frais Airbnb ni Booking : -20 % d'office.",
-};
+const TITRE = "Villas et appartements à Marrakech : réservez en direct";
+const DESCRIPTION = "Réservez directement, sans frais Airbnb ni Booking : -20 % d'office.";
+
+export async function generateMetadata(): Promise<Metadata> {
+  // Image d'aperçu du lien partagé (WhatsApp, Instagram) : la première photo de la vitrine.
+  const photo = (await hebergementsPublies().catch(() => [])).find((h) => h.photo)?.photo;
+  return { title: TITRE, description: DESCRIPTION, openGraph: { title: TITRE, description: DESCRIPTION, images: photo ? [{ url: photo }] : undefined } };
+}
 export const dynamic = "force-dynamic";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -18,7 +23,7 @@ const un = (p: Params, k: string) => ((Array.isArray(p[k]) ? p[k]![0] : p[k]) as
 export default async function PageHebergements({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
   const filtres = lireFiltres(p);
-  const tous = await hebergementsPublies();
+  const [tous, calendrier] = await Promise.all([hebergementsPublies(), calendrierPublic()]);
   const hebergements = tous.map((h) => ({ id: h.id, type: h.type, nom: h.nom, resume: h.resume, chambres: h.chambres, capacite: h.capacite, options: h.options, photos: [h.photo, ...h.galerie].filter((u, i, a): u is string => Boolean(u) && a.indexOf(u) === i).slice(0, 8) }));
   return (
     <main className="min-h-screen bg-white text-[#222222]">
@@ -32,6 +37,8 @@ export default async function PageHebergements({ searchParams }: { searchParams:
       </section>
       <HebergementExplorateur
         hebergements={hebergements}
+        calendrier={calendrier}
+        envoye={un(p, "envoye") === "1"}
         aujourdhui={nowInMorocco().toISOString().slice(0, 10)}
         initial={{ arrivee: un(p, "arrivee"), depart: un(p, "depart"), voyageurs: filtres.voyageurs ? String(filtres.voyageurs) : "", code: un(p, "code"), type: filtres.type ?? "", options: filtres.options ?? [] }}
       />

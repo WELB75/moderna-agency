@@ -1,13 +1,14 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { nowInMorocco } from "@/lib/now";
 import { notifierKamelTelegram } from "@/lib/telegram";
 import { codePromoParCode, etatCode, marquerCodeUtilise, normaliserCode } from "@/lib/fidelisation";
-import { assurerTablesHebergement, creerDemande, enregistrerFiche, hebergementPublie } from "@/lib/hebergement-db";
+import { assurerTablesHebergement, creerDemande, enregistrerFiche, enregistrerPhotosFiche, hebergementPublie, lienIcalAirbnb } from "@/lib/hebergement-db";
+import { adresseTelechargement, idAnnonceAirbnb, liensPhotos, photosDansPageAirbnb } from "@/lib/hebergement-photos";
 import { offrePourSejour } from "@/lib/hebergement-recherche";
 import { optionsValides, verifierDemande, verifierSejour } from "@/lib/hebergement-regles";
 import { createReservation } from "@/lib/actions/reservations";
@@ -61,6 +62,7 @@ export async function envoyerDemandeHebergement(entree: {
 
   const promo = await pourcentageCodeValide(entree.code);
   const offre = await offrePourSejour(h.id, entree.arrivee, entree.depart, sejour.nuits, promo.pourcentage);
+  if (offre.tropCourt) return { ok: false, erreur: "Séjour de 2 nuits minimum.", champ: "dates" };
   if (offre.verifie && !offre.disponible) return { ok: false, erreur: "Ces dates ne sont plus disponibles.", champ: "dates" };
   if (!offre.prix) return { ok: false, erreur: "Prix indisponible pour ces dates : écrivez-nous pour un devis." };
 
@@ -89,15 +91,72 @@ export async function enregistrerFicheHebergement(formData: FormData): Promise<v
   const villaId = String(formData.get("villaId") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(villaId)) throw new Error("Logement invalide.");
   const cap = Number(formData.get("capacite"));
+  const ch = Number(formData.get("chambres"));
   await enregistrerFiche({
     villaId,
     publie: formData.get("publie") === "on",
     resume: String(formData.get("resume") ?? "").trim(),
     capacite: Number.isInteger(cap) && cap > 0 && cap < 41 ? cap : null,
+    chambres: Number.isInteger(ch) && ch > 0 && ch < 21 ? ch : null,
     options: optionsValides(formData.getAll("options")),
   });
+  revalidateTag("hebergement-calendrier", "max");
   revalidatePath("/hebergements");
   revalidatePath("/villas/hebergements");
+}
+
+// Photos de la fiche reprises de l'annonce Airbnb et copiées chez nous (R2). `source` vide : on
+// lit l'annonce reliée au logement (numéro tiré de son lien iCal Airbnb). Sinon : un lien
+// d'annonce Airbnb, ou des liens de photos collés un par ligne (secours si Airbnb ne répond pas).
+export async function importerPhotosHebergement(villaId: string, source: string): Promise<{ ok: true; nombre: number } | { ok: false; erreur: string }> {
+  await auth.protect();
+  if (!/^[0-9a-f-]{36}$/i.test(villaId)) return { ok: false, erreur: "Logement invalide." };
+  const saisie = String(source ?? "").trim();
+  let liens = liensPhotos(saisie);
+  if (liens.length === 0) {
+    const id = idAnnonceAirbnb(saisie) ?? idAnnonceAirbnb(await lienIcalAirbnb(villaId));
+    if (!id) return { ok: false, erreur: "Aucune annonce Airbnb reliée à ce logement : collez le lien de l'annonce." };
+    try {
+      const res = await fetch(`https://www.airbnb.fr/rooms/${id}`, {
+        signal: AbortSignal.timeout(20_000),
+        headers: { "user-agent": "Mozilla/5.0 (compatible; SuperhostsBot/1.0; +https://superhosts.ma)", "accept-language": "fr-FR,fr;q=0.9", accept: "text/html" },
+      });
+      if (!res.ok) return { ok: false, erreur: `Airbnb n'a pas donné l'annonce (${res.status}). Collez les liens des photos, un par ligne.` };
+      liens = photosDansPageAirbnb(await res.text(), id);
+    } catch {
+      return { ok: false, erreur: "Airbnb n'a pas répondu. Réessayez, ou collez les liens des photos." };
+    }
+    if (liens.length < 3) return { ok: false, erreur: "Photos introuvables dans l'annonce Airbnb. Collez les liens des photos, un par ligne." };
+  }
+
+  const { uploadBuffer } = await import("@/lib/storage/r2");
+  const lot = Date.now();
+  const stockees: (string | null)[] = Array.from({ length: liens.length }, () => null);
+  // Par paquets de 6 : assez rapide pour 60 photos, sans ouvrir 60 connexions d'un coup.
+  for (let debut = 0; debut < liens.length; debut += 6) {
+    await Promise.all(
+      liens.slice(debut, debut + 6).map(async (lien, k) => {
+        try {
+          const res = await fetch(adresseTelechargement(lien), { signal: AbortSignal.timeout(20_000), headers: { accept: "image/jpeg,image/webp,image/png" } });
+          const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+          if (!res.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return;
+          const corps = Buffer.from(await res.arrayBuffer());
+          if (corps.length < 5_000 || corps.length > 15_000_000) return;
+          const ext = type === "image/jpeg" ? "jpg" : type.slice(6);
+          const n = String(debut + k + 1).padStart(2, "0");
+          stockees[debut + k] = (await uploadBuffer(`hebergements/${villaId}/${lot}-${n}.${ext}`, corps, { contentType: type })).url;
+        } catch (e) {
+          console.error("[hebergement] photo non importée :", e instanceof Error ? e.message : e);
+        }
+      })
+    );
+  }
+  const photos = stockees.filter((u): u is string => Boolean(u));
+  if (photos.length < 3) return { ok: false, erreur: "Les photos n'ont pas pu être copiées. Réessayez dans un instant." };
+  await enregistrerPhotosFiche(villaId, photos);
+  revalidatePath("/hebergements");
+  revalidatePath("/villas/hebergements");
+  return { ok: true, nombre: photos.length };
 }
 
 export async function accepterDemandeHebergement(demandeId: string): Promise<{ ok: boolean; erreur?: string }> {

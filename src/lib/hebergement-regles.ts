@@ -132,15 +132,19 @@ export function pourcentageEconomie(p: PrixAffiche): number {
 
 export type DemandeSaisie = { nom: string; telephone: string; email: string; voyageurs: number; message: string };
 
+// Coordonnées demandées au voyageur (Kamel, 2026-12-23) : nom, téléphone avec l'indicatif du pays,
+// e-mail ; le message est facultatif. Le téléphone est gardé au format international (« +33… »).
 export function verifierDemande(d: Partial<Record<keyof DemandeSaisie, unknown>>): { ok: true; valeur: DemandeSaisie } | { ok: false; champ: keyof DemandeSaisie } {
   const nom = String(d.nom ?? "").trim().slice(0, 120);
-  const telephone = String(d.telephone ?? "").trim().slice(0, 40);
+  const saisie = String(d.telephone ?? "").trim().slice(0, 40);
+  const chiffres = saisie.replace(/\D/g, "");
+  const telephone = saisie.startsWith("+") ? `+${chiffres}` : saisie.startsWith("00") ? `+${chiffres.slice(2)}` : chiffres;
   const email = String(d.email ?? "").trim().toLowerCase().slice(0, 200);
   const message = String(d.message ?? "").trim().slice(0, 1000);
   const voyageurs = Number(d.voyageurs);
   if (nom.length < 2) return { ok: false, champ: "nom" };
-  if (telephone.replace(/\D/g, "").length < 8 && !email) return { ok: false, champ: "telephone" };
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, champ: "email" };
+  if (!/^\+\d{8,15}$/.test(telephone)) return { ok: false, champ: "telephone" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, champ: "email" };
   if (!Number.isInteger(voyageurs) || voyageurs < 1 || voyageurs > 40) return { ok: false, champ: "voyageurs" };
   return { ok: true, valeur: { nom, telephone, email, voyageurs, message } };
 }
