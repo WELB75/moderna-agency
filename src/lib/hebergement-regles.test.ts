@@ -48,9 +48,14 @@ test("prix direct fixé : vraie économie affichée", () => {
   assert.equal(pourcentageEconomie(p), 10);
 });
 
-test("demande : champs obligatoires", () => {
-  assert.equal(verifierDemande({ nom: "A", telephone: "0612345678", voyageurs: 2 }).ok, false);
-  assert.equal(verifierDemande({ nom: "Ana", telephone: "12", voyageurs: 2 }).ok, false);
-  assert.equal(verifierDemande({ nom: "Ana", email: "ana@x.com", voyageurs: 2 }).ok, true);
-  assert.equal(verifierDemande({ nom: "Ana", telephone: "+33612345678", voyageurs: 0 }).ok, false);
+test("demande : nom, téléphone avec indicatif et e-mail obligatoires", () => {
+  const ok = { nom: "Ana", telephone: "+33612345678", email: "ana@x.com", voyageurs: 2 };
+  assert.equal(verifierDemande(ok).ok, true);
+  assert.equal(verifierDemande({ ...ok, nom: "A" }).ok, false);
+  assert.equal(verifierDemande({ ...ok, telephone: "0612345678" }).ok, false, "sans indicatif");
+  assert.equal(verifierDemande({ ...ok, telephone: "+3312" }).ok, false);
+  assert.equal(verifierDemande({ ...ok, email: "" }).ok, false);
+  assert.equal(verifierDemande({ ...ok, voyageurs: 0 }).ok, false);
+  const r = verifierDemande({ ...ok, telephone: "0044 7700 900123" });
+  assert.ok(r.ok && r.valeur.telephone === "+447700900123");
 });

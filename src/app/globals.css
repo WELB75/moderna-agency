@@ -1047,3 +1047,39 @@ svg.lucide[stroke-width="2"] {
     animation: none;
   }
 }
+
+/* Espace hébergements public : panneaux qui montent du bas (calendrier, filtres, galerie). */
+@keyframes heb-voile {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes heb-monte {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Demande envoyée : le logo Superhosts s'envole à travers les nuages, puis le message apparaît. */
+@keyframes heb-envol {
+  0% { transform: translate3d(0, 62vh, 0) scale(0.9) rotate(-6deg); opacity: 0; }
+  12% { opacity: 1; }
+  45% { transform: translate3d(0, 0, 0) scale(1.08) rotate(3deg); }
+  60% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(0, -78vh, 0) scale(0.55) rotate(8deg); opacity: 0; }
+}
+@keyframes heb-nuage {
+  from { transform: translate3d(var(--heb-dx, 0), -30vh, 0); }
+  to { transform: translate3d(calc(var(--heb-dx, 0) * -1), 130vh, 0); }
+}
+@keyframes heb-merci {
+  0%, 55% { opacity: 0; transform: translateY(12px); }
+  70%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes heb-ciel {
+  0% { opacity: 0; }
+  8%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heb-envol-logo, .heb-envol-nuage { animation: none !important; }
+  .heb-envol-nuage { display: none; }
+}

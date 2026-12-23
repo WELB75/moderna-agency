@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { optionsValides, type Hebergement, type OptionId, type StatutDemande } from "@/lib/hebergement-regles";
@@ -63,12 +64,14 @@ export type FicheEquipe = {
   capacite: number | null;
   options: OptionId[];
   photo: string | null;
+  nbPhotos: number;
+  airbnb: boolean; // un lien iCal Airbnb existe : les photos de l'annonce peuvent être importées
 };
 
 export async function listerFiches(): Promise<FicheEquipe[]> {
   await assurerTablesHebergement();
   const r = await getDb().execute(sql`
-    SELECT v.id, v.nom, v.type, v.nb_chambres, v.photo_url, f.publie, f.resume, f.capacite, f.options
+    SELECT v.id, v.nom, v.type, COALESCE(f.chambres, v.nb_chambres) AS nb_chambres, v.photo_url, v.airbnb_ical_url, f.publie, f.resume, f.capacite, f.options, f.photos
     FROM villas v LEFT JOIN hebergement_fiches f ON f.villa_id = v.id
     ORDER BY v.nom
   `);
@@ -81,18 +84,34 @@ export async function listerFiches(): Promise<FicheEquipe[]> {
     resume: String(l.resume ?? ""),
     capacite: l.capacite == null ? null : Number(l.capacite),
     options: optionsValides(l.options),
-    photo: (l.photo_url as string | null) ?? null,
+    photo: (Array.isArray(l.photos) && typeof l.photos[0] === "string" ? (l.photos[0] as string) : null) ?? (l.photo_url as string | null) ?? null,
+    nbPhotos: Array.isArray(l.photos) ? l.photos.length : 0,
+    airbnb: /\/ical\/\d+\.ics/.test(String(l.airbnb_ical_url ?? "")),
   }));
 }
 
-export async function enregistrerFiche(f: { villaId: string; publie: boolean; resume: string; capacite: number | null; options: OptionId[] }): Promise<void> {
+export async function enregistrerFiche(f: { villaId: string; publie: boolean; resume: string; capacite: number | null; chambres: number | null; options: OptionId[] }): Promise<void> {
   await assurerTablesHebergement();
   await getDb().execute(sql`
-    INSERT INTO hebergement_fiches (villa_id, publie, resume, capacite, options, updated_at)
-    VALUES (${f.villaId}, ${f.publie}, ${f.resume.slice(0, 1200)}, ${f.capacite}, ${JSON.stringify(f.options)}::jsonb, now())
+    INSERT INTO hebergement_fiches (villa_id, publie, resume, capacite, chambres, options, updated_at)
+    VALUES (${f.villaId}, ${f.publie}, ${f.resume.slice(0, 1200)}, ${f.capacite}, ${f.chambres}, ${JSON.stringify(f.options)}::jsonb, now())
     ON CONFLICT (villa_id) DO UPDATE SET publie = EXCLUDED.publie, resume = EXCLUDED.resume,
-      capacite = EXCLUDED.capacite, options = EXCLUDED.options, updated_at = now()
+      capacite = EXCLUDED.capacite, chambres = COALESCE(EXCLUDED.chambres, hebergement_fiches.chambres), options = EXCLUDED.options, updated_at = now()
   `);
+}
+
+// Photos de la fiche (copiées chez nous depuis l'annonce Airbnb, voir lib/hebergement-photos.ts).
+export async function enregistrerPhotosFiche(villaId: string, photos: string[]): Promise<void> {
+  await assurerTablesHebergement();
+  await getDb().execute(sql`
+    INSERT INTO hebergement_fiches (villa_id, photos, updated_at) VALUES (${villaId}, ${JSON.stringify(photos)}::jsonb, now())
+    ON CONFLICT (villa_id) DO UPDATE SET photos = EXCLUDED.photos, updated_at = now()
+  `);
+}
+
+export async function lienIcalAirbnb(villaId: string): Promise<string | null> {
+  const r = await getDb().execute(sql`SELECT airbnb_ical_url FROM villas WHERE id = ${villaId} LIMIT 1`);
+  return ((r.rows as Ligne[])[0]?.airbnb_ical_url as string | null) ?? null;
 }
 
 export type HebergementPublic = Hebergement & { photo: string | null; galerie: string[] };
@@ -109,12 +128,13 @@ function depuisLigne(l: Ligne): HebergementPublic {
     capacite: l.capacite == null ? Math.max(2, chambres * 2) : Number(l.capacite),
     options: optionsValides(l.options),
     photo: fiche[0] ?? (l.photo_url as string | null) ?? null,
-    galerie: (fiche.length > 0 ? fiche : Array.isArray(l.gallery_urls) ? (l.gallery_urls as string[]) : []).filter((u) => typeof u === "string").slice(0, 24),
+    galerie: (fiche.length > 0 ? fiche : Array.isArray(l.gallery_urls) ? (l.gallery_urls as string[]) : []).filter((u) => typeof u === "string").slice(0, 80),
   };
 }
 
 // Seuls les logements publiés par l'équipe sont visibles : jamais de code, d'adresse exacte ni de propriétaire.
-export async function hebergementsPublies(): Promise<HebergementPublic[]> {
+// `cache` : une seule requête par page, même si le titre, la liste et la fiche la demandent.
+export const hebergementsPublies = cache(async function hebergementsPublies(): Promise<HebergementPublic[]> {
   await assurerTablesHebergement();
   const r = await getDb().execute(sql`
     SELECT v.id, v.nom, v.type, COALESCE(f.chambres, v.nb_chambres) AS nb_chambres, v.photo_url, v.gallery_urls, f.photos, f.resume, f.capacite, f.options
@@ -122,7 +142,7 @@ export async function hebergementsPublies(): Promise<HebergementPublic[]> {
     WHERE f.publie = true ORDER BY v.nom
   `);
   return (r.rows as Ligne[]).map(depuisLigne);
-}
+});
 
 export async function hebergementPublie(id: string): Promise<HebergementPublic | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
