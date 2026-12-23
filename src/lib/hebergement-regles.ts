@@ -8,11 +8,14 @@ export const NUITS_MAX = 60;
 
 export const OPTIONS_HEBERGEMENT = [
   { id: "piscine", libelle: "Piscine" },
+  { id: "piscine_privee", libelle: "Piscine privée" },
   { id: "piscine_chauffee", libelle: "Piscine chauffée" },
   { id: "climatisation", libelle: "Climatisation" },
   { id: "wifi", libelle: "Wifi" },
   { id: "hammam", libelle: "Hammam" },
   { id: "jacuzzi", libelle: "Jacuzzi" },
+  { id: "spa", libelle: "Espace spa" },
+  { id: "sans_vis_a_vis", libelle: "Sans vis-à-vis" },
   { id: "jardin", libelle: "Jardin" },
   { id: "terrasse", libelle: "Terrasse" },
   { id: "parking", libelle: "Parking" },

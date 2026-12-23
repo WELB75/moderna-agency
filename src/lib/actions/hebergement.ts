@@ -143,3 +143,31 @@ export async function refuserDemandeHebergement(demandeId: string): Promise<{ ok
   revalidatePath("/villas/hebergements");
   return { ok: true };
 }
+
+// ---- recherche publique (offres de tous les logements pour des dates) ----
+
+export type OffreLite = { disponible: boolean; verifie: boolean; plateforme: number | null; total: number | null; nuits: number };
+const cacheOffres = new Map<string, { at: number; v: Record<string, OffreLite> }>();
+
+// Disponibilité et prix de chaque logement publié pour un séjour, calculés côté serveur et gardés
+// 60 secondes : la page se remplit sans recharger quand le voyageur change ses dates.
+export async function chargerOffres(entree: { arrivee: string; depart: string; code?: string }): Promise<{ ok: true; offres: Record<string, OffreLite>; promo: number } | { ok: false }> {
+  const sejour = verifierSejour(entree.arrivee, entree.depart, aujourdhui());
+  if (!sejour.ok) return { ok: false };
+  const promo = await pourcentageCodeValide(entree.code);
+  const cle = `${entree.arrivee}|${entree.depart}|${promo.pourcentage}`;
+  const hit = cacheOffres.get(cle);
+  if (hit && Date.now() - hit.at < 60_000) return { ok: true, offres: hit.v, promo: promo.pourcentage };
+  const { hebergementsPublies } = await import("@/lib/hebergement-db");
+  const liste = await hebergementsPublies();
+  const offres: Record<string, OffreLite> = {};
+  await Promise.all(
+    liste.map(async (h) => {
+      const o = await offrePourSejour(h.id, entree.arrivee, entree.depart, sejour.nuits, promo.pourcentage);
+      offres[h.id] = { disponible: o.disponible, verifie: o.verifie, plateforme: o.prix?.plateforme ?? null, total: o.prix?.total ?? null, nuits: sejour.nuits };
+    })
+  );
+  if (cacheOffres.size > 50) cacheOffres.clear();
+  cacheOffres.set(cle, { at: Date.now(), v: offres });
+  return { ok: true, offres, promo: promo.pourcentage };
+}
