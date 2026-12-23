@@ -124,3 +124,9 @@ async function calculerPrixSejourBrut(villaId: string, checkIn: string, checkOut
   }
   return depuisCache ?? vide("Prix PriceLabs indisponibles pour ces dates.");
 }
+
+// Prix des plateformes (PriceLabs, en euros), sans la fourchette directe : sert de prix de
+// référence barré dans l'espace hébergements public (voir lib/hebergement-regles.ts).
+export async function calculerPrixPlateforme(villaId: string, checkIn: string, checkOut: string): Promise<PrixSejour> {
+  return enEuros(await calculerPrixSejourBrut(villaId, checkIn, checkOut));
+}
