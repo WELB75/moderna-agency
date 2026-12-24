@@ -186,11 +186,6 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
   // Un ou plusieurs logements : le montant est réparti à parts égales entre eux (Imane, 2026-12-16).
   const [villaIds, setVillaIds] = useState<string[]>([]);
   const basculerVilla = (id: string) => setVillaIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  const logementsChoisis = villas.filter((v) => villaIds.includes(v.id));
-  const logementsAffiches = villas.filter((v) => {
-    const q = rechercheLogement.trim().toLowerCase();
-    return !q || `${v.nom} ${v.numero}`.toLowerCase().includes(q);
-  });
   // Brahim est coursier ; pour les autres caisses, « Autre » tant que la personne n'a pas choisi.
   const [categorie, setCategorie] = useState<string>(personne === "brahim" ? "coursier" : "autre");
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
@@ -198,6 +193,12 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
   const [rechercheLogement, setRechercheLogement] = useState("");
   const [uploading, setUploading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  // Après les états ci-dessus : ces lignes s'exécutent à chaque affichage.
+  const logementsChoisis = villas.filter((v) => villaIds.includes(v.id));
+  const logementsAffiches = villas.filter((v) => {
+    const q = rechercheLogement.trim().toLowerCase();
+    return !q || `${v.nom} ${v.numero}`.toLowerCase().includes(q);
+  });
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const galerieInputRef = useRef<HTMLInputElement>(null);
