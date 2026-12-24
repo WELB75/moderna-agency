@@ -9,13 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -346,18 +339,23 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="depense-categorie">Catégorie</Label>
-            <Select value={categorie} onValueChange={setCategorie}>
-              <SelectTrigger className="w-full" id="depense-categorie">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+            {/* Menu natif du téléphone : le menu déroulant maison restait ouvert par-dessus le formulaire
+                sur iPhone, sans se refermer, et bloquait le défilement (Kamel, 2026-12-24). */}
+            <div className="relative">
+              <select
+                id="depense-categorie"
+                value={categorie}
+                onChange={(e) => setCategorie(e.target.value)}
+                className="h-11 w-full appearance-none rounded-lg border border-input bg-transparent px-3 pr-9 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:h-9 md:text-sm dark:bg-input/30"
+              >
                 {CATEGORIES_DEPENSE.map((c) => (
-                  <SelectItem key={c} value={c}>
+                  <option key={c} value={c} className="bg-popover text-popover-foreground">
                     {CATEGORIE_LABELS[c]}
-                  </SelectItem>
+                  </option>
                 ))}
-              </SelectContent>
-            </Select>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            </div>
           </div>
           {/* « Moderna Agency » n'est pas un logement : choix à part, au-dessus de la liste (Kamel,
               2026-12-24 : « là c'est dans logement alors que ça n'a rien à voir »). Cocher les deux
