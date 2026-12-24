@@ -1,3 +1,4 @@
+import { petitDejOffert } from "@/lib/petit-dej-offert";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -231,6 +232,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     nbVoyageurs: voyageurs,
     personnesParDefaut: voyageurs > 0 ? voyageurs : 2,
     cuisiniereIncluse: Boolean(resa.repasInclus),
+    petitDejOffert: petitDejOffert(resa.villaId),
     typeVillaCuisine: typeVillaCuisine(resa.villaType, resa.villaNumero),
     domaine: resa.domaineNom || resa.domaineAdresse ? { nom: resa.domaineNom, adresse: resa.domaineAdresse, mapsUrl: resa.domaineMapsUrl, wazeUrl: resa.domaineWazeUrl } : null,
     guideUrl: resa.guideUrl,

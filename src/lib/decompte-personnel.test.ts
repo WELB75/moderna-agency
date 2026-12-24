@@ -84,3 +84,12 @@ test("ménage de départ et ménage détaillé de la même personne : un seul to
   assert.equal(d.personnes.length, 1);
   assert.equal(d.personnes[0].total, 500);
 });
+
+test("petit-déjeuner offert (Villa Azur) : le client ne paie que le déjeuner, la cuisinière est payée pour les deux", () => {
+  const p = { personnelId: "t", nom: "Touria", nbJours: 2, avecDejeuner: true, faitAt: null, payeAt: null };
+  const azur = { checkIn: new Date("2026-12-24T15:00:00Z"), checkOut: new Date("2026-12-26T11:00:00Z"), payeParProprietaireNoms: [], cuisineIncluse: false, petitDejOffert: true, villa: null, menageSejour: [], menageDepart: [] };
+  assert.equal(calculerDecompte({ ...azur, cuisine: [p] }).cuisine!.clientPaie, 400);
+  assert.deepEqual(calculerDecompte({ ...azur, cuisine: [{ ...p, avecDejeuner: false }] }).cuisine, { clientPaie: 0, cuisiniereRecoit: 200, modernaGarde: -200, jours: 2 });
+  const repas: RepasLigne[] = [{ jour: "2026-12-25", repas: "petit_dejeuner", personnelId: "t" }, { jour: "2026-12-25", repas: "dejeuner", personnelId: "t" }];
+  assert.equal(calculerDecompte({ ...azur, cuisine: [{ ...p, nbRepas: 2 }], repas }).cuisine!.clientPaie, 200);
+});

@@ -41,6 +41,7 @@ export type ContexteLogement = {
   guideBienvenueUrl: string | null;
   baseConnaissances: string | null;
   repasInclusDansLoyer: boolean;
+  petitDejOffert: boolean;
 };
 
 export type ContexteSejour = {
@@ -129,6 +130,11 @@ function blocLogement(sejour: ContexteSejour, maintenant: Date): string {
     lignes.push(
       `Cuisinière : INCLUSE dans le prix de la villa, aucun supplément pour ses services. ` +
         "Le voyageur règle seulement les courses et le coursier. Précise-le à chaque fois qu'il parle d'une cuisinière."
+    );
+  } else if (l.petitDejOffert) {
+    lignes.push(
+      `Petit-déjeuner : OFFERT dans cette villa (cuisinière, courses et livraison comprises), le voyageur n'a rien à payer pour ce repas. ` +
+        `Déjeuner en option : 30 €/jour pour la cuisinière, pour tout le groupe ; les courses du déjeuner et le coursier sont à la charge du voyageur, en plus.`
     );
   } else {
     lignes.push(

@@ -16,6 +16,7 @@ import { Prix } from "@/components/app/prix";
 import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
 import { pourLogement, texteAppartement } from "@/lib/texte-logement";
 import { CarteCuisiniere, joursFactures, lignesCommande, montantsFormules, type CommandeCuisine } from "@/components/app/carte-cuisiniere";
+import { TXT_PETIT_DEJ_OFFERT } from "@/lib/petit-dej-offert";
 import { cn } from "@/lib/utils";
 import type { ExtraVoyageur } from "@/lib/extras-voyageur";
 import { TXT_ANNULATION } from "@/lib/sejour/textes-annulation";
@@ -273,6 +274,7 @@ export function CarteVoyageur({
   demandes,
   langue,
   cuisiniereIncluse,
+  petitDejOffert = false,
   typeVilla,
   ouvrirDepart = false,
   appartement = false,
@@ -285,6 +287,7 @@ export function CarteVoyageur({
   demandes: DemandeExistante[];
   langue: Langue;
   cuisiniereIncluse: boolean;
+  petitDejOffert?: boolean;
   typeVilla: TypeVillaCuisine;
   // Arrivée depuis la proposition « votre vol est plus tard ? » : la rubrique départ est dépliée.
   ouvrirDepart?: boolean;
@@ -366,7 +369,7 @@ export function CarteVoyageur({
 
   // Demandes prêtes (au moins un jour et une heure) + la commande cuisinière (une ligne par jour).
   const pretes = Object.entries(choix).filter(([k, c]) => choixPret(k, c));
-  const nbDemandes = pretes.length + (cuisine ? lignesCommande(cuisine).length : 0);
+  const nbDemandes = pretes.length + (cuisine ? lignesCommande(cuisine, petitDejOffert).length : 0);
   const nbSelection = Object.keys(choix).length + (cuisine ? 1 : 0);
   const nbExtrasChoisis = Object.keys(choix).filter((k) => k.startsWith("extra-")).length;
   const nbBagagesChoisis = Object.keys(choix).length - nbExtrasChoisis;
@@ -374,8 +377,8 @@ export function CarteVoyageur({
   // juste les titres avec la description [...] ça nous contactera directement ») — seul le total de
   // la cuisinière est chiffré.
   const montants = [
-    ...(cuisine && !cuisiniereIncluse ? Array<number>(joursFactures(cuisine)).fill(TARIF_CUISINIERE_JOUR_MAD) : []),
-    ...(cuisine ? montantsFormules(cuisine) : []),
+    ...(cuisine && !cuisiniereIncluse ? Array<number>(joursFactures(cuisine, petitDejOffert)).fill(TARIF_CUISINIERE_JOUR_MAD) : []),
+    ...(cuisine ? montantsFormules(cuisine, petitDejOffert) : []),
     ...Object.entries(choix).map(([k, c]) => (SERVICES_BAGAGES.has(k) ? prixBagagesMad(k, nbBagages(c)) : PRIX_AFFICHES.has(k) ? (TARIFS[k]?.mad ?? 0) : 0)),
   ];
   const total = montants.reduce((s, m) => s + m, 0);
@@ -394,7 +397,7 @@ export function CarteVoyageur({
     startTransition(async () => {
       try {
         const lignes = [
-          ...(cuisine ? lignesCommande(cuisine) : []),
+          ...(cuisine ? lignesCommande(cuisine, petitDejOffert) : []),
           ...pretes.map(([serviceKey, c]) => ({ serviceKey, jour: c.jours[0], heure: c.heure, nbPersonnes: c.nb, note: SERVICES_BAGAGES.has(serviceKey) ? noteBagages(c, langue) : serviceKey === "piscine-chauffee" ? [TXT_ANNULATION.fr.piscineNote(jourCourtFr(jours[0]), jourCourtFr(jours[jours.length - 1])), c.note.trim()].filter(Boolean).join(" · ") : c.note, ...(SERVICES_BAGAGES.has(serviceKey) ? { nbBagages: nbBagages(c) } : {}) })),
         ];
         const res = await envoyerDemandesServices(reservationId, lignes);
@@ -558,7 +561,7 @@ export function CarteVoyageur({
       {/* La cuisinière : masquée plutôt que démontée, pour garder la saisie en cours. */}
       {appartement ? null : (
         <div className={cn("mt-4", volet !== "cuisine" && "hidden")}>
-          <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} typeVilla={typeVilla} commande={cuisine} onChange={setCuisine} />
+          <CarteCuisiniere jours={jours} langue={langue} nbDefaut={personnesParDefaut} inclus={cuisiniereIncluse} petitDejOffert={petitDejOffert} typeVilla={typeVilla} commande={cuisine} onChange={setCuisine} />
         </div>
       )}
 
@@ -583,7 +586,7 @@ export function CarteVoyageur({
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-[0.75rem] text-neutral-400">{tt.total} · {t.selection(Math.max(nbDemandes, nbSelection))}</p>
-                  {total > 0 ? <Prix mad={total} eur={totalEur} clair /> : <p className="text-lg font-semibold">{cuisine && cuisiniereIncluse ? tt.inclus : "—"}</p>}
+                  {total > 0 ? <Prix mad={total} eur={totalEur} clair /> : <p className="text-lg font-semibold">{cuisine && cuisiniereIncluse ? tt.inclus : cuisine && petitDejOffert ? TXT_PETIT_DEJ_OFFERT[langue].offert : "—"}</p>}
                 </div>
                 <button type="button" onClick={envoyer} disabled={enCours} className="h-12 shrink-0 rounded-full bg-white px-5 text-[0.875rem] font-semibold text-neutral-900 disabled:opacity-60">
                   {enCours ? t.envoi : tt.envoyer}

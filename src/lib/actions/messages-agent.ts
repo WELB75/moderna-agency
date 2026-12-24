@@ -1,5 +1,6 @@
 "use server";
 
+import { petitDejOffert } from "@/lib/petit-dej-offert";
 import { auth } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -24,6 +25,7 @@ const colonnesLogement = {
   guideBienvenueUrl: villas.guideBienvenueUrl,
   baseConnaissances: villas.baseConnaissances,
   repasInclusDansLoyer: villas.repasInclusDansLoyer,
+  logementId: villas.id,
 };
 
 type LigneLogement = {
@@ -46,6 +48,7 @@ function versContexteLogement(l: LigneLogement): ContexteLogement {
     guideBienvenueUrl: l.guideBienvenueUrl,
     baseConnaissances: l.baseConnaissances,
     repasInclusDansLoyer: l.repasInclusDansLoyer,
+    petitDejOffert: petitDejOffert(l.logementId),
   };
 }
 

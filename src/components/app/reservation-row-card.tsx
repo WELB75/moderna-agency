@@ -1,3 +1,4 @@
+import { petitDejOffert } from "@/lib/petit-dej-offert";
 import { VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "@/components/app/link";
 import Image from "next/image";
@@ -469,6 +470,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
                 peut-être même pas pris ce service. */}
             {r.cuisineAssignes.length > 0 && r.guestPhone ? (
               <CuisineCoursesMessageButton
+                villaId={r.villaId}
                 reservationId={r.id}
                 phone={r.guestPhone}
                 guestName={r.guestName}
@@ -531,6 +533,7 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           menageDepart={showOut ? r.menageDepartAssignes : []}
           payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
           cuisineIncluse={r.repasInclusDansLoyer}
+          petitDejOffert={petitDejOffert(r.villaId)}
           villa={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
           repas={showIn ? r.cuisineRepas : []}
         />
