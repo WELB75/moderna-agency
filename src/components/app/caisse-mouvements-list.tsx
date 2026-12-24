@@ -19,6 +19,7 @@ import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
 import { deleteCashEntry } from "@/lib/actions/caisse";
 import { cn } from "@/lib/utils";
 import { CATEGORIE_LABELS, TYPE_LABELS, type Entry } from "@/lib/caisse-labels";
+import { AGENCE_LIBELLE, lireDepenseAgence } from "@/lib/depense-agence";
 
 export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
   const [categorieFiltre, setCategorieFiltre] = useState("toutes");
@@ -57,7 +58,9 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
         {entriesFiltrees.length === 0 ? (
           <p className="text-sm text-muted-foreground">Aucun mouvement enregistré.</p>
         ) : (
-          entriesFiltrees.map((e) => (
+          entriesFiltrees.map((e) => {
+            const { agence, description } = lireDepenseAgence(e);
+            return (
             <div key={e.id} className="flex items-start justify-between gap-3 rounded-md border p-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -90,9 +93,10 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                     {formaterMontant(Number(e.montant), e.devise)}
                   </span>
                 </div>
-                {e.description ? <p className="mt-1 text-sm">{e.description}</p> : null}
+                {description ? <p className="mt-1 text-sm">{description}</p> : null}
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   {e.domaineNom ? <DomaineBadge nom={e.domaineNom} className="text-xs" /> : null}
+                  {agence ? <span className="text-xs text-muted-foreground">{AGENCE_LIBELLE}</span> : null}
                   {e.villaNom ? (
                     <span className="text-xs text-muted-foreground">
                       {e.villaNom} (n°{e.villaNumero})
@@ -103,7 +107,7 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                   ) : null}
                   {e.guestName ? (
                     <span className="text-xs font-medium text-foreground">· Client : {e.guestName}</span>
-                  ) : e.type !== "remise" ? (
+                  ) : e.type !== "remise" && !agence ? (
                     <span className="text-xs text-amber-600 dark:text-amber-400">· Client non lié</span>
                   ) : null}
                 </div>
@@ -127,7 +131,8 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                 description="Le mouvement ira dans la corbeille : un administrateur pourra le restaurer."
               />
             </div>
-          ))
+            );
+          })
         )}
       </CardContent>
     </Card>
