@@ -6,6 +6,8 @@ import { Logo } from "@/components/app/logo";
 import { CopierLienBouton } from "@/components/app/copier-lien-bouton";
 import { HebergementGalerie } from "@/components/app/hebergement-galerie";
 import { HebergementSejour, type EtatSejour } from "@/components/app/hebergement-sejour";
+import { HebergementConfirmation } from "@/components/app/hebergement-confirmation";
+import { paiementSiteActif } from "@/lib/caution/stripe";
 import { hebergementPublie } from "@/lib/hebergement-db";
 import { prixPlancher } from "@/lib/hebergement-calendrier";
 import { calendrierPublic } from "@/lib/hebergement-calendrier-db";
@@ -85,6 +87,10 @@ export default async function PageHebergement({ params, searchParams }: { params
           ) : null}
         </section>
 
+        {q.paiement === "annule" ? (
+          <p role="status" className="mx-4 mt-6 rounded-2xl border border-[#e2e2e2] bg-[#fafafa] px-4 py-3 text-sm text-[#222222]">Paiement annulé : rien n&apos;a été débité et vos dates ne sont pas encore réservées.</p>
+        ) : null}
+        {q.paiement === "ok" && q.cs ? <HebergementConfirmation cs={q.cs} villaId={h.id} whatsapp={WHATSAPP[h.type]} /> : (
         <HebergementSejour
           key={`${q.arrivee ?? ""}|${q.depart ?? ""}|${voyageurs}`}
           villaId={h.id}
@@ -102,7 +108,9 @@ export default async function PageHebergement({ params, searchParams }: { params
           retour={retour}
           plancher={logement ? prixPlancher(logement) : null}
           sejour={etat}
+          paiementActif={paiementSiteActif()}
         />
+        )}
         <div className="mt-8 flex justify-center opacity-60"><Logo size={28} /></div>
       </div>
     </main>

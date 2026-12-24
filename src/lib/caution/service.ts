@@ -11,7 +11,7 @@ import { tracer, type Auteur } from "@/lib/journal";
 import { nowInMorocco } from "@/lib/now";
 import { notifierKamelTelegram } from "@/lib/telegram";
 import { cautionDemandable, doitLeverAutomatiquement, doitRenouveler, enCentimes, formatEuros } from "./regles";
-import { getStripe } from "./stripe";
+import { compteNouveau, stripeDuCompte, type CompteStripe } from "./stripe";
 import {
   cautionDeLaReservation,
   cautionDeLaSession,
@@ -145,7 +145,8 @@ export async function creerSessionCaution(beds24BookingId: string, lang: keyof t
   const base = await urlDeBase();
   const chemin = `/caution/${ctx.beds24BookingId}`;
 
-  const session = await getStripe().checkout.sessions.create({
+  const compte = compteNouveau();
+  const session = await stripeDuCompte(compte).checkout.sessions.create({
     mode: "payment",
     locale: CAUTION_STRIPE[lang] ? lang : "fr",
     customer_creation: "always",
@@ -186,6 +187,7 @@ export async function creerSessionCaution(beds24BookingId: string, lang: keyof t
     montantCentimes: ctx.montantCentimes,
     devise: "eur",
     checkoutSessionId: session.id,
+    compte,
   });
   return session.url;
 }
@@ -196,10 +198,10 @@ const id = (v: string | { id: string } | null | undefined): string | null => (ty
 // la session auprès de Stripe, et si l'empreinte est bien en place (requires_capture), enregistre
 // la caution comme reçue. Ne fait jamais confiance au simple fait que le voyageur soit revenu.
 export async function enregistrerSessionTerminee(checkoutSessionId: string): Promise<{ autorisee: boolean }> {
-  const stripe = getStripe();
-  const session = await stripe.checkout.sessions.retrieve(checkoutSessionId, { expand: ["payment_intent"] });
-  const caution = await cautionDeLaSession(session.id);
+  // La ligne dit sur quel compte Stripe la session a été créée.
+  const caution = await cautionDeLaSession(checkoutSessionId);
   if (!caution) return { autorisee: false }; // session qui ne vient pas de l'app
+  const session = await stripeDuCompte(caution.compte).checkout.sessions.retrieve(checkoutSessionId, { expand: ["payment_intent"] });
 
   const pi = session.payment_intent && typeof session.payment_intent !== "string" ? session.payment_intent : null;
   if (!pi || pi.status !== "requires_capture") return { autorisee: false };
@@ -244,9 +246,9 @@ async function apresAutorisation(caution: Caution, paymentIntentId: string): Pro
 
 // ---------------------------------------------------------------- actions sur une empreinte
 
-async function annulerPaymentIntent(paymentIntentId: string): Promise<void> {
+async function annulerPaymentIntent(paymentIntentId: string, compte: CompteStripe): Promise<void> {
   try {
-    await getStripe().paymentIntents.cancel(paymentIntentId);
+    await stripeDuCompte(compte).paymentIntents.cancel(paymentIntentId);
   } catch (err) {
     // Déjà annulée ou expirée côté Stripe : rien à faire.
     const code = (err as { code?: string }).code;
@@ -257,7 +259,7 @@ async function annulerPaymentIntent(paymentIntentId: string): Promise<void> {
 export async function libererCaution(reservationId: string, auteur: Auteur): Promise<void> {
   const caution = await cautionDeLaReservation(reservationId);
   if (!caution || caution.statut !== "autorisee" || !caution.paymentIntentId) throw new Error("Aucune empreinte active à lever pour cette réservation.");
-  await annulerPaymentIntent(caution.paymentIntentId);
+  await annulerPaymentIntent(caution.paymentIntentId, caution.compte);
   await changerStatut(caution.id, "liberee");
   await tracer({ categorie: "reservation", action: "caution_liberee", libelle: "Caution levée", resume: formatEuros(caution.montantCentimes), reservationId, auteur });
 }
@@ -270,7 +272,7 @@ export async function prelever(reservationId: string, montantCentimes: number, a
   if (!Number.isInteger(montantCentimes) || montantCentimes <= 0 || montantCentimes > caution.montantCentimes) {
     throw new Error(`Le montant doit être compris entre 0,01 € et ${formatEuros(caution.montantCentimes)}.`);
   }
-  await getStripe().paymentIntents.capture(caution.paymentIntentId, { amount_to_capture: montantCentimes });
+  await stripeDuCompte(caution.compte).paymentIntents.capture(caution.paymentIntentId, { amount_to_capture: montantCentimes });
   await changerStatut(caution.id, "prelevee", { montantPreleveCentimes: montantCentimes });
   await tracer({
     categorie: "reservation",
@@ -289,7 +291,7 @@ async function renouvelerEmpreinte(caution: Caution): Promise<"ok" | "echec"> {
     await noterEchec(caution.id, "Carte non enregistrée : renouvellement automatique impossible.");
     return "echec";
   }
-  const stripe = getStripe();
+  const stripe = stripeDuCompte(caution.compte);
   try {
     const nouveau = await stripe.paymentIntents.create({
       amount: caution.montantCentimes,
@@ -304,12 +306,12 @@ async function renouvelerEmpreinte(caution: Caution): Promise<"ok" | "echec"> {
     });
     if (nouveau.status !== "requires_capture") {
       await noterEchec(caution.id, `Renouvellement non abouti (statut Stripe : ${nouveau.status}).`);
-      await annulerPaymentIntent(nouveau.id).catch(() => undefined);
+      await annulerPaymentIntent(nouveau.id, caution.compte).catch(() => undefined);
       return "echec";
     }
     const ancien = caution.paymentIntentId;
     await marquerAutorisee({ id: caution.id, customerId: caution.customerId, paymentMethodId: caution.paymentMethodId, paymentIntentId: nouveau.id });
-    await annulerPaymentIntent(ancien).catch((err) => console.error("Caution : ancienne empreinte non annulée", err));
+    await annulerPaymentIntent(ancien, caution.compte).catch((err) => console.error("Caution : ancienne empreinte non annulée", err));
     await tracer({
       categorie: "reservation",
       action: "caution_renouvelee",
@@ -343,14 +345,14 @@ export async function balayerCautions(): Promise<BilanSweep> {
 
       // Réservation annulée entre-temps : on rend l'empreinte tout de suite.
       if (r.status === "annulee" && caution.paymentIntentId) {
-        await annulerPaymentIntent(caution.paymentIntentId);
+        await annulerPaymentIntent(caution.paymentIntentId, caution.compte);
         await changerStatut(caution.id, "liberee");
         bilan.levees += 1;
         continue;
       }
 
       if (doitLeverAutomatiquement({ statut: caution.statut, depart: r.checkOut, maintenant })) {
-        if (caution.paymentIntentId) await annulerPaymentIntent(caution.paymentIntentId);
+        if (caution.paymentIntentId) await annulerPaymentIntent(caution.paymentIntentId, caution.compte);
         await changerStatut(caution.id, "liberee");
         await tracer({ categorie: "reservation", action: "caution_liberee", libelle: "Caution levée automatiquement après le séjour", resume: formatEuros(caution.montantCentimes), reservationId: caution.reservationId, auteur: AUTEUR_CAUTION_STRIPE });
         bilan.levees += 1;

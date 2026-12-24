@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculerPrix, correspond, lireFiltres, pourcentageEconomie, verifierDemande, verifierSejour, type Hebergement } from "./hebergement-regles.ts";
+import { calculerPrix, correspond, libelleDemande, lireFiltres, pourcentageEconomie, verifierDemande, verifierSejour, type Hebergement } from "./hebergement-regles.ts";
 
 const h: Hebergement = { id: "1", type: "villa", nom: "V", resume: "", chambres: 4, capacite: 8, options: ["piscine", "hammam"] };
 
@@ -58,4 +58,15 @@ test("demande : nom, téléphone avec indicatif et e-mail obligatoires", () => {
   assert.equal(verifierDemande({ ...ok, voyageurs: 0 }).ok, false);
   const r = verifierDemande({ ...ok, telephone: "0044 7700 900123" });
   assert.ok(r.ok && r.valeur.telephone === "+447700900123");
+});
+
+test("libellé d'une demande pour l'équipe, paiement en ligne compris", () => {
+  const d = { statut: "paiement" as const, paiement: "en_cours", expire: false, reservationId: null };
+  assert.equal(libelleDemande(d), "Paiement en cours");
+  assert.equal(libelleDemande({ ...d, expire: true }), "Paiement non terminé : à relancer");
+  assert.equal(libelleDemande({ statut: "acceptee", paiement: "paye", expire: false, reservationId: "r" }), "Payée en ligne");
+  assert.equal(libelleDemande({ statut: "acceptee", paiement: "echec_capture", expire: false, reservationId: "r" }), "Réservée, paiement à encaisser dans Stripe");
+  assert.equal(libelleDemande({ statut: "refusee", paiement: "annule", expire: false, reservationId: null }), "Dates prises pendant le paiement : carte non débitée");
+  assert.equal(libelleDemande({ statut: "nouvelle", paiement: null, expire: false, reservationId: null }), "En attente de l'équipe");
+  assert.equal(libelleDemande({ statut: "acceptee", paiement: null, expire: false, reservationId: "r" }), "Acceptée");
 });

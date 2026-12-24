@@ -1,53 +1,44 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { getStripe, getStripeExtras, secretWebhookStripe, secretWebhookStripeExtras, StripeConfigError } from "@/lib/caution/stripe";
+import { secretsWebhook, stripeDuCompte } from "@/lib/caution/stripe";
 import { enregistrerSessionTerminee, traiterEmpreinteAnnulee, traiterEmpreinteCapturee } from "@/lib/caution/service";
 import { enregistrerPaiementExtras, estSessionExtras } from "@/lib/extras-paiement";
+import { estSessionReservation, finaliserReservationPayee } from "@/lib/hebergement-paiement";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 // Webhook Stripe (Dashboard Stripe > Développeurs > Webhooks, adresse
 // https://<domaine de l'app>/api/stripe/webhook) : événements checkout.session.completed,
-// payment_intent.canceled et payment_intent.succeeded. La signature est vérifiée avec
-// STRIPE_WEBHOOK_SECRET : sans elle valide, la requête est rejetée et rien n'est lu.
-// Route publique (voir proxy.ts), donc la signature est la seule protection.
+// payment_intent.canceled et payment_intent.succeeded. Les deux comptes (LLC et « Moderna Agency »)
+// appellent la même adresse : la signature est vérifiée avec le secret de chacun, et sans signature
+// valide la requête est rejetée et rien n'est lu. Route publique (voir proxy.ts) : la signature
+// est la seule protection. Chaque traitement retrouve lui-même le compte de l'objet concerné.
 export async function POST(req: NextRequest) {
+  const signature = req.headers.get("stripe-signature");
+  if (!signature) return NextResponse.json({ error: "Signature manquante." }, { status: 400 });
+  const secrets = secretsWebhook();
+  if (secrets.length === 0) return NextResponse.json({ error: "Stripe non configuré." }, { status: 500 });
+  // Corps brut obligatoire : la signature porte sur les octets exacts reçus.
+  const corps = await req.text();
   let event: Stripe.Event | null = null;
-  let compteExtras = false; // événement signé par le compte Stripe des extras (LLC)
-  try {
-    const signature = req.headers.get("stripe-signature");
-    if (!signature) return NextResponse.json({ error: "Signature manquante." }, { status: 400 });
-    // Corps brut obligatoire : la signature porte sur les octets exacts reçus.
-    const corps = await req.text();
-    const secretExtras = secretWebhookStripeExtras();
-    if (secretExtras) {
-      try {
-        event = await getStripeExtras().webhooks.constructEventAsync(corps, signature, secretExtras);
-        compteExtras = true;
-      } catch {
-        // pas signé par ce compte : on vérifie avec celui des cautions
-      }
+  for (const { compte, secret } of secrets) {
+    try {
+      event = await stripeDuCompte(compte).webhooks.constructEventAsync(corps, signature, secret);
+      break;
+    } catch {
+      // pas signé par ce compte : on essaie le suivant
     }
-    if (!event) event = await getStripe().webhooks.constructEventAsync(corps, signature, secretWebhookStripe());
-  } catch (err) {
-    if (err instanceof StripeConfigError) return NextResponse.json({ error: err.message }, { status: 500 });
-    return NextResponse.json({ error: "Signature invalide." }, { status: 400 });
   }
+  if (!event) return NextResponse.json({ error: "Signature invalide." }, { status: 400 });
 
   try {
-    // Compte des extras : seuls les paiements de l'espace voyageur le concernent, jamais les cautions.
-    if (compteExtras) {
-      if (event.type === "checkout.session.completed" && estSessionExtras(event.data.object as Stripe.Checkout.Session)) {
-        await enregistrerPaiementExtras((event.data.object as Stripe.Checkout.Session).id);
-      }
-      return NextResponse.json({ received: true });
-    }
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
-        // Deux usages du même compte Stripe : empreinte de caution (défaut) et extras payés depuis
-        // l'espace voyageur (metadata.type = "extras", voir lib/extras-paiement.ts).
-        if (estSessionExtras(session)) await enregistrerPaiementExtras(session.id);
+        // Trois usages : réservation payée sur le site, extras de l'espace voyageur, et par défaut
+        // l'empreinte de caution.
+        if (estSessionReservation(session)) await finaliserReservationPayee(session.id);
+        else if (estSessionExtras(session)) await enregistrerPaiementExtras(session.id);
         else await enregistrerSessionTerminee(session.id);
         break;
       }

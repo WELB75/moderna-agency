@@ -4,12 +4,13 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { Logo } from "@/components/app/logo";
-import { envoyerDemandeHebergement } from "@/lib/actions/hebergement";
+import { reserverHebergement } from "@/lib/actions/hebergement";
 import { drapeau, numeroComplet, PAYS, PAYS_AUTRES, PAYS_FREQUENTS, paysParLangue, type Pays } from "@/lib/pays-indicatifs";
 
 // Demande de réservation (Kamel, 2026-12-23) : nom, téléphone avec le drapeau et l'indicatif du
-// pays, e-mail, message facultatif. Aucun paiement : l'équipe valide d'abord. À l'envoi, le logo
-// Superhosts s'envole dans les nuages, puis le voyageur revient à la liste des hébergements.
+// pays, e-mail, message facultatif. Kamel, 2026-12-24 : quand le paiement en ligne est possible
+// (`paiement`), le bouton ouvre la page de paiement Stripe et la réservation se fait tout de suite.
+// Sinon, simple demande : le logo Superhosts s'envole dans les nuages, l'équipe confirme ensuite.
 
 const champ = "h-12 w-full rounded-xl border bg-white px-3 text-base text-[#222222] outline-none focus:border-[#660033]";
 const DUREE_ENVOL_MS = 3400;
@@ -79,11 +80,12 @@ function Telephone({ erreur }: { erreur: boolean }) {
   );
 }
 
-export function HebergementReservation(props: { villaId: string; arrivee: string; depart: string; code: string; voyageurs: number; retour: string }) {
+export function HebergementReservation(props: { villaId: string; arrivee: string; depart: string; code: string; voyageurs: number; retour: string; paiement?: boolean; total?: number }) {
   const router = useRouter();
   const [envoi, lancer] = useTransition();
   const [erreur, setErreur] = useState<{ texte: string; champ?: string } | null>(null);
   const [envol, setEnvol] = useState(false);
+  const [versPaiement, setVersPaiement] = useState(false);
 
   // Après l'envol, retour à l'écran de base : la liste, avec un rappel « Demande envoyée ».
   useEffect(() => {
@@ -98,7 +100,7 @@ export function HebergementReservation(props: { villaId: string; arrivee: string
     const f = new FormData(e.currentTarget);
     setErreur(null);
     lancer(async () => {
-      const r = await envoyerDemandeHebergement({
+      const r = await reserverHebergement({
         villaId: props.villaId,
         arrivee: props.arrivee,
         depart: props.depart,
@@ -110,7 +112,10 @@ export function HebergementReservation(props: { villaId: string; arrivee: string
         message: String(f.get("message") ?? ""),
         site: String(f.get("site") ?? ""),
       }).catch(() => ({ ok: false as const, erreur: "Envoi impossible. Vérifiez votre connexion et réessayez.", champ: undefined }));
-      if (r.ok) setEnvol(true);
+      if (r.ok && "url" in r) {
+        setVersPaiement(true);
+        window.location.assign(r.url);
+      } else if (r.ok) setEnvol(true);
       else setErreur({ texte: r.erreur, champ: r.champ });
     });
   }
@@ -128,8 +133,12 @@ export function HebergementReservation(props: { villaId: string; arrivee: string
         <label className="block space-y-1.5 text-sm font-medium text-[#222222]">Message <span className="font-normal text-[#929292]">(facultatif)</span><textarea name="message" rows={3} maxLength={1000} className="w-full rounded-xl border border-[#dddddd] bg-white px-3 py-2.5 text-base outline-none focus:border-[#660033]" /></label>
         <input name="site" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
         {erreur ? <p role="alert" className="text-sm font-medium text-[#c13515]">{erreur.texte}</p> : null}
-        <button type="submit" disabled={envoi || envol} className="h-[3.25rem] w-full rounded-2xl bg-[#660033] text-base font-semibold text-white transition-opacity active:opacity-90 disabled:opacity-60">{envoi ? "Envoi..." : "Envoyer la demande"}</button>
-        <p className="text-center text-xs text-[#6a6a6a]">Aucun paiement maintenant : notre équipe confirme d&apos;abord votre séjour.</p>
+        <button type="submit" disabled={envoi || envol || versPaiement} className="h-[3.25rem] w-full rounded-2xl bg-[#660033] text-base font-semibold text-white transition-opacity active:opacity-90 disabled:opacity-60">
+          {versPaiement ? "Ouverture du paiement..." : envoi ? "Un instant..." : props.paiement ? `Réserver et payer${props.total ? ` ${Math.round(props.total).toLocaleString("fr-FR")} €` : ""}` : "Envoyer la demande"}
+        </button>
+        <p className="text-center text-xs text-[#6a6a6a]">
+          {props.paiement ? "Paiement sécurisé par carte. Votre réservation est confirmée tout de suite." : "Aucun paiement maintenant : notre équipe confirme d'abord votre séjour."}
+        </p>
       </form>
       {envol ? <EnvolDemande /> : null}
     </>
