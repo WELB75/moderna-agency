@@ -12,6 +12,8 @@ import {
   Clock,
   Copy,
   DoorOpen,
+  DoorClosed,
+  Building2,
   FileSignature,
   KeyRound,
   Lock,
@@ -71,7 +73,7 @@ export type DonneesEspaceVoyageur = {
   guideUrl: string | null;
   // Codes présents côté serveur ? (pour dire au voyageur qu'ils apparaîtront), et valeurs si l'heure
   // d'affichage est passée (sinon null).
-  acces: { visibleDes: string; visible: boolean; aDesCodes: boolean; wifi: string | null; boitier: string | null; porte: string | null };
+  acces: { visibleDes: string; visible: boolean; immeuble: string | null; appartement: string | null; aDesCodes: boolean; wifi: string | null; boitier: string | null; porte: string | null };
   documents: {
     fiche: { lien: string; statut: StatutDoc; recus: number; attendus: number | null; prenoms: string[] } | null;
     contrat: { lien: string; statut: StatutDoc } | null;
@@ -515,6 +517,8 @@ function ListeDocuments({ d, t, seulementAFaire }: { d: DonneesEspaceVoyageur; t
 function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Textes; langue: Langue; aller: (o: Onglet) => void }) {
   const aFaire = [d.documents.fiche, d.documents.contrat, d.documents.caution].some((x) => x && x.statut !== "fait");
   const codes = [
+    d.acces.immeuble ? { label: libelleLogement(langue).immeuble, valeur: d.acces.immeuble, icone: Building2 } : null,
+    d.acces.appartement ? { label: libelleLogement(langue).appartement, valeur: d.acces.appartement, icone: DoorClosed } : null,
     d.acces.wifi ? { label: t.wifi, valeur: d.acces.wifi, icone: Wifi } : null,
     d.acces.boitier ? { label: t.boitier, valeur: d.acces.boitier, icone: KeyRound } : null,
     d.acces.porte ? { label: t.porte, valeur: d.acces.porte, icone: DoorOpen } : null,
@@ -706,8 +710,20 @@ function Code({ label, valeur, icone: Icone, t, grand }: { label: string; valeur
   );
 }
 
+const LIBELLES_LOGEMENT: Record<string, { immeuble: string; appartement: string }> = {
+  fr: { immeuble: "Immeuble", appartement: "Appartement" },
+  en: { immeuble: "Building", appartement: "Apartment" },
+  es: { immeuble: "Edificio", appartement: "Apartamento" },
+  de: { immeuble: "Gebäude", appartement: "Wohnung" },
+  it: { immeuble: "Edificio", appartement: "Appartamento" },
+  pt: { immeuble: "Edifício", appartement: "Apartamento" },
+};
+const libelleLogement = (langue: string) => LIBELLES_LOGEMENT[langue] ?? LIBELLES_LOGEMENT.en;
+
 function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; langue: Langue }) {
   const codes = [
+    d.acces.immeuble ? { label: libelleLogement(langue).immeuble, valeur: d.acces.immeuble, icone: Building2 } : null,
+    d.acces.appartement ? { label: libelleLogement(langue).appartement, valeur: d.acces.appartement, icone: DoorClosed } : null,
     d.acces.wifi ? { label: t.wifi, valeur: d.acces.wifi, icone: Wifi } : null,
     d.acces.boitier ? { label: t.boitier, valeur: d.acces.boitier, icone: KeyRound } : null,
     d.acces.porte ? { label: t.porte, valeur: d.acces.porte, icone: DoorOpen } : null,

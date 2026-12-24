@@ -40,9 +40,15 @@ const ONGLETS = new Set<Onglet>(["sejour", "arrivee", "extras", "documents", "co
 const CONTACT_VILLA = { whatsapp: "+33768907966", telephone: "+33 7 68 90 79 66", nom: "Moderna Agency", role: "" };
 const CONTACT_APPARTEMENT = { whatsapp: "+212668730909", telephone: "+212 6 68 73 09 09", nom: "Moderna Agency", role: "" };
 
-// Codes d'accès et WiFi : visibles dans l'espace à partir de la veille de l'arrivée, 8h00 (heure
-// marocaine), jusqu'au départ — jamais envoyés au navigateur avant (filtrés ici, côté serveur).
-const HEURE_AFFICHAGE_CODES = 8;
+// Codes d'accès, WiFi, immeuble et appartement : visibles dans l'espace à partir de minuit (heure
+// marocaine) du jour de l'arrivée, jusqu'au départ — jamais envoyés au navigateur avant (filtrés
+// ici, côté serveur). Kamel, 2026-12-24 : plutôt « dans la nuit » que la veille à 8h.
+const HEURE_AFFICHAGE_CODES = 0;
+
+function numeroUtile(v: string | null | undefined): string | null {
+  const t = String(v ?? "").trim();
+  return t && t !== "?" ? t : null;
+}
 
 function dateIso(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -82,6 +88,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       villaNom: villas.nom,
       villaType: villas.type,
       villaNumero: villas.numero,
+      villaImmeuble: villas.numeroImmeuble,
       villaPhotoUrl: villas.photoUrl,
       galleryUrls: villas.galleryUrls,
       codeWifi: villas.codeWifi,
@@ -182,7 +189,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
 
   const now = nowInMorocco();
   const checkIn = new Date(resa.checkIn);
-  const visibleDes = new Date(Date.UTC(checkIn.getUTCFullYear(), checkIn.getUTCMonth(), checkIn.getUTCDate() - 1, HEURE_AFFICHAGE_CODES, 0, 0));
+  const visibleDes = new Date(Date.UTC(checkIn.getUTCFullYear(), checkIn.getUTCMonth(), checkIn.getUTCDate(), HEURE_AFFICHAGE_CODES, 0, 0));
   const finSejourHeure = new Date(resa.checkOut);
   const finSejour = new Date(resa.checkOut);
   finSejour.setUTCHours(23, 59, 59, 0);
@@ -243,6 +250,9 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       wifi: codesVisibles ? resa.codeWifi : null,
       boitier: codesVisibles ? resa.codeBoitier : null,
       porte: codesVisibles ? resa.codePorteEntree : null,
+      // Appartements : numéro d'immeuble et d'appartement, avec les codes (« ? » = pas encore renseigné).
+      immeuble: codesVisibles && resa.villaType === "appartement" ? numeroUtile(resa.villaImmeuble) : null,
+      appartement: codesVisibles && resa.villaType === "appartement" ? numeroUtile(resa.villaNumero) : null,
     },
     documents: {
       fiche: fiche
