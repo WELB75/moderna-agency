@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { upload } from "@/lib/storage/client";
 import Image from "next/image";
-import { Plus, Camera, Loader2, X, HandCoins } from "lucide-react";
+import { Plus, Camera, ImagePlus, Loader2, X, HandCoins } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,6 +70,7 @@ function BrahimRemiseDialog({ personne, nom }: { personne: string; nom: string }
   const [uploading, setUploading] = useState(false);
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const galerieInputRef = useRef<HTMLInputElement>(null);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -153,11 +154,18 @@ function BrahimRemiseDialog({ personne, nom }: { personne: string; nom: string }
                 ))}
               </div>
             )}
-            <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-              Ajouter une photo
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
+                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                {photoUrls.length > 0 ? "Ajouter une autre photo" : "Prendre une photo"}
+              </Button>
+              <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => galerieInputRef.current?.click()}>
+                <ImagePlus className="h-4 w-4" />
+                Depuis la galerie
+              </Button>
+            </div>
             <input ref={fileInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFileChange} />
+            <input ref={galerieInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
           </div>
         </div>
         <DialogFooter>
@@ -184,6 +192,7 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
   const [analyzing, setAnalyzing] = useState(false);
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const galerieInputRef = useRef<HTMLInputElement>(null);
 
   // Envoi + analyse enchaînés : Kamel, 2026-09-07 : "j'ai juste à appuyer sur la photo, ça se
   // scanne automatiquement sans appuyer sur analyser". Un seul geste (choisir/prendre la photo)
@@ -292,11 +301,21 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
                 ))}
               </div>
             )}
-            <Button type="button" variant="outline" size="sm" disabled={uploading || analyzing} onClick={() => fileInputRef.current?.click()}>
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-              {photoUrls.length > 0 ? "Reprendre la photo" : "Prendre une photo"}
-            </Button>
+            {/* Plusieurs photos possibles (reçu, ticket, preuve) : le bouton en ajoute une, il ne remplace
+                pas la précédente. « Depuis la galerie » évite de forcer l'appareil photo (Kamel,
+                2026-12-24 : « on peut faire ajouter une photo ? »). */}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={uploading || analyzing} onClick={() => fileInputRef.current?.click()}>
+                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                {photoUrls.length > 0 ? "Ajouter une autre photo" : "Prendre une photo"}
+              </Button>
+              <Button type="button" variant="outline" size="sm" disabled={uploading || analyzing} onClick={() => galerieInputRef.current?.click()}>
+                <ImagePlus className="h-4 w-4" />
+                Depuis la galerie
+              </Button>
+            </div>
             <input ref={fileInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFileChange} />
+            <input ref={galerieInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
             {analyzing ? (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin" />
