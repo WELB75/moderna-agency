@@ -28,6 +28,7 @@ export function MessageLangueButton({
   icon: Icon,
   label,
   type,
+  avant,
   build,
   prominent,
   envoyeAt,
@@ -40,6 +41,8 @@ export function MessageLangueButton({
   // Clé de marquerMessageEnvoye ("bienvenue", "localisation", "cuisine"...).
   // Sans type (ex. message de caution), l'envoi n'est pas marqué sur la réservation.
   type?: Parameters<typeof marquerMessageEnvoye>[1];
+  // À faire avant l'envoi (ex. créer la fiche police que le lien doit montrer).
+  avant?: () => Promise<void>;
   build: (lang: MessageLang) => string;
   prominent?: boolean;
   envoyeAt?: Date | null;
@@ -65,6 +68,7 @@ export function MessageLangueButton({
             toast.info("Aucun message du voyageur trouvé : envoi en français (la flèche permet de choisir).");
           }
         }
+        await avant?.();
         let message = build(langueModele(langue) as MessageLang);
         if (aTraduire(langue)) {
           const traduit = await traduireModeleMessage(message, langue).catch(() => null);

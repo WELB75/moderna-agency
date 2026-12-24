@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Smartphone } from "lucide-react";
 import type { ActiviteVoyageur, CoordonneesVoyageur } from "@/lib/activite-voyageur";
 import { LIBELLE_PROPOSITION } from "@/lib/propositions-voyageur";
@@ -13,11 +14,14 @@ export function ActiviteVoyageurCard({
   activite,
   coordonnees,
   propositions,
+  actions,
 }: {
   reservationId: string;
   activite: ActiviteVoyageur[];
   coordonnees: CoordonneesVoyageur | null;
   propositions: { cle: string; reponse: "accepte" | "refuse" | null }[];
+  // Boutons envoyer / copier la fiche voyageur.
+  actions?: ReactNode;
 }) {
   const nonVues = activite.filter((a) => !a.vu).length;
   return (
@@ -30,6 +34,8 @@ export function ActiviteVoyageurCard({
         </h2>
         {nonVues > 0 ? <MarquerActiviteVue reservationId={reservationId} /> : null}
       </div>
+
+      {actions}
 
       <div className="grid gap-2 text-sm sm:grid-cols-2">
         <div className="rounded-lg bg-muted/50 px-3 py-2">

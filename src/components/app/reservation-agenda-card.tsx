@@ -578,15 +578,18 @@ export function ReservationAgendaCard({
               </div>
             ) : (
               <>
-                <CuisinePlanning
-                  reservationId={r.id}
-                  checkIn={r.checkIn}
-                  checkOut={r.checkOut}
-                  assignes={r.cuisineAssignes}
-                  options={r.cuisineOptions}
-                  repas={r.cuisineRepas}
-                  payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
-                />
+                {/* Pas de cuisinière dans les appartements (Kamel, 2026-12-24) ; le bloc reste si des repas y sont déjà notés. */}
+                {r.villaType !== "appartement" || r.cuisineAssignes.length > 0 || r.cuisineRepas.length > 0 ? (
+                  <CuisinePlanning
+                    reservationId={r.id}
+                    checkIn={r.checkIn}
+                    checkOut={r.checkOut}
+                    assignes={r.cuisineAssignes}
+                    options={r.cuisineOptions}
+                    repas={r.cuisineRepas}
+                    payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+                  />
+                ) : null}
                 {/* Le message "courses" n'a de sens qu'une fois une cuisinière affectée. */}
                 {r.cuisineAssignes.length > 0 && r.guestPhone ? (
                   <div className="max-md:[&_button]:h-10 [&>div]:w-full [&>div>button:first-child]:flex-1 [&>div>button:first-child]:justify-start">

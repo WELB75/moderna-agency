@@ -29,6 +29,8 @@ import { cautionDemandable, formatEuros } from "@/lib/caution/regles";
 import { chargerContexteCaution } from "@/lib/caution/service";
 import { chargerComptaReservation } from "@/lib/compta-reservation";
 import { activiteDeLaReservation, lireCoordonnees, lirePropositionsEquipe } from "@/lib/activite-voyageur";
+import { EnvoyerFicheVoyageur } from "@/components/app/envoyer-fiche-voyageur";
+import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
 import { ActiviteVoyageurCard } from "@/components/app/activite-voyageur-card";
 import { ComptaReservationCard } from "@/components/app/compta-reservation-card";
 import { SuiviVol } from "@/components/app/suivi-vol";
@@ -341,7 +343,24 @@ export default async function ReservationDetailPage({ params }: { params: Promis
         />
       ) : null}
 
-      <ActiviteVoyageurCard reservationId={r.id} activite={activiteVoyageur} coordonnees={coordonneesVoyageur} propositions={propositionsVoyageur} />
+      <ActiviteVoyageurCard
+        reservationId={r.id}
+        activite={activiteVoyageur}
+        coordonnees={coordonneesVoyageur}
+        propositions={propositionsVoyageur}
+        actions={
+          estProprietaireDuLogement(row) || normaliseCanal(r.canal) === "bloque" ? null : (
+            <EnvoyerFicheVoyageur
+              reservationId={r.id}
+              villaId={r.villaId}
+              phone={r.guestPhone ?? coordonneesVoyageur?.whatsapp ?? null}
+              guestName={r.guestName}
+              ficheId={ficheId}
+              appartement={r.villaType === "appartement"}
+            />
+          )
+        }
+      />
 
       <PreuveOuvertureCard reservationId={r.id} liens={liensConsultes} />
 
