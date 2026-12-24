@@ -149,10 +149,22 @@ export function verifierDemande(d: Partial<Record<keyof DemandeSaisie, unknown>>
   return { ok: true, valeur: { nom, telephone, email, voyageurs, message } };
 }
 
-export type StatutDemande = "nouvelle" | "acceptee" | "refusee";
+// « paiement » : le voyageur est sur la page de paiement Stripe (ou l'a quittée sans payer).
+export type StatutDemande = "nouvelle" | "acceptee" | "refusee" | "paiement";
 
 export const SUIVI_DEMANDE: { id: StatutDemande; libelle: string }[] = [
   { id: "nouvelle", libelle: "En attente de l'équipe" },
   { id: "acceptee", libelle: "Acceptée" },
   { id: "refusee", libelle: "Refusée" },
+  { id: "paiement", libelle: "Paiement en cours" },
 ];
+
+// Libellé affiché à l'équipe, paiement en ligne compris.
+export function libelleDemande(d: { statut: StatutDemande; paiement: string | null; expire: boolean; reservationId: string | null }): string {
+  if (d.statut === "paiement") return d.expire ? "Paiement non terminé : à relancer" : "Paiement en cours";
+  if (d.statut === "acceptee" && d.paiement === "paye") return "Payée en ligne";
+  if (d.statut === "acceptee" && d.paiement === "echec_capture") return "Réservée, paiement à encaisser dans Stripe";
+  if (d.statut === "acceptee" && d.paiement === "autorise" && !d.reservationId) return "Carte autorisée, réservation non créée : à vérifier";
+  if (d.statut === "refusee" && d.paiement === "annule") return "Dates prises pendant le paiement : carte non débitée";
+  return SUIVI_DEMANDE.find((s) => s.id === d.statut)?.libelle ?? d.statut;
+}

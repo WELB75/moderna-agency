@@ -12,6 +12,10 @@ import { adresseTelechargement, idAnnonceAirbnb, liensPhotos, photosDansPageAirb
 import { offrePourSejour } from "@/lib/hebergement-recherche";
 import { optionsValides, verifierDemande, verifierSejour } from "@/lib/hebergement-regles";
 import { createReservation } from "@/lib/actions/reservations";
+import { headers } from "next/headers";
+import { getBaseUrl } from "@/lib/base-url";
+import { paiementSiteActif } from "@/lib/caution/stripe";
+import { creerSessionReservation, finaliserReservationPayee, paiementEnCoursSurDates, type EtatPaiementReservation } from "@/lib/hebergement-paiement";
 
 export type ResultatDemande = { ok: true } | { ok: false; erreur: string; champ?: string };
 
@@ -28,9 +32,7 @@ export async function pourcentageCodeValide(code: string | null | undefined): Pr
   return { pourcentage: c.pourcentage, code: c.code, id: c.id };
 }
 
-// Demande de réservation du voyageur (public). Tout est recalculé ici : dates, disponibilité,
-// prix, code promo. Rien venant du navigateur n'est cru pour le montant.
-export async function envoyerDemandeHebergement(entree: {
+type EntreeDemande = {
   villaId: string;
   arrivee: string;
   depart: string;
@@ -41,15 +43,18 @@ export async function envoyerDemandeHebergement(entree: {
   voyageurs?: number;
   message?: string;
   site?: string; // champ piège anti-robot : doit rester vide
-}): Promise<ResultatDemande> {
-  if (entree.site) return { ok: true }; // robot : on fait comme si, sans rien enregistrer
+};
+
+// Contrôles communs à la demande et au paiement en ligne. Tout est recalculé ici : dates,
+// disponibilité, prix, code promo. Rien venant du navigateur n'est cru pour le montant.
+async function preparerDemande(entree: EntreeDemande) {
   const sejour = verifierSejour(entree.arrivee, entree.depart, aujourdhui());
-  if (!sejour.ok) return { ok: false, erreur: sejour.raison === "passe" ? "Ces dates sont passées." : sejour.raison === "trop_long" ? "Séjour trop long : contactez-nous directement." : "Dates invalides.", champ: "dates" };
+  if (!sejour.ok) return { ok: false as const, erreur: sejour.raison === "passe" ? "Ces dates sont passées." : sejour.raison === "trop_long" ? "Séjour trop long : contactez-nous directement." : "Dates invalides.", champ: "dates" };
   const saisie = verifierDemande(entree);
-  if (!saisie.ok) return { ok: false, erreur: "Vérifiez vos coordonnées.", champ: saisie.champ };
+  if (!saisie.ok) return { ok: false as const, erreur: "Vérifiez vos coordonnées.", champ: saisie.champ as string };
   const h = await hebergementPublie(entree.villaId);
-  if (!h) return { ok: false, erreur: "Hébergement introuvable." };
-  if (saisie.valeur.voyageurs > h.capacite) return { ok: false, erreur: `Capacité maximale : ${h.capacite} voyageurs.`, champ: "voyageurs" };
+  if (!h) return { ok: false as const, erreur: "Hébergement introuvable." };
+  if (saisie.valeur.voyageurs > h.capacite) return { ok: false as const, erreur: `Capacité maximale : ${h.capacite} voyageurs.`, champ: "voyageurs" };
 
   // Limite : 5 demandes par heure pour un même contact.
   await assurerTablesHebergement();
@@ -58,30 +63,104 @@ export async function envoyerDemandeHebergement(entree: {
     WHERE created_at > now() - interval '1 hour'
       AND ((telephone IS NOT NULL AND telephone = ${saisie.valeur.telephone || null}) OR (email IS NOT NULL AND email = ${saisie.valeur.email || null}))
   `);
-  if (Number((r.rows as { n: number }[])[0]?.n ?? 0) >= 5) return { ok: false, erreur: "Trop de demandes. Réessayez plus tard ou écrivez-nous sur WhatsApp." };
+  if (Number((r.rows as { n: number }[])[0]?.n ?? 0) >= 5) return { ok: false as const, erreur: "Trop de demandes. Réessayez plus tard ou écrivez-nous sur WhatsApp." };
 
   const promo = await pourcentageCodeValide(entree.code);
   const offre = await offrePourSejour(h.id, entree.arrivee, entree.depart, sejour.nuits, promo.pourcentage);
-  if (offre.tropCourt) return { ok: false, erreur: "Séjour de 2 nuits minimum.", champ: "dates" };
-  if (offre.verifie && !offre.disponible) return { ok: false, erreur: "Ces dates ne sont plus disponibles.", champ: "dates" };
-  if (!offre.prix) return { ok: false, erreur: "Prix indisponible pour ces dates : écrivez-nous pour un devis." };
+  if (offre.tropCourt) return { ok: false as const, erreur: "Séjour de 2 nuits minimum.", champ: "dates" };
+  if (offre.verifie && !offre.disponible) return { ok: false as const, erreur: "Ces dates ne sont plus disponibles.", champ: "dates" };
+  if (!offre.prix) return { ok: false as const, erreur: "Prix indisponible pour ces dates : écrivez-nous pour un devis." };
+  return { ok: true as const, h, nuits: sejour.nuits, valeur: saisie.valeur, promo, prix: offre.prix, verifie: offre.verifie };
+}
 
-  await creerDemande({
-    villaId: h.id,
+type Prete = Extract<Awaited<ReturnType<typeof preparerDemande>>, { ok: true }>;
+
+function enregistrer(entree: EntreeDemande, p: Prete, enPaiement: boolean): Promise<string> {
+  return creerDemande({
+    villaId: p.h.id,
     arrivee: entree.arrivee,
     depart: entree.depart,
-    voyageurs: saisie.valeur.voyageurs,
-    nom: saisie.valeur.nom,
-    telephone: saisie.valeur.telephone || null,
-    email: saisie.valeur.email || null,
-    message: saisie.valeur.message || null,
-    codePromo: promo.code,
-    promoPourcentage: promo.pourcentage,
-    totalEur: offre.prix.total,
-    plateformeEur: offre.prix.plateforme,
+    voyageurs: p.valeur.voyageurs,
+    nom: p.valeur.nom,
+    telephone: p.valeur.telephone || null,
+    email: p.valeur.email || null,
+    message: p.valeur.message || null,
+    codePromo: p.promo.code,
+    promoPourcentage: p.promo.pourcentage,
+    totalEur: p.prix.total,
+    plateformeEur: p.prix.plateforme,
+    enPaiement,
   });
-  await notifierKamelTelegram(`Nouvelle demande de réservation en direct : ${h.nom}, du ${entree.arrivee} au ${entree.depart}, ${saisie.valeur.voyageurs} voyageur(s), ${offre.prix.total} € — ${saisie.valeur.nom}. À traiter dans Hébergements > Demandes.`);
+}
+
+// Demande de réservation du voyageur (public), sans paiement : l'équipe confirme ensuite.
+export async function envoyerDemandeHebergement(entree: EntreeDemande): Promise<ResultatDemande> {
+  if (entree.site) return { ok: true }; // robot : on fait comme si, sans rien enregistrer
+  const p = await preparerDemande(entree);
+  if (!p.ok) return p;
+  await enregistrer(entree, p, false);
+  await notifierKamelTelegram(`Nouvelle demande de réservation en direct : ${p.h.nom}, du ${entree.arrivee} au ${entree.depart}, ${p.valeur.voyageurs} voyageur(s), ${p.prix.total} € — ${p.valeur.nom}. À traiter dans Hébergements > Demandes.`);
   return { ok: true };
+}
+
+export type ResultatReservation = { ok: true; url: string } | { ok: true; demande: true } | { ok: false; erreur: string; champ?: string };
+
+// Réserver et payer en ligne (public, Kamel 2026-12-24). La page de paiement Stripe ne s'ouvre que
+// si la disponibilité a pu être vérifiée en direct ; sinon, ou si Stripe ne répond pas, la demande
+// part à l'équipe comme avant : le voyageur n'est jamais bloqué.
+export async function reserverHebergement(entree: EntreeDemande): Promise<ResultatReservation> {
+  if (entree.site) return { ok: true, demande: true };
+  const p = await preparerDemande(entree);
+  if (!p.ok) return p;
+  if (!paiementSiteActif() || !p.verifie) {
+    await enregistrer(entree, p, false);
+    await notifierKamelTelegram(`Nouvelle demande de réservation en direct : ${p.h.nom}, du ${entree.arrivee} au ${entree.depart}, ${p.valeur.voyageurs} voyageur(s), ${p.prix.total} € — ${p.valeur.nom}. À traiter dans Hébergements > Demandes.`);
+    return { ok: true, demande: true };
+  }
+  if (await paiementEnCoursSurDates(p.h.id, entree.arrivee, entree.depart, p.valeur)) {
+    return { ok: false, erreur: "Un autre voyageur est en train de réserver ces dates. Réessayez dans quelques minutes ou choisissez d'autres dates.", champ: "dates" };
+  }
+  const demandeId = await enregistrer(entree, p, true);
+  try {
+    const hd = await headers();
+    const hote = hd.get("x-forwarded-host") ?? hd.get("host");
+    const base = hote ? `${hd.get("x-forwarded-proto") ?? "https"}://${hote}` : getBaseUrl();
+    const retour = new URLSearchParams({ arrivee: entree.arrivee, depart: entree.depart, voyageurs: String(p.valeur.voyageurs), ...(p.promo.code ? { code: p.promo.code } : {}) }).toString();
+    const url = await creerSessionReservation({
+      demandeId,
+      villaId: p.h.id,
+      villaNom: p.h.nom,
+      photo: p.h.photo,
+      arrivee: entree.arrivee,
+      depart: entree.depart,
+      nuits: p.nuits,
+      voyageurs: p.valeur.voyageurs,
+      email: p.valeur.email,
+      totalEur: p.prix.total,
+      base,
+      retour,
+    });
+    return { ok: true, url };
+  } catch (e) {
+    // Stripe indisponible : la demande redevient une demande classique, l'équipe prend le relais.
+    console.error("[hebergement] page de paiement impossible :", e instanceof Error ? e.message : e);
+    await getDb().execute(sql`UPDATE hebergement_demandes SET statut = 'nouvelle', paiement = NULL, expire_at = NULL WHERE id = ${demandeId}`);
+    await notifierKamelTelegram(`Demande de réservation en direct (paiement en ligne indisponible) : ${p.h.nom}, du ${entree.arrivee} au ${entree.depart}, ${p.prix.total} € — ${p.valeur.nom}. À traiter dans Hébergements > Demandes.`);
+    return { ok: true, demande: true };
+  }
+}
+
+// Retour du voyageur depuis Stripe (?paiement=ok&cs=...) : même traitement que le webhook.
+export async function confirmerPaiementReservation(checkoutSessionId: string): Promise<EtatPaiementReservation> {
+  if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(checkoutSessionId)) return { etat: "inconnue" };
+  try {
+    const r = await finaliserReservationPayee(checkoutSessionId);
+    if (r.etat === "confirmee") revalidatePath("/villas/hebergements");
+    return r;
+  } catch (e) {
+    console.error("[hebergement] confirmation du paiement :", e instanceof Error ? e.message : e);
+    return { etat: "en_attente" };
+  }
 }
 
 // ---- équipe ----
@@ -175,7 +254,7 @@ export async function accepterDemandeHebergement(demandeId: string): Promise<{ o
   const db = getDb();
   await assurerTablesHebergement();
   // Atomique : une seule personne peut passer la demande de « nouvelle » à « acceptée ».
-  const pris = await db.execute(sql`UPDATE hebergement_demandes SET statut = 'acceptee', traite_par = ${userId}, traite_at = now() WHERE id = ${demandeId} AND statut = 'nouvelle' RETURNING *, arrivee::text AS arrivee_t, depart::text AS depart_t`);
+  const pris = await db.execute(sql`UPDATE hebergement_demandes SET statut = 'acceptee', traite_par = ${userId}, traite_at = now() WHERE id = ${demandeId} AND (statut = 'nouvelle' OR (statut = 'paiement' AND expire_at < now())) RETURNING *, arrivee::text AS arrivee_t, depart::text AS depart_t`);
   const d = (pris.rows as Record<string, unknown>[])[0];
   if (!d) return { ok: false, erreur: "Demande déjà traitée." };
   try {
@@ -209,7 +288,7 @@ export async function accepterDemandeHebergement(demandeId: string): Promise<{ o
 export async function refuserDemandeHebergement(demandeId: string): Promise<{ ok: boolean }> {
   const { userId } = await auth.protect();
   await assurerTablesHebergement();
-  await getDb().execute(sql`UPDATE hebergement_demandes SET statut = 'refusee', traite_par = ${userId}, traite_at = now() WHERE id = ${demandeId} AND statut = 'nouvelle'`);
+  await getDb().execute(sql`UPDATE hebergement_demandes SET statut = 'refusee', traite_par = ${userId}, traite_at = now() WHERE id = ${demandeId} AND (statut = 'nouvelle' OR (statut = 'paiement' AND expire_at < now()))`);
   revalidatePath("/villas/hebergements");
   return { ok: true };
 }

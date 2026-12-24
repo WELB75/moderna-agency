@@ -44,6 +44,21 @@ Tailwind CSS.
 4. Le cron `/api/superhote/sync` (toutes les 15 min, voir `vercel.json`) est
    activé automatiquement au déploiement.
 
+## Stripe (cautions, extras, réservations du site)
+
+Deux comptes possibles, voir `src/lib/caution/stripe.ts` :
+
+- compte historique « Moderna Agency » : `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` ;
+- compte de la LLC : `STRIPE_LLC_SECRET_KEY` + `STRIPE_LLC_WEBHOOK_SECRET` (les anciens noms
+  `STRIPE_EXTRAS_SECRET_KEY` / `STRIPE_EXTRAS_WEBHOOK_SECRET` sont acceptés).
+
+Dès que les deux variables de la LLC sont posées, tout ce qui est nouveau passe par ce compte :
+empreintes de caution, extras de l'espace voyageur, et paiement en ligne sur `/hebergements`
+(sans elles, le site garde la simple demande de réservation). Les empreintes déjà prises restent
+gérées sur le compte où elles ont été créées. Webhook des deux comptes :
+`https://admin.superhosts.ma/api/stripe/webhook`, événements `checkout.session.completed`,
+`payment_intent.canceled`, `payment_intent.succeeded`.
+
 ## Superhote
 
 ⚠️ La documentation publique de Superhote ne décrit que les endpoints pour

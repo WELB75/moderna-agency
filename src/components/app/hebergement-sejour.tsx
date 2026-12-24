@@ -38,6 +38,8 @@ export function HebergementSejour(props: {
   retour: string;
   plancher: number | null;
   sejour: EtatSejour;
+  // Paiement en ligne réglé (compte Stripe relié) : proposé si la disponibilité est vérifiée en direct.
+  paiementActif?: boolean;
 }) {
   const router = useRouter();
   const [calendrier, setCalendrier] = useState(false);
@@ -46,6 +48,7 @@ export function HebergementSejour(props: {
   const formulaire = useRef<HTMLDivElement>(null);
   const s = props.sejour;
   const avecDates = s.etat !== "sans-dates";
+  const paiement = Boolean(props.paiementActif) && s.etat === "prix" && s.verifie;
 
   // La barre du bas s'efface dès que le formulaire est à l'écran.
   useEffect(() => {
@@ -125,7 +128,7 @@ export function HebergementSejour(props: {
             {!s.verifie ? <p className="mt-1 text-xs text-[#929292]">Disponibilité confirmée par l&apos;équipe après votre demande.</p> : null}
             <div ref={formulaire} id="demande" className="mt-5 scroll-mt-4 border-t border-[#f0f0f0] pt-5">
               <h3 className="mb-3 text-base font-semibold text-[#222222]">Vos coordonnées</h3>
-              <HebergementReservation villaId={props.villaId} arrivee={props.arrivee} depart={props.depart} code={props.code} voyageurs={props.voyageurs} retour={props.retour} />
+              <HebergementReservation villaId={props.villaId} arrivee={props.arrivee} depart={props.depart} code={props.code} voyageurs={props.voyageurs} retour={props.retour} paiement={paiement} total={s.total} />
             </div>
           </div>
         ) : null}
@@ -139,7 +142,7 @@ export function HebergementSejour(props: {
               {s.etat === "prix" ? (
                 <>
                   <p className="text-lg font-semibold leading-tight text-[#222222]">{euro(s.total)} <span className="text-sm font-normal text-[#929292] line-through">{euro(s.plateforme)}</span></p>
-                  <p className="truncate text-xs text-[#6a6a6a]">{props.nuits} nuit{props.nuits > 1 ? "s" : ""} · aucun paiement maintenant</p>
+                  <p className="truncate text-xs text-[#6a6a6a]">{props.nuits} nuit{props.nuits > 1 ? "s" : ""} · {paiement ? "paiement par carte" : "aucun paiement maintenant"}</p>
                 </>
               ) : props.plancher != null ? (
                 <>
@@ -149,7 +152,7 @@ export function HebergementSejour(props: {
               ) : <p className="text-sm font-medium text-[#222222]">{props.nom}</p>}
             </div>
             {s.etat === "prix" ? (
-              <button type="button" onClick={() => document.getElementById("demande")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="h-12 shrink-0 rounded-2xl bg-[#660033] px-6 text-base font-semibold text-white active:opacity-90">Demander</button>
+              <button type="button" onClick={() => document.getElementById("demande")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="h-12 shrink-0 rounded-2xl bg-[#660033] px-6 text-base font-semibold text-white active:opacity-90">{paiement ? "Réserver" : "Demander"}</button>
             ) : (
               <button type="button" onClick={() => setCalendrier(true)} className="h-12 shrink-0 rounded-2xl bg-[#660033] px-5 text-base font-semibold text-white active:opacity-90">{avecDates ? "Changer de dates" : "Choisir mes dates"}</button>
             )}

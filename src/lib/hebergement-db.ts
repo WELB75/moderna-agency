@@ -47,6 +47,13 @@ export function assurerTablesHebergement(): Promise<void> {
       // Numéro de l'annonce Airbnb, retenu au premier import des photos : « Actualiser depuis
       // Airbnb » marche ensuite en un clic.
       await db.execute(sql`ALTER TABLE hebergement_fiches ADD COLUMN IF NOT EXISTS airbnb_id text`);
+      // Paiement en ligne (2026-12-24) : session Stripe de la demande, compte, état et échéance.
+      await db.execute(sql`ALTER TABLE hebergement_demandes ADD COLUMN IF NOT EXISTS stripe_session_id text`);
+      await db.execute(sql`ALTER TABLE hebergement_demandes ADD COLUMN IF NOT EXISTS stripe_payment_intent_id text`);
+      await db.execute(sql`ALTER TABLE hebergement_demandes ADD COLUMN IF NOT EXISTS stripe_compte text`);
+      await db.execute(sql`ALTER TABLE hebergement_demandes ADD COLUMN IF NOT EXISTS paiement text`);
+      await db.execute(sql`ALTER TABLE hebergement_demandes ADD COLUMN IF NOT EXISTS expire_at timestamptz`);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS hebergement_demandes_session_idx ON hebergement_demandes (stripe_session_id)`);
     })().catch((e) => {
       prete = null;
       throw e;
@@ -186,13 +193,17 @@ export type DemandeHebergement = {
   statut: StatutDemande;
   reservationId: string | null;
   createdAt: Date;
+  // Paiement en ligne : null (simple demande), en_cours, autorise, paye, annule, echec_capture.
+  paiement: string | null;
+  expire: boolean; // page de paiement Stripe expirée sans paiement
 };
 
-export async function creerDemande(d: Omit<DemandeHebergement, "id" | "villaNom" | "statut" | "reservationId" | "createdAt"> & { promoPourcentage: number }): Promise<string> {
+export async function creerDemande(d: Omit<DemandeHebergement, "id" | "villaNom" | "statut" | "reservationId" | "createdAt" | "paiement" | "expire"> & { promoPourcentage: number; enPaiement?: boolean }): Promise<string> {
   await assurerTablesHebergement();
   const r = await getDb().execute(sql`
-    INSERT INTO hebergement_demandes (villa_id, arrivee, depart, voyageurs, nom, telephone, email, message, code_promo, promo_pourcentage, total_eur, plateforme_eur)
-    VALUES (${d.villaId}, ${d.arrivee}, ${d.depart}, ${d.voyageurs}, ${d.nom}, ${d.telephone || null}, ${d.email || null}, ${d.message || null}, ${d.codePromo}, ${d.promoPourcentage}, ${d.totalEur}, ${d.plateformeEur})
+    INSERT INTO hebergement_demandes (villa_id, arrivee, depart, voyageurs, nom, telephone, email, message, code_promo, promo_pourcentage, total_eur, plateforme_eur, statut, paiement, expire_at)
+    VALUES (${d.villaId}, ${d.arrivee}, ${d.depart}, ${d.voyageurs}, ${d.nom}, ${d.telephone || null}, ${d.email || null}, ${d.message || null}, ${d.codePromo}, ${d.promoPourcentage}, ${d.totalEur}, ${d.plateformeEur},
+      ${d.enPaiement ? "paiement" : "nouvelle"}, ${d.enPaiement ? "en_cours" : null}, ${d.enPaiement ? sql`now() + interval '35 minutes'` : null})
     RETURNING id
   `);
   return String((r.rows as Ligne[])[0].id);
@@ -201,7 +212,7 @@ export async function creerDemande(d: Omit<DemandeHebergement, "id" | "villaNom"
 export async function listerDemandes(): Promise<DemandeHebergement[]> {
   await assurerTablesHebergement();
   const r = await getDb().execute(sql`
-    SELECT d.*, v.nom AS villa_nom, d.arrivee::text AS arrivee_t, d.depart::text AS depart_t
+    SELECT d.*, v.nom AS villa_nom, d.arrivee::text AS arrivee_t, d.depart::text AS depart_t, (d.statut = 'paiement' AND d.expire_at < now()) AS expire
     FROM hebergement_demandes d JOIN villas v ON v.id = d.villa_id
     ORDER BY (d.statut = 'nouvelle') DESC, d.created_at DESC LIMIT 200
   `);
@@ -222,11 +233,13 @@ export async function listerDemandes(): Promise<DemandeHebergement[]> {
     statut: (l.statut as StatutDemande) ?? "nouvelle",
     reservationId: (l.reservation_id as string | null) ?? null,
     createdAt: new Date(l.created_at as string),
+    paiement: (l.paiement as string | null) ?? null,
+    expire: Boolean(l.expire),
   }));
 }
 
 export async function compterDemandesNouvelles(): Promise<number> {
   await assurerTablesHebergement();
-  const r = await getDb().execute(sql`SELECT count(*)::int AS n FROM hebergement_demandes WHERE statut = 'nouvelle'`);
+  const r = await getDb().execute(sql`SELECT count(*)::int AS n FROM hebergement_demandes WHERE statut = 'nouvelle' OR (statut = 'paiement' AND expire_at < now())`);
   return Number((r.rows as Ligne[])[0]?.n ?? 0);
 }

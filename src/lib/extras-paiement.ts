@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
 import { getBaseUrl } from "@/lib/base-url";
-import { compteExtrasSepare, getStripe, getStripeExtras } from "@/lib/caution/stripe";
+import { autreCompte, compteNouveau, getStripeNouveau, stripeDuCompte } from "@/lib/caution/stripe";
 import { eurDepuisMad } from "@/lib/services-catalogue";
 
 // Paiement en ligne des extras (services et activités confirmés) depuis l'espace voyageur
@@ -77,7 +77,7 @@ export async function creerSessionPaiementExtras(reservationId: string): Promise
   const chemin = `/sejour/${reservationId}`;
   const villa = resa.villaNom ?? "Superhosts";
 
-  const session = await getStripeExtras().checkout.sessions.create({
+  const session = await getStripeNouveau().checkout.sessions.create({
     mode: "payment",
     client_reference_id: reservationId,
     customer_email: resa.guestEmail && /\S+@\S+\.\S+/.test(resa.guestEmail) ? resa.guestEmail : undefined,
@@ -115,10 +115,11 @@ const idDe = (v: string | { id: string } | null | undefined): string | null => (
 // extras ne la connaît pas, on la cherche sur le compte des cautions.
 async function relireSession(id: string): Promise<Stripe.Checkout.Session> {
   try {
-    return await getStripeExtras().checkout.sessions.retrieve(id);
+    return await getStripeNouveau().checkout.sessions.retrieve(id);
   } catch (err) {
-    if (!compteExtrasSepare() || (err as { code?: string }).code !== "resource_missing") throw err;
-    return getStripe().checkout.sessions.retrieve(id);
+    const autre = autreCompte(compteNouveau());
+    if (!autre || (err as { code?: string }).code !== "resource_missing") throw err;
+    return stripeDuCompte(autre).checkout.sessions.retrieve(id);
   }
 }
 

@@ -6,7 +6,7 @@ import { HebergementDemandeActions } from "@/components/app/hebergement-demande-
 import { HebergementPhotosImport } from "@/components/app/hebergement-photos-import";
 import { enregistrerFicheHebergement } from "@/lib/actions/hebergement";
 import { listerDemandes, listerFiches } from "@/lib/hebergement-db";
-import { OPTIONS_HEBERGEMENT, SUIVI_DEMANDE } from "@/lib/hebergement-regles";
+import { OPTIONS_HEBERGEMENT, libelleDemande } from "@/lib/hebergement-regles";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60; // import des photos Airbnb : jusqu'à 100 photos copiées d'un coup
@@ -29,19 +29,19 @@ export default async function PageHebergementsEquipe() {
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Demandes ({demandes.filter((d) => d.statut === "nouvelle").length} à traiter)</h2>
+        <h2 className="text-lg font-semibold">Demandes ({demandes.filter((d) => d.statut === "nouvelle" || (d.statut === "paiement" && d.expire)).length} à traiter)</h2>
         {demandes.length === 0 ? <p className="text-sm text-muted-foreground">Aucune demande pour l&apos;instant.</p> : null}
         {demandes.map((d) => (
           <Card key={d.id}>
             <CardContent className="space-y-2 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-semibold">{d.nom} · {d.villaNom}</p>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{SUIVI_DEMANDE.find((s) => s.id === d.statut)?.libelle}</span>
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{libelleDemande(d)}</span>
               </div>
               <p className="text-sm">Du {jour(d.arrivee)} au {jour(d.depart)} · {d.voyageurs} voyageur(s) · {euro(d.totalEur)} <span className="text-muted-foreground">(plateformes : {euro(d.plateformeEur)})</span>{d.codePromo ? ` · code ${d.codePromo}` : ""}</p>
               <p className="text-sm text-muted-foreground">{[d.telephone, d.email].filter(Boolean).join(" · ")}</p>
               {d.message ? <p className="text-sm">« {d.message} »</p> : null}
-              {d.statut === "nouvelle" ? <HebergementDemandeActions id={d.id} /> : null}
+              {d.statut === "nouvelle" || (d.statut === "paiement" && d.expire) ? <HebergementDemandeActions id={d.id} /> : null}
               {d.reservationId ? <Link href={`/reservations/${d.reservationId}`} className="text-sm underline">Ouvrir la réservation</Link> : null}
             </CardContent>
           </Card>

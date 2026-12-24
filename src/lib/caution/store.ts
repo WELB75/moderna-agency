@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import type { StatutCaution } from "./regles";
+import type { CompteStripe } from "./stripe";
 
 // Une ligne par réservation : l'état de la caution par empreinte Stripe. Table créée à la volée
 // (une fois par instance), comme reservation_journal : pas de migration drizzle-kit à lancer à la
@@ -33,6 +34,8 @@ export function assurerTableCautions(): Promise<void> {
           updated_at timestamptz NOT NULL DEFAULT now()
         )
       `);
+      // Compte Stripe où vit l'empreinte (« llc » ou « moderna ») ; vide = compte historique.
+      await db.execute(sql`ALTER TABLE cautions_stripe ADD COLUMN IF NOT EXISTS compte text`);
       await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS cautions_stripe_reservation_idx ON cautions_stripe (reservation_id)`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS cautions_stripe_payment_intent_idx ON cautions_stripe (payment_intent_id)`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS cautions_stripe_session_idx ON cautions_stripe (checkout_session_id)`);
@@ -61,6 +64,7 @@ export type Caution = {
   libereeAt: Date | null;
   preleveeAt: Date | null;
   montantPreleveCentimes: number | null;
+  compte: CompteStripe;
 };
 
 type Ligne = {
@@ -80,6 +84,7 @@ type Ligne = {
   liberee_at: string | Date | null;
   prelevee_at: string | Date | null;
   montant_preleve_centimes: number | null;
+  compte: string | null;
 };
 
 const date = (v: string | Date | null) => (v ? new Date(v) : null);
@@ -102,6 +107,7 @@ function depuisLigne(l: Ligne): Caution {
     libereeAt: date(l.liberee_at),
     preleveeAt: date(l.prelevee_at),
     montantPreleveCentimes: l.montant_preleve_centimes,
+    compte: l.compte === "llc" ? "llc" : "moderna",
   };
 }
 
@@ -137,15 +143,18 @@ export async function cautionsAutorisees(): Promise<Caution[]> {
 
 // Crée la ligne de la réservation, ou la met à jour pour un nouvel essai (même réservation,
 // nouvelle session Checkout) tant que l'empreinte n'a pas été autorisée.
-export async function preparerCaution(input: { reservationId: string; beds24BookingId: string; montantCentimes: number; devise: string; checkoutSessionId: string }): Promise<void> {
+export async function preparerCaution(input: { reservationId: string; beds24BookingId: string; montantCentimes: number; devise: string; checkoutSessionId: string; compte: CompteStripe }): Promise<void> {
   await assurerTableCautions();
   await getDb().execute(sql`
-    INSERT INTO cautions_stripe (reservation_id, beds24_booking_id, montant_centimes, devise, statut, checkout_session_id)
-    VALUES (${input.reservationId}, ${input.beds24BookingId}, ${input.montantCentimes}, ${input.devise}, 'en_attente', ${input.checkoutSessionId})
+    INSERT INTO cautions_stripe (reservation_id, beds24_booking_id, montant_centimes, devise, statut, checkout_session_id, compte)
+    VALUES (${input.reservationId}, ${input.beds24BookingId}, ${input.montantCentimes}, ${input.devise}, 'en_attente', ${input.checkoutSessionId}, ${input.compte})
     ON CONFLICT (reservation_id) DO UPDATE SET
       checkout_session_id = EXCLUDED.checkout_session_id,
       montant_centimes = EXCLUDED.montant_centimes,
       devise = EXCLUDED.devise,
+      compte = EXCLUDED.compte,
+      customer_id = CASE WHEN cautions_stripe.compte IS DISTINCT FROM EXCLUDED.compte THEN NULL ELSE cautions_stripe.customer_id END,
+      payment_method_id = CASE WHEN cautions_stripe.compte IS DISTINCT FROM EXCLUDED.compte THEN NULL ELSE cautions_stripe.payment_method_id END,
       updated_at = now()
     WHERE cautions_stripe.statut IN ('en_attente', 'expiree', 'echec', 'liberee')
   `);
