@@ -68,7 +68,7 @@ function BlocLien({ libelle, preuve }: LienConsulte) {
 
 export function PreuveOuvertureCard({ reservationId, liens }: { reservationId: string; liens: LienConsulte[] }) {
   return (
-    <div className="space-y-3 rounded-xl border bg-card p-4">
+    <div id="ouverture-liens" className="scroll-mt-24 space-y-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <MousePointerClick className="h-4 w-4" />

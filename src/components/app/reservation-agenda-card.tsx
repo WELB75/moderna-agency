@@ -45,6 +45,7 @@ import { FichePoliceStatusChip } from "@/components/app/fiche-police-status-chip
 import { EcheanceDocuments } from "@/components/app/echeance-documents";
 import { ContratStatusChip } from "@/components/app/contrat-status-chip";
 import { DeclarationSyndicChip } from "@/components/app/declaration-syndic-chip";
+import { EspaceVoyageurStatusChip } from "@/components/app/espace-voyageur-status-chip";
 import { PaymentSummary } from "@/components/app/payment-info";
 import { OptionsFactureesServeur } from "@/components/app/options-facturees-serveur";
 import { PersonnelAffectationEditor } from "@/components/app/personnel-affectation-editor";
@@ -535,6 +536,8 @@ export function ReservationAgendaCard({
               <ContratStatusChip variant="ligne" contratId={r.contratId} contratStatut={r.contratStatut} reservationId={r.id} ficheId={r.ficheId} />
               {/* Appartements en résidence : déclaration sur l'honneur pour le syndic. */}
               {r.villaType === "appartement" ? <DeclarationSyndicChip variant="ligne" reservationId={r.id} ficheStatut={r.ficheStatut} /> : null}
+              {/* Le voyageur a-t-il ouvert son espace séjour (codes, WiFi, guide) ? */}
+              {r.espaceVoyageur ? <EspaceVoyageurStatusChip variant="ligne" reservationId={r.id} ouvertLe={r.espaceVoyageur.ouvertLe} /> : null}
             </div>
           </Bloc>
         ) : null}

@@ -18,7 +18,7 @@ import { phonesMatch } from "@/lib/phone";
 import { format } from "date-fns";
 import { ReservationHistorique } from "@/components/app/reservation-historique";
 import { journalDeLaReservation } from "@/lib/journal";
-import { preuvesParLien } from "@/lib/consultations-lien";
+import { etatEspaceVoyageur, preuvesParLien } from "@/lib/consultations-lien";
 import { PreuveOuvertureCard } from "@/components/app/preuve-ouverture-card";
 import { normaliseCanal } from "@/lib/canal";
 import { nowInMorocco } from "@/lib/now";
@@ -242,6 +242,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     repasInclusDansLoyer: r.repasInclusDansLoyer ?? false,
     ficheStatut,
     ficheId,
+    espaceVoyageur: etatEspaceVoyageur(liensConsultes.find((l) => l.cible === "sejour")?.preuve),
     contratStatut,
     contratId,
     menageSejourAssignes,

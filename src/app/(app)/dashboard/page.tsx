@@ -2,6 +2,7 @@ import { repasDesReservations, semerRepasDepuisAffectations } from "@/lib/cuisin
 import { semerServicesDepuisAffectations, servicesDesReservations } from "@/lib/menage-jours";
 import { synchroniserMenageWimiliim, VILLA_WIMILIIM_ID } from "@/lib/equipe-villa-wimiliim";
 import { nouveautesVoyageur } from "@/lib/activite-voyageur";
+import { etatEspaceVoyageur, preuvesOuverture } from "@/lib/consultations-lien";
 import { NouveautesVoyageur } from "@/components/app/nouveautes-voyageur";
 import { extrasRecusParDevise } from "@/lib/compta-reservation-format";
 import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
@@ -453,6 +454,10 @@ export default async function DashboardPage({
     for (const a of docs) progressionParResa.set(a.id, progressionFiche(a.fiche));
   }
 
+  // Espace voyageur ouvert ou non par le client, pour la fiche de chaque séjour (une requête pour
+  // toutes les réservations affichées ; une erreur de lecture rend simplement « jamais ouvert »).
+  const ouverturesEspace = await preuvesOuverture(idsResas);
+
   // Prolongations (Fouad, 2026-12-21) : la suite d'un séjour n'a ni documents ni compte à rebours,
   // et le séjour qu'elle prolonge n'a pas de vrai départ. Une erreur de lecture n'empêche jamais
   // l'accueil de s'afficher (rien n'est alors considéré comme prolongé).
@@ -497,6 +502,7 @@ export default async function DashboardPage({
       ficheStatut,
       ficheProgression: progressionParResa.get(r.id) ?? null,
       ficheId,
+      espaceVoyageur: etatEspaceVoyageur(ouverturesEspace.get(r.id)),
       contratStatut,
       contratId,
       menageSejourAssignes,
