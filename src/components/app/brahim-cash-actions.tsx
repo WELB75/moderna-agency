@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { createCashEntry, donnerArgentPersonne, analyzeCashReceiptPhotos } from "@/lib/actions/caisse";
 import { CATEGORIE_LABELS } from "@/lib/caisse-labels";
+import { AGENCE_CHOIX, AGENCE_LIBELLE } from "@/lib/depense-agence";
 
 // Version simplifiée du formulaire de caisse, réservée à l'onglet Brahim — Kamel, 2026-09-07 :
 // "là je galère depuis tout à l'heure [...] y a trop de choses". Le formulaire générique
@@ -227,7 +228,7 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
       toast.error("Indique le montant de la dépense.");
       return;
     }
-    if (categorie === "hebergement" && villaIds.length === 0) {
+    if (categorie === "hebergement" && !villaIds.some((id) => id !== AGENCE_CHOIX)) {
       toast.error("Choisis au moins un logement pour une dépense d'hébergement.");
       return;
     }
@@ -241,7 +242,7 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
     formData.set("devise", "MAD");
     formData.set("description", description);
     formData.set("responsable", nom);
-    formData.set("villaId", villaIds[0] ?? "");
+    formData.set("villaId", villaIds.find((id) => id !== AGENCE_CHOIX) ?? "");
     formData.set("villaIds", JSON.stringify(villaIds));
     formData.set("photoUrls", JSON.stringify(photoUrls));
     startTransition(async () => {
@@ -333,6 +334,12 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
           <div className="space-y-1.5">
             <Label>Logement(s) concerné(s)</Label>
             <ul className="max-h-44 divide-y divide-border overflow-y-auto rounded-md border border-input text-sm">
+              <li>
+                <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5">
+                  <input type="checkbox" checked={villaIds.includes(AGENCE_CHOIX)} onChange={() => basculerVilla(AGENCE_CHOIX)} className="h-4 w-4 shrink-0" />
+                  <span className="truncate font-medium">{AGENCE_LIBELLE}</span>
+                </label>
+              </li>
               {villas.map((v) => (
                 <li key={v.id}>
                   <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5">
@@ -346,11 +353,11 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
             </ul>
             {villaIds.length > 1 ? (
               <p className="text-xs text-muted-foreground">
-                {villaIds.length} logements : le montant est réparti à parts égales
+                {villaIds.includes(AGENCE_CHOIX) ? `${AGENCE_LIBELLE} + ${villaIds.length - 1} logement${villaIds.length > 2 ? "s" : ""}` : `${villaIds.length} logements`} : le montant est réparti à parts égales
                 {Number(montant.replace(",", ".")) > 0 ? ` (environ ${(Number(montant.replace(",", ".")) / villaIds.length).toFixed(2)} MAD chacun)` : ""}.
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">Optionnel. Coche plusieurs logements si la dépense les concerne tous.</p>
+              <p className="text-xs text-muted-foreground">Optionnel. {AGENCE_LIBELLE} pour une dépense de l&apos;agence ; coche plusieurs lignes pour répartir.</p>
             )}
           </div>
           <div className="space-y-1.5">

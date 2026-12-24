@@ -7,6 +7,7 @@ import { getDb } from "@/db";
 import { cashEntries, caisseReconciliations, villas } from "@/db/schema";
 import { analyzeCashReceipt } from "@/lib/caisse-receipt-ai";
 import { tracer } from "@/lib/journal";
+import { AGENCE_CHOIX, AGENCE_LIBELLE, descriptionAgence } from "@/lib/depense-agence";
 import { assurerTablesControle } from "@/lib/caisses-controle-db";
 import { estCaissePerso, nomCaissePerso, type CaissePerso } from "@/lib/caisses-perso";
 import { caisseSeuleDuCompte, exigerAccesCaisse } from "@/lib/caisses-perso-acces";
@@ -23,7 +24,9 @@ export async function createCashEntry(formData: FormData) {
       return [];
     }
   })();
-  const villaIds = Array.from(new Set(villaIdsBruts));
+  // « Moderna Agency » coché : une part sans logement, au même titre que les logements cochés.
+  const pourAgence = villaIdsBruts.includes(AGENCE_CHOIX);
+  const villaIds = Array.from(new Set(villaIdsBruts)).filter((id) => id !== AGENCE_CHOIX);
   const villaId = (villaIds[0] ?? String(formData.get("villaId") ?? "").trim()) || null;
   const reservationId = String(formData.get("reservationId") ?? "").trim() || null;
   const type = String(formData.get("type") ?? "");
@@ -71,16 +74,18 @@ export async function createCashEntry(formData: FormData) {
   }
 
   const db = getDb();
-  const repartition = type === "depense" && villaIds.length > 1;
+  const agence = type === "depense" && pourAgence;
+  const repartition = type === "depense" && villaIds.length + (agence ? 1 : 0) > 1;
   if (repartition && villaIds.length > 20) throw new Error("Trop de logements pour une seule dépense.");
   // Plusieurs logements : le montant est réparti à parts égales (au centime, le reste sur la première
   // ligne), une ligne par logement, pour que chaque logement porte sa part dans les comptes.
-  const cibles = repartition ? villaIds : [villaId];
+  const cibles: (string | null)[] = repartition ? [...villaIds, ...(agence ? [null] : [])] : [villaId];
   const centimes = Math.round(montantNum * 100);
   const part = Math.floor(centimes / cibles.length);
   const groupeDepense = repartition ? crypto.randomUUID() : null;
   for (let i = 0; i < cibles.length; i++) {
     const cents = part + (i === 0 ? centimes - part * cibles.length : 0);
+    const texte = repartition ? `${description ? `${description} ` : ""}(part ${i + 1}/${cibles.length} de ${montantNum.toFixed(2)} ${devise})` : description || null;
     await db.insert(cashEntries).values({
     villaId: cibles[i],
     groupeDepense,
@@ -95,7 +100,7 @@ export async function createCashEntry(formData: FormData) {
     moyenPaiement: moyenPaiement as "especes" | "virement" | "carte",
     montant: (cents / 100).toFixed(2),
     devise,
-    description: repartition ? `${description ? `${description} ` : ""}(part ${i + 1}/${cibles.length} de ${montantNum.toFixed(2)} ${devise})` : description || null,
+    description: agence && !cibles[i] ? descriptionAgence(texte) : texte,
     responsable,
     photoUrls,
     createdByUserId: user?.id ?? "inconnu",
@@ -108,7 +113,7 @@ export async function createCashEntry(formData: FormData) {
     categorie: "caisse",
     action: "mouvement_caisse_cree",
     libelle: type === "depense" ? "Dépense enregistrée en caisse" : `Mouvement de caisse enregistré (${type})`,
-    resume: `${montantNum.toFixed(2)} ${devise} · ${type}${categorie && type === "depense" ? ` (${categorie})` : ""} · caisse ${caisse} · ${moyenPaiement}${description ? ` · ${description}` : ""}`,
+    resume: `${montantNum.toFixed(2)} ${devise} · ${type}${categorie && type === "depense" ? ` (${categorie})` : ""} · caisse ${caisse} · ${moyenPaiement}${agence ? ` · ${AGENCE_LIBELLE}` : ""}${description ? ` · ${description}` : ""}`,
     villaId,
     villaNom: villa?.nom ?? null,
     reservationId,

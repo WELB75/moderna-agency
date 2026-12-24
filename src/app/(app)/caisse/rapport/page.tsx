@@ -8,6 +8,7 @@ import { cashEntries, villas, domaines, reservations } from "@/db/schema";
 import { Logo } from "@/components/app/logo";
 import { PrintButton } from "@/components/app/print-button";
 import { domaineEstActif } from "@/lib/domaines-actifs";
+import { AGENCE_LIBELLE, lireDepenseAgence } from "@/lib/depense-agence";
 import { periodeAncre, periodeBounds } from "@/lib/caisse-periode";
 import { CATEGORIE_LABELS, TYPE_LABELS, type Entry } from "@/lib/caisse-labels";
 import { chargerRapportCompta } from "@/lib/compta-rapport";
@@ -178,10 +179,10 @@ function MoyenTable({ titre, entries, devise }: { titre: string; entries: Entry[
                   {e.categorie ? ` · ${CATEGORIE_LABELS[e.categorie] ?? e.categorie}` : ""}
                 </td>
                 <td className="p-2 break-words print:p-1">
-                  {e.villaNom ? `${e.villaNom} (n°${e.villaNumero})` : "—"}
+                  {e.villaNom ? `${e.villaNom} (n°${e.villaNumero})` : lireDepenseAgence(e).agence ? AGENCE_LIBELLE : "—"}
                 </td>
                 <td className="p-2 break-words print:p-1">{e.guestName ?? "—"}</td>
-                <td className="p-2 break-words print:p-1">{e.description ?? "—"}</td>
+                <td className="p-2 break-words print:p-1">{lireDepenseAgence(e).description ?? "—"}</td>
                 <td className="p-2 break-words print:p-1">{e.responsable ?? "—"}</td>
                 <td className="whitespace-nowrap p-2 text-right font-medium print:p-1">
                   {e.type === "remise" || e.type === "loyer" || e.type === "extra" ? "+" : "-"}
