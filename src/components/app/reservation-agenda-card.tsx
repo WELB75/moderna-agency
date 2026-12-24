@@ -1,3 +1,4 @@
+import { petitDejOffert } from "@/lib/petit-dej-offert";
 import { VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "@/components/app/link";
 import { format, differenceInCalendarDays } from "date-fns";
@@ -590,6 +591,7 @@ export function ReservationAgendaCard({
                 {r.cuisineAssignes.length > 0 && r.guestPhone ? (
                   <div className="max-md:[&_button]:h-10 [&>div]:w-full [&>div>button:first-child]:flex-1 [&>div>button:first-child]:justify-start">
                     <CuisineCoursesMessageButton
+                      villaId={r.villaId}
                       reservationId={r.id}
                       phone={r.guestPhone}
                       guestName={r.guestName}
@@ -636,6 +638,7 @@ export function ReservationAgendaCard({
               menageDepart={isIn ? [] : r.menageDepartAssignes}
               payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
               cuisineIncluse={r.repasInclusDansLoyer}
+              petitDejOffert={petitDejOffert(r.villaId)}
               villa={{ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }}
               repas={isIn ? r.cuisineRepas : []}
             />

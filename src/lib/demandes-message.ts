@@ -69,6 +69,6 @@ export function messageCoursier(d: DemandePourMessage, r: ResaPourMessage): stri
   if (p["déjeuner"]) lignes.push(`Pour le déjeuner : ${p["déjeuner"]}.`);
   if (p["boissons"]) lignes.push(`Boissons : ${p["boissons"]}.`);
   if (p["précision"]) lignes.push(`Précision : ${p["précision"]}.`);
-  lignes.push(/comprises/i.test(p["courses"] ?? "") ? "Courses du petit-déjeuner comprises dans la formule : réglées par l'agence. Merci de confirmer." : "Le client règle les courses et la livraison. Merci de confirmer.");
+  lignes.push(/petit-déjeuner offert/i.test(p["courses"] ?? "") ? "Petit-déjeuner offert : courses et essence payées par Moderna Agency, rien à demander au client ni au propriétaire. Merci de confirmer." : /comprises/i.test(p["courses"] ?? "") ? "Courses du petit-déjeuner comprises dans la formule : réglées par l'agence. Merci de confirmer." : "Le client règle les courses et la livraison. Merci de confirmer.");
   return lignes.join("\n");
 }

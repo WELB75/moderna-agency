@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBasket, X } from "lucide-react";
 import { CARTE_REPAS, TARIF_CUISINIERE_JOUR_MAD, TAUX_MAD_PAR_EUR, type ArticleCarte, type TypeVillaCuisine, eurDepuisMad } from "@/lib/services-catalogue";
 import { CREDITS_FORMULES, FORMULES_PETIT_DEJ, PRIX_SUPPLEMENT_MAD, SUPPLEMENTS_PETIT_DEJ, boissonsChaudes, personnesFormules, prixFormulesMad, prixSupplementsMad, texteFormules, type ChoixFormules, type ChoixSupplements, type CleFormule } from "@/lib/formules-petit-dej";
+import { COURSES_PETIT_DEJ_OFFERT, TXT_PETIT_DEJ_OFFERT } from "@/lib/petit-dej-offert";
 import { cn } from "@/lib/utils";
 import { Prix } from "@/components/app/prix";
 import { TARIFS_TEXTES } from "@/lib/sejour/textes-tarifs";
@@ -57,16 +58,18 @@ export function platDuJour(c: CommandeCuisine, jour: string): string | null {
 }
 
 // Jours de cuisinière facturés : union des jours petit-déjeuner et déjeuner (30 € / jour, quel
-// que soit le nombre de repas ce jour-là).
-export function joursFactures(c: CommandeCuisine): number {
+// que soit le nombre de repas ce jour-là). Petit-déjeuner offert (Villa Azur) : seuls les jours de
+// déjeuner se paient.
+export function joursFactures(c: CommandeCuisine, offert = false): number {
   const s = new Set<string>();
-  if (c.petitDej.actif) c.petitDej.jours.forEach((j) => s.add(j));
+  if (c.petitDej.actif && !offert) c.petitDej.jours.forEach((j) => s.add(j));
   if (c.dejeuner.actif) c.dejeuner.jours.forEach((j) => s.add(j));
   return s.size;
 }
 
 // Un montant par jour de petit-déjeuner : les formules et leurs suppléments, en plus de la cuisinière.
-export function montantsFormules(c: CommandeCuisine): number[] {
+export function montantsFormules(c: CommandeCuisine, offert = false): number[] {
+  if (offert) return [];
   const parJour = c.petitDej.actif ? prixFormulesMad(c.petitDej.formules) + prixSupplementsMad(c.petitDej.supplements) : 0;
   return parJour > 0 ? c.petitDej.jours.map(() => parJour) : [];
 }
@@ -89,7 +92,7 @@ export type LigneCommande = { serviceKey: string; jour: string; heure: string; n
 
 // Une ligne par repas et par jour, la composition dans la note (toujours en français : c'est
 // l'équipe qui la lit).
-export function lignesCommande(c: CommandeCuisine): LigneCommande[] {
+export function lignesCommande(c: CommandeCuisine, offert = false): LigneCommande[] {
   const nom = (liste: ArticleCarte[], key: string, n = 1) => {
     const a = liste.find((x) => x.key === key);
     return (n > 1 ? a?.pluriel : undefined) ?? a?.fr ?? key;
@@ -106,8 +109,8 @@ export function lignesCommande(c: CommandeCuisine): LigneCommande[] {
   const fin = [boissons ? `Boissons : ${boissons}` : "", c.note.trim() ? `Précision : ${c.note.trim()}` : ""].filter(Boolean);
   const lignes: LigneCommande[] = [];
   if (c.petitDej.actif) {
-    const pd = texteFormules(c.petitDej.formules, c.petitDej.cafes, c.petitDej.supplements);
-    for (const jour of c.petitDej.jours) lignes.push({ serviceKey: "cuisiniere-petit-dejeuner", jour, heure: c.petitDej.heure, nbPersonnes: personnesFormules(c.petitDej.formules), note: ["Courses : comprises dans la formule, par notre coursier", `Petit-déjeuner : ${pd}`, ...fin].join(" | ") });
+    const pd = texteFormules(c.petitDej.formules, c.petitDej.cafes, offert ? {} : c.petitDej.supplements, offert);
+    for (const jour of c.petitDej.jours) lignes.push({ serviceKey: "cuisiniere-petit-dejeuner", jour, heure: c.petitDej.heure, nbPersonnes: personnesFormules(c.petitDej.formules), note: [`Courses : ${offert ? COURSES_PETIT_DEJ_OFFERT : "comprises dans la formule, par notre coursier"}`, `Petit-déjeuner : ${pd}`, ...fin].join(" | ") });
   }
   if (c.dejeuner.actif) {
     const acc = quantites(CARTE_REPAS.accompagnements, c.dejeuner.accompagnements);
@@ -302,7 +305,7 @@ const enEuros = (mad: number) => (mad / TAUX_MAD_PAR_EUR).toLocaleString("fr-FR"
 
 // Les quatre formules (Kamel, 2026-12-22). Toucher une formule la donne à tout le groupe ; le
 // compteur sert aux groupes mélangés (4 Marocaine, 2 Express).
-function ListeFormules({ formules, cafes, supplements, nb, onChange, onSupplements, langue, t }: { formules: ChoixFormules; cafes: number; supplements: ChoixSupplements; nb: number; onChange: (f: ChoixFormules, cafes: number) => void; onSupplements: (s: ChoixSupplements) => void; langue: Langue; t: Textes }) {
+function ListeFormules({ formules, cafes, supplements, nb, onChange, onSupplements, langue, t, offert }: { offert: boolean; formules: ChoixFormules; cafes: number; supplements: ChoixSupplements; nb: number; onChange: (f: ChoixFormules, cafes: number) => void; onSupplements: (s: ChoixSupplements) => void; langue: Langue; t: Textes }) {
   const chaudes = boissonsChaudes(formules);
   const changer = (f: ChoixFormules) => onChange(f, Math.min(cafes, boissonsChaudes(f)));
   // Déjà choisie : on la retire. Il reste des personnes sans formule : elles prennent celle-ci. Tout
@@ -332,8 +335,14 @@ function ListeFormules({ formules, cafes, supplements, nb, onChange, onSupplemen
                 <span className="mt-3 flex items-baseline justify-between gap-3">
                   <span className="text-[1.0625rem] font-semibold tracking-tight">{tr(f, langue)}</span>
                   <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
-                    <span className="text-[1.0625rem] font-semibold">{f.mad} MAD</span>
-                    <span className="ml-1.5 text-xs text-neutral-500">≈ {enEuros(f.mad)} €</span>
+                    {offert ? (
+                      <span className="text-[1.0625rem] font-semibold text-emerald-800">{TXT_PETIT_DEJ_OFFERT[langue].offert}</span>
+                    ) : (
+                      <>
+                        <span className="text-[1.0625rem] font-semibold">{f.mad} MAD</span>
+                        <span className="ml-1.5 text-xs text-neutral-500">≈ {enEuros(f.mad)} €</span>
+                      </>
+                    )}
                   </span>
                 </span>
                 <span className="mt-1 block text-[0.8125rem] leading-relaxed text-neutral-600">{f.articles.map((a) => tr(a, langue)).join(" · ")}</span>
@@ -357,7 +366,7 @@ function ListeFormules({ formules, cafes, supplements, nb, onChange, onSupplemen
           <Stepper valeur={cafes} onChange={(v) => onChange(formules, v)} max={chaudes} />
         </div>
       ) : null}
-      {personnesFormules(formules) > 0 ? (
+      {personnesFormules(formules) > 0 && !offert ? (
         <section className="border-t border-neutral-200">
           <Bandeau titre={t.supplements} sous={t.supplementsTexte} />
           <ListeQuantites articles={SUPPLEMENTS_PETIT_DEJ} valeurs={supplements} onChange={onSupplements} langue={langue} />
@@ -434,6 +443,7 @@ export function CarteCuisiniere({
   langue,
   nbDefaut,
   inclus,
+  petitDejOffert = false,
   typeVilla,
   commande,
   onChange,
@@ -442,6 +452,8 @@ export function CarteCuisiniere({
   langue: Langue;
   nbDefaut: number;
   inclus: boolean;
+  // Petit-déjeuner offert par Moderna (Villa Azur) : ni formule ni cuisinière à payer ce repas-là.
+  petitDejOffert?: boolean;
   typeVilla: TypeVillaCuisine;
   commande: CommandeCuisine | null; // commande ajoutée à la demande
   onChange: (c: CommandeCuisine | null) => void;
@@ -452,8 +464,8 @@ export function CarteCuisiniere({
   const [b, setB] = useState<CommandeCuisine>(() => commande ?? commandeVide(nbDefaut, jours));
   const [erreur, setErreur] = useState<string | null>(null);
   const maj = (patch: Partial<CommandeCuisine>) => setB((x) => ({ ...x, ...patch }));
-  const nbJoursCuisine = inclus ? 0 : joursFactures(b);
-  const formulesParJour = montantsFormules(b);
+  const nbJoursCuisine = inclus ? 0 : joursFactures(b, petitDejOffert);
+  const formulesParJour = montantsFormules(b, petitDejOffert);
   const montants = [...Array<number>(nbJoursCuisine).fill(TARIF_CUISINIERE_JOUR_MAD), ...formulesParJour];
   const nbAccomp = Object.values(b.dejeuner.accompagnements).reduce((s, n) => s + n, 0);
 
@@ -490,7 +502,7 @@ export function CarteCuisiniere({
       <header className="p-5">
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-[1.1875rem] font-semibold tracking-tight">{t.titre}</h2>
-          {inclus ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-[0.8125rem] font-semibold text-emerald-800">{tt.inclus}</span> : <Prix mad={TARIF_CUISINIERE_JOUR_MAD} unite={tt.parJour} droite />}
+          {inclus ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-[0.8125rem] font-semibold text-emerald-800">{tt.inclus}</span> : <Prix mad={TARIF_CUISINIERE_JOUR_MAD} unite={petitDejOffert ? TXT_PETIT_DEJ_OFFERT[langue].dejeuner : tt.parJour} droite />}
         </div>
         <ul className="mt-4 space-y-2 text-[0.8125rem] leading-snug">
           <li className="flex items-start gap-2">
@@ -499,7 +511,7 @@ export function CarteCuisiniere({
           </li>
           <li className="flex items-start gap-2 font-semibold text-amber-900">
             <ShoppingBasket className="mt-0.5 h-4 w-4 shrink-0" />
-            {tt.coursesNonComprises}
+            {petitDejOffert ? TXT_PETIT_DEJ_OFFERT[langue].ligne : tt.coursesNonComprises}
           </li>
         </ul>
         <p className="mt-3 rounded-xl bg-neutral-100 px-3 py-2.5 text-[0.75rem] leading-snug text-neutral-700">{TXT_ANNULATION[langue].regle}</p>
@@ -538,9 +550,9 @@ export function CarteCuisiniere({
 
           <BlocRepas titre={t.petitDej} repas={b.petitDej} jours={jours} heures={HEURES_PETIT_DEJ} langue={langue} t={t} onChange={(r) => maj({ petitDej: { ...b.petitDej, ...r } })}>
             <div>
-              <Etiquette sous={t.composerTexte}>{t.composer}</Etiquette>
+              <Etiquette sous={petitDejOffert ? TXT_PETIT_DEJ_OFFERT[langue].composer : t.composerTexte}>{t.composer}</Etiquette>
               <div className="mt-2">
-                <ListeFormules formules={b.petitDej.formules} cafes={b.petitDej.cafes} supplements={b.petitDej.supplements} onSupplements={(supplements) => maj({ petitDej: { ...b.petitDej, supplements } })} nb={b.nb} onChange={(formules, cafes) => maj({ petitDej: { ...b.petitDej, formules, cafes } })} langue={langue} t={t} />
+                <ListeFormules offert={petitDejOffert} formules={b.petitDej.formules} cafes={b.petitDej.cafes} supplements={b.petitDej.supplements} onSupplements={(supplements) => maj({ petitDej: { ...b.petitDej, supplements } })} nb={b.nb} onChange={(formules, cafes) => maj({ petitDej: { ...b.petitDej, formules, cafes } })} langue={langue} t={t} />
               </div>
             </div>
           </BlocRepas>

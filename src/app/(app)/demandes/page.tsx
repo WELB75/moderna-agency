@@ -1,3 +1,4 @@
+import { petitDejOffert } from "@/lib/petit-dej-offert";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { personnel, personnelAffectations, reservations, villas } from "@/db/schema";
@@ -49,6 +50,7 @@ export default async function DemandesPage() {
       guestName: reservations.guestName,
       checkIn: reservations.checkIn,
       checkOut: reservations.checkOut,
+      villaId: villas.id,
       villaNom: villas.nom,
       villaNumero: villas.numero,
       cuisiniereIncluse: villas.repasInclusDansLoyer,
@@ -89,6 +91,8 @@ export default async function DemandesPage() {
   const ligne = (r: (typeof rows)[number], compact = false) => {
     const p = partiesNote(r.note);
     const cuisine = estCuisiniere(r.serviceKey);
+    // Villa Azur : petit-déjeuner offert, rien à faire payer au voyageur.
+    const offert = r.serviceKey === "cuisiniere-petit-dejeuner" && petitDejOffert(r.villaId);
     const resa = { guestName: r.guestName, villaNom: r.villaNom, villaNumero: r.villaNumero, checkIn: String(r.checkIn), checkOut: String(r.checkOut) };
     const cuisiniere = cuisiniereParResa.get(r.reservationId);
     const jours = piscineToutLeSejour(r.serviceKey, r.note) ? joursFacturesSejour(r.checkIn, r.checkOut) : undefined;
@@ -103,6 +107,7 @@ export default async function DemandesPage() {
             <p className="flex min-h-9 flex-wrap items-center gap-2 text-sm font-semibold">
               {r.label}
               <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${CLASSE[r.statut]}`}>{LIBELLE[r.statut]}</span>
+              {offert ? <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">Offert · frais Moderna</span> : null}
               {r.montantMad ? (
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.paiement === "payee" ? "bg-emerald-100 text-emerald-800" : r.paiement === "a_payer" ? "bg-sky-100 text-sky-800" : "bg-muted text-muted-foreground"}`}>
                   {eurDepuisMad(r.montantMad).toLocaleString("fr-FR")} € · {r.paiement === "payee" ? "payé en ligne" : r.paiement === "a_payer" ? "à payer en ligne" : "sur place"}
@@ -142,7 +147,7 @@ export default async function DemandesPage() {
         </div>
         {!compact ? (
           <div className="mt-2">
-            <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={Boolean(r.cuisiniereIncluse) && cuisine} jours={jours} />
+            <DemandeServiceActions id={r.id} statut={r.statut} paiement={r.paiement} serviceKey={r.serviceKey} nbPersonnes={r.nb} montantMad={r.montantMad} inclus={(Boolean(r.cuisiniereIncluse) && cuisine) || offert} jours={jours} />
           </div>
         ) : null}
         {!compact && cuisine ? (

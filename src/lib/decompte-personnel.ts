@@ -53,6 +53,8 @@ export function calculerDecompte(e: {
   menageDepart: AffectationDecompte[];
   payeParProprietaireNoms: string[];
   cuisineIncluse: boolean;
+  // Villa Azur : le petit-déjeuner est offert, le client ne paie que les autres repas.
+  petitDejOffert?: boolean;
   villa: VillaTarifContext | null;
   // Repas détaillés du planning de cuisine : quand il y en a, le revenu client est calculé jour par jour.
   repas?: RepasLigne[];
@@ -80,14 +82,17 @@ export function calculerDecompte(e: {
     const total = parProprietaire ? 0 : nbRepas * TARIF_REPAS;
     personne(a).cuisine.push({ jours, nbRepas, total, payee: a.payeAt !== null, parProprietaire });
     // Cuisine comprise dans le loyer : le client ne paie rien en plus, Moderna supporte le coût.
-    if (!e.cuisineIncluse && !parProprietaire) clientPaieAncien += jours * MARGE_PAR_JOUR + nbRepas * PRIX_CLIENT_PAR_REPAS;
+    if (!e.cuisineIncluse && !parProprietaire) {
+      if (!e.petitDejOffert) clientPaieAncien += jours * MARGE_PAR_JOUR + nbRepas * PRIX_CLIENT_PAR_REPAS;
+      else if (a.avecDejeuner) clientPaieAncien += jours * (MARGE_PAR_JOUR + PRIX_CLIENT_PAR_REPAS);
+    }
     cuisiniereRecoit += total;
     joursAncien += jours;
   }
 
   // Avec le détail repas par repas : revenu client jour par jour (100 + 100 par repas du jour), hors
   // repas des personnes payées directement par le propriétaire.
-  const repasFacturables = (e.repas ?? []).filter((l) => !proprietaires.has(l.personnelId));
+  const repasFacturables = (e.repas ?? []).filter((l) => !proprietaires.has(l.personnelId) && !(e.petitDejOffert && l.repas === "petit_dejeuner"));
   const detaille = (e.repas ?? []).length > 0;
   const revenu = detaille ? revenuClientCuisine(repasFacturables) : { clientPaie: clientPaieAncien, jours: joursAncien };
   const clientPaie = e.cuisineIncluse ? 0 : revenu.clientPaie;

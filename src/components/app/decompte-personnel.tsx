@@ -19,6 +19,7 @@ export function DecomptePersonnel({
   menageDepart,
   payeParProprietaireNoms,
   cuisineIncluse,
+  petitDejOffert = false,
   villa,
   repas,
 }: {
@@ -29,6 +30,7 @@ export function DecomptePersonnel({
   menageDepart: PersonnelAssigne[];
   payeParProprietaireNoms: string[];
   cuisineIncluse: boolean;
+  petitDejOffert?: boolean;
   villa: { domaineNom: string | null; nbChambres: number | null } | null;
   repas?: RepasLigne[];
 }) {
@@ -41,6 +43,7 @@ export function DecomptePersonnel({
     menageDepart: menageDepart.map(versAffectation),
     payeParProprietaireNoms,
     cuisineIncluse,
+    petitDejOffert,
     villa,
     repas,
   });
@@ -112,6 +115,7 @@ export function DecomptePersonnel({
               </div>
             </div>
           )}
+          {petitDejOffert ? <p className="mt-1.5 text-xs font-medium">Petit-déjeuner offert : cuisinière, courses et essence aux frais de Moderna, rien à demander au client ni au propriétaire.</p> : null}
           <p className="mt-1.5 text-xs text-muted-foreground">
             Chaque repas (petit-déjeuner, déjeuner ou dîner) = 100 MAD pour la cuisinière. Par jour : 1 repas = client 200, cuisinière 100, Moderna 100 ; 2 repas = client 300, cuisinière 200, Moderna 100 ; les 3 repas = client 500, cuisinière 300, Moderna 200.
           </p>

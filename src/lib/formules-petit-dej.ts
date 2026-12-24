@@ -105,7 +105,7 @@ export function boissonsChaudes(c: ChoixFormules): number {
 
 // La phrase lue par l'équipe et la cuisinière (toujours en français) : les formules, le montant, puis
 // les quantités à préparer, additionnées d'une formule à l'autre.
-export function texteFormules(c: ChoixFormules, cafes: number, supplements: ChoixSupplements = {}): string {
+export function texteFormules(c: ChoixFormules, cafes: number, supplements: ChoixSupplements = {}, offert = false): string {
   const liste = choisies(c);
   const quantites = new Map<string, { n: number; pluriel: string }>();
   const table = new Set<string>();
@@ -127,5 +127,5 @@ export function texteFormules(c: ChoixFormules, cafes: number, supplements: Choi
   if (table.size > 0) aPreparer.push(`pour la table ${[...table].join(", ")}`);
   const sup = SUPPLEMENTS_PETIT_DEJ.filter((x) => (supplements[x.key] ?? 0) > 0).map((x) => `${supplements[x.key]} ${supplements[x.key] > 1 ? x.pluriel : x.fr.toLowerCase()}`);
   const enPlus = sup.length > 0 ? `. Suppléments : ${sup.join(", ")}` : "";
-  return `${liste.map(({ f, nb }) => `${nb} × ${f.fr}`).join(", ")} (${prixFormulesMad(c) + prixSupplementsMad(supplements)} MAD par jour). À préparer : ${aPreparer.join(", ")}${enPlus}`;
+  return `${liste.map(({ f, nb }) => `${nb} × ${f.fr}`).join(", ")} (${offert ? "offert" : `${prixFormulesMad(c) + prixSupplementsMad(supplements)} MAD par jour`}). À préparer : ${aPreparer.join(", ")}${enPlus}`;
 }

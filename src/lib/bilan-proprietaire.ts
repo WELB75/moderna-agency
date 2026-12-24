@@ -1,3 +1,4 @@
+import { depenseAChargeDeModerna } from "@/lib/petit-dej-offert";
 import { and, asc, eq, gt, gte, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, reservations } from "@/db/schema";
@@ -128,7 +129,7 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
   const anneeCourante = maintenant.getUTCFullYear();
   const moisCourant = maintenant.getUTCMonth();
 
-  const [madParEur, lignesResa, lignesDepenses] = await Promise.all([
+  const [madParEur, lignesResa, toutesDepenses] = await Promise.all([
     getMadParEur(),
     db
       .select({
@@ -164,6 +165,9 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
       )
       .orderBy(asc(cashEntries.createdAt)),
   ]);
+
+  // Villa Azur : courses et essence du petit-déjeuner offert, à la charge de Moderna.
+  const lignesDepenses = toutesDepenses.filter((d) => !depenseAChargeDeModerna({ villaId, description: d.description, jour: isoJourMaroc(new Date(d.createdAt)) }));
 
   // Séjours payants seulement : ni les blocages (propriétaire, travaux, "Blocage Airbnb", dates
   // fermées), ni les séjours "Famille", ni le propriétaire chez lui.

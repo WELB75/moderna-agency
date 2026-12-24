@@ -169,7 +169,14 @@ export function buildWelcomeMessage(
 // options pour les courses (le client les fait lui-même, ou notre coursier s'en charge sur
 // indication du client) — évite de le retaper à chaque fois (Kamel, 2026-08-31 : "a chaque fois
 // on se repete"). Disponible en français et en anglais.
-export function buildCuisineCoursesMessage(guestName: string, lang: MessageLang = "fr"): string {
+export function buildCuisineCoursesMessage(guestName: string, lang: MessageLang = "fr", petitDejOffert = false): string {
+  // Villa Azur (Kamel, 2026-12-24) : petit-déjeuner offert, courses et essence comprises.
+  if (petitDejOffert) {
+    if (lang === "en") {
+      return `Hello ${guestName},\n\nBreakfast is on us during your stay: the cook, the groceries and the delivery are all taken care of, you have nothing to pay. Just tell us what you would like for the day after your arrival.\n\nIf you would also like lunch, you have two options for the lunch groceries:\n\n1. You do the shopping yourself, and our cook will prepare the meal with what you've bought.\n\n2. We send our runner to do the shopping for you (the cost of the lunch groceries and the delivery will be charged to you). The receipt will be given to you as proof of purchase.\n\nThank you very much.`;
+    }
+    return `Bonjour ${guestName},\n\nLe petit-déjeuner vous est offert pendant votre séjour : la cuisinière, les courses et la livraison sont prises en charge, vous n'avez rien à payer. Dites-nous simplement vos envies pour le lendemain de votre arrivée.\n\nSi vous souhaitez aussi le déjeuner, deux possibilités pour les courses du déjeuner :\n\n1. Vous les faites vous-même, et notre cuisinière prépare le repas avec ce que vous aurez acheté.\n\n2. Nous envoyons notre coursier les faire pour vous (le montant des courses du déjeuner et la livraison vous seront facturés). Le ticket de caisse vous sera remis comme justificatif.\n\nMerci beaucoup.`;
+  }
   if (lang === "en") {
     return `Hello ${guestName},\n\nFor the groceries, you have two options:\n\n1. You do the shopping yourself, and our cook will prepare the meals with what you've bought.\n\n2. You let us know what you'd like for breakfast and lunch the day after your arrival, and we'll send our runner to do the shopping for you (the cost of the groceries and fuel will be charged to you). The receipt will be given to you as proof of purchase.\n\nJust tell us what you would like for the day after your arrival.\n\nFor the rest of your stay, you can arrange things directly with the cook day by day — she will pass the order on to our runner based on what you'd like.\n\nThank you very much.`;
   }

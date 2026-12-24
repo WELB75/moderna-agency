@@ -1,3 +1,4 @@
+import { petitDejOffert } from "@/lib/petit-dej-offert";
 import { extrasRecusParDevise, PRIX_MAD, type PaiementExtra } from "@/lib/compta-reservation-format";
 import { differenceInCalendarDays } from "date-fns";
 import { and, eq, sql } from "drizzle-orm";
@@ -409,6 +410,8 @@ export function tarifsOptionsLogement(l: { villaId: string | null; type: "villa"
     menage: inclus ? 0 : (connu?.menage ?? TARIFS_PAR_DEFAUT.menage),
     menageFinIncluse: inclus,
     cuisineIncluse: l.repasInclus,
+    // Villa Azur : petit-déjeuner offert, seul le déjeuner se facture.
+    ...(petitDejOffert(l.villaId) ? { cuisinePetitDej: 0 } : {}),
     menageJournalierIncluse: l.villaId !== null && VILLAS_MENAGE_INCLUS.includes(l.villaId),
   };
 }

@@ -65,6 +65,7 @@ export type DonneesEspaceVoyageur = {
   nbVoyageurs: number;
   personnesParDefaut: number;
   cuisiniereIncluse: boolean;
+  petitDejOffert: boolean;
   typeVillaCuisine: "plain-pied" | "r+1" | null;
   domaine: { nom: string | null; adresse: string | null; mapsUrl: string | null; wazeUrl: string | null } | null;
   guideUrl: string | null;
@@ -840,7 +841,7 @@ function OngletExtras({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; l
         </details>
       ) : null}
 
-      <CarteVoyageur appartement={d.villaType === "appartement"} ouvrirDepart={d.proposerBagagesDepart} reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} typeVilla={d.typeVillaCuisine} catalogueExtras={d.extras.catalogue} />
+      <CarteVoyageur appartement={d.villaType === "appartement"} ouvrirDepart={d.proposerBagagesDepart} reservationId={d.reservationId} arrivee={d.arrivee} depart={d.depart} personnesParDefaut={d.personnesParDefaut} demandes={d.extras.demandes} langue={langue} cuisiniereIncluse={d.cuisiniereIncluse} petitDejOffert={d.petitDejOffert} typeVilla={d.typeVillaCuisine} catalogueExtras={d.extras.catalogue} />
     </div>
   );
 }
