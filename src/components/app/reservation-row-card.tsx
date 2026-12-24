@@ -22,6 +22,7 @@ import { BoutonMaintenance } from "@/components/app/bouton-maintenance";
 import { FichePoliceStatusChip } from "@/components/app/fiche-police-status-chip";
 import { ContratStatusChip } from "@/components/app/contrat-status-chip";
 import { DeclarationSyndicChip } from "@/components/app/declaration-syndic-chip";
+import { EspaceVoyageurStatusChip } from "@/components/app/espace-voyageur-status-chip";
 import { PaymentSummary } from "@/components/app/payment-info";
 import { nettoyerTexteCollé } from "@/lib/texte-propre";
 import type { RepasLigne } from "@/lib/cuisine-repas-format";
@@ -111,6 +112,8 @@ export type ReservationRow = {
   // « 5/6 passeports » tant que la fiche n'est pas terminée (accueil seulement) ; absent ailleurs.
   ficheProgression?: string | null;
   ficheId: string | null;
+  // Espace voyageur ouvert par le client ou non (lib/consultations-lien.ts) ; absent : non chargé.
+  espaceVoyageur?: { ouvertLe: string | null } | null;
   contratStatut: "signe" | "en_attente" | null;
   contratId: string | null;
   menageSejourAssignes: PersonnelAssigne[];
@@ -584,6 +587,8 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
               {/* Appartements en résidence (Noria) : déclaration sur l'honneur pour le syndic /
                   la sécurité, générée depuis la fiche police (Imane, 2026-10-22). */}
               {r.villaType === "appartement" ? <DeclarationSyndicChip reservationId={r.id} ficheStatut={r.ficheStatut} /> : null}
+              {/* Le voyageur a-t-il ouvert son espace séjour (codes, WiFi, guide) ? */}
+              {r.espaceVoyageur ? <EspaceVoyageurStatusChip reservationId={r.id} ouvertLe={r.espaceVoyageur.ouvertLe} /> : null}
             </div>
           )}
 

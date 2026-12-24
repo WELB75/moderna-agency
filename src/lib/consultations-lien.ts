@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { after } from "next/server";
+import { auth } from "@clerk/nextjs/server";
 import { and, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { contratsLocation, gendarmerieForms, reservations } from "@/db/schema";
@@ -179,11 +180,37 @@ async function ecrireConsultation(reservationId: string, cible: CibleLien, o: Or
   }
 }
 
+// L'équipe connectée au back-office qui ouvre un lien voyageur pour vérifier (clic depuis la
+// conversation Airbnb, aperçu depuis la fiche) n'est pas le voyageur : sans ce filtre, sa visite
+// passait pour une ouverture du client (Kamel, 2026-12-24, espace de Saida « ouvert » depuis un
+// Mac à Marrakech alors qu'elle n'avait que son iPhone). Même règle que noterEvenementSejour.
+async function estEquipeConnectee(): Promise<boolean> {
+  try {
+    const { userId } = await auth();
+    return Boolean(userId);
+  } catch {
+    return false;
+  }
+}
+
 // À appeler depuis la page ouverte par le voyageur. Lit les en-têtes tout de suite (obligatoire
 // dans un composant serveur) puis écrit APRÈS la réponse : la page du voyageur n'attend pas.
 export async function tracerOuvertureLien(reservationId: string, cible: CibleLien = "sejour"): Promise<void> {
-  const origine = await origineVisite();
+  const [origine, equipe] = await Promise.all([origineVisite(), estEquipeConnectee()]);
+  if (equipe) return;
   after(() => ecrireConsultation(reservationId, cible, origine));
+}
+
+// État de l'espace voyageur pour les cartes de réservation : « ouvert le… » (première vraie
+// ouverture, heure marocaine, déjà formatée côté serveur) ou jamais ouvert (ouvertLe à null).
+export type EtatEspaceVoyageur = { ouvertLe: string | null };
+
+export function etatEspaceVoyageur(preuve: PreuveOuverture | undefined | null): EtatEspaceVoyageur {
+  if (!preuve?.ouvert || !preuve.premiereOuverture) return { ouvertLe: null };
+  const d = new Date(preuve.premiereOuverture);
+  const jour = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Casablanca", day: "numeric", month: "short" }).format(d);
+  const heure = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Casablanca", hour: "2-digit", minute: "2-digit" }).format(d);
+  return { ouvertLe: `${jour} à ${heure}` };
 }
 
 function versVisite(l: typeof consultationsLien.$inferSelect): Visite {
@@ -322,7 +349,8 @@ export async function tracerOuvertureLienDiffere(
   trouverReservation: () => Promise<string | null>,
   cible: CibleLien
 ): Promise<void> {
-  const origine = await origineVisite();
+  const [origine, equipe] = await Promise.all([origineVisite(), estEquipeConnectee()]);
+  if (equipe) return;
   after(async () => {
     try {
       const reservationId = await trouverReservation();
