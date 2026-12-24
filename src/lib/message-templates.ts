@@ -97,6 +97,15 @@ export function buildArrivalMessage(
   ].filter(Boolean).join("\n\n");
 }
 
+// Message court : juste le lien de l'espace voyageur (Kamel, 2026-12-24).
+export function buildEspaceMessage(guestName: string, espaceLink: string, lang: MessageLang = "fr", appartement = false): string {
+  const signature = appartement ? "Moderna Agency" : "Mohamed, Moderna Agency";
+  if (lang === "en") {
+    return `Hello ${guestName},\n\nHere is your personal guest area, with everything you need for your stay (documents, address, access codes, WiFi):\n\n${espaceLink}\n\n${signature}`;
+  }
+  return `Bonjour ${guestName},\n\nVoici votre espace voyageur, avec tout ce qu'il faut pour votre séjour (documents, adresse, codes d'accès, WiFi) :\n\n${espaceLink}\n\n${signature}`;
+}
+
 // Message unique de bienvenue, envoyé une fois que les infos pratiques sont prêtes (guide, code,
 // localisation) — remplace la volée de messages fragmentés que Superhote envoie automatiquement
 // (formulaire reçu, guide, localisation, règles, procédure d'arrivée en plusieurs messages

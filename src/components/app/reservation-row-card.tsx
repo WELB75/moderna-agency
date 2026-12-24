@@ -459,15 +459,18 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
         {showIn ? (
           <>
             {/* Cuisine repas par repas (Kamel, 2026-12-19) : remplace l'ancien bloc « jours + formule ». */}
-            <CuisinePlanning
-              reservationId={r.id}
-              checkIn={r.checkIn}
-              checkOut={r.checkOut}
-              assignes={r.cuisineAssignes}
-              options={r.cuisineOptions}
-              repas={r.cuisineRepas}
-              payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
-            />
+            {/* Pas de cuisinière dans les appartements (Kamel, 2026-12-24) ; le bloc reste si des repas y sont déjà notés. */}
+            {r.villaType !== "appartement" || r.cuisineAssignes.length > 0 || r.cuisineRepas.length > 0 ? (
+              <CuisinePlanning
+                reservationId={r.id}
+                checkIn={r.checkIn}
+                checkOut={r.checkOut}
+                assignes={r.cuisineAssignes}
+                options={r.cuisineOptions}
+                repas={r.cuisineRepas}
+                payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
+              />
+            ) : null}
             {/* Le message "courses" (comment ça se passe pour les achats) n'a de sens qu'une
                 fois une cuisinière affectée — pas question de le proposer avant, le client n'a
                 peut-être même pas pris ce service. */}
