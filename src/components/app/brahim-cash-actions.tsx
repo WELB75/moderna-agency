@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { upload } from "@/lib/storage/client";
 import Image from "next/image";
-import { Plus, Camera, ImagePlus, Loader2, X, HandCoins } from "lucide-react";
+import { Plus, Camera, ChevronDown, ImagePlus, Loader2, X, HandCoins } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { createCashEntry, donnerArgentPersonne, analyzeCashReceiptPhotos } from "@/lib/actions/caisse";
 import { CATEGORIE_LABELS } from "@/lib/caisse-labels";
+import { cn } from "@/lib/utils";
 import { AGENCE_CHOIX, AGENCE_LIBELLE } from "@/lib/depense-agence";
 
 // Version simplifiée du formulaire de caisse, réservée à l'onglet Brahim — Kamel, 2026-09-07 :
@@ -185,9 +186,16 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
   // Un ou plusieurs logements : le montant est réparti à parts égales entre eux (Imane, 2026-12-16).
   const [villaIds, setVillaIds] = useState<string[]>([]);
   const basculerVilla = (id: string) => setVillaIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const logementsChoisis = villas.filter((v) => villaIds.includes(v.id));
+  const logementsAffiches = villas.filter((v) => {
+    const q = rechercheLogement.trim().toLowerCase();
+    return !q || `${v.nom} ${v.numero}`.toLowerCase().includes(q);
+  });
   // Brahim est coursier ; pour les autres caisses, « Autre » tant que la personne n'a pas choisi.
   const [categorie, setCategorie] = useState<string>(personne === "brahim" ? "coursier" : "autre");
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [logementsOuverts, setLogementsOuverts] = useState(false);
+  const [rechercheLogement, setRechercheLogement] = useState("");
   const [uploading, setUploading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -350,33 +358,89 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
               </SelectContent>
             </Select>
           </div>
+          {/* « Moderna Agency » n'est pas un logement : choix à part, au-dessus de la liste (Kamel,
+              2026-12-24 : « là c'est dans logement alors que ça n'a rien à voir »). Cocher les deux
+              reste possible : le montant est alors réparti, comme avant. */}
+          <div className="space-y-1.5">
+            <Label>Pour qui est cette dépense ?</Label>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={villaIds.includes(AGENCE_CHOIX)}
+              onClick={() => basculerVilla(AGENCE_CHOIX)}
+              className={cn(
+                "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors",
+                villaIds.includes(AGENCE_CHOIX) ? "border-primary bg-primary/10" : "border-input"
+              )}
+            >
+              <span className="min-w-0">
+                <span className="block font-medium">Dépense de l&apos;agence</span>
+                <span className="block text-xs text-muted-foreground">Pas liée à un logement</span>
+              </span>
+              <span
+                className={cn(
+                  "flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors",
+                  villaIds.includes(AGENCE_CHOIX) ? "bg-primary" : "bg-muted-foreground/30"
+                )}
+                aria-hidden
+              >
+                <span className={cn("h-4 w-4 rounded-full bg-white transition-transform", villaIds.includes(AGENCE_CHOIX) && "translate-x-4")} />
+              </span>
+            </button>
+          </div>
           <div className="space-y-1.5">
             <Label>Logement(s) concerné(s)</Label>
-            <ul className="max-h-44 divide-y divide-border overflow-y-auto rounded-md border border-input text-sm">
-              <li>
-                <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5">
-                  <input type="checkbox" checked={villaIds.includes(AGENCE_CHOIX)} onChange={() => basculerVilla(AGENCE_CHOIX)} className="h-4 w-4 shrink-0" />
-                  <span className="truncate font-medium">{AGENCE_LIBELLE}</span>
-                </label>
-              </li>
-              {villas.map((v) => (
-                <li key={v.id}>
-                  <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5">
-                    <input type="checkbox" checked={villaIds.includes(v.id)} onChange={() => basculerVilla(v.id)} className="h-4 w-4 shrink-0" />
-                    <span className="truncate">
-                      {v.nom} (n°{v.numero})
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <button
+              type="button"
+              onClick={() => setLogementsOuverts((o) => !o)}
+              aria-expanded={logementsOuverts}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-input px-3 py-2 text-left text-sm"
+            >
+              <span className="min-w-0 truncate">
+                {logementsChoisis.length === 0
+                  ? "Aucun logement (optionnel)"
+                  : logementsChoisis.length === 1
+                    ? `${logementsChoisis[0].nom} (n°${logementsChoisis[0].numero})`
+                    : `${logementsChoisis.length} logements choisis`}
+              </span>
+              <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", logementsOuverts && "rotate-180")} />
+            </button>
+            {logementsOuverts ? (
+              <div className="space-y-2 rounded-lg border border-input p-2">
+                <Input
+                  type="search"
+                  value={rechercheLogement}
+                  onChange={(e) => setRechercheLogement(e.target.value)}
+                  placeholder="Chercher un logement"
+                  className="h-10"
+                />
+                {/* Pas de zone qui défile à l'intérieur du formulaire : un seul défilement, celui du
+                    formulaire, sinon le doigt reste « collé » à la liste (Kamel, 2026-12-24). */}
+                <ul className="divide-y divide-border text-sm">
+                  {logementsAffiches.length === 0 ? (
+                    <li className="px-2 py-3 text-muted-foreground">Aucun logement trouvé.</li>
+                  ) : (
+                    logementsAffiches.map((v) => (
+                      <li key={v.id}>
+                        <label className="flex min-h-11 cursor-pointer items-center gap-3 px-2 py-2">
+                          <input type="checkbox" checked={villaIds.includes(v.id)} onChange={() => basculerVilla(v.id)} className="h-5 w-5 shrink-0" />
+                          <span className="min-w-0 break-words">
+                            {v.nom} (n°{v.numero})
+                          </span>
+                        </label>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </div>
+            ) : null}
             {villaIds.length > 1 ? (
               <p className="text-xs text-muted-foreground">
                 {villaIds.includes(AGENCE_CHOIX) ? `${AGENCE_LIBELLE} + ${villaIds.length - 1} logement${villaIds.length > 2 ? "s" : ""}` : `${villaIds.length} logements`} : le montant est réparti à parts égales
                 {Number(montant.replace(",", ".")) > 0 ? ` (environ ${(Number(montant.replace(",", ".")) / villaIds.length).toFixed(2)} MAD chacun)` : ""}.
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">Optionnel. {AGENCE_LIBELLE} pour une dépense de l&apos;agence ; coche plusieurs lignes pour répartir.</p>
+              <p className="text-xs text-muted-foreground">Optionnel. Coche plusieurs logements si la dépense les concerne tous.</p>
             )}
           </div>
           <div className="space-y-1.5">

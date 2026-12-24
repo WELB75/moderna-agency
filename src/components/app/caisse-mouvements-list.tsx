@@ -36,7 +36,7 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 max-sm:px-3">
         <CardTitle className="text-base">Mouvements</CardTitle>
         {categoriesPresentes.length > 0 ? (
           <Select value={categorieFiltre} onValueChange={setCategorieFiltre}>
@@ -54,16 +54,19 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
           </Select>
         ) : null}
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-2 max-sm:px-3">
         {entriesFiltrees.length === 0 ? (
           <p className="text-sm text-muted-foreground">Aucun mouvement enregistré.</p>
         ) : (
           entriesFiltrees.map((e) => {
             const { agence, description } = lireDepenseAgence(e);
             return (
-            <div key={e.id} className="flex items-start justify-between gap-3 rounded-md border p-3">
-              <div>
-                <div className="flex items-center gap-2">
+            <div key={e.id} className="min-w-0 rounded-lg border p-3">
+              {/* Étiquettes qui passent à la ligne, montant et corbeille toujours visibles à droite : sur
+                  téléphone, la ligne trop large poussait « Sans justificatif » et le montant hors de la
+                  carte (Kamel, 2026-12-24). */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                   <Badge
                     variant={e.type === "remise" || e.type === "loyer" || e.type === "extra" ? "secondary" : "outline"}
                     className={cn(
@@ -88,12 +91,21 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                       Payé avec mes loyers
                     </Badge>
                   ) : null}
-                  <span className="font-semibold">
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <span className="whitespace-nowrap font-semibold tabular-nums">
                     {e.type === "remise" || e.type === "loyer" || e.type === "extra" ? "+" : "-"}
                     {formaterMontant(Number(e.montant), e.devise)}
                   </span>
+                  <ConfirmDeleteButton
+                    action={deleteCashEntry.bind(null, e.id)}
+                    title="Supprimer ce mouvement ?"
+                    description="Le mouvement ira dans la corbeille : un administrateur pourra le restaurer."
+                  />
                 </div>
-                {description ? <p className="mt-1 text-sm">{description}</p> : null}
+              </div>
+              <div className="min-w-0">
+                {description ? <p className="mt-1.5 break-words text-sm">{description}</p> : null}
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   {e.domaineNom ? <DomaineBadge nom={e.domaineNom} className="text-xs" /> : null}
                   {agence ? <span className="text-xs text-muted-foreground">{AGENCE_LIBELLE}</span> : null}
@@ -125,11 +137,6 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                   </div>
                 ) : null}
               </div>
-              <ConfirmDeleteButton
-                action={deleteCashEntry.bind(null, e.id)}
-                title="Supprimer ce mouvement ?"
-                description="Le mouvement ira dans la corbeille : un administrateur pourra le restaurer."
-              />
             </div>
             );
           })

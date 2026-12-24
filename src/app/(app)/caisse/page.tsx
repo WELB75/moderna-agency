@@ -219,8 +219,8 @@ export default async function CaissePage({
           <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Caisse</h1>
           <p className="text-sm text-muted-foreground">Argent confié, dépenses et restitutions</p>
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-col items-start gap-1 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center rounded-lg border bg-card p-0.5">
               <Link
                 href={moisHref("/caisse", subMonths(moisAncre, 1))}
