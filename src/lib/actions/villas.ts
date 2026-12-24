@@ -147,6 +147,20 @@ export async function updateVillaBaseConnaissances(formData: FormData) {
   revalidatePath(`/villas/${villaId}`);
 }
 
+// Description du logement affichée sur sa fiche et lue par l'agent IA.
+export async function updateVillaDescription(formData: FormData) {
+  await auth.protect();
+  const villaId = String(formData.get("villaId") ?? "").trim();
+  const description = String(formData.get("description") ?? "").replace(/\r\n/g, "\n").trim();
+  if (!villaId) throw new Error("Villa introuvable.");
+  if (!description) throw new Error("La description est vide.");
+
+  await getDb().update(villas).set({ description, updatedAt: new Date() }).where(eq(villas.id, villaId));
+  const nom = await nomVilla(villaId);
+  await tracer({ categorie: "logement", action: "logement_description", libelle: "Description du logement modifiée", resume: nom, villaId, villaNom: nom });
+  revalidatePath(`/villas/${villaId}`);
+}
+
 // Un troisième code possible, pour la porte de la chambre principale.
 export async function updateVillaCodeChambreMaster(formData: FormData) {
   await auth.protect();

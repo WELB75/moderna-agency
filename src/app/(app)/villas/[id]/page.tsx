@@ -44,6 +44,7 @@ import {
   VillaCodeWifi,
   VillaGuideBienvenueUrl,
 } from "@/components/app/villa-code-boitier";
+import { VillaDescription } from "@/components/app/villa-description";
 import { VillaBaseConnaissances } from "@/components/app/villa-base-connaissances";
 import { VillaProprietaire } from "@/components/app/villa-proprietaire";
 import { ContactsSection } from "@/components/app/contacts-section";
@@ -397,8 +398,9 @@ export default async function VillaDetailPage({ params }: { params: Promise<{ id
 
       {villa.description ? (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
             <CardTitle className="text-base">Description</CardTitle>
+            <VillaDescription villaId={villa.id} description={villa.description} />
           </CardHeader>
           <CardContent>
             <p className="whitespace-pre-line text-sm text-muted-foreground">{villa.description}</p>
