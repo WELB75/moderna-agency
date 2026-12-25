@@ -1,5 +1,5 @@
 import { PlatformIcon, WhatsAppIcon } from "@/components/app/platform-badge";
-import { canalLabel, canalPillStyle, normaliseCanal, SOURCE_META, type SourceKey } from "@/lib/canal";
+import { CANAL_PROPRIETAIRE, canalLabel, canalPillStyle, estCanalProprietaire, normaliseCanal, SOURCE_META, type SourceKey } from "@/lib/canal";
 import { cn } from "@/lib/utils";
 
 // Pastille ronde de canal (façon SuperHote v2) utilisée partout : barres du calendrier, listes,
@@ -55,6 +55,20 @@ export function CanalDot({
     );
   }
 
+  // Famille / propriétaire : « P » sur jaune vif, lettre foncée pour rester lisible.
+  if (!source && estCanalProprietaire(canal)) {
+    return (
+      <span
+        className={cn("inline-flex shrink-0 items-center justify-center rounded-full bg-yellow-400 font-bold leading-none text-yellow-950", s.box, className)}
+        title={label}
+        aria-label={label}
+        role="img"
+      >
+        <span className={s.text}>P</span>
+      </span>
+    );
+  }
+
   const letter = key === "autre" ? (canal?.trim()[0]?.toUpperCase() ?? meta.letter) : meta.letter;
 
   return (
@@ -78,8 +92,11 @@ export function CanalDot({
 
 // Logo du canal devant le nom du voyageur, sur l'accueil (Kamel, 2026-12-25 : « on peut avoir le logo
 // Airbnb, Booking ou direct » dans « Avant l'arrivée », « Sur place maintenant » et « Espace
-// voyageur »). Rien pour un blocage ou un séjour du propriétaire / famille : ce n'est pas un canal.
-export function CanalVoyageur({ canal, className }: { canal: string | null | undefined; className?: string }) {
+// voyageur »). Séjour famille ou propriétaire : « P » jaune. Rien pour un blocage ou des travaux.
+export function CanalVoyageur({ canal, proprietaire = false, className }: { canal: string | null | undefined; proprietaire?: boolean; className?: string }) {
+  if (proprietaire || estCanalProprietaire(canal)) {
+    return <CanalDot canal={estCanalProprietaire(canal) ? canal : CANAL_PROPRIETAIRE} size="xs" className={className} />;
+  }
   if (!canal || normaliseCanal(canal) === "bloque") return null;
   return <CanalDot canal={canal} size="xs" className={className} />;
 }

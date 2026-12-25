@@ -2,6 +2,7 @@ import { and, inArray, like, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { demandesServices } from "@/db/schema-services";
 import { resumerCommandeCuisine, type CommandeCuisine } from "@/lib/nouveautes-voyageur-resume";
+import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
 import { notifier } from "@/lib/notifications";
 import { notifDepuisActivite } from "@/lib/notifications-regles";
 
@@ -148,13 +149,14 @@ export async function activiteDeLaReservation(reservationId: string): Promise<Ac
 }
 
 // Nouveautés (non vues) de toutes les réservations, pour le tableau de bord.
-export type NouveauteVoyageur = ActiviteVoyageur & { guestName: string; villaNom: string | null; villaType: "villa" | "appartement" | null; villaId: string | null; checkIn: string; canal: string | null };
+export type NouveauteVoyageur = ActiviteVoyageur & { guestName: string; villaNom: string | null; villaType: "villa" | "appartement" | null; villaId: string | null; checkIn: string; canal: string | null; proprietaire: boolean };
 
 export async function nouveautesVoyageur(limite = 60): Promise<NouveauteVoyageur[]> {
   try {
     await assurerTablesVoyageur();
     const res = await getDb().execute(sql`
-      SELECT a.*, r.guest_name, v.nom AS villa_nom, v.type AS villa_type, r.villa_id, r.check_in, r.canal
+      SELECT a.*, r.guest_name, v.nom AS villa_nom, v.type AS villa_type, r.villa_id, r.check_in, r.canal,
+        r.guest_phone, v.proprietaire_nom, v.proprietaire_telephone
       FROM activite_voyageur a
       JOIN reservations r ON r.id = a.reservation_id
       LEFT JOIN villas v ON v.id = r.villa_id
@@ -162,7 +164,7 @@ export async function nouveautesVoyageur(limite = 60): Promise<NouveauteVoyageur
       ORDER BY a.created_at DESC
       LIMIT ${limite}
     `);
-    return (lignes(res) as (Ligne & { guest_name: string; villa_nom: string | null; villa_type: "villa" | "appartement" | null; villa_id: string | null; check_in: string | Date; canal: string | null })[]).map((l) => ({
+    return (lignes(res) as (Ligne & { guest_name: string; villa_nom: string | null; villa_type: "villa" | "appartement" | null; villa_id: string | null; check_in: string | Date; canal: string | null; guest_phone: string | null; proprietaire_nom: string | null; proprietaire_telephone: string | null })[]).map((l) => ({
       ...versActivite(l),
       guestName: l.guest_name,
       villaNom: l.villa_nom,
@@ -170,6 +172,7 @@ export async function nouveautesVoyageur(limite = 60): Promise<NouveauteVoyageur
       villaId: l.villa_id ?? null,
       checkIn: new Date(l.check_in).toISOString(),
       canal: l.canal ?? null,
+      proprietaire: estProprietaireDuLogement({ guestName: l.guest_name, guestPhone: l.guest_phone, proprietaireNom: l.proprietaire_nom, proprietaireTelephone: l.proprietaire_telephone }),
     }));
   } catch (e) {
     console.error("[activite-voyageur] nouveautés impossibles :", e);
