@@ -76,6 +76,14 @@ export function CanalDot({
   );
 }
 
+// Logo du canal devant le nom du voyageur, sur l'accueil (Kamel, 2026-12-25 : « on peut avoir le logo
+// Airbnb, Booking ou direct » dans « Avant l'arrivée », « Sur place maintenant » et « Espace
+// voyageur »). Rien pour un blocage ou un séjour du propriétaire / famille : ce n'est pas un canal.
+export function CanalVoyageur({ canal, className }: { canal: string | null | undefined; className?: string }) {
+  if (!canal || normaliseCanal(canal) === "bloque") return null;
+  return <CanalDot canal={canal} size="xs" className={className} />;
+}
+
 // Pastille + libellé (remplace PlatformBadge dans les listes et cartes) ; avec label={false},
 // juste la pastille ronde.
 export function CanalBadge({

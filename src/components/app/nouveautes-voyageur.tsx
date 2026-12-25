@@ -5,6 +5,7 @@ import { commandesCuisine, type NouveauteVoyageur } from "@/lib/activite-voyageu
 import { concerneCuisiniere, quandCourt, reperesDuVoyageur, type CommandeCuisine, type IconeRepere, type Repere } from "@/lib/nouveautes-voyageur-resume";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { CanalVoyageur } from "@/components/app/canal-badge";
 import { FondSection, PastilleType, compteurSectionClass, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
 import { ListeRepliable } from "@/components/app/liste-repliable";
 import { MarquerActiviteVue } from "@/components/app/marquer-activite-vue";
@@ -82,7 +83,7 @@ export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperat
 }
 
 function LigneVoyageur({ reservationId, evts, commande, maintenant, temperature }: { reservationId: string; evts: NouveauteVoyageur[]; commande: CommandeCuisine | null; maintenant: Date; temperature: TemperaturePiscine | null }) {
-  const { guestName, villaNom, villaType } = evts[0];
+  const { guestName, villaNom, villaType, canal } = evts[0];
   const tous = reperesDuVoyageur(evts, { sansCuisine: commande !== null });
   // Le numéro de téléphone sur sa propre ligne, à part ; les services demandés ou refusés
   // (cuisinière, bagages, transfert…) ensemble sur la ligne d'en dessous (2026-12-21, Fouad : « le
@@ -96,6 +97,7 @@ function LigneVoyageur({ reservationId, evts, commande, maintenant, temperature 
       <PastilleType type={villaType} className="mt-0.5 text-white" />
       <div className="min-w-0 flex-1 py-0.5">
         <div className="flex items-baseline gap-x-2">
+          <CanalVoyageur canal={canal} className="self-center" />
           <Link href={`/reservations/${reservationId}`} className="min-w-0 truncate text-sm font-semibold underline-offset-4 hover:underline">
             {guestName}
           </Link>

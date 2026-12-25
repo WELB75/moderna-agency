@@ -74,6 +74,7 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
         villaNom: a.villaNom ?? "Logement",
         villaType: a.villaType,
         guestName: a.guestName,
+        canal: a.canal,
         checkIn: a.checkIn,
         ficheStatut: a.ficheStatut,
         contratStatut: a.contratStatut,
