@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { reservations } from "@/db/schema";
-import { compteNouveau, stripeDuCompte, type CompteStripe } from "@/lib/caution/stripe";
+import { AFFICHAGE_PAIEMENT, CARTE_UNIQUEMENT, compteNouveau, stripeDuCompte, type CompteStripe } from "@/lib/caution/stripe";
 import { assurerTableEncaissements } from "@/lib/encaissements-db";
 import { resumeEncaissements } from "@/lib/encaissements";
 import { codePromoParCode, marquerCodeUtilise } from "@/lib/fidelisation";
@@ -75,6 +75,8 @@ export async function creerSessionReservation(d: {
   const session = await stripeDuCompte(compte).checkout.sessions.create({
     mode: "payment",
     locale: "fr",
+    ...CARTE_UNIQUEMENT,
+    branding_settings: AFFICHAGE_PAIEMENT,
     client_reference_id: d.demandeId,
     customer_email: d.email,
     expires_at: Math.floor(Date.now() / 1000) + MINUTES_PAIEMENT * 60,

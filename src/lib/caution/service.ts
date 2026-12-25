@@ -11,7 +11,7 @@ import { tracer, type Auteur } from "@/lib/journal";
 import { nowInMorocco } from "@/lib/now";
 import { notifierKamelTelegram } from "@/lib/telegram";
 import { cautionDemandable, doitLeverAutomatiquement, doitRenouveler, enCentimes, formatEuros } from "./regles";
-import { compteNouveau, stripeDuCompte, type CompteStripe } from "./stripe";
+import { AFFICHAGE_PAIEMENT, CARTE_UNIQUEMENT, compteNouveau, stripeDuCompte, type CompteStripe } from "./stripe";
 import {
   cautionDeLaReservation,
   cautionDeLaSession,
@@ -149,6 +149,8 @@ export async function creerSessionCaution(beds24BookingId: string, lang: keyof t
   const session = await stripeDuCompte(compte).checkout.sessions.create({
     mode: "payment",
     locale: CAUTION_STRIPE[lang] ? lang : "fr",
+    ...CARTE_UNIQUEMENT,
+    branding_settings: AFFICHAGE_PAIEMENT,
     customer_creation: "always",
     client_reference_id: ctx.beds24BookingId,
     metadata: { reservationId: ctx.reservationId, beds24BookingId: ctx.beds24BookingId },

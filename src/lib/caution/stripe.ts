@@ -68,3 +68,14 @@ export function stripeConfigure(): boolean {
 export function paiementSiteActif(): boolean {
   return llcComplet();
 }
+
+// Nom affiché au voyageur en haut des pages de paiement (Kamel, 2026-12-25), à la place du nom du
+// compte Stripe. Posé page par page : le nom général du compte Stripe (LLC) ne change pas.
+export const AFFICHAGE_PAIEMENT = { display_name: "Moderna Agency" } as const;
+
+// Carte bancaire uniquement, Apple Pay et Google Pay compris (ce sont des cartes pour Stripe) : ni
+// Link, ni Klarna, ni Satispay... Une caution doit pouvoir être reprise sur la carte enregistrée.
+export const CARTE_UNIQUEMENT = {
+  allowed_payment_method_types: ["card"],
+  wallet_options: { link: { display: "never" } },
+} satisfies Pick<Stripe.Checkout.SessionCreateParams, "allowed_payment_method_types" | "wallet_options">;
