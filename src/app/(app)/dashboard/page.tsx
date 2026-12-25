@@ -590,7 +590,9 @@ export default async function DashboardPage({
           les flèches « semaine précédente / suivante » sont toujours là, même en dehors de la
           semaine en cours ; compteurs et échéances restent propres à aujourd'hui. */}
       <section className="cascade space-y-3" aria-label="Aujourd'hui">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+          {/* relative z-20 : l'animation « cascade » donne à chaque bloc son propre calque ; sans ça,
+              « Avant l'arrivée » recouvre le menu Options (synchro Beds24) quand on l'ouvre. */}
+          <div className="relative z-20 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
             <div className="min-w-0 space-y-2">
               {/* 2026-12-15 (Kamel : « plus minimaliste et épuré ») : le bouton d'options (synchro,
                   import) monte à droite de la date. Il occupait seul une rangée entière, d'où une
