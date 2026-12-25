@@ -57,7 +57,7 @@ import { CopierLienServices } from "@/components/app/copier-lien-services";
 import { SejourProprietaireButton } from "@/components/app/sejour-proprietaire-button";
 import { AEncaisserChip } from "@/components/app/a-encaisser-chip";
 import { ConfirmDeleteButton } from "@/components/app/confirm-delete-button";
-import { CanalDot } from "@/components/app/canal-badge";
+import { CanalDot, CanalVoyageur } from "@/components/app/canal-badge";
 import { FicheSejour } from "@/components/app/fiche-sejour";
 import { CuisinePlanning } from "@/components/app/cuisine-planning";
 import { MenagePlanning } from "@/components/app/menage-planning";
@@ -192,6 +192,7 @@ export function ReservationAgendaCard({
         <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 @min-[50rem]:gap-3">
           <p className="max-w-[50%] shrink-0 truncate text-[0.9375rem] font-semibold leading-tight @min-[50rem]:max-w-[45%]">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
           <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+            <CanalVoyageur canal={r.canal} />
             <span className="truncate">{r.guestName}</span>
             {r.guestPhone ? (
               <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />

@@ -4,6 +4,7 @@ import Link from "@/components/app/link";
 import { FileSignature, FileText, MessageCircle, MessageCircleWarning, PlaneLanding, ShieldCheck, TriangleAlert, Undo2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { CanalVoyageur } from "@/components/app/canal-badge";
 import { PastilleType } from "@/components/app/dashboard-ui";
 import { nowInMorocco, formatUtcDayMonthTime } from "@/lib/now";
 import { calculerEcheance, dureeCourte, echeanceDocuments } from "@/lib/echeance-documents";
@@ -94,6 +95,8 @@ export type LigneEcheanceProps = {
   villaNom: string;
   villaType: "villa" | "appartement" | null;
   guestName: string;
+  // Airbnb, Booking.com ou direct : logo devant le nom du voyageur.
+  canal?: string | null;
   checkIn: Date;
   ficheStatut: "complete" | "en_attente" | null;
   contratStatut: "signe" | "en_attente" | null;
@@ -116,6 +119,7 @@ export function LigneEcheance({
   villaNom,
   villaType,
   guestName,
+  canal = null,
   checkIn,
   ficheStatut,
   contratStatut,
@@ -271,7 +275,10 @@ export function LigneEcheance({
           <span className="flex min-w-0 items-center gap-x-2">
             {pastilleEnLigne}
             <span className="max-w-[58%] shrink-0 truncate text-[0.875rem] font-semibold leading-tight">{villaNom}</span>
-            <span className="min-w-0 truncate text-[0.8125rem] leading-tight text-muted-foreground">{guestName}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <CanalVoyageur canal={canal} />
+              <span className="min-w-0 truncate text-[0.8125rem] leading-tight text-muted-foreground">{guestName}</span>
+            </span>
           </span>
           <span className="flex min-w-0 items-center gap-x-3 overflow-hidden">{badges}</span>
         </span>
@@ -294,7 +301,10 @@ export function LigneEcheance({
           <span className="flex min-w-0 items-center gap-x-2">
             {pastilleEnLigne}
             <span className="min-w-0 truncate text-[0.8125rem] font-semibold leading-tight">{villaNom}</span>
-            <span className="min-w-0 truncate text-[0.8125rem] leading-tight text-foreground">{guestName}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <CanalVoyageur canal={canal} />
+              <span className="min-w-0 truncate text-[0.8125rem] leading-tight text-foreground">{guestName}</span>
+            </span>
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="whitespace-nowrap text-[0.6875rem] leading-tight text-muted-foreground">
@@ -313,7 +323,10 @@ export function LigneEcheance({
         </span>
         {/* Nom, et l'arrivée dessous, comme le type sous le nom de la villa : même structure. */}
         <span className="min-w-0">
-          <span className="block truncate text-[0.8125rem] leading-tight text-foreground">{guestName}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <CanalVoyageur canal={canal} />
+            <span className="min-w-0 truncate text-[0.8125rem] leading-tight text-foreground">{guestName}</span>
+          </span>
           <span className="block truncate text-[0.6875rem] leading-tight text-muted-foreground">arrivée {formatUtcDayMonthTime(checkIn)}</span>
         </span>
         {/* Chaque pastille dans sa colonne de largeur fixe (voir le commentaire de la grille). */}
