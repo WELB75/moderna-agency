@@ -192,7 +192,7 @@ export function ReservationAgendaCard({
         <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 @min-[50rem]:gap-3">
           <p className="max-w-[50%] shrink-0 truncate text-[0.9375rem] font-semibold leading-tight @min-[50rem]:max-w-[45%]">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
           <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-            <CanalVoyageur canal={r.canal} />
+            <CanalVoyageur canal={r.canal} proprietaire={isProprietaire} />
             <span className="truncate">{r.guestName}</span>
             {r.guestPhone ? (
               <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />
@@ -264,7 +264,7 @@ export function ReservationAgendaCard({
           {r.villaType === "appartement" && r.numeroImmeuble ? <span className="shrink-0 text-xs text-muted-foreground">imm. {r.numeroImmeuble}</span> : null}
         </p>
         <p className="flex min-w-0 items-center gap-1.5 text-[0.8125rem] leading-tight text-muted-foreground">
-          {r.canal ? <CanalDot canal={r.canal} size="xs" /> : null}
+          {isProprietaire ? <CanalVoyageur canal={r.canal} proprietaire /> : r.canal ? <CanalDot canal={r.canal} size="xs" /> : null}
           <span className="truncate text-foreground/90">{r.guestName}</span>
           {r.guestPhone ? <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} /> : null}
         </p>
@@ -367,7 +367,7 @@ export function ReservationAgendaCard({
           ) : null}
         </p>
         <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          {r.canal ? <CanalDot canal={r.canal} size="xs" /> : null}
+          {isProprietaire ? <CanalVoyageur canal={r.canal} proprietaire /> : r.canal ? <CanalDot canal={r.canal} size="xs" /> : null}
           <span className="truncate">{r.guestName}</span>
         </p>
       </div>

@@ -30,6 +30,13 @@ export function normaliseCanal(value: string | null | undefined): CanalKey {
   return "autre"; // Vrbo, Expedia... : libellé Beds24 gardé tel quel en base
 }
 
+// Séjour famille ou propriétaire (« Famille », « Blocage · Propriétaire ») : pastille « P » jaune
+// (Kamel, 2026-12-25). Travaux, ménage et dates fermées gardent leur « ! ».
+export const CANAL_PROPRIETAIRE = "Blocage · Propriétaire";
+export function estCanalProprietaire(value: string | null | undefined): boolean {
+  return /^(blocage\W+)?(famille|propri[eé]taire)/i.test((value ?? "").trim());
+}
+
 export const SOURCE_META: Record<SourceKey, { label: string; letter: string; brand: string; cssVar: string }> = {
   // brand : couleur fixe de la pastille (identique en clair et en sombre, comme un logo).
   // cssVar : teinte adaptée au thème (voir --canal-* dans globals.css) pour barres et pilules.
