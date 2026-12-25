@@ -21,6 +21,7 @@ import { initiateMenageRequest } from "@/lib/whatsapp-agent/staff";
 import { getBaseUrl } from "@/lib/base-url";
 import { estDirham, getMadParEur, madVersEur, MAD_PAR_EUR_FIXE } from "@/lib/devises";
 import { BEDS24_VILLA_MAPPING } from "@/lib/beds24/mapping";
+import { enregistrerSynchroBeds24 } from "@/lib/beds24/derniere-synchro";
 import { fermerBlocagesEnAttente } from "@/lib/beds24/blocages-en-attente";
 import { voyageursApresSynchro, type Voyageurs } from "@/lib/beds24/voyageurs";
 import { statutApresSynchro } from "@/lib/annulation-resa";
@@ -199,10 +200,18 @@ async function findPreBeds24Duplicate(villaId: string, booking: Beds24Booking) {
 // tant qu'une villa n'a pas ce champ, elle continue de fonctionner exactement comme avant
 // (iCal Superhote), cette fonction n'y touche pas. Appelée par le bouton du tableau de bord, le
 // webhook Beds24 (/api/beds24/webhook) et le cron quotidien (/api/beds24/sync).
-export async function runBeds24Sync(): Promise<
+// Son résultat est gardé pour la ligne « Dernière synchro Beds24 » du menu Options.
+type ResultatSynchroBeds24 =
   | { success: true; bookingsSynced: number; villasSynced: number; bookingsCancelled: number; bookingsAdopted: number }
-  | { success: false; error: string }
-> {
+  | { success: false; error: string };
+
+export async function runBeds24Sync(): Promise<ResultatSynchroBeds24> {
+  const resultat = await executerSynchroBeds24();
+  await enregistrerSynchroBeds24(resultat.success, resultat.success ? null : resultat.error);
+  return resultat;
+}
+
+async function executerSynchroBeds24(): Promise<ResultatSynchroBeds24> {
   const db = getDb();
 
   const rows = await db

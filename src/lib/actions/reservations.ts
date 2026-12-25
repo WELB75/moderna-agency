@@ -7,7 +7,6 @@ import { eq, sql } from "drizzle-orm";
 import { format } from "date-fns";
 import { getDb } from "@/db";
 import { reservations, villas } from "@/db/schema";
-import { runIcalSync } from "@/lib/ical/sync";
 import { nowInMorocco } from "@/lib/now";
 import { parseSuperhoteCsv } from "@/lib/superhote-csv";
 import { beds24WriteBookings } from "@/lib/beds24/client";
@@ -706,22 +705,4 @@ export async function importSuperhoteCsv(csvText: string) {
   revalidatePath("/villas");
 
   return { matched, unmatchedCount: unmatched.length, unmatched: unmatched.slice(0, 10) };
-}
-
-export async function triggerIcalSync() {
-  await auth.protect();
-  const result = await runIcalSync();
-  revalidatePath("/dashboard");
-  revalidatePath("/villas");
-  if (!result.success) return { success: false, message: result.error };
-  const summary =
-    `${result.bookingsSynced} réservation(s) synchronisée(s) (${result.villasSynced} villa(s))` +
-    (result.bookingsCancelled > 0 ? ` · ${result.bookingsCancelled} annulée(s)` : "") +
-    ".";
-  // Synchro partielle : affichée en erreur pour que le lien mort ne passe pas inaperçu.
-  if (result.failedVillas.length > 0) {
-    const failed = result.failedVillas.map((f) => `${f.nom} (${f.reason})`).join(", ");
-    return { success: false, message: `${summary} Lien iCal à mettre à jour : ${failed}.` };
-  }
-  return { success: true, message: summary };
 }

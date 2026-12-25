@@ -11,8 +11,8 @@ import { beds24GetBookings, beds24SendMessage } from "@/lib/beds24/client";
 import { viderCacheSwr } from "@/lib/cache-swr";
 import { BEDS24_VILLA_MAPPING, villaNameMatchesMapping } from "@/lib/beds24/mapping";
 
-// Déclenchement manuel depuis le tableau de bord (bouton dans "Options"), même principe que
-// triggerIcalSync — utile tant qu'aucun cron n'est en place, notamment pour valider la connexion
+// Déclenchement manuel depuis le tableau de bord (bouton dans "Options"), en plus du
+// webhook et des crons — utile notamment pour valider la connexion
 // Beds24 sur la propriété test avant de migrer une vraie villa.
 export async function triggerBeds24Sync() {
   await auth.protect();
