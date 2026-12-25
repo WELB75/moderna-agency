@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { reservations, villas } from "@/db/schema";
 import { demandesServices } from "@/db/schema-services";
 import { getBaseUrl } from "@/lib/base-url";
-import { AFFICHAGE_PAIEMENT, autreCompte, compteNouveau, getStripeNouveau, stripeDuCompte } from "@/lib/caution/stripe";
+import { AFFICHAGE_PAIEMENT, CARTE_UNIQUEMENT, autreCompte, compteNouveau, getStripeNouveau, stripeDuCompte } from "@/lib/caution/stripe";
 import { eurDepuisMad } from "@/lib/services-catalogue";
 
 // Paiement en ligne des extras (services et activités confirmés) depuis l'espace voyageur
@@ -79,6 +79,8 @@ export async function creerSessionPaiementExtras(reservationId: string): Promise
 
   const session = await getStripeNouveau().checkout.sessions.create({
     mode: "payment",
+    // Kamel, 2026-12-25 : pas de Link ici non plus (il réclamait un code envoyé à un autre téléphone).
+    ...CARTE_UNIQUEMENT,
     branding_settings: AFFICHAGE_PAIEMENT,
     client_reference_id: reservationId,
     customer_email: resa.guestEmail && /\S+@\S+\.\S+/.test(resa.guestEmail) ? resa.guestEmail : undefined,

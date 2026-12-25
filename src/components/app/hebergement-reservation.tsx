@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import { Nuages } from "@/components/app/decor-ciel";
 import { Logo } from "@/components/app/logo";
 import { reserverHebergement } from "@/lib/actions/hebergement";
 import { drapeau, numeroComplet, PAYS, PAYS_AUTRES, PAYS_FREQUENTS, paysParLangue, type Pays } from "@/lib/pays-indicatifs";
@@ -17,22 +18,6 @@ const champ = "h-12 w-full rounded-xl border bg-white px-3 text-base text-[#2222
 const DUREE_ENVOL_MS = 3400;
 const DUREE_VERS_PAIEMENT_MS = 3000;
 
-function Nuage({ className, style }: { className: string; style: React.CSSProperties }) {
-  return (
-    <svg viewBox="0 0 120 60" aria-hidden className={`heb-envol-nuage absolute top-0 ${className}`} style={style}>
-      <path d="M28 52a19 19 0 1 1 7-36.7A27 27 0 0 1 86 20a16.5 16.5 0 1 1 4 32z" fill="#fff" />
-    </svg>
-  );
-}
-
-const NUAGES: { className: string; style: React.CSSProperties }[] = [
-  { className: "left-[4%] w-40 opacity-95", style: { animation: "heb-nuage 2.6s linear -0.4s infinite", ["--heb-dx" as string]: "-6vw" } },
-  { className: "right-[2%] w-56 opacity-90", style: { animation: "heb-nuage 3.4s linear -1.9s infinite", ["--heb-dx" as string]: "8vw" } },
-  { className: "left-[30%] w-28 opacity-80", style: { animation: "heb-nuage 2.1s linear -1.1s infinite", ["--heb-dx" as string]: "4vw" } },
-  { className: "right-[26%] w-36 opacity-85", style: { animation: "heb-nuage 2.9s linear -2.5s infinite", ["--heb-dx" as string]: "-5vw" } },
-  { className: "left-[-8%] w-64 opacity-90", style: { animation: "heb-nuage 3.8s linear -3.1s infinite", ["--heb-dx" as string]: "10vw" } },
-];
-
 export function EnvolDemande({ versPaiement = false }: { versPaiement?: boolean }) {
   useEffect(() => {
     const avant = document.body.style.overflow;
@@ -41,7 +26,7 @@ export function EnvolDemande({ versPaiement = false }: { versPaiement?: boolean 
   }, []);
   return (
     <div className="fixed inset-0 z-[80] animate-[heb-voile_.3s_ease-out] overflow-hidden bg-gradient-to-b from-[#bfe0f7] via-[#e4f2fb] to-white" role="status" aria-live="assertive">
-      {NUAGES.map((n, k) => <Nuage key={k} {...n} />)}
+      <Nuages />
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="heb-envol-logo drop-shadow-[0_18px_30px_rgba(102,0,51,0.35)]" style={{ animation: "heb-envol 2.7s cubic-bezier(.45,.05,.3,1) both" }}><Logo size={96} /></div>
       </div>

@@ -12,6 +12,7 @@ import { perimetreDesEmails } from "@/lib/perimetre-logements";
 import { peutRecevoir } from "@/lib/notifications-regles";
 import { Suspense } from "react";
 import { EcranLancement } from "@/components/app/ecran-lancement";
+import { FilmLancement } from "@/components/app/film-lancement";
 
 // Toutes les pages dépendent de données live (DB + session) : jamais de rendu statique.
 export const dynamic = "force-dynamic";
@@ -24,9 +25,12 @@ export const dynamic = "force-dynamic";
 // à l'autre (le layout reste alors en place).
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<EcranLancement />}>
-      <EspaceEquipe>{children}</EspaceEquipe>
-    </Suspense>
+    <>
+      <FilmLancement />
+      <Suspense fallback={<EcranLancement />}>
+        <EspaceEquipe>{children}</EspaceEquipe>
+      </Suspense>
+    </>
   );
 }
 

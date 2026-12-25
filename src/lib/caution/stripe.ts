@@ -75,6 +75,7 @@ export const AFFICHAGE_PAIEMENT = { display_name: "Moderna Agency" } as const;
 
 // Carte bancaire uniquement, Apple Pay et Google Pay compris (ce sont des cartes pour Stripe) : ni
 // Link, ni Klarna, ni Satispay... Une caution doit pouvoir être reprise sur la carte enregistrée.
+// Sert aux trois parcours : caution, extras et site des hébergements.
 export const CARTE_UNIQUEMENT = {
   allowed_payment_method_types: ["card"],
   wallet_options: { link: { display: "never" } },
