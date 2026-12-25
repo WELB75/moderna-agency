@@ -7,7 +7,7 @@ import { NouveautesVoyageur } from "@/components/app/nouveautes-voyageur";
 import { extrasRecusParDevise } from "@/lib/compta-reservation-format";
 import { menageInclusDansOffre, synchroniserEquipeSofya, VILLA_SOFYA_ID } from "@/lib/equipe-villa-sofya";
 import Link from "@/components/app/link";
-import { and, gte, lte, or, eq, ne, asc, desc, isNotNull, isNull, inArray } from "drizzle-orm";
+import { and, gte, lte, or, eq, ne, asc, isNotNull, isNull, inArray } from "drizzle-orm";
 import {
   format,
   isSameDay,
@@ -26,7 +26,6 @@ import {
   villas,
   domaines,
   maintenanceRecords,
-  superhoteSyncLog,
   gendarmerieForms,
   contratsLocation,
   personnel,
@@ -34,7 +33,7 @@ import {
   clients,
 } from "@/db/schema";
 import { Badge } from "@/components/ui/badge";
-import { SyncIcalButton } from "@/components/app/sync-ical-button";
+import { derniereSynchroBeds24 } from "@/lib/beds24/derniere-synchro";
 import { SyncBeds24Button } from "@/components/app/sync-beds24-button";
 import { LinkBeds24Button } from "@/components/app/link-beds24-button";
 import { ImportSuperhoteCsvDialog } from "@/components/app/import-superhote-csv-dialog";
@@ -104,7 +103,7 @@ export default async function DashboardPage({
   // Toutes les lectures indépendantes partent en même temps (une seule attente réseau vers Neon au
   // lieu d'une dizaine à la file) : la page s'affichait en ~750 ms côté serveur, surtout du temps
   // d'aller-retour base, pas du calcul.
-  const [upcoming, activePersonnel, domainesCoords, qualiteById, allClients, upcomingMaintenance, allVillas, activeNow, [lastSync]] = await Promise.all([
+  const [upcoming, activePersonnel, domainesCoords, qualiteById, allClients, upcomingMaintenance, allVillas, activeNow, derniereSynchro] = await Promise.all([
     db
     .select({
       id: reservations.id,
@@ -234,11 +233,7 @@ export default async function DashboardPage({
       )
       // Si deux réservations restent actives sur la même villa, la plus récente l'emporte.
       .orderBy(asc(reservations.checkIn)),
-    db
-      .select({ finishedAt: superhoteSyncLog.finishedAt, success: superhoteSyncLog.success })
-      .from(superhoteSyncLog)
-      .orderBy(desc(superhoteSyncLog.startedAt))
-      .limit(1),
+    derniereSynchroBeds24(),
   ]);
 
   // Fiche police / contrat : indicateurs affichés sur chaque carte de réservation. La fiche
@@ -617,16 +612,16 @@ export default async function DashboardPage({
                   <div className="absolute right-0 top-full z-30 mt-1.5 w-[min(18rem,calc(100vw-2rem))] space-y-2 rounded-xl border border-border bg-popover p-3 shadow-lg">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Synchronisation</p>
                     <div className="flex flex-col gap-1.5">
-                      <SyncIcalButton className="w-full" />
                       <SyncBeds24Button className="w-full" />
                       <LinkBeds24Button className="w-full" />
                       <ImportSuperhoteCsvDialog />
                     </div>
-                    {/* Seulement si elle est récente : une « dernière synchro (échec) » vieille de plusieurs
-                        semaines (ancienne synchro Superhote) n'apprend rien et inquiète pour rien. */}
-                    {lastSync?.finishedAt && differenceInCalendarDays(now, lastSync.finishedAt) <= 7 ? (
-                      <p className="text-xs text-muted-foreground">
-                        Dernière synchro {lastSync.success === false ? "(échec)" : ""} : {format(lastSync.finishedAt, "d MMM HH:mm", { locale: fr })}
+                    {/* Synchro Beds24 seulement (bouton, webhook ou cron) : l'ancienne synchro iCal
+                        Superhote affichait un échec sans rapport avec Beds24. */}
+                    {derniereSynchro ? (
+                      <p className={cn("text-xs", derniereSynchro.succes ? "text-muted-foreground" : "text-destructive")}>
+                        Dernière synchro Beds24 {derniereSynchro.succes ? "réussie" : "en échec"} : {format(derniereSynchro.termineeLe, "d MMM HH:mm", { locale: fr })}
+                        {derniereSynchro.erreur ? <span className="mt-0.5 line-clamp-3 break-words">{derniereSynchro.erreur}</span> : null}
                       </p>
                     ) : null}
                   </div>
