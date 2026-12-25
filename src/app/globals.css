@@ -1083,3 +1083,94 @@ svg.lucide[stroke-width="2"] {
   .heb-envol-logo, .heb-envol-nuage { animation: none !important; }
   .heb-envol-nuage { display: none; }
 }
+
+/* Paiement reçu : le logo quitte la Terre et file vers les étoiles, puis le message apparaît. */
+.heb-espace { animation: heb-ciel 6.2s linear both; }
+.heb-etoiles { animation: heb-etoiles-defile 6.2s ease-in-out both; }
+.heb-etoile { animation: heb-scintille 2.6s ease-in-out infinite; }
+.heb-terre-tourne { transform-origin: 500px 500px; animation: heb-terre 6.2s linear both; }
+.heb-terre-nuages { transform-origin: 500px 500px; animation: heb-terre 6.2s linear reverse both; }
+.heb-fusee { animation: heb-fusee 3.1s cubic-bezier(0.5, 0, 0.35, 1) both; }
+.heb-trainee { animation: heb-trainee 3.1s ease-in both; }
+.heb-arrivee { animation: heb-arrivee 3.3s ease-out 2.8s both; }
+.heb-recu { animation: heb-recu 0.7s ease-out 2.9s both; }
+@keyframes heb-etoiles-defile {
+  from { transform: translate3d(0, -5vh, 0); }
+  to { transform: translate3d(0, 3vh, 0); }
+}
+@keyframes heb-scintille {
+  0%, 100% { opacity: 0.95; }
+  50% { opacity: 0.3; }
+}
+@keyframes heb-terre {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(3deg); }
+}
+@keyframes heb-fusee {
+  0% { transform: translate3d(0, 32vh, 0) scale(0.35); opacity: 0; }
+  12% { opacity: 1; }
+  48% { transform: translate3d(0, 2vh, 0) scale(1.1); }
+  60% { transform: translate3d(0, 0, 0) scale(1.05); opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(0, -32vh, 0) scale(0.1); opacity: 0; }
+}
+@keyframes heb-trainee {
+  0%, 8% { opacity: 0; }
+  25% { opacity: 0.9; }
+  55% { opacity: 0.35; }
+  75%, 100% { opacity: 1; }
+}
+@keyframes heb-arrivee {
+  0% { transform: scale(0) rotate(-45deg); opacity: 0; }
+  14% { transform: scale(1.6) rotate(0deg); opacity: 1; }
+  30%, 100% { transform: scale(0.8) rotate(0deg); opacity: 1; }
+}
+@keyframes heb-recu {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heb-espace, .heb-etoiles, .heb-etoile, .heb-terre-tourne, .heb-terre-nuages, .heb-arrivee, .heb-recu { animation: none; }
+  .heb-fusee { display: none; }
+}
+
+/* Ouverture de l'app : des nuages aux étoiles (components/app/film-lancement.tsx), 3,8 s. Le film
+   passe devant l'écran de lancement (z-index 100) ; si l'app charge encore à la fin, cet écran prend
+   la suite sur le même fond de nuit. Tout s'arrête après le film : rien ne tourne derrière l'app. */
+.film { z-index: 110; animation: film-fin 0.4s ease-in 3.4s both; }
+html[data-film="vu"] .film { display: none; }
+html:not([data-film="vu"]) .lancement { background: linear-gradient(to bottom, #03040f, #0a0f2c, #1c2a5c); }
+.film .heb-etoiles, .film .heb-terre-tourne, .film .heb-terre-nuages { animation-duration: 3.8s; }
+.film .heb-etoile { animation-iteration-count: 3; }
+.film .heb-envol-nuage { animation-iteration-count: 3 !important; }
+.film-ciel { animation: film-ciel 0.75s ease-in-out 1.15s both; }
+.film-terre { animation: film-terre 1.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1.1s both; }
+.film-logo { animation: film-logo 2.75s cubic-bezier(0.4, 0, 0.4, 1) both; }
+.film-trainee { animation: film-trainee 2.75s ease-in both; }
+.film-etoile { animation: heb-arrivee 1.6s ease-out 2.6s both; }
+.film-nom { animation: heb-recu 0.45s ease-out 2.7s both; }
+@keyframes film-fin {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes film-ciel {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes film-terre {
+  from { transform: translate3d(0, 34vh, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes film-logo {
+  0% { transform: translate3d(0, 58vh, 0) scale(0.9) rotate(-6deg); }
+  34% { transform: translate3d(0, 0, 0) scale(1.1) rotate(3deg); }
+  66% { transform: translate3d(0, 1vh, 0) scale(1) rotate(0deg); opacity: 1; }
+  95% { opacity: 1; }
+  100% { transform: translate3d(0, -23vh, 0) scale(0.1); opacity: 0; }
+}
+@keyframes film-trainee {
+  0%, 38% { opacity: 0; }
+  60% { opacity: 0.7; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .film { display: none; }
+}

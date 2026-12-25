@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, CircleAlert, LoaderCircle, MessageCircle } from "lucide-react";
+import { EnvolEtoiles } from "@/components/app/hebergement-envol-etoiles";
 import { confirmerPaiementReservation } from "@/lib/actions/hebergement";
 import type { EtatPaiementReservation } from "@/lib/hebergement-paiement";
 
@@ -13,9 +14,22 @@ import type { EtatPaiementReservation } from "@/lib/hebergement-paiement";
 const jour = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const ESSAIS = 8;
 
+// L'envol vers les étoiles ne se joue qu'une fois par paiement (pas à chaque rechargement).
+function premierPassage(cs: string): boolean {
+  try {
+    const cle = `heb-etoiles-${cs}`;
+    if (sessionStorage.getItem(cle)) return false;
+    sessionStorage.setItem(cle, "1");
+  } catch {
+    // stockage bloqué (navigation privée) : on joue l'animation
+  }
+  return true;
+}
+
 export function HebergementConfirmation(props: { cs: string; villaId: string; whatsapp: string }) {
   const [etat, setEtat] = useState<EtatPaiementReservation | null>(null);
   const [essai, setEssai] = useState(0);
+  const [etoiles, setEtoiles] = useState(false);
 
   useEffect(() => {
     let actif = true;
@@ -25,6 +39,7 @@ export function HebergementConfirmation(props: { cs: string; villaId: string; wh
       .then((r) => {
         if (!actif) return;
         setEtat(r);
+        if (r.etat === "confirmee" && premierPassage(props.cs)) setEtoiles(true);
         if (r.etat === "en_attente" && essai < ESSAIS) suite = setTimeout(() => setEssai((n) => n + 1), 2500);
       });
     return () => {
@@ -50,6 +65,8 @@ export function HebergementConfirmation(props: { cs: string; villaId: string; wh
   }
   if (etat.etat === "confirmee") {
     return (
+      <>
+      {etoiles ? <EnvolEtoiles onFin={() => setEtoiles(false)} /> : null}
       <section className={cadre} role="status" aria-live="polite">
         <span className="inline-flex size-12 items-center justify-center rounded-full bg-[#f7e9f0] text-[#660033]"><CalendarCheck className="size-6" /></span>
         <h2 className="mt-3 text-xl font-semibold text-[#222222]">Réservation confirmée</h2>
@@ -60,6 +77,7 @@ export function HebergementConfirmation(props: { cs: string; villaId: string; wh
           {whatsapp}
         </div>
       </section>
+      </>
     );
   }
   if (etat.etat === "indisponible") {
