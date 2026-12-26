@@ -6,6 +6,7 @@ import { CalendarDays, Users, MapPin, Wallet, Sparkles, KeyRound } from "lucide-
 import { getDb } from "@/db";
 import { reservations, villas, domaines } from "@/db/schema";
 import { reservationRecaps } from "@/db/schema-recaps";
+import { verrouAcces } from "@/lib/caution/acces";
 import { Logo } from "@/components/app/logo";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -48,6 +49,7 @@ export default async function RecapPublicPage({ params }: { params: Promise<{ to
     .where(eq(reservationRecaps.token, token))
     .limit(1);
   if (!row) notFound();
+  const verrou = await verrouAcces(row.recap.reservationId);
 
   const { recap } = row;
   const devise = recap.devise;
@@ -99,7 +101,7 @@ export default async function RecapPublicPage({ params }: { params: Promise<{ to
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <MapPin className="h-4 w-4" />
                 {row.domaineNom}
-                {row.mapsUrl ? (
+                {row.mapsUrl && !verrou.bloque ? (
                   <a href={row.mapsUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
                     Itinéraire
                   </a>

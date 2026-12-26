@@ -62,3 +62,24 @@ export function cautionDemandable(input: { canal: string | null; status: string;
   if (input.depart.getTime() < input.maintenant.getTime() - 7 * JOUR_MS) return { ok: false, raison: "terminee" };
   return { ok: true };
 }
+
+// Accès au logement (adresse, localisation, numéro d'appartement, codes, guide) réservés aux
+// voyageurs dont la caution est validée (Kamel, 2026-12-26) : Booking.com et direct, villas comme
+// appartements, sans alternative proposée — ceux qui ne peuvent pas payer écrivent sur WhatsApp et
+// l'équipe coche « caution reçue ». Airbnb gère sa propre garantie.
+// Les arrivées antérieures à la mise en service ne sont pas concernées : on n'enferme pas dehors un
+// voyageur déjà sur place.
+export const ACCES_APRES_CAUTION_DEPUIS = "2026-12-27";
+
+export function accesSoumisACaution(input: {
+  canal: string | null;
+  sansVoyageur: boolean;
+  arrivee: Date;
+  // Caution cochée reçue sur la réservation, ou sur le séjour qu'elle prolonge.
+  validee: boolean;
+  montantDu: boolean;
+}): boolean {
+  if (input.sansVoyageur || (input.canal ?? "").toLowerCase().includes("airbnb")) return false;
+  if (input.arrivee.toISOString().slice(0, 10) < ACCES_APRES_CAUTION_DEPUIS) return false;
+  return input.montantDu && !input.validee;
+}

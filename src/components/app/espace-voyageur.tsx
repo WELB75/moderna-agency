@@ -71,6 +71,8 @@ export type DonneesEspaceVoyageur = {
   typeVillaCuisine: "plain-pied" | "r+1" | null;
   domaine: { nom: string | null; adresse: string | null; mapsUrl: string | null; wazeUrl: string | null } | null;
   guideUrl: string | null;
+  // Caution non validée : adresse, codes et guide ne sont pas envoyés (voir lib/caution/acces.ts).
+  verrouCaution: { lien: string | null; montant: string | null } | null;
   // Codes présents côté serveur ? (pour dire au voyageur qu'ils apparaîtront), et valeurs si l'heure
   // d'affichage est passée (sinon null).
   acces: { visibleDes: string; visible: boolean; immeuble: string | null; appartement: string | null; aDesCodes: boolean; wifi: string | null; boitier: string | null; porte: string | null; chambre: string | null };
@@ -126,6 +128,7 @@ const T = {
     aFaireAvant: "À faire avant votre arrivée",
     vosCodes: "Vos codes d'accès",
     vosCodesTexte: "Tout ce qu'il faut pour entrer et vous connecter.",
+    accesTitre: "Vos accès sont en attente", accesTexte: "L'adresse, la localisation, les codes d'accès et le WiFi s'affichent ici dès que votre caution est validée. Simple empreinte bancaire, rien n'est débité.", accesSansLien: "L'adresse, la localisation, les codes d'accès et le WiFi s'affichent ici dès que votre caution est validée. Écrivez-nous.", accesBouton: "Valider ma caution",
     codesBientot: (d: string) => `Vos codes d'accès et WiFi apparaîtront ici le ${d}.`,
     toutEstPret: "Tout est prêt pour votre arrivée.",
     ficheTitre: "Fiche police",
@@ -202,6 +205,7 @@ const T = {
     aFaireAvant: "Before you arrive",
     vosCodes: "Your access codes",
     vosCodesTexte: "Everything you need to get in and get online.",
+    accesTitre: "Your access details are on hold", accesTexte: "The address, location, access codes and WiFi appear here as soon as your security deposit is validated. A simple card hold, nothing is charged.", accesSansLien: "The address, location, access codes and WiFi appear here as soon as your security deposit is validated. Message us.", accesBouton: "Validate my deposit",
     codesBientot: (d: string) => `Your access and WiFi codes will appear here on ${d}.`,
     toutEstPret: "Everything is ready for your arrival.",
     ficheTitre: "Police form",
@@ -354,7 +358,12 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
   const nbAPayer = donnees.extras.aPayer.length;
   // La page de caution s'ouvre dans la langue choisie ici.
   const { caution } = donnees.documents;
-  const avecLangue = caution ? { ...donnees, documents: { ...donnees.documents, caution: { ...caution, lien: `${caution.lien}?lang=${langue}` } } } : donnees;
+  const { verrouCaution } = donnees;
+  const avecLangue = {
+    ...donnees,
+    documents: { ...donnees.documents, caution: caution ? { ...caution, lien: `${caution.lien}?lang=${langue}` } : null },
+    verrouCaution: verrouCaution?.lien ? { ...verrouCaution, lien: `${verrouCaution.lien}?lang=${langue}` } : verrouCaution,
+  };
 
   // Tant que le WhatsApp n'est pas donné, l'espace ne montre que le formulaire de coordonnées.
   if (!coordEnregistrees) {
@@ -503,6 +512,25 @@ function LigneDocument({ lien, statut, titre, texte, detail, t }: { lien: string
   );
 }
 
+function AccesVerrouille({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
+  const { lien, montant } = d.verrouCaution!;
+  return (
+    <section className="mx-6 mb-6 border-2 border-[#660033] px-5 py-5">
+      <p className="flex items-center gap-2 text-base font-semibold">
+        <Lock className="h-4 w-4 shrink-0 text-[#660033]" />
+        {t.accesTitre}
+      </p>
+      <p className="mt-2 text-[0.875rem] leading-relaxed text-neutral-600">{lien ? t.accesTexte : t.accesSansLien}</p>
+      <a
+        href={lien ?? `https://wa.me/${d.contact.whatsapp.replace("+", "")}?text=${encodeURIComponent(t.messageWhatsapp(d.villaNom))}`}
+        className="mt-4 flex h-12 items-center justify-center bg-[#660033] text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white"
+      >
+        {lien ? `${t.accesBouton}${montant ? ` · ${montant}` : ""}` : t.ecrireWhatsapp}
+      </a>
+    </section>
+  );
+}
+
 function ListeDocuments({ d, t, seulementAFaire }: { d: DonneesEspaceVoyageur; t: Textes; seulementAFaire?: boolean }) {
   const { fiche, contrat, caution } = d.documents;
   const items = [
@@ -535,7 +563,9 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
       <Titre sur={t.bonjour(d.prenom)} titre={d.villaNom} />
       {/* Codes d'accès en évidence dès la veille de l'arrivée (Kamel, 2026-12-05 : « le jour de leur
           arrivée, ça doit être mis en évidence, sur la page d'accueil »). */}
-      {d.acces.visible && codes.length > 0 ? (
+      {d.verrouCaution ? (
+        <AccesVerrouille d={d} t={t} />
+      ) : d.acces.visible && codes.length > 0 ? (
         <section className="mx-6 mb-6 border-2 border-[#660033]">
           <div className="flex items-center gap-2 bg-[#660033] px-5 py-3 text-white">
             <KeyRound className="h-4 w-4" />
@@ -776,23 +806,29 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
         </section>
       ) : null}
 
-      <section className="mx-6 mt-6 border border-neutral-900">
-        <div className="flex items-center gap-2 border-b border-neutral-900 px-5 py-3">
-          <Lock className="h-3.5 w-3.5 text-neutral-500" />
-          <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.codes}</p>
+      {d.verrouCaution ? (
+        <div className="mt-6">
+          <AccesVerrouille d={d} t={t} />
         </div>
-        {d.acces.visible && codes.length > 0 ? (
-          <div className="divide-y divide-neutral-200">
-            {codes.map((c) => (
-              <Code key={c.label} label={c.label} valeur={c.valeur} icone={c.icone} t={t} />
-            ))}
+      ) : (
+        <section className="mx-6 mt-6 border border-neutral-900">
+          <div className="flex items-center gap-2 border-b border-neutral-900 px-5 py-3">
+            <Lock className="h-3.5 w-3.5 text-neutral-500" />
+            <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{t.codes}</p>
           </div>
-        ) : (
-          <p className="px-5 py-4 text-[0.875rem] leading-relaxed text-neutral-600">
-            {d.acces.aDesCodes && !d.acces.visible ? t.codesDes(fmtDateHeure(d.acces.visibleDes, langue)) : t.codesApres}
-          </p>
-        )}
-      </section>
+          {d.acces.visible && codes.length > 0 ? (
+            <div className="divide-y divide-neutral-200">
+              {codes.map((c) => (
+                <Code key={c.label} label={c.label} valeur={c.valeur} icone={c.icone} t={t} />
+              ))}
+            </div>
+          ) : (
+            <p className="px-5 py-4 text-[0.875rem] leading-relaxed text-neutral-600">
+              {d.acces.aDesCodes && !d.acces.visible ? t.codesDes(fmtDateHeure(d.acces.visibleDes, langue)) : t.codesApres}
+            </p>
+          )}
+        </section>
+      )}
 
       {d.guideUrl ? (
         <a href={d.guideUrl} target="_blank" rel="noreferrer" className="mx-6 mt-6 flex items-center gap-4 border border-neutral-900 px-5 py-4">

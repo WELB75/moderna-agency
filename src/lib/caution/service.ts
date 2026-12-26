@@ -57,7 +57,7 @@ export type ContexteCaution = {
 // celui du groupe de la propriété (lib/beds24/mapping.ts).
 // Stripe prélève en euros : le montant de la réservation n'est repris que s'il est en euros. Une
 // réservation saisie en dirhams (caution 10 000 MAD) demanderait sinon 10 000 € au voyageur.
-function montantDemande(caution: string | null, devise: string | null, beds24RoomId: string | null): number | null {
+export function montantDemande(caution: string | null, devise: string | null, beds24RoomId: string | null): number | null {
   const direct = (devise ?? "EUR").trim().toUpperCase() === "EUR" ? enCentimes(caution) : null;
   if (direct) return direct;
   const mapping = beds24RoomId ? BEDS24_VILLA_MAPPING.find((m) => String(m.roomId) === beds24RoomId) : null;

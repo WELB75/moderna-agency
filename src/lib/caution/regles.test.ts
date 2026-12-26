@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cautionDemandable, doitLeverAutomatiquement, doitRenouveler, enCentimes, formatEuros } from "./regles.ts";
+import { accesSoumisACaution, cautionDemandable, doitLeverAutomatiquement, doitRenouveler, enCentimes, formatEuros } from "./regles.ts";
 
 const jour = (n: number) => n * 24 * 60 * 60 * 1000;
 const t0 = new Date("2026-11-10T10:00:00Z");
@@ -80,4 +80,16 @@ test("caution demandable : jamais Airbnb, jamais annulée, plus après 7 jours d
   assert.deepEqual(cautionDemandable({ canal: "Airbnb.com", status: "confirmee", depart, maintenant }), { ok: false, raison: "airbnb" });
   assert.deepEqual(cautionDemandable({ canal: "Direct", status: "annulee", depart, maintenant }), { ok: false, raison: "annulee" });
   assert.deepEqual(cautionDemandable({ canal: "Direct", status: "confirmee", depart: new Date(maintenant.getTime() - jour(8)), maintenant }), { ok: false, raison: "terminee" });
+});
+
+test("accès bloqués tant que la caution due n'est pas validée (Booking et direct)", () => {
+  const base = { canal: "Booking.com", sansVoyageur: false, arrivee: new Date("2027-01-05T15:00:00Z"), validee: false, montantDu: true };
+  assert.equal(accesSoumisACaution(base), true);
+  assert.equal(accesSoumisACaution({ ...base, canal: "Direct" }), true);
+  assert.equal(accesSoumisACaution({ ...base, canal: null }), true);
+  assert.equal(accesSoumisACaution({ ...base, validee: true }), false);
+  assert.equal(accesSoumisACaution({ ...base, canal: "Airbnb.com" }), false);
+  assert.equal(accesSoumisACaution({ ...base, sansVoyageur: true }), false);
+  assert.equal(accesSoumisACaution({ ...base, montantDu: false }), false);
+  assert.equal(accesSoumisACaution({ ...base, arrivee: new Date("2026-12-26T15:00:00Z") }), false);
 });
