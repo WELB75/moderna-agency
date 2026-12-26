@@ -13,6 +13,7 @@ import { tracerOuvertureLien } from "@/lib/consultations-lien";
 import { nombreAdultesAttendus } from "@/lib/arrivees-documents";
 import { formatEuros } from "@/lib/caution/regles";
 import { etatPageCaution } from "@/lib/caution/service";
+import { verrouAcces } from "@/lib/caution/acces";
 import { stripeConfigure } from "@/lib/caution/stripe";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
 import { extrasPourVoyageur } from "@/lib/extras-voyageur";
@@ -117,6 +118,8 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
   const depart = dateIso(new Date(resa.checkOut));
   const nbNuits = Math.max(1, Math.round((Date.parse(`${depart}T00:00:00Z`) - Date.parse(`${arrivee}T00:00:00Z`)) / 86_400_000));
 
+  const verrou = await verrouAcces(resa.id);
+
   const [demandes, fiches, contratsVilla, caution] = await Promise.all([
     db
       .select({
@@ -153,7 +156,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
           .from(contratsLocation)
           .where(and(eq(contratsLocation.villaId, resa.villaId), eq(contratsLocation.dateArrivee, arrivee)))
       : Promise.resolve([] as { id: string; statut: string }[]),
-    resa.beds24BookingId && stripeConfigure() ? etatPageCaution(resa.beds24BookingId).catch(() => null) : Promise.resolve(null),
+    verrou.beds24BookingId && stripeConfigure() ? etatPageCaution(verrou.beds24BookingId).catch(() => null) : Promise.resolve(null),
   ]);
 
   const occupants =
@@ -194,7 +197,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
   const finSejourHeure = new Date(resa.checkOut);
   const finSejour = new Date(resa.checkOut);
   finSejour.setUTCHours(23, 59, 59, 0);
-  const codesVisibles = now.getTime() >= visibleDes.getTime() && now.getTime() <= finSejour.getTime();
+  const codesVisibles = !verrou.bloque && now.getTime() >= visibleDes.getTime() && now.getTime() <= finSejour.getTime();
   const aDesCodes = Boolean(resa.codeWifi || resa.codeBoitier || resa.codePorteEntree || resa.codeChambreMaster);
 
   const coordonnees = await lireCoordonnees(resa.id);
@@ -226,6 +229,10 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
   const piscineAnimee = resa.villaType === "villa" && ["16", "13", "3"].includes(String(resa.villaNumero ?? "").trim());
   const piscineTemperature = piscineAnimee ? await temperaturePiscine(resa.villaId) : null;
 
+  const lienCaution = caution && (caution.type === "a_faire" || caution.type === "deja_enregistree") ? `/caution/${verrou.beds24BookingId}` : null;
+  const montantCaution = caution && "ctx" in caution ? formatEuros(caution.ctx.montantCentimes) : null;
+  const cautionFaite = verrou.validee || caution?.type === "deja_enregistree";
+
   const donnees: DonneesEspaceVoyageur = {
     reservationId: resa.id,
     prenom: resa.guestName.trim().split(/\s+/)[0] ?? "",
@@ -242,12 +249,13 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
     cuisiniereIncluse: Boolean(resa.repasInclus),
     petitDejOffert: petitDejOffert(resa.villaId),
     typeVillaCuisine: typeVillaCuisine(resa.villaType, resa.villaNumero),
-    domaine: resa.domaineNom || resa.domaineAdresse ? { nom: resa.domaineNom, adresse: resa.domaineAdresse, mapsUrl: resa.domaineMapsUrl, wazeUrl: resa.domaineWazeUrl } : null,
-    guideUrl: resa.guideUrl,
+    domaine: !verrou.bloque && (resa.domaineNom || resa.domaineAdresse) ? { nom: resa.domaineNom, adresse: resa.domaineAdresse, mapsUrl: resa.domaineMapsUrl, wazeUrl: resa.domaineWazeUrl } : null,
+    guideUrl: verrou.bloque ? null : resa.guideUrl,
+    verrouCaution: verrou.bloque ? { lien: lienCaution, montant: montantCaution } : null,
     acces: {
       visibleDes: visibleDes.toISOString(),
       visible: codesVisibles,
-      aDesCodes,
+      aDesCodes: aDesCodes && !verrou.bloque,
       wifi: codesVisibles ? resa.codeWifi : null,
       boitier: codesVisibles ? resa.codeBoitier : null,
       porte: codesVisibles ? resa.codePorteEntree : null,
@@ -267,10 +275,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
           }
         : null,
       contrat: contrat ? { lien: fiche?.contratId === contrat.id && fiche.statut !== "complete" ? `/dossier/${contrat.id}` : `/c/${contrat.id}`, statut: contrat.statut === "signe" ? "fait" : "a_faire" } : null,
-      caution:
-        caution && resa.beds24BookingId && (caution.type === "a_faire" || caution.type === "deja_enregistree")
-          ? { lien: `/caution/${resa.beds24BookingId}`, statut: caution.type === "deja_enregistree" ? "fait" : "a_faire", montant: formatEuros(caution.ctx.montantCentimes) }
-          : null,
+      caution: lienCaution && montantCaution ? { lien: lienCaution, statut: cautionFaite ? "fait" : "a_faire", montant: montantCaution } : null,
     },
     extras: {
       catalogue: await extrasPourVoyageur().catch(() => []),
