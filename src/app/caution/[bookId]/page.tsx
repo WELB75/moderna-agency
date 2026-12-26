@@ -34,9 +34,9 @@ const TEXTES = {
     badge: `Non débité · libéré au plus tard ${JOURS_AVANT_LEVEE_AUTO} jours après le départ`,
     commentTitre: "Comment ça marche",
     etapes: [
-      { titre: "Vous enregistrez votre carte", texte: "Sur la page sécurisée de Stripe, votre banque bloque temporairement le montant, sans le prélever." },
-      { titre: "Vous profitez de votre séjour", texte: "Rien ne change pour vous. Pour un séjour de plus d'une semaine, l'empreinte est renouvelée automatiquement sur la même carte." },
-      { titre: "Le blocage est levé", texte: "Après l'état des lieux de sortie, nous libérons la caution. Selon votre banque, le montant redevient disponible sous quelques jours." },
+      { titre: "Vous validez votre caution", texte: "Aucun argent n'est débité : le montant est simplement réservé et reste sur votre compte. La saisie se fait sur la page sécurisée de Stripe, nous ne voyons jamais votre numéro de carte." },
+      { titre: "Vous profitez de votre séjour", texte: "Vous n'avez rien à faire. Pour un séjour de plus d'une semaine, la réservation du montant est prolongée automatiquement, toujours sans débit." },
+      { titre: "Votre caution est libérée", texte: `Automatiquement, après l'état des lieux de sortie et au plus tard ${JOURS_AVANT_LEVEE_AUTO} jours après votre départ. Selon votre banque, le montant redevient disponible sous quelques jours.` },
     ],
     faqTitre: "Questions fréquentes",
     faq: [
@@ -45,7 +45,7 @@ const TEXTES = {
       { q: "Quand la caution est-elle libérée ?", r: `Après l'état des lieux de sortie, et au plus tard ${JOURS_AVANT_LEVEE_AUTO} jours après votre départ. Le délai d'affichage sur votre relevé dépend ensuite de votre banque.` },
       { q: "Et en cas de dommage ?", r: "Nous vous contactons, photos à l'appui, avant tout prélèvement. Seul le montant correspondant est prélevé, le reste est libéré." },
     ],
-    carteTitre: "Enregistrer ma caution",
+    carteTitre: "Valider ma caution",
     consentement: (m: string) => `J'autorise Superhosts à bloquer ${m} sur ma carte à titre de caution, conformément au contrat de location.`,
     bouton: (m: string) => `Bloquer ${m} (non débité)`,
     boutonEnCours: "Redirection vers Stripe…",
@@ -77,9 +77,9 @@ const TEXTES = {
     badge: `Not charged · released at the latest ${JOURS_AVANT_LEVEE_AUTO} days after check-out`,
     commentTitre: "How it works",
     etapes: [
-      { titre: "You register your card", texte: "On Stripe's secure page, your bank temporarily holds the amount without charging it." },
-      { titre: "You enjoy your stay", texte: "Nothing changes for you. For stays longer than a week, the hold is renewed automatically on the same card." },
-      { titre: "The hold is released", texte: "After the check-out inspection, we release the deposit. Depending on your bank, the amount is available again within a few days." },
+      { titre: "You confirm your deposit", texte: "No money is taken: the amount is simply held and stays in your account. Your card is entered on Stripe's secure page, we never see your card number." },
+      { titre: "You enjoy your stay", texte: "There is nothing for you to do. For stays longer than a week, the hold is extended automatically, still without any charge." },
+      { titre: "Your deposit is released", texte: `Automatically, after the check-out inspection and at the latest ${JOURS_AVANT_LEVEE_AUTO} days after your departure. Depending on your bank, the amount is available again within a few days.` },
     ],
     faqTitre: "Frequently asked questions",
     faq: [
@@ -88,7 +88,7 @@ const TEXTES = {
       { q: "When is the deposit released?", r: `After the check-out inspection, and at the latest ${JOURS_AVANT_LEVEE_AUTO} days after your departure. How fast it shows on your statement then depends on your bank.` },
       { q: "What if something is damaged?", r: "We contact you with photos before any charge. Only the corresponding amount is charged, the rest is released." },
     ],
-    carteTitre: "Register my deposit",
+    carteTitre: "Confirm my deposit",
     consentement: (m: string) => `I authorise Superhosts to hold ${m} on my card as a security deposit, in accordance with the rental agreement.`,
     bouton: (m: string) => `Hold ${m} (not charged)`,
     boutonEnCours: "Redirecting to Stripe…",
