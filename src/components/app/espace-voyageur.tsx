@@ -148,6 +148,8 @@ const T = {
     boitier: "Boîte à clés",
     porte: "Porte d'entrée",
     chambre: "Chambre master",
+    wifiReseau: "Réseau WiFi",
+    wifiMdp: "Mot de passe WiFi",
     copier: "Copier",
     copie: "Copié",
     guide: "Guide de bienvenue",
@@ -222,6 +224,8 @@ const T = {
     boitier: "Key box",
     porte: "Front door",
     chambre: "Master bedroom",
+    wifiReseau: "WiFi network",
+    wifiMdp: "WiFi password",
     copier: "Copy",
     copie: "Copied",
     guide: "Welcome guide",
@@ -521,7 +525,7 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
   const codes = [
     d.acces.immeuble ? { label: libelleLogement(langue).immeuble, valeur: d.acces.immeuble, icone: Building2 } : null,
     d.acces.appartement ? { label: libelleLogement(langue).appartement, valeur: d.acces.appartement, icone: DoorClosed } : null,
-    d.acces.wifi ? { label: t.wifi, valeur: d.acces.wifi, icone: Wifi } : null,
+    ...lignesWifi(d.acces.wifi, t),
     d.acces.boitier ? { label: t.boitier, valeur: d.acces.boitier, icone: KeyRound } : null,
     d.acces.porte ? { label: t.porte, valeur: d.acces.porte, icone: DoorOpen } : null,
     d.acces.chambre ? { label: t.chambre, valeur: d.acces.chambre, icone: BedDouble } : null,
@@ -689,6 +693,18 @@ function Horaires({ d, t }: { d: DonneesEspaceVoyageur; t: Textes }) {
   );
 }
 
+// Saisi en « réseau: X | mot de passe: Y » : une ligne par valeur, pour copier le mot de passe seul
+// (Kamel, 2026-12-26). Toute autre saisie reste affichée telle quelle.
+function lignesWifi(wifi: string | null, t: Textes) {
+  if (!wifi) return [];
+  const m = wifi.match(/^\s*r[ée]seau\s*:\s*(.*?)\s*\|\s*mot de passe\s*:\s*(.*?)\s*$/i);
+  if (!m || !m[1] || !m[2]) return [{ label: t.wifi, valeur: wifi, icone: Wifi }];
+  return [
+    { label: t.wifiReseau, valeur: m[1], icone: Wifi },
+    { label: t.wifiMdp, valeur: m[2], icone: Lock },
+  ];
+}
+
 function Code({ label, valeur, icone: Icone, t, grand }: { label: string; valeur: string; icone: typeof Wifi; t: Textes; grand?: boolean }) {
   const [copie, setCopie] = useState(false);
   async function copier() {
@@ -703,7 +719,7 @@ function Code({ label, valeur, icone: Icone, t, grand }: { label: string; valeur
       <Icone className="h-4 w-4 shrink-0 text-neutral-500" />
       <div className="min-w-0 flex-1">
         <p className="text-[0.625rem] font-medium uppercase tracking-[0.2em] text-neutral-500">{label}</p>
-        <p className={cn("truncate font-mono tracking-wider", grand ? "text-xl font-semibold" : "text-base")}>{valeur}</p>
+        <p className={cn("break-all font-mono tracking-wider", grand ? "text-xl font-semibold" : "text-base")}>{valeur}</p>
       </div>
       <button type="button" onClick={copier} className="inline-flex h-8 items-center gap-1 border border-neutral-300 px-2.5 text-[0.625rem] font-semibold uppercase tracking-[0.14em]">
         <Copy className="h-3 w-3" />
@@ -727,7 +743,7 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
   const codes = [
     d.acces.immeuble ? { label: libelleLogement(langue).immeuble, valeur: d.acces.immeuble, icone: Building2 } : null,
     d.acces.appartement ? { label: libelleLogement(langue).appartement, valeur: d.acces.appartement, icone: DoorClosed } : null,
-    d.acces.wifi ? { label: t.wifi, valeur: d.acces.wifi, icone: Wifi } : null,
+    ...lignesWifi(d.acces.wifi, t),
     d.acces.boitier ? { label: t.boitier, valeur: d.acces.boitier, icone: KeyRound } : null,
     d.acces.porte ? { label: t.porte, valeur: d.acces.porte, icone: DoorOpen } : null,
     d.acces.chambre ? { label: t.chambre, valeur: d.acces.chambre, icone: BedDouble } : null,
