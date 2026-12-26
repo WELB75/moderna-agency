@@ -94,6 +94,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       codeWifi: villas.codeWifi,
       codeBoitier: villas.codeBoitier,
       codePorteEntree: villas.codePorteEntree,
+      codeChambreMaster: villas.codeChambreMaster,
       guideUrl: villas.guideBienvenueUrl,
       repasInclus: villas.repasInclusDansLoyer,
       domaineNom: domaines.nom,
@@ -194,7 +195,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
   const finSejour = new Date(resa.checkOut);
   finSejour.setUTCHours(23, 59, 59, 0);
   const codesVisibles = now.getTime() >= visibleDes.getTime() && now.getTime() <= finSejour.getTime();
-  const aDesCodes = Boolean(resa.codeWifi || resa.codeBoitier || resa.codePorteEntree);
+  const aDesCodes = Boolean(resa.codeWifi || resa.codeBoitier || resa.codePorteEntree || resa.codeChambreMaster);
 
   const coordonnees = await lireCoordonnees(resa.id);
   const codePromo = coordonnees?.veutAvantage && coordonnees.email ? await codePromoDeLaReservation(resa.id).catch(() => null) : null;
@@ -250,6 +251,7 @@ export default async function SejourPage({ params, searchParams }: { params: Pro
       wifi: codesVisibles ? resa.codeWifi : null,
       boitier: codesVisibles ? resa.codeBoitier : null,
       porte: codesVisibles ? resa.codePorteEntree : null,
+      chambre: codesVisibles ? resa.codeChambreMaster : null,
       // Appartements : numéro d'immeuble et d'appartement, avec les codes (« ? » = pas encore renseigné).
       immeuble: codesVisibles && resa.villaType === "appartement" ? numeroUtile(resa.villaImmeuble) : null,
       appartement: codesVisibles && resa.villaType === "appartement" ? numeroUtile(resa.villaNumero) : null,

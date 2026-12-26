@@ -73,7 +73,7 @@ export type DonneesEspaceVoyageur = {
   guideUrl: string | null;
   // Codes présents côté serveur ? (pour dire au voyageur qu'ils apparaîtront), et valeurs si l'heure
   // d'affichage est passée (sinon null).
-  acces: { visibleDes: string; visible: boolean; immeuble: string | null; appartement: string | null; aDesCodes: boolean; wifi: string | null; boitier: string | null; porte: string | null };
+  acces: { visibleDes: string; visible: boolean; immeuble: string | null; appartement: string | null; aDesCodes: boolean; wifi: string | null; boitier: string | null; porte: string | null; chambre: string | null };
   documents: {
     fiche: { lien: string; statut: StatutDoc; recus: number; attendus: number | null; prenoms: string[] } | null;
     contrat: { lien: string; statut: StatutDoc } | null;
@@ -147,6 +147,7 @@ const T = {
     wifi: "WiFi",
     boitier: "Boîte à clés",
     porte: "Porte d'entrée",
+    chambre: "Chambre master",
     copier: "Copier",
     copie: "Copié",
     guide: "Guide de bienvenue",
@@ -220,6 +221,7 @@ const T = {
     wifi: "WiFi",
     boitier: "Key box",
     porte: "Front door",
+    chambre: "Master bedroom",
     copier: "Copy",
     copie: "Copied",
     guide: "Welcome guide",
@@ -522,6 +524,7 @@ function OngletSejour({ d, t, langue, aller }: { d: DonneesEspaceVoyageur; t: Te
     d.acces.wifi ? { label: t.wifi, valeur: d.acces.wifi, icone: Wifi } : null,
     d.acces.boitier ? { label: t.boitier, valeur: d.acces.boitier, icone: KeyRound } : null,
     d.acces.porte ? { label: t.porte, valeur: d.acces.porte, icone: DoorOpen } : null,
+    d.acces.chambre ? { label: t.chambre, valeur: d.acces.chambre, icone: BedDouble } : null,
   ].filter((c): c is NonNullable<typeof c> => Boolean(c));
   return (
     <div>
@@ -727,6 +730,7 @@ function OngletArrivee({ d, t, langue }: { d: DonneesEspaceVoyageur; t: Textes; 
     d.acces.wifi ? { label: t.wifi, valeur: d.acces.wifi, icone: Wifi } : null,
     d.acces.boitier ? { label: t.boitier, valeur: d.acces.boitier, icone: KeyRound } : null,
     d.acces.porte ? { label: t.porte, valeur: d.acces.porte, icone: DoorOpen } : null,
+    d.acces.chambre ? { label: t.chambre, valeur: d.acces.chambre, icone: BedDouble } : null,
   ].filter((c): c is NonNullable<typeof c> => Boolean(c));
   return (
     <div>
