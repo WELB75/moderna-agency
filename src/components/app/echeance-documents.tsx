@@ -55,14 +55,18 @@ export function EcheanceDocuments({
     // relance le client »). Même rouge que la bande « Relancer » de « Avant l'arrivée ».
     const enRetard = e.etat === "retard" || e.etat === "arrive";
     return (
-      <span className={cn("flex min-w-0 max-w-full items-start gap-1", enRetard ? "rounded-lg bg-red-600 px-2 py-1.5 font-semibold text-white" : ton, className)} title={e.detail} suppressHydrationWarning>
+      <span className={cn("flex min-w-0 max-w-full items-start gap-1", enRetard
+          ? // Sur ordinateur (ligne par séjour), une pastille légère d'une seule ligne au lieu du pavé
+            // rouge (Kamel, 2026-12-27) ; sur téléphone la tuile garde son bloc plein.
+            "rounded-lg bg-red-600 px-2 py-1.5 font-semibold text-white @min-[44rem]:items-center @min-[44rem]:rounded-full @min-[44rem]:bg-red-500/10 @min-[44rem]:px-2.5 @min-[44rem]:py-1 @min-[44rem]:font-medium @min-[44rem]:text-red-700 @min-[44rem]:dark:text-red-400"
+          : ton, className)} title={e.detail} suppressHydrationWarning>
         {icone(e, "mt-px h-3.5 w-3.5 shrink-0")}
         <span className="min-w-0 leading-tight">
-          <span className="line-clamp-2" suppressHydrationWarning>
+          <span className={cn("line-clamp-2", enRetard && "@min-[44rem]:inline")} suppressHydrationWarning>
             {manquants.length > 0 ? manquants.join(" + ") : e.label}
           </span>
           {manquants.length > 0 ? (
-            <span className={enRetard ? "block font-medium" : "block truncate font-normal opacity-80"} suppressHydrationWarning>
+            <span className={enRetard ? "block font-medium @min-[44rem]:inline @min-[44rem]:font-normal @min-[44rem]:before:content-['_·_']" : "block truncate font-normal opacity-80"} suppressHydrationWarning>
               {e.etat === "arrive" ? "Voyageur arrivé · à relancer" : enRetard ? `${e.label} · à relancer` : e.label}
             </span>
           ) : null}
