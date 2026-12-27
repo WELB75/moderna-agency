@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/db";
 import { gendarmerieForms, gendarmerieOccupants, reservations } from "@/db/schema";
 import { Logo } from "@/components/app/logo";
+import { EmailRequis } from "@/components/app/email-requis";
+import { emailRequis } from "@/lib/email-voyageur";
 import { DossierFlow } from "@/components/app/dossier-flow";
 import { chargerContrat } from "@/lib/contrat-donnees";
 import { tracerOuvertureLien, tracerOuvertureLienDiffere, reservationDuContrat } from "@/lib/consultations-lien";
@@ -41,6 +43,9 @@ export default async function DossierPage({ params }: { params: Promise<{ contra
   if (resaDuDossier) await tracerOuvertureLien(resaDuDossier, "dossier");
   else await tracerOuvertureLienDiffere(() => reservationDuContrat(contratId), "dossier");
 
+  const ficheAvecResa = forms.find((f) => f.reservationId);
+  const demanderEmail = contrat.statut !== "signe" && (await emailRequis(ficheAvecResa?.reservationId));
+
   // Fiches pré-remplies par le staff : le client relit et signe au lieu de tout ressaisir.
   const enAttenteSignature = forms.filter((f) => f.statut === "attente_signature").map((f) => f.id);
   const occupantsPrefill =
@@ -71,6 +76,8 @@ export default async function DossierPage({ params }: { params: Promise<{ contra
           <p className="text-lg font-medium">Ce dossier a déjà été complété. Merci.</p>
           <p className="mt-1 text-muted-foreground">This file has already been completed. Thank you.</p>
         </div>
+      ) : demanderEmail ? (
+        <EmailRequis formId={ficheAvecResa!.id} />
       ) : (
         <DossierFlow
           forms={formsPourFlux}

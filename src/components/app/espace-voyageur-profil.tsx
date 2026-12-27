@@ -15,13 +15,12 @@ const TX = {
   fr: {
     avantDeCommencer: "Avant de commencer",
     introTitre: "Faisons connaissance",
-    introTexte: "Pour préparer votre arrivée, nous avons besoin de votre numéro WhatsApp. C'est là que nous vous écrirons pendant votre séjour.",
+    introTexte: "Pour préparer votre arrivée, nous avons besoin de votre numéro WhatsApp et de votre e-mail. C'est là que nous vous écrirons.",
     whatsapp: "Votre numéro WhatsApp",
     whatsappAide: "Choisissez votre pays, puis tapez votre numéro.",
     whatsappErreur: "Numéro invalide : vérifiez le pays et le numéro.",
     obligatoire: "Obligatoire",
     email: "Votre e-mail",
-    emailFacultatif: "Facultatif, sauf pour la réduction",
     emailErreur: "Adresse e-mail invalide.",
     emailAvantage: "Indiquez votre e-mail pour recevoir votre réduction.",
     avantageTitre: "-5 % sur votre prochain séjour",
@@ -54,13 +53,12 @@ const TX = {
   en: {
     avantDeCommencer: "Before you start",
     introTitre: "Let's get acquainted",
-    introTexte: "To prepare your arrival we need your WhatsApp number. It is where we will write to you during your stay.",
+    introTexte: "To prepare your arrival we need your WhatsApp number and your email. That is where we will write to you.",
     whatsapp: "Your WhatsApp number",
     whatsappAide: "Choose your country, then type your number.",
     whatsappErreur: "Invalid number: check the country and the number.",
     obligatoire: "Required",
     email: "Your email",
-    emailFacultatif: "Optional, except for the discount",
     emailErreur: "Invalid email address.",
     emailAvantage: "Enter your email to receive your discount.",
     avantageTitre: "5% off your next stay",
@@ -229,7 +227,7 @@ export function FormulaireCoordonnees({
         <label className="block">
           <span className="mb-1 flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-neutral-500">
             {x.email}
-            <span className="font-normal normal-case tracking-normal text-neutral-400">{veut ? x.obligatoire : x.emailFacultatif}</span>
+            <span className="text-[#660033]">{x.obligatoire}</span>
           </span>
           <input
             type="email"
@@ -266,7 +264,7 @@ export function FormulaireCoordonnees({
         </div>
 
         {info ? <p className="text-xs text-neutral-700">{info}</p> : null}
-        <button type="button" onClick={valider} disabled={enCours || !numero.trim()} className="h-12 w-full bg-neutral-900 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40">
+        <button type="button" onClick={valider} disabled={enCours || !numero.trim() || !email.trim()} className="h-12 w-full bg-neutral-900 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40">
           {bloquant ? x.continuer : x.enregistrer}
         </button>
       </div>

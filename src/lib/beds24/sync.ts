@@ -26,6 +26,7 @@ import { fermerBlocagesEnAttente } from "@/lib/beds24/blocages-en-attente";
 import { voyageursApresSynchro, type Voyageurs } from "@/lib/beds24/voyageurs";
 import { statutApresSynchro } from "@/lib/annulation-resa";
 import { estSejourProprietaire, sejourSansVoyageur } from "@/lib/conditions-sejour";
+import { emailReel } from "@/lib/data-clients";
 import { AUTEUR_SYNCHRO_BEDS24, journaliser } from "@/lib/journal";
 
 // Réservations vraiment actives côté Beds24 ; "request"/"inquiry"/"black" ne sont pas des
@@ -296,6 +297,7 @@ async function executerSynchroBeds24(): Promise<ResultatSynchroBeds24> {
           .select({
             id: reservations.id,
             guestPhone: reservations.guestPhone,
+            guestEmail: reservations.guestEmail,
             canal: reservations.canal,
             nbAdultes: reservations.nbAdultes,
             nbEnfants: reservations.nbEnfants,
@@ -414,6 +416,8 @@ async function executerSynchroBeds24(): Promise<ResultatSynchroBeds24> {
               // Fusion plutôt que remplacement : garde raw_data.superhote.reference (lien Airbnb/Booking).
               rawData: sql`coalesce(${reservations.rawData}, '{}'::jsonb) || ${JSON.stringify(values.rawData)}::jsonb`,
               guestPhone: existing.guestPhone ?? values.guestPhone,
+              // Un vrai e-mail (collecté ou saisi) n'est jamais remplacé par le relais de la plateforme.
+              guestEmail: emailReel(existing.guestEmail) ? existing.guestEmail : (values.guestEmail ?? existing.guestEmail),
               caution: existing.caution ?? montantCaution,
               cautionPayee: existing.cautionPayee || stripeAutorise,
             })
