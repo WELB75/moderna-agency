@@ -178,11 +178,11 @@ export function ReservationAgendaCard({
     // disposition empilée du téléphone. La grille passe sur un <div> intérieur : un conteneur ne
     // peut pas se mesurer lui-même.
     <div className="@container">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 @min-[50rem]:gap-y-1.5 @min-[50rem]:px-4 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 @min-[50rem]:gap-y-1.5 @min-[50rem]:px-4 @min-[50rem]:py-1.5 @min-[50rem]:grid-cols-[auto_minmax(0,1fr)_auto_13.5rem_auto] @min-[50rem]:gap-x-4 @min-[64rem]:grid-cols-[2rem_minmax(0,1fr)_20rem_13rem_1rem]">
         {/* Le carré du numéro : neutre, le même pour une villa et un appartement (plus de pastel, 2026-12-21). */}
         <span
           className={cn(
-            "col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg px-1.5 text-sm font-semibold tabular-nums @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7",
+            "col-start-1 row-start-1 row-end-4 flex h-8 min-w-8 items-center justify-center self-center rounded-lg px-1.5 text-sm font-semibold tabular-nums @min-[50rem]:row-end-2 @min-[50rem]:h-7 @min-[50rem]:min-w-7 @min-[64rem]:w-8",
             numeroLogementClass
           )}
         >
@@ -190,10 +190,14 @@ export function ReservationAgendaCard({
         </span>
         {/* 2026-12-17 : logement et voyageur côte à côte, sur téléphone aussi (une ligne au lieu de deux). */}
         <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 @min-[50rem]:gap-3">
-          <p className="max-w-[50%] shrink-0 truncate text-[0.9375rem] font-semibold leading-tight @min-[50rem]:max-w-[45%]">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
-          <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-            <CanalVoyageur canal={r.canal} proprietaire={isProprietaire} />
-            <span className="truncate">{r.guestName}</span>
+          <p className="max-w-[50%] shrink-0 truncate text-[0.9375rem] font-semibold leading-tight @min-[50rem]:max-w-[45%] @min-[64rem]:w-28 @min-[64rem]:max-w-none">{(r.villaNom ?? "Logement").replace(/^Villa\s+/i, "")}</p>
+          <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground @min-[64rem]:flex-1">
+            <span className="contents @min-[64rem]:flex @min-[64rem]:w-5 @min-[64rem]:shrink-0 @min-[64rem]:justify-center">
+              <CanalVoyageur canal={r.canal} proprietaire={isProprietaire} />
+            </span>
+            <span className="truncate @min-[64rem]:flex-1">{r.guestName}</span>
+            {/* WhatsApp ou « Numéro à ajouter » : même colonne sur toutes les lignes. */}
+            <span className="contents @min-[64rem]:flex @min-[64rem]:w-36 @min-[64rem]:shrink-0">
             {r.guestPhone ? (
               <GuestWhatsAppButton phone={r.guestPhone} guestName={r.guestName} />
             ) : numeroManquant ? (
@@ -202,13 +206,14 @@ export function ReservationAgendaCard({
                 Numéro à ajouter
               </span>
             ) : null}
+            </span>
           </p>
         </div>
         {/* Départ : jour et heure, puis le temps qu'il reste. */}
         <div className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs @min-[50rem]:gap-x-4 @min-[50rem]:text-sm @min-[50rem]:col-start-3 @min-[50rem]:col-end-4 @min-[50rem]:row-start-1">
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap @min-[64rem]:w-[12rem] @min-[64rem]:shrink-0">
             <PlaneTakeoff className="h-3.5 w-3.5 text-orange-500 dark:text-orange-400" />
-            <span className="font-medium first-letter:uppercase">{format(target, "EEE d MMM", { locale: fr })}</span>
+            <span className="font-medium first-letter:uppercase @min-[64rem]:w-[7.25rem]">{format(target, "EEE d MMM", { locale: fr })}</span>
             <span className="tabular-nums text-muted-foreground">{format(target, "HH:mm")}</span>
           </span>
           <span className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
@@ -218,8 +223,8 @@ export function ReservationAgendaCard({
         </div>
         {/* Colonne de largeur fixe, toujours là sur une ligne large (vide s'il n'y a rien à encaisser) : le
             départ tombe au même endroit sur toutes les lignes. En disposition empilée, vide = masquée. */}
-        <div className="col-start-2 col-end-4 row-start-3 flex pt-0.5 empty:hidden @min-[50rem]:pt-0 @min-[50rem]:col-start-4 @min-[50rem]:col-end-5 @min-[50rem]:row-start-1 @min-[50rem]:justify-end @min-[50rem]:empty:flex">
-          {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal @min-[50rem]:whitespace-nowrap" /> : null}
+        <div className="col-start-2 col-end-4 row-start-3 flex pt-0.5 empty:hidden @min-[50rem]:pt-0 @min-[50rem]:col-start-4 @min-[50rem]:col-end-5 @min-[50rem]:row-start-1 @min-[50rem]:justify-end @min-[50rem]:empty:flex @min-[64rem]:justify-start">
+          {montrerAEncaisser ? <AEncaisserChip reservationId={r.id} initial={r.aEncaisser ?? null} className="max-w-full flex-wrap whitespace-normal @min-[50rem]:whitespace-nowrap @min-[64rem]:w-full @min-[64rem]:justify-start" /> : null}
         </div>
         <ChevronRight className="col-start-3 row-start-1 h-4 w-4 text-muted-foreground/70 @min-[50rem]:col-start-5" aria-hidden />
       </div>
