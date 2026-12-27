@@ -37,6 +37,14 @@
       "schedule": "0 18 * * *"
     },
     {
+      "path": "/api/caution/rappels",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/caution/rappels",
+      "schedule": "0 16 * * *"
+    },
+    {
       "path": "/api/caution/sweep",
       "schedule": "0 10 * * *"
     },
