@@ -1,6 +1,6 @@
 "use client";
 
-import { MAD_PAR_EUR_TARIFS } from "@/lib/devises";
+import { MAD_PAR_EUR_FIXE, MAD_PAR_EUR_TARIFS } from "@/lib/devises";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { differenceInCalendarDays } from "date-fns";
@@ -156,7 +156,14 @@ export function AddReservationWizard({
   // Le ménage proposé vient de la fiche de la villa, en euros : en passant le loyer en dirhams il
   // devient 600 (60 €) ou 800 (80 €), au taux de 10 des tarifs, et inversement. Seulement tant qu'il est
   // resté à la valeur proposée : un montant saisi à la main n'est jamais touché.
+  // La caution de la villa est en euros : en dirhams elle devient ×11 (250 € = 2 750 MAD), sinon la
+  // fiche affiche « 250 MAD » (Kamel, 2026-12-27). Un montant saisi à la main n'est jamais touché.
   function changerDevise(next: (typeof DEVISES)[number]) {
+    const depot = villaPriceDefaults?.[villaId]?.caution;
+    if (depot != null && next !== devisePaiement) {
+      if (next === "MAD") setCaution((cur) => (Number(cur) === depot ? String(depot * MAD_PAR_EUR_FIXE) : cur));
+      else if (devisePaiement === "MAD") setCaution((cur) => (Number(cur) === depot * MAD_PAR_EUR_FIXE ? String(depot) : cur));
+    }
     const defaut = villaPriceDefaults?.[villaId]?.menage;
     if (defaut != null && next !== devisePaiement) {
       if (devisePaiement === "EUR" && next === "MAD") setFraisMenage((cur) => (Number(cur) === defaut ? String(defaut * MAD_PAR_EUR_TARIFS) : cur));
@@ -221,7 +228,7 @@ export function AddReservationWizard({
     setCheckOutDate("");
     const defaults = villaPriceDefaults?.[newVillaId];
     if (defaults) {
-      setCaution(String(defaults.caution));
+      setCaution(String(devisePaiement === "MAD" ? defaults.caution * MAD_PAR_EUR_FIXE : defaults.caution));
       setFraisMenage(String(defaults.menage));
     }
   }
