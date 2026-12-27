@@ -15,8 +15,11 @@ import { canalDuRappel, joursAvant, palierDu, PALIERS, type Palier } from "./rap
 import { messageRappel } from "./rappels-textes";
 import { AUTEUR_CAUTION_STRIPE, etatPageCaution } from "./service";
 
-// Interrupteur : éteint tant que CAUTION_RAPPELS_ACTIFS ne vaut pas "1".
-export const rappelsActifs = () => process.env.CAUTION_RAPPELS_ACTIFS === "1";
+// Interrupteur CAUTION_RAPPELS_ACTIFS : "booking" (Booking seul), "1" (tous), sinon éteint.
+export const rappelsActifs = (): ("booking" | "direct")[] => {
+  const v = (process.env.CAUTION_RAPPELS_ACTIFS ?? "").trim();
+  return v === "1" ? ["booking", "direct"] : v === "booking" ? ["booking"] : [];
+};
 
 const EXPEDITEUR = () => process.env.CAUTION_EMAIL_FROM || "Superhosts <reservation@superhosts.ma>";
 
@@ -127,9 +130,11 @@ async function envoyer(r: Rappel): Promise<void> {
 
 export async function envoyerRappels(): Promise<{ envoyes: number; echecs: number; bloques: number }> {
   const bilan = { envoyes: 0, echecs: 0, bloques: 0 };
-  if (!rappelsActifs()) return bilan;
+  const canaux = rappelsActifs();
+  if (canaux.length === 0) return bilan;
   const erreurs: string[] = [];
   for (const r of await rappelsDuJour()) {
+    if (!canaux.includes(r.canal)) continue;
     if (r.blocage) {
       bilan.bloques += 1;
       continue;
