@@ -1,5 +1,6 @@
 "use server";
 
+import { emailReel } from "@/lib/data-clients";
 import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -14,7 +15,6 @@ import { estPseudoWhatsApp, normaliserWhatsApp } from "@/lib/phone";
 // Actions du voyageur depuis son lien public /sejour/[id] (sans compte : l'UUID de la réservation
 // borne la portée, tout est revalidé ici).
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 type Resultat = { ok: true; code?: string } | { ok: false; erreur: string };
 
@@ -26,9 +26,8 @@ export async function enregistrerCoordonnees(
   const whatsapp = normaliserWhatsApp(String(entree.whatsapp ?? ""));
   if (!whatsapp) return { ok: false, erreur: "WHATSAPP" };
   const email = String(entree.email ?? "").trim().toLowerCase();
-  if (email && !EMAIL_RE.test(email)) return { ok: false, erreur: "EMAIL" };
+  if (!emailReel(email)) return { ok: false, erreur: "EMAIL" };
   const veutAvantage = Boolean(entree.veutAvantage);
-  if (veutAvantage && !email) return { ok: false, erreur: "EMAIL_AVANTAGE" };
   const avantagePour = veutAvantage ? String(entree.avantagePour ?? "").slice(0, 200) || null : null;
 
   const db = getDb();
@@ -54,7 +53,7 @@ export async function enregistrerCoordonnees(
   // que le vide.
   const majResa: Partial<typeof reservations.$inferInsert> = {};
   if (!resa.guestPhone?.trim() || !estPseudoWhatsApp(resa.guestPhone)) majResa.guestPhone = whatsapp;
-  if (!resa.guestEmail?.trim() && email) majResa.guestEmail = email;
+  if (!emailReel(resa.guestEmail)) majResa.guestEmail = email;
   if (Object.keys(majResa).length > 0) await db.update(reservations).set({ ...majResa, updatedAt: new Date() }).where(eq(reservations.id, reservationId));
 
   await noterActivite({

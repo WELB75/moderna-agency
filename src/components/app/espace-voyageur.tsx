@@ -290,7 +290,7 @@ function fmtNb(n: number): string {
 export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) {
   const [langue, setLangue] = useState<Langue>("en");
   const [onglet, setOnglet] = useState<Onglet>(donnees.ongletInitial);
-  const [coordEnregistrees, setCoordEnregistrees] = useState(Boolean(donnees.coordonnees));
+  const [coordEnregistrees, setCoordEnregistrees] = useState(Boolean(donnees.coordonnees && (donnees.coordonnees.email || donnees.acces.visible)));
   // Assistant « Préparez votre séjour » : s'ouvre tout seul tant qu'il reste des questions sans
   // réponse, sauf si le voyageur l'a repoussé pendant cette visite.
   const aDesQuestions = donnees.propositions.some((p) => p.reponse === null) || (donnees.documents.fiche != null && donnees.documents.fiche.statut !== "fait");
@@ -382,7 +382,7 @@ export function EspaceVoyageur({ donnees }: { donnees: DonneesEspaceVoyageur }) 
             </select>
           </label>
         </div>
-        <FormulaireCoordonnees reservationId={donnees.reservationId} langue={langue} initial={null} bloquant onFini={() => window.location.reload()} />
+        <FormulaireCoordonnees reservationId={donnees.reservationId} langue={langue} initial={donnees.coordonnees} bloquant onFini={() => window.location.reload()} />
       </div>
     );
   }

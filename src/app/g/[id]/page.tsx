@@ -8,6 +8,8 @@ import { tracerOuvertureLien } from "@/lib/consultations-lien";
 import { langueConditions } from "@/lib/conditions-sejour";
 import { ConditionsSeulesForm } from "@/components/app/conditions-seules-form";
 import { Logo } from "@/components/app/logo";
+import { EmailRequis } from "@/components/app/email-requis";
+import { emailRequis } from "@/lib/email-voyageur";
 import { GendarmerieFormProgressif } from "@/components/app/gendarmerie-form-progressif";
 import { chargerEtatFichePublic } from "@/lib/actions/gendarmerie-progressif";
 import { GendarmerieSignatureForm } from "@/components/app/gendarmerie-signature-form";
@@ -82,7 +84,9 @@ export default async function PublicGendarmerieFormPage({ params }: { params: Pr
         </div>
       </div>
 
-      {form.statut === "complete" && conditions ? (
+      {form.statut !== "complete" && (await emailRequis(form.reservationId)) ? (
+        <EmailRequis formId={form.id} />
+      ) : form.statut === "complete" && conditions ? (
         <ConditionsSeulesForm formId={form.id} lang={langueConditions(form.langue)} conditions={conditions} />
       ) : form.statut === "complete" ? (
         // Fiche complète : écran de confirmation du parcours progressif (permet encore d'ajouter

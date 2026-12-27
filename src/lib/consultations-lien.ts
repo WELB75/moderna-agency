@@ -184,7 +184,7 @@ async function ecrireConsultation(reservationId: string, cible: CibleLien, o: Or
 // conversation Airbnb, aperçu depuis la fiche) n'est pas le voyageur : sans ce filtre, sa visite
 // passait pour une ouverture du client (Kamel, 2026-12-24, espace de Saida « ouvert » depuis un
 // Mac à Marrakech alors qu'elle n'avait que son iPhone). Même règle que noterEvenementSejour.
-async function estEquipeConnectee(): Promise<boolean> {
+export async function estEquipeConnectee(): Promise<boolean> {
   try {
     const { userId } = await auth();
     return Boolean(userId);
