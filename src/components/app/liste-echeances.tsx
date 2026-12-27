@@ -26,7 +26,8 @@ import { compteurSectionClass, panneauUniClass, panneauUniIconeClass } from "@/c
 // ce mode, un toucher les remet. Hors de ce mode, un toucher ouvre la réservation, comme avant.
 
 // Kamel, 2026-12-09 : « mets-en que 3 principaux, ensuite on descend pour les autres ».
-const VISIBLES = 3;
+// Kamel, 2026-12-27 : deux lignes, puis « Voir plus » (gagner de la place).
+const VISIBLES = 2;
 
 // enRetard : limite J-1 dépassée au chargement de la page (compté dans le titre).
 export type LigneListe = LigneEcheanceProps & { masquee: boolean; enRetard?: boolean };
