@@ -97,7 +97,7 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
         {/* Les retards se comptent dès le titre, en rouge plein (Kamel, 2026-12-21 : « faut vraiment
             mettre l'urgence en valeur »). */}
         {nbRetards > 0 ? (
-          <span className="inline-flex h-[1.375rem] shrink-0 items-center gap-1 rounded-full bg-red-600 px-2 text-xs font-semibold leading-none text-white">
+          <span className="inline-flex h-[1.375rem] shrink-0 items-center gap-1 rounded-full bg-red-600 px-2 text-xs font-semibold leading-none text-white sm:bg-red-500/10 sm:font-medium sm:text-red-600 sm:dark:text-red-400">
             <TriangleAlert className="h-3 w-3" aria-hidden />
             {nbRetards}
             <span className="max-sm:sr-only">en retard</span>

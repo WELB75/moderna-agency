@@ -231,7 +231,7 @@ export function LigneEcheance({
   );
   const delai = (
     <>
-      <span className={cn("block leading-tight tabular-nums", enRetard ? "text-[0.9375rem] font-bold" : "text-[0.8125rem]", TEXTE[tone])} suppressHydrationWarning>
+      <span className={cn("block leading-tight tabular-nums", enRetard ? "text-[0.8125rem] font-semibold" : "text-[0.8125rem]", TEXTE[tone])} suppressHydrationWarning>
         {valeur}
       </span>
       <span className={cn("block text-[0.6875rem] leading-tight", enRetard ? "font-medium text-red-600 dark:text-red-400" : "text-muted-foreground")}>{titre}</span>
@@ -257,7 +257,7 @@ export function LigneEcheance({
   );
   // L'enveloppe porte le filet entre deux arrivées, le fond rouge d'un retard et le masquage
   // (« Voir plus ») : la bande « Relancer » est sous la ligne, hors de son lien.
-  const enveloppe = cn("border-b border-border last:border-b-0", enRetard && !retrait && "bg-red-500/[0.07] dark:bg-red-500/[0.12]", masquee && "hidden");
+  const enveloppe = cn("border-b border-border last:border-b-0", enRetard && !retrait && "bg-red-500/[0.07] dark:bg-red-500/[0.12] sm:bg-red-500/[0.04] sm:dark:bg-red-500/[0.06]", masquee && "hidden");
 
   // Icône du type de logement, seule : sans rond, sans couleur.
   const pastilleEnLigne = <PastilleType type={villaType} className="h-[1.125rem] w-[1.125rem]" />;
@@ -383,13 +383,34 @@ export function LigneEcheance({
     : null;
   const boutonRelance = "ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-red-600 px-3.5 text-[0.8125rem] font-semibold text-white shadow-sm transition-[background-color,scale] hover:bg-red-700 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600";
 
+  const boutonDiscret = "inline-flex h-7 items-center gap-1.5 rounded-full border border-red-500/40 px-2.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400";
+
   return (
     <div className={enveloppe}>
-      <Link href={`/reservations/${reservationId}`} title={e.detail} className={classes}>
+      {/* Sur ordinateur, toutes les lignes gardent la même place en bout de ligne : vide, ou le
+          petit bouton « Relancer » d'un retard (Kamel, 2026-12-27 : la bande était trop grossière). */}
+      <div className="sm:flex sm:items-center">
+      <Link href={`/reservations/${reservationId}`} title={e.detail} className={cn(classes, "sm:min-w-0 sm:flex-1")}>
         {contenu}
       </Link>
+      <span className="hidden w-28 shrink-0 justify-end pr-3 sm:flex">
+        {enRetard ? (
+          relance ? (
+            <a href={relance} target="_blank" rel="noopener noreferrer" className={boutonDiscret} title={`${motif} · relancer ${guestName} sur WhatsApp`} suppressHydrationWarning>
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden />
+              Relancer
+            </a>
+          ) : (
+            <Link href={`/reservations/${reservationId}`} className={boutonDiscret} title={`${motif} · relancer ${guestName}`}>
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden />
+              Relancer
+            </Link>
+          )
+        ) : null}
+      </span>
+      </div>
       {enRetard ? (
-        <div className="flex items-center gap-2 px-4 pb-2.5 xl:pl-[3.375rem]">
+        <div className="flex items-center gap-2 px-4 pb-2.5 sm:hidden">
           <span className="flex min-w-0 items-center gap-1.5 text-[0.8125rem] font-semibold leading-tight text-red-700 dark:text-red-300">
             <TriangleAlert className="h-4 w-4 shrink-0 motion-safe:animate-pulse" aria-hidden />
             <span className="truncate">{motif}</span>

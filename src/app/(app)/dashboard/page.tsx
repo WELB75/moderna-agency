@@ -42,6 +42,7 @@ import { chargerArriveesDocuments, progressionFiche } from "@/lib/arrivees-docum
 import { etatsProlongation, liensProlongation, transfererMenageDepart, type EtatProlongation } from "@/lib/prolongations";
 import { EcheancesArrivees } from "@/components/app/echeances-arrivees";
 import { type ReservationRow } from "@/components/app/reservation-row-card";
+import { ListeRepliable } from "@/components/app/liste-repliable";
 import { ReservationAgendaCard } from "@/components/app/reservation-agenda-card";
 import { volsParReservation } from "@/lib/vols";
 import { RowIcon, RowTitle, compteurSectionClass, panneauUniClass, panneauUniIconeClass } from "@/components/app/dashboard-ui";
@@ -692,11 +693,12 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
               <h3 className="text-[0.8125rem] font-semibold">{g.nom}</h3>
               <span className="text-xs font-medium tabular-nums text-muted-foreground">{lignes.length}</span>
             </div>
-            <div className="divide-y border-t">
+            {/* Kamel, 2026-12-27 : deux lignes par groupe, puis « Voir plus » (les départs les plus proches d'abord). */}
+            <ListeRepliable visibles={2} singulier={g.singulier} pluriel={g.pluriel} className="border-t">
               {lignes.map((r) => (
                 <ReservationAgendaCard key={`surplace-${r.id}`} r={r} kind="in" surPlace />
               ))}
-            </div>
+            </ListeRepliable>
           </div>
         );
       })}
@@ -705,9 +707,9 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
 }
 
 const GROUPES_SUR_PLACE = [
-  { cle: "villa", type: "villa", nom: "Villas", Icone: IconeVilla },
-  { cle: "appartement", type: "appartement", nom: "Appartements", Icone: IconeAppartement },
-  { cle: "autre", type: null, nom: "Autres", Icone: null },
+  { cle: "villa", type: "villa", nom: "Villas", singulier: "autre villa", pluriel: "autres villas", Icone: IconeVilla },
+  { cle: "appartement", type: "appartement", nom: "Appartements", singulier: "autre appartement", pluriel: "autres appartements", Icone: IconeAppartement },
+  { cle: "autre", type: null, nom: "Autres", singulier: "autre séjour", pluriel: "autres séjours", Icone: null },
 ] as const;
 
 // Navigation de semaine, à la suite de la date. Les flèches gardent l'onglet actif (même URL,
