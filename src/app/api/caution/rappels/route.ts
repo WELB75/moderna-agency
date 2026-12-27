@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   if (!(await estMembreEquipe(userId))) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const rappels = await rappelsDuJour();
-  const entete = `Rappels de caution — envoi ${rappelsActifs() ? "ACTIVÉ" : "ÉTEINT"}\n${rappels.length} message(s) prévus aujourd'hui. Ouvrir cette page n'envoie rien.`;
+  const entete = `Rappels de caution — envoi ${rappelsActifs().length ? `ACTIVÉ (${rappelsActifs().join(", ")})` : "ÉTEINT"}\n${rappels.length} message(s) prévus aujourd'hui. Ouvrir cette page n'envoie rien.`;
   const corps = rappels.map((r) =>
     [
       `${r.client} · ${r.villa} · arrivée ${r.arrivee} · ${r.palier ? `J-${r.palier}` : "jour J"}`,
