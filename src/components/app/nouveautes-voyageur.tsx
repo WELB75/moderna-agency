@@ -24,7 +24,8 @@ import { MarquerActiviteVue } from "@/components/app/marquer-activite-vue";
 // - le numéro WhatsApp s'ouvre d'un toucher ; une coche par voyageur pour dire « vu » ;
 // - la commande de cuisinière est lisible sans cliquer : jours, heures, menu, courses, précision.
 
-const VISIBLES = 3;
+// Kamel, 2026-12-27 : deux lignes, puis « Voir plus » (gagner de la place).
+const VISIBLES = 2;
 
 const ICONES: Record<IconeRepere, LucideIcon> = {
   piscine: Waves,

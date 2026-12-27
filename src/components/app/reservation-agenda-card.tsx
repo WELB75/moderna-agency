@@ -228,8 +228,10 @@ export function ReservationAgendaCard({
     // Agenda : tuile verticale, un seul axe (2026-12-18, Kamel : « j'aime quand c'est droit »).
     // De haut en bas : l'heure et le sens face à la photo, le logement, le voyageur, les états l'un
     // sous l'autre (chacun sur sa ligne, coupé proprement s'il est trop long), puis la piste de vol.
-    <div className="flex h-full min-w-0 flex-col gap-2 p-3">
-      <div className="flex items-start justify-between gap-2">
+    // Sur ordinateur (colonne large), la même tuile se couche : une ligne par arrivée ou départ
+    // (Kamel, 2026-12-27) ; sur téléphone rien ne change.
+    <div className="flex h-full min-w-0 flex-col gap-2 p-3 @min-[44rem]:flex-row @min-[44rem]:items-center @min-[44rem]:gap-4 @min-[44rem]:py-2">
+      <div className="flex items-start justify-between gap-2 @min-[44rem]:w-40 @min-[44rem]:shrink-0 @min-[44rem]:items-center">
         <div className="min-w-0">
           <p className="text-[1.25rem] font-semibold leading-none tracking-tight tabular-nums">{format(target, "HH:mm")}</p>
           <p
@@ -258,7 +260,7 @@ export function ReservationAgendaCard({
         <VillaVignette photoUrl={r.villaPhotoUrl} numero={r.villaNumero} nom={r.villaNom} type={r.villaType} size="sm" />
       </div>
 
-      <div className="min-w-0 space-y-0.5">
+      <div className="min-w-0 space-y-0.5 @min-[44rem]:w-52 @min-[44rem]:shrink-0">
         <p className="flex min-w-0 items-baseline gap-1.5">
           <span className="truncate text-[0.9375rem] font-semibold leading-tight">{r.villaNom ?? "Logement non renseigné"}</span>
           {r.villaType === "appartement" && r.numeroImmeuble ? <span className="shrink-0 text-xs text-muted-foreground">imm. {r.numeroImmeuble}</span> : null}
@@ -285,7 +287,7 @@ export function ReservationAgendaCard({
       </div>
 
       {/* États : un par ligne, dans l'ordre d'urgence. */}
-      <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground [&:not(:has(>*:not(:empty)))]:hidden">
+      <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground [&:not(:has(>*:not(:empty)))]:hidden @min-[44rem]:flex-1 @min-[44rem]:flex-row @min-[44rem]:flex-wrap @min-[44rem]:items-center @min-[44rem]:gap-x-4">
         {montrerAEncaisser ? (
           <span className="flex empty:hidden">
             {/* Dans une tuile étroite, le billet et le montant suffisent (« À encaisser » reste en infobulle). */}
@@ -312,7 +314,7 @@ export function ReservationAgendaCard({
       {/* Pied de la tuile, calé en bas : le temps qu'il reste (ou « Fait »), puis la piste de vol
           d'une arrivée. Deux tuiles voisines n'ont pas le même nombre d'états : leur pied, lui,
           tombe toujours à la même hauteur, et le vide éventuel se range au-dessus du filet. */}
-      <div className="mt-auto space-y-1.5 border-t border-border/70 pt-2 text-xs text-muted-foreground">
+      <div className="mt-auto space-y-1.5 border-t border-border/70 pt-2 text-xs text-muted-foreground @min-[44rem]:ml-auto @min-[44rem]:mt-0 @min-[44rem]:w-52 @min-[44rem]:shrink-0 @min-[44rem]:border-l @min-[44rem]:border-t-0 @min-[44rem]:pl-4 @min-[44rem]:pt-0">
         {faitAt ? (
           <span className="flex items-center gap-1 whitespace-nowrap font-medium text-emerald-700 dark:text-emerald-400">
             <CircleCheck className="h-3.5 w-3.5 shrink-0" />

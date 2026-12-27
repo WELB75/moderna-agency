@@ -17,7 +17,6 @@ import {
   startOfDay,
   endOfDay,
   addDays,
-  differenceInCalendarDays,
 } from "date-fns";
 import { fr } from "date-fns/locale";
 import { getDb } from "@/db";
@@ -62,9 +61,6 @@ import {
   montantMenageDu,
   montantCuisineDu,
   estPayeParProprietaire,
-  tarifMenageJournalier,
-  nbRepasCuisine,
-  TARIF_REPAS,
 } from "@/lib/personnel-tarifs";
 import { phonesMatch } from "@/lib/phone";
 import { buildPersonnelOptions, getQualiteMoyenneById } from "@/lib/personnel-options";
@@ -827,7 +823,6 @@ function Agenda({
             </p>
           );
         }
-        const cash = estimerCashJour(bloc.items.filter((i) => i.kind === "out").map((i) => i.r));
         const nbIn = bloc.items.filter((i) => i.kind === "in").length;
         const nbOut = bloc.items.length - nbIn;
         return (
@@ -855,17 +850,10 @@ function Agenda({
                   {nbIn > 0 && nbOut > 0 ? " · " : null}
                   {nbOut > 0 ? `${nbOut} départ${nbOut > 1 ? "s" : ""}` : null}
                 </span>
-                {cash.total > 0 ? (
-                  <span
-                    className="basis-full truncate text-xs text-amber-700 md:whitespace-normal dark:text-amber-400"
-                    title={cash.detail}
-                  >
-                    Prévoir {cash.total} MAD en liquide pour le ménage/la cuisine · {cash.detail}
-                  </span>
-                ) : null}
               </div>
             </div>
-            {/* 2026-12-20 (Kamel : « au lieu d'avoir une seule ligne, on peut avoir deux arrivées sur
+            {/* 2026-12-27 (Kamel) : sur ordinateur, une ligne par arrivée ou départ ; sur téléphone, les tuiles.
+                2026-12-20 (« au lieu d'avoir une seule ligne, on peut avoir deux arrivées sur
                 la même ligne ») : les arrivées et départs du jour sont des tuiles dans une grille —
                 deux par rangée sur téléphone, trois puis quatre quand la colonne s'élargit. La
                 grille se règle sur la largeur de la colonne elle-même (@container), pas de l'écran :
@@ -874,7 +862,7 @@ function Agenda({
                 nombre impair prend toute la rangée (variante :last-child:nth-child(odd)) : pas de case
                 vide à côté d'elle (« rien ne dépasse », et pas de trou non plus). */}
             <div className="@container space-y-1.5">
-              <div className="grid grid-cols-1 gap-2 @min-[19rem]:grid-cols-2 @min-[19rem]:@max-[44rem]:[&>*:last-child:nth-child(odd)]:col-span-full @min-[44rem]:grid-cols-3 @min-[62rem]:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 @min-[19rem]:grid-cols-2 @min-[19rem]:@max-[44rem]:[&>*:last-child:nth-child(odd)]:col-span-full @min-[44rem]:grid-cols-1">
               {bloc.items.map(({ r, kind }) => {
                 // Arrivée déjà validée d'un client sur place : sa fiche complète est épinglée dans
                 // « Sur place maintenant » (même détail, plus le check-out). Ici, une tuile légère
@@ -884,9 +872,9 @@ function Agenda({
                     <a
                       key={`${kind}-${r.id}`}
                       href="#sur-place"
-                      className="flex min-w-0 flex-col gap-2 rounded-2xl border border-dashed border-border p-3 text-muted-foreground transition-colors hover:bg-muted/40"
+                      className="flex min-w-0 flex-col gap-2 rounded-2xl border border-dashed border-border p-3 text-muted-foreground transition-colors hover:bg-muted/40 @min-[44rem]:flex-row @min-[44rem]:items-center @min-[44rem]:gap-4 @min-[44rem]:py-2"
                     >
-                      <span className="flex items-start justify-between gap-2">
+                      <span className="flex items-start justify-between gap-2 @min-[44rem]:w-40 @min-[44rem]:shrink-0 @min-[44rem]:items-center">
                         <span className="text-[1.25rem] font-semibold leading-none tracking-tight tabular-nums">{format(new Date(r.checkIn), "HH:mm")}</span>
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-emerald-700 dark:text-emerald-400">
                           <CircleCheck className="h-3.5 w-3.5" />
@@ -897,7 +885,7 @@ function Agenda({
                         <span className="block truncate text-[0.9375rem] font-semibold leading-tight text-foreground">{r.villaNom ?? "Logement"}</span>
                         <span className="block truncate text-[0.8125rem] leading-tight">{r.guestName}</span>
                       </span>
-                      <span className="mt-auto text-xs">Voir « Sur place » ↑</span>
+                      <span className="mt-auto text-xs @min-[44rem]:ml-auto @min-[44rem]:mt-0">Voir « Sur place » ↑</span>
                     </a>
                   );
                 }
@@ -967,43 +955,3 @@ type MaintenanceRow = {
   villaType: "villa" | "appartement" | null;
   domaineNom: string | null;
 };
-
-// Estimation de ce qu'il faudra prévoir en liquide pour le ménage/la cuisine d'un départ,
-// même si rien n'est encore confirmé fait (contrairement à cashAPrevoir, qui ne compte que ce
-// qui est déjà dû) — sert à savoir combien apporter avant même d'être sur place. Un ménage
-// affecté est supposé se faire (200 MAD/personne) ; une cuisine affectée est comptée sur toute
-// la durée du séjour si aucun nombre de jours n'a encore été précisé. Le détail par personne est
-// gardé (pas juste le total) pour l'afficher directement dans le résumé du jour.
-function estimateCashDetailPourDepart(r: ReservationRow): { nom: string; montant: number }[] {
-  const detail: { nom: string; montant: number }[] = [];
-  for (const a of r.menageDepartAssignes) {
-    if (a.payeAt || estPayeParProprietaire(r.personnelPayeParProprietaireNoms, a.nom)) continue;
-    detail.push({ nom: a.nom, montant: (a.nbJours ?? 1) * tarifMenageJournalier({ domaineNom: r.domaineNom, nbChambres: r.villaNbChambres }) });
-  }
-  for (const a of r.cuisineAssignes) {
-    if (a.payeAt || estPayeParProprietaire(r.personnelPayeParProprietaireNoms, a.nom)) continue;
-    const nuits = Math.max(1, differenceInCalendarDays(new Date(r.checkOut), new Date(r.checkIn)));
-    detail.push({ nom: a.nom, montant: nbRepasCuisine(a, nuits) * TARIF_REPAS });
-  }
-  return detail;
-}
-
-// Total et détail du liquide à prévoir pour les départs d'un jour (ex. "Villa Nessya : Khadija
-// MASLIK 800 MAD ; Villa Tania : Fatiha 200 MAD").
-function estimerCashJour(departs: ReservationRow[]): { total: number; detail: string } {
-  const parVilla = departs
-    .map((r) => {
-      const detail = estimateCashDetailPourDepart(r);
-      if (detail.length === 0) return null;
-      return {
-        villaNom: r.villaNom ?? "Villa",
-        total: detail.reduce((sum, d) => sum + d.montant, 0),
-        noms: detail.map((d) => `${d.nom} ${d.montant} MAD`).join(", "),
-      };
-    })
-    .filter((v): v is { villaNom: string; total: number; noms: string } => v !== null);
-  return {
-    total: parVilla.reduce((sum, v) => sum + v.total, 0),
-    detail: parVilla.map((v) => `${v.villaNom} : ${v.noms}`).join(" ; "),
-  };
-}
