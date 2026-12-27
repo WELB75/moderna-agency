@@ -257,7 +257,9 @@ export function AddReservationWizard({
 
   const villaValid = Boolean(villaId);
   const sejourValid = Boolean(checkInDate && checkOutDate);
-  const voyageurValid = !estClient || Boolean(guestName.trim());
+  // E-mail obligatoire pour un client en direct à venir : c'est là que part le lien de caution.
+  const emailManquant = estClient && !reservationPassee && !/^\S+@\S+\.\S+$/.test(guestEmail.trim());
+  const voyageurValid = !estClient || Boolean(guestName.trim() && !emailManquant);
 
   function handleNext() {
     if (step === villaStepIndex && !villaValid) {
@@ -269,7 +271,7 @@ export function AddReservationWizard({
       return;
     }
     if (step === voyageurStepIndex && !voyageurValid) {
-      toast.error("Le nom du client est obligatoire.");
+      toast.error(guestName.trim() ? "L'e-mail du client est obligatoire (envoi de la caution)." : "Le nom du client est obligatoire.");
       return;
     }
     // Loyer calculé depuis PriceLabs (somme des nuits) dès qu'on arrive sur l'étape Prix ; repli
@@ -555,7 +557,7 @@ export function AddReservationWizard({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="guestEmail">Email (optionnel)</Label>
+              <Label htmlFor="guestEmail">{estClient && !reservationPassee ? "Email (pour le lien de caution)" : "Email (optionnel)"}</Label>
               <Input className="h-11 md:h-8" id="guestEmail" type="email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} />
             </div>
           </div>

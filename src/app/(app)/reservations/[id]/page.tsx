@@ -24,6 +24,7 @@ import { normaliseCanal } from "@/lib/canal";
 import { nowInMorocco } from "@/lib/now";
 import { lienPlateforme } from "@/lib/lien-plateforme";
 import { CautionStripeCard } from "@/components/app/caution-stripe-card";
+import { rappelsEnvoyes } from "@/lib/caution/rappels";
 import { cautionDeLaReservation } from "@/lib/caution/store";
 import { cautionDemandable, formatEuros } from "@/lib/caution/regles";
 import { chargerContexteCaution } from "@/lib/caution/service";
@@ -266,12 +267,19 @@ export default async function ReservationDetailPage({ params }: { params: Promis
       const existante = await cautionDeLaReservation(r.id);
       const ctx = await chargerContexteCaution(r.beds24BookingId);
       const demandable = cautionDemandable({ canal: r.canal, status: ctx?.status ?? "confirmed", depart: new Date(r.checkOut), maintenant: nowInMorocco() });
+      const rappels = await rappelsEnvoyes(r.id);
       if (existante || (ctx && demandable.ok)) {
         const centimes = existante?.montantCentimes ?? ctx?.montantCentimes ?? 0;
         cautionCarte = {
           montant: formatEuros(centimes),
           statut: existante?.statut ?? null,
-          detail: existante?.dernierEchec ?? (existante?.nbEmpreintes && existante.nbEmpreintes > 1 ? `renouvelée ${existante.nbEmpreintes - 1} fois` : null),
+          detail:
+            [
+              existante?.dernierEchec ?? (existante?.nbEmpreintes && existante.nbEmpreintes > 1 ? `renouvelée ${existante.nbEmpreintes - 1} fois` : null),
+              rappels.length ? `rappels envoyés : ${rappels.map((e) => (e.palier ? `J-${e.palier}` : "jour J")).join(", ")}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || null,
         };
       }
     } catch (err) {
