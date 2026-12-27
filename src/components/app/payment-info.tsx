@@ -26,6 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { updatePaymentInfo, markSoldeRecu, markCautionRecue } from "@/lib/actions/reservations";
+import { cautionSelonDevise } from "@/lib/devises";
 import { canalLabel } from "@/lib/canal";
 import { formaterMontant } from "@/lib/compta-reservation-format";
 import { estCanalPlateforme } from "@/lib/revenus-plateforme";
@@ -299,6 +300,12 @@ export function EditPaymentDialog({
   const [cautionPayeeState, setCautionPayeeState] = useState(cautionPayee);
   const [devise, setDevise] = useState(devisePaiement || "EUR");
   const [isPending, startTransition] = useTransition();
+  const [cautionSaisie, setCautionSaisie] = useState(caution ?? "");
+
+  function changerDevise(next: string) {
+    setCautionSaisie((cur) => cautionSelonDevise(cur, devise, next));
+    setDevise(next);
+  }
 
   async function handleSubmit(formData: FormData) {
     formData.set("reservationId", reservationId);
@@ -332,7 +339,7 @@ export function EditPaymentDialog({
         <form action={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label>Devise du paiement</Label>
-            <Select value={devise} onValueChange={setDevise}>
+            <Select value={devise} onValueChange={changerDevise}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -373,7 +380,8 @@ export function EditPaymentDialog({
               name="caution"
               type="number"
               step="0.01"
-              defaultValue={caution ?? ""}
+              value={cautionSaisie}
+              onChange={(e) => setCautionSaisie(e.target.value)}
             />
           </div>
           <div className="flex items-center gap-2">

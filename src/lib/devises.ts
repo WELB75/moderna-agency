@@ -86,3 +86,15 @@ export async function tarifEnDevise(montantEur: number, devise: string | null | 
   const brut = montantEur * taux;
   return code === "MAD" ? Math.round(brut / 5) * 5 : Math.round(brut);
 }
+
+// Les cautions de base sont en euros (Kamel, 2026-12-27) : au changement de devise d'une
+// réservation, un montant de base suit le taux (250 € = 2 750 MAD) ; tout autre montant, saisi à la
+// main, n'est jamais touché.
+const CAUTIONS_DE_BASE_EUR = [250, 500, 950, 1000];
+
+export function cautionSelonDevise(saisie: string, de: string, vers: string): string {
+  const n = Number(saisie);
+  if (!estDirham(de) && estDirham(vers) && CAUTIONS_DE_BASE_EUR.includes(n)) return String(n * MAD_PAR_EUR_FIXE);
+  if (estDirham(de) && !estDirham(vers) && CAUTIONS_DE_BASE_EUR.includes(n / MAD_PAR_EUR_FIXE)) return String(n / MAD_PAR_EUR_FIXE);
+  return saisie;
+}
