@@ -16,6 +16,7 @@ import { ProprietaireReservation, type SejourProprietaire } from "@/components/a
 import { BilanProprietaire } from "@/components/app/bilan-proprietaire";
 import { Logo } from "@/components/app/logo";
 import { ReservesProprietaire, type ReserveProprietaire } from "@/components/app/reserves-proprietaire";
+import { RelevesProprietaire } from "@/components/app/releves-proprietaire";
 
 export const metadata: Metadata = {
   title: "Calendrier — Superhosts",
@@ -203,6 +204,7 @@ export default async function CalendrierPartagePage({ params }: { params: Promis
           </p>
         </details>
       </section>
+      <RelevesProprietaire villaId={villa.id} />
       <AvisProprietaire villaId={villa.id} />
       <ReservesProprietaire token={token} reserves={reserves} />
     </div>

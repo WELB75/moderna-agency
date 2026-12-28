@@ -9,6 +9,11 @@ export default function ProprietairesPage() {
         <p className="text-sm text-muted-foreground">Contacts des propriétaires, par logement</p>
       </div>
 
+      <Link href="/proprietaires/releves" className="flex items-center justify-between rounded-lg border bg-card p-4 text-sm font-medium hover:bg-muted/50">
+        Relevés mensuels
+        <span className="text-muted-foreground">Voir</span>
+      </Link>
+
       <div className="grid max-w-[10rem] grid-cols-1 gap-4">
         <Link
           href="/proprietaires/villas"

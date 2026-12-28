@@ -100,7 +100,7 @@ function isoJourUtc(d: Date): string {
 }
 
 // Les dépenses de caisse ont un vrai horodatage (defaultNow) : on prend le jour marocain.
-function isoJourMaroc(d: Date): string {
+export function isoJourMaroc(d: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
@@ -121,7 +121,7 @@ function parCanalVide(): Record<CanalBilan, number> {
 // 6-9 sept. 2026 sur Villa Wimiliim, créé dans SuperHote en Direct sans loyer) : son prénom et
 // pas de loyer, ce n'est pas une location — on ne le compte ni dans les nuits ni dans les séjours.
 // Un client qui porterait le même prénom mais avec un loyer renseigné reste compté.
-function estSejourDuProprietaire(guestName: string, proprietaireNom: string | null | undefined, loyerConnu: boolean): boolean {
+export function estSejourDuProprietaire(guestName: string, proprietaireNom: string | null | undefined, loyerConnu: boolean): boolean {
   const nom = (proprietaireNom ?? "").trim().toLowerCase();
   if (!nom || loyerConnu) return false;
   return guestName.trim().toLowerCase().startsWith(nom);
