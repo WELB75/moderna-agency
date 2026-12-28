@@ -48,7 +48,7 @@ export async function servicesDesSejours(ids: string[]): Promise<Map<string, str
     const siens = repas.get(id) ?? [];
     const detail = REPAS.map((r) => ({ r, n: siens.filter((l) => l.repas === r).length }))
       .filter((x) => x.n > 0)
-      .map((x) => `${x.n} ${LIBELLE_REPAS[x.r].toLowerCase()}`);
+      .map((x) => `${x.n} ${LIBELLE_REPAS[x.r].toLowerCase()}${x.n > 1 && x.r !== "petit_dejeuner" ? "s" : ""}`);
     if (detail.length) ajouter(id, `Cuisinière (${detail.join(", ")})`);
     else if (affectations.some((a) => a.id === id && a.role === "cuisine") || lignes.some((l) => l.reservation_id === id && l.categorie === "cuisine")) ajouter(id, "Cuisinière");
 

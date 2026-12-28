@@ -20,7 +20,7 @@ const NOM_SOURCE = { airbnb: "Airbnb", booking: "Booking.com" } as const;
 
 // Un avis : plateforme, note d'origine et sur 10, logement, texte, détail par catégorie, réponse.
 // `admin` : montre aussi le retour privé Airbnb et le lien vers la réservation (jamais côté propriétaire).
-export function CarteAvis({ avis, afficherLogement = true, admin = false }: { avis: AvisLigne; afficherLogement?: boolean; admin?: boolean }) {
+export function CarteAvis({ avis, afficherLogement = true, admin = false, proprietaire = false }: { avis: AvisLigne; afficherLogement?: boolean; admin?: boolean; proprietaire?: boolean }) {
   const quand = avis.publieAt ? format(avis.publieAt, "d MMM yyyy", { locale: fr }) : "date inconnue";
   return (
     <article className={cn("space-y-2.5 rounded-xl border bg-card p-4", avis.masque && "opacity-60")}>
@@ -35,7 +35,7 @@ export function CarteAvis({ avis, afficherLogement = true, admin = false }: { av
               {NOM_SOURCE[avis.source]} · {nombreFr(avis.noteOrigine, avis.echelle === 5 ? 0 : 1)}/{avis.echelle}
             </span>
             {avis.masque ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Masqué</span> : null}
-            {!avis.reponse ? <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Sans réponse</span> : null}
+            {!avis.reponse && !proprietaire ? <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Sans réponse</span> : null}
           </div>
           <p className="text-xs text-muted-foreground">
             {afficherLogement && avis.villaNom ? <span className="font-medium text-foreground">{avis.villaNom}</span> : null}
@@ -63,7 +63,7 @@ export function CarteAvis({ avis, afficherLogement = true, admin = false }: { av
         <p className="text-sm italic text-muted-foreground">Note sans commentaire.</p>
       )}
 
-      {avis.detail.length > 0 ? (
+      {avis.detail.length > 0 && !proprietaire ? (
         <div className="flex flex-wrap gap-1.5">
           {avis.detail.map((d) => (
             <span key={d.cle} className="rounded-md bg-muted px-1.5 py-0.5 text-[0.6875rem] tabular-nums">

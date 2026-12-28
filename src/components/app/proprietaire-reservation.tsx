@@ -7,7 +7,6 @@ import { fr } from "date-fns/locale";
 import { toast } from "sonner";
 import { CalendarDays, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -128,23 +127,23 @@ export function ProprietaireReservation({
   }
 
   return (
-    <Card className="gap-0 py-0">
-      <CardContent className="space-y-3 p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="font-medium">Vous souhaitez profiter de votre villa ?</p>
-            <p className="text-sm text-muted-foreground">
-              Réservez vos dates : elles sont aussitôt fermées sur Airbnb et Booking.com.
-            </p>
-          </div>
-          <Button onClick={() => ouvrir(true)} className="h-11 sm:h-9">
-            <CalendarDays className="h-4 w-4" />
-            Réserver mes dates
-          </Button>
-        </div>
+    <>
+      <Button size="sm" onClick={() => ouvrir(true)} className="h-9">
+        <CalendarDays className="h-4 w-4" />
+        Réserver
+      </Button>
+
+      <Dialog open={ouvert} onOpenChange={ouvrir}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Réserver mes dates</DialogTitle>
+            <DialogDescription>
+              Touchez votre jour d&apos;arrivée puis votre jour de départ. Les nuits barrées sont déjà prises.
+            </DialogDescription>
+          </DialogHeader>
 
         {sejours.length > 0 ? (
-          <div className="space-y-2 border-t pt-3">
+          <div className="space-y-1.5 border-b pb-3">
             <p className="text-sm font-medium">Vos séjours à venir</p>
             <ul className="space-y-1.5">
               {sejours.map((s) => (
@@ -184,16 +183,6 @@ export function ProprietaireReservation({
             </ul>
           </div>
         ) : null}
-      </CardContent>
-
-      <Dialog open={ouvert} onOpenChange={ouvrir}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Réserver mes dates</DialogTitle>
-            <DialogDescription>
-              Touchez votre jour d&apos;arrivée puis votre jour de départ. Les nuits barrées sont déjà prises.
-            </DialogDescription>
-          </DialogHeader>
 
           {!indispos ? (
             <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
@@ -235,6 +224,6 @@ export function ProprietaireReservation({
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </>
   );
 }
