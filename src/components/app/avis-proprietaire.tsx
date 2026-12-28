@@ -13,39 +13,36 @@ export async function AvisProprietaire({ villaId }: { villaId: string }) {
   const r = resumer(tous);
   const categories = moyennesParCategorie(tous);
   return (
-    <section className="space-y-3">
-      <div>
+    <section className="space-y-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="text-sm font-semibold">Avis des voyageurs</h2>
-        <p className="text-xs text-muted-foreground">Avis Airbnb et Booking.com de votre logement. Note unifiée sur 10 (Airbnb : note sur 5 multipliée par 2).</p>
+        <p className="text-xs text-muted-foreground">
+          <span className={cn("font-semibold", couleurNote10(r.moyenne10))}>{nombreFr(r.moyenne10)}/10</span> · {r.n} avis
+        </p>
       </div>
-      <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border text-center">
-        <div className="bg-card p-3">
-          <p className={cn("text-2xl font-semibold tabular-nums", couleurNote10(r.moyenne10))}>{nombreFr(r.moyenne10)}<span className="text-sm text-muted-foreground">/10</span></p>
-          <p className="text-xs text-muted-foreground">{r.n} avis</p>
-        </div>
-        <div className="bg-card p-3">
-          <p className="text-2xl font-semibold tabular-nums">{nombreFr(r.airbnb.moyenne5)}<span className="text-sm text-muted-foreground">/5</span></p>
-          <p className="text-xs text-muted-foreground">Airbnb · {r.airbnb.n}</p>
-        </div>
-        <div className="bg-card p-3">
-          <p className="text-2xl font-semibold tabular-nums">{nombreFr(r.booking.moyenne10)}<span className="text-sm text-muted-foreground">/10</span></p>
-          <p className="text-xs text-muted-foreground">Booking.com · {r.booking.n}</p>
-        </div>
-      </div>
-      {categories.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {[...categories].sort((a, b) => b.moyenne10 - a.moyenne10).map((c) => (
-            <span key={c.cle} className="rounded-md bg-muted px-2 py-0.5 text-xs tabular-nums">
-              {LIBELLE_CATEGORIE[c.cle as CategorieAvis] ?? c.cle} <span className={cn("font-medium", couleurNote10(c.moyenne10))}>{nombreFr(c.moyenne10)}</span>
-            </span>
-          ))}
-        </div>
+      <CarteAvis avis={tous[0]} afficherLogement={false} proprietaire />
+      {tous.length > 1 ? (
+        <details className="group">
+          <summary className="cursor-pointer list-none rounded-xl border bg-card px-3 py-2.5 text-center text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Voir plus ({Math.min(tous.length, 15) - 1})</span>
+            <span className="hidden group-open:inline">Voir moins</span>
+          </summary>
+          <div className="mt-2 space-y-2">
+            {categories.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {[...categories].sort((a, b) => b.moyenne10 - a.moyenne10).map((c) => (
+                  <span key={c.cle} className="rounded-md bg-muted px-2 py-0.5 text-xs tabular-nums">
+                    {LIBELLE_CATEGORIE[c.cle as CategorieAvis] ?? c.cle} <span className={cn("font-medium", couleurNote10(c.moyenne10))}>{nombreFr(c.moyenne10)}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {tous.slice(1, 15).map((a) => (
+              <CarteAvis key={a.id} avis={a} afficherLogement={false} proprietaire />
+            ))}
+          </div>
+        </details>
       ) : null}
-      <div className="space-y-2">
-        {tous.slice(0, 15).map((a) => (
-          <CarteAvis key={a.id} avis={a} afficherLogement={false} />
-        ))}
-      </div>
     </section>
   );
 }

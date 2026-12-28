@@ -10,6 +10,7 @@ import { CANAL_SEJOUR_PROPRIETAIRE, villaDuCalendrierToken } from "@/lib/calendr
 import { nowInMorocco } from "@/lib/now";
 import { getBilanProprietaire } from "@/lib/bilan-proprietaire";
 import { CalendrierMoisProprietaire } from "@/components/app/calendrier-mois-proprietaire";
+import { sejourSansVoyageur } from "@/lib/conditions-sejour";
 import { servicesDesSejours } from "@/lib/services-sejours";
 import { ProprietaireReservation, type SejourProprietaire } from "@/components/app/proprietaire-reservation";
 import { BilanProprietaire } from "@/components/app/bilan-proprietaire";
@@ -118,7 +119,7 @@ export default async function CalendrierPartagePage({ params }: { params: Promis
   // Rien d'autre (ni montants ni téléphone) — déjà retirés par versionPublique.
   const aVenir = tarifs
     .flatMap((v) => v.reservations)
-    .filter((r) => r.enCours || r.checkIn >= aujourdhui)
+    .filter((r) => (r.enCours || r.checkIn >= aujourdhui) && !sejourSansVoyageur(r))
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
 
   // Infos financières et services des seules réservations listées (voir versionPublique : le
@@ -137,82 +138,73 @@ export default async function CalendrierPartagePage({ params }: { params: Promis
   );
   const services = await servicesDesSejours(ids);
 
-  return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-8">
-      <div className="flex items-center justify-between gap-2">
-        <Logo size={40} />
-        <p className="text-xs text-muted-foreground">Calendrier</p>
-      </div>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{villa.nom}</h1>
-        <p className="text-sm text-muted-foreground">Réservations et prix en direct.</p>
-      </div>
-      <ProprietaireReservation token={token} nomParDefaut={villa.proprietaireNom || "Propriétaire"} sejours={sejours} />
-      <ReservesProprietaire token={token} reserves={reserves} />
-      {tarifs[0] ? <CalendrierMoisProprietaire key={cleGrille} villa={tarifs[0]} aujourdhui={aujourdhui} /> : null}
-      {/* Bilan mensuel — Fouad, 2026-10-24 : "chaque mois, combien ils ont dépensé [...] et combien
-          ils ont encaissé sur Airbnb, en direct [...] un petit graphique sur la même page", pour
-          que le propriétaire voie la traçabilité et les chiffres d'un coup d'œil. Règles de calcul
-          et choix validés : lib/bilan-proprietaire.ts. */}
-      <section className="space-y-2">
-        <div>
-          <h2 className="text-sm font-semibold">Bilan mensuel</h2>
-          <p className="text-xs text-muted-foreground">
-            Loyers des séjours par canal (Airbnb, Booking.com, en direct) et dépenses engagées pour votre logement, mois par mois
-            depuis août 2026. Un séjour à cheval sur deux mois est réparti au prorata des nuits. Montants en euros
-            {bilan.aDesDirhams ? ` — les dépenses réglées en dirhams sont converties au taux du jour (1 € ≈ ${bilan.madParEur.toFixed(2).replace(".", ",")} DH)` : ""}.
-          </p>
+  const ligneResa = (r: (typeof aVenir)[number]) => {
+    const nuits = Math.round((Date.parse(r.checkOut) - Date.parse(r.checkIn)) / 86400000);
+    const f = finances.get(r.id);
+    const total = f?.total ? Number(f.total) : 0;
+    const paye = f?.paye ? Number(f.paye) : 0;
+    const devise = f?.devise ?? "EUR";
+    const pris = services.get(r.id)?.join(" · ");
+    return (
+      <li key={r.id} className="px-3 py-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 truncate font-medium">{r.guestName}</span>
+          {total > 0 ? <span className="shrink-0 font-semibold tabular-nums">{montant(total, devise)}</span> : null}
         </div>
-        <BilanProprietaire mois={bilan.mois} />
-      </section>
-      <AvisProprietaire villaId={villa.id} />
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Réservations à venir</h2>
+        <p className="flex justify-between gap-3 text-xs text-muted-foreground">
+          <span>
+            {jjmm(r.checkIn).slice(0, 5)} → {jjmm(r.checkOut).slice(0, 5)} · {nuits} nuit{nuits > 1 ? "s" : ""}
+            {r.canal ? ` · ${r.canal}` : ""}
+            {r.enCours ? <span className="font-medium text-emerald-700"> · en cours</span> : null}
+          </span>
+          {total > 0 ? <span className="shrink-0">{paye >= total ? "payé" : paye > 0 ? `reste ${montant(total - paye, devise)}` : "à payer"}</span> : null}
+        </p>
+        {pris ? <p className="text-xs text-muted-foreground">A pris : {pris}</p> : null}
+      </li>
+    );
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-7xl space-y-4 p-3 sm:p-8">
+      <div className="flex items-center justify-between gap-2">
+        <Logo size={28} />
+        <ProprietaireReservation token={token} nomParDefaut={villa.proprietaireNom || "Propriétaire"} sejours={sejours} />
+      </div>
+      <h1 className="text-xl font-semibold tracking-tight">{villa.nom}</h1>
+      {tarifs[0] ? <CalendrierMoisProprietaire key={cleGrille} villa={tarifs[0]} aujourdhui={aujourdhui} /> : null}
+      <section className="space-y-1.5">
+        <h2 className="text-sm font-semibold">En cours et à venir</h2>
         {aVenir.length === 0 ? (
           <p className="text-sm text-muted-foreground">Aucune réservation à venir.</p>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card text-sm">
-            {aVenir.map((r) => {
-              const nuits = Math.round((Date.parse(r.checkOut) - Date.parse(r.checkIn)) / 86400000);
-              const f = finances.get(r.id);
-              const total = f?.total ? Number(f.total) : 0;
-              const paye = f?.paye ? Number(f.paye) : 0;
-              const devise = f?.devise ?? "EUR";
-              return (
-                <li key={r.id} className="space-y-1 px-4 py-2.5">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-medium">{r.guestName}</span>
-                    <span className="text-muted-foreground">
-                      {jjmm(r.checkIn)} → {jjmm(r.checkOut)} · {nuits} nuit{nuits > 1 ? "s" : ""}
-                      {r.guestsCount ? ` · ${r.guestsCount} voyageur${r.guestsCount > 1 ? "s" : ""}` : ""}
-                    </span>
-                    {r.canal ? <span className="text-xs text-muted-foreground">{r.canal}</span> : null}
-                    {r.enCours ? (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">En cours</span>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
-                    {total > 0 && nuits > 0 ? (
-                      <>
-                        <span>Nuitée : {montant(total / nuits, devise)}</span>
-                        <span>Total du séjour : {montant(total, devise)}</span>
-                        <span>
-                          {paye >= total
-                            ? "Payé en totalité"
-                            : paye > 0
-                              ? `Acompte versé : ${montant(paye, devise)} (reste ${montant(total - paye, devise)})`
-                              : "Rien versé pour l'instant"}
-                        </span>
-                      </>
-                    ) : null}
-                    <span>Services pris : {services.get(r.id)?.join(" · ") || "aucun pour l'instant"}</span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="overflow-hidden rounded-xl border bg-card text-sm">
+            <ul className="divide-y">{aVenir.slice(0, 3).map(ligneResa)}</ul>
+            {aVenir.length > 3 ? (
+              <details className="group border-t">
+                <summary className="cursor-pointer list-none px-3 py-2.5 text-center text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+                  <span className="group-open:hidden">Voir plus ({aVenir.length - 3})</span>
+                  <span className="hidden group-open:inline">Voir moins</span>
+                </summary>
+                <ul className="divide-y border-t">{aVenir.slice(3).map(ligneResa)}</ul>
+              </details>
+            ) : null}
+          </div>
         )}
       </section>
+      <section className="space-y-1.5">
+        <h2 className="text-sm font-semibold">Bilan</h2>
+        <BilanProprietaire mois={bilan.mois} />
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer">Comment c&apos;est calculé</summary>
+          <p className="mt-1">
+            Loyers des séjours et dépenses engagées pour votre logement, mois par mois. Un séjour à cheval sur deux mois est réparti au
+            prorata des nuits. Montants en euros
+            {bilan.aDesDirhams ? `, les dépenses en dirhams étant converties au taux du jour (1 € ≈ ${bilan.madParEur.toFixed(2).replace(".", ",")} DH)` : ""}.
+          </p>
+        </details>
+      </section>
+      <AvisProprietaire villaId={villa.id} />
+      <ReservesProprietaire token={token} reserves={reserves} />
     </div>
   );
 }

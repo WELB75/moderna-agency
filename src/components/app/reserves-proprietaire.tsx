@@ -22,6 +22,8 @@ export function ReservesProprietaire({ token, reserves }: { token: string; reser
   const [texte, setTexte] = useState("");
   const [isPending, startTransition] = useTransition();
 
+  const ouvertes = reserves.filter((r) => r.etape !== "termine").length;
+
   function envoyer() {
     startTransition(async () => {
       try {
@@ -39,13 +41,15 @@ export function ReservesProprietaire({ token, reserves }: { token: string; reser
   }
 
   return (
-    <section className="space-y-2">
-      <div>
-        <h2 className="text-sm font-semibold">Réserves</h2>
+    <details className="rounded-xl border bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        <span>Réserves{ouvertes > 0 ? ` (${ouvertes})` : ""}</span>
+        <Plus className="h-4 w-4 text-muted-foreground" />
+      </summary>
+      <div className="space-y-2 border-t p-3">
         <p className="text-xs text-muted-foreground">
           Ce qui est à réparer ou à vérifier dans votre logement. Ajoutez-en une, notre équipe s&apos;en occupe.
         </p>
-      </div>
       {reserves.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune réserve pour le moment.</p>
       ) : (
@@ -78,6 +82,7 @@ export function ReservesProprietaire({ token, reserves }: { token: string; reser
           Ajouter
         </Button>
       </form>
-    </section>
+      </div>
+    </details>
   );
 }

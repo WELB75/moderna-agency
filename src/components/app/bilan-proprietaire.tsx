@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 
 import { ChevronDown } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
@@ -67,16 +67,6 @@ function StatutChip({ statut }: { statut: MoisBilan["statut"] }) {
     return <span className="rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">À venir</span>;
   }
   return null;
-}
-
-function Tuile({ label, valeur, detail }: { label: string; valeur: string; detail: string }) {
-  return (
-    <div className="rounded-xl border bg-card px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-xl font-semibold">{valeur}</p>
-      <p className="text-xs text-muted-foreground">{detail}</p>
-    </div>
-  );
 }
 
 function BilanTooltip({ active, payload, canaux }: { active?: boolean; payload?: { payload: Datum }[]; canaux: CanalBilan[] }) {
@@ -178,19 +168,19 @@ function LigneMois({ m }: { m: MoisBilan }) {
   const resume = (
     <>
       {/* Téléphone : mois à gauche, loyers / dépenses / solde empilés à droite. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 sm:hidden">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{m.label}</span>
-            <StatutChip statut={m.statut} />
-          </div>
-          <p className="text-xs text-muted-foreground">{sousTitre}</p>
-          <CanauxDuMois parCanal={m.parCanal} />
+      <div className="flex items-center justify-between gap-3 sm:hidden">
+        <div className="min-w-0">
+          <p className="font-medium">
+            {m.label}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {sousTitre}
+            {m.statut === "en_cours" ? " · en cours" : m.statut === "a_venir" ? " · à venir" : ""}
+          </p>
         </div>
-        <div className="space-y-0.5 text-right tabular-nums">
+        <div className="text-right tabular-nums">
           <p className="font-semibold">{eur(m.loyers)}</p>
-          <p className="text-xs text-muted-foreground">Dépenses {eur(m.depenses)}</p>
-          <p className="text-xs">Solde {eur(m.solde)}</p>
+          {m.depenses > 0 ? <p className="text-xs text-muted-foreground">Dépenses {eur(m.depenses)}</p> : null}
         </div>
       </div>
       {/* Tablette / ordinateur : une colonne par chiffre. */}
@@ -214,7 +204,7 @@ function LigneMois({ m }: { m: MoisBilan }) {
   // le chevron est remplacé par un espace de la même largeur pour garder les colonnes alignées.
   if (!aDuDetail) {
     return (
-      <div className="flex items-center gap-2 px-4 py-3 text-muted-foreground">
+      <div className="flex items-center gap-2 px-3 py-2 text-muted-foreground">
         <div className="min-w-0 flex-1">{resume}</div>
         <span className="h-4 w-4 shrink-0" aria-hidden />
       </div>
@@ -223,7 +213,7 @@ function LigneMois({ m }: { m: MoisBilan }) {
 
   return (
     <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 marker:content-none select-none [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 marker:content-none select-none [&::-webkit-details-marker]:hidden">
         <div className="min-w-0 flex-1">{resume}</div>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
       </summary>
@@ -274,11 +264,15 @@ function LigneMois({ m }: { m: MoisBilan }) {
   );
 }
 
-export function BilanProprietaire({ mois }: { mois: MoisBilan[] }) {
+export function BilanProprietaire({ mois: tousLesMois }: { mois: MoisBilan[] }) {
+  // Par défaut : le mois dernier, le mois en cours et la suite (mois à venir vides masqués). Un
+  // bouton redonne les mois plus anciens (Kamel, 2026-12-28).
+  const [anciens, setAnciens] = useState(false);
+  const courant = tousLesMois.findIndex((m) => m.statut === "en_cours");
+  const debut = Math.max(0, courant - 1);
+  const mois = tousLesMois.filter((m, i) => (anciens || i >= debut) && (m.statut !== "a_venir" || m.nuits > 0 || m.depensesLignes.length > 0 || m.autresLignes.length > 0));
   const realises = mois.filter((m) => m.statut !== "a_venir");
-  const aVenir = mois.filter((m) => m.statut === "a_venir");
   const somme = (liste: MoisBilan[], cle: "loyers" | "depenses" | "solde") => liste.reduce((t, m) => t + m[cle], 0);
-  const nbDepenses = realises.reduce((t, m) => t + m.depensesLignes.length, 0);
   // "Août → Oct. 2026" (même année) ou "Novembre 2026 → Janvier 2027".
   const periode = (liste: MoisBilan[]) => {
     if (liste.length === 0) return "";
@@ -293,9 +287,11 @@ export function BilanProprietaire({ mois }: { mois: MoisBilan[] }) {
   const totalParCanal = CANAUX.map((c) => mois.reduce((t, m) => t + m.parCanal[c], 0));
   const canaux = CANAUX.filter((c, i) => totalParCanal[i] > 0 || (c !== "autre" && totalParCanal.every((t) => t === 0)));
 
-  const data: Datum[] = mois.map((m) => ({
+  // Le graphique garde les mois vides intercalés (sinon janvier et mai se toucheraient).
+  const dernierUtile = mois.length ? mois[mois.length - 1].cle : "";
+  const data: Datum[] = tousLesMois.filter((m, i) => (anciens || i >= debut) && m.cle <= dernierUtile).map((m) => ({
     cle: m.cle,
-    label: m.labelCourt,
+    label: m.labelCourt.replace(/ \d{2}$/, ""), // sans l'année : les libellés se chevauchaient sur téléphone
     labelLong: m.label,
     aVenir: m.statut === "a_venir",
     loyers: Math.round(m.loyers),
@@ -306,7 +302,7 @@ export function BilanProprietaire({ mois }: { mois: MoisBilan[] }) {
     autre: Math.round(m.parCanal.autre),
   }));
 
-  const rienDuTout = mois.every((m) => m.nuits === 0 && m.depensesLignes.length === 0 && m.autresLignes.length === 0);
+  const rienDuTout = tousLesMois.every((m) => m.nuits === 0 && m.depensesLignes.length === 0 && m.autresLignes.length === 0);
   if (rienDuTout) {
     return (
       <div className="rounded-xl border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
@@ -317,23 +313,14 @@ export function BilanProprietaire({ mois }: { mois: MoisBilan[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Tuile label="Loyers" valeur={eur(somme(realises, "loyers"))} detail={periode(realises)} />
-        <Tuile
-          label="Dépenses pour le logement"
-          valeur={eur(somme(realises, "depenses"))}
-          detail={nbDepenses === 0 ? "Aucune dépense enregistrée" : `${nbDepenses} dépense${nbDepenses > 1 ? "s" : ""} enregistrée${nbDepenses > 1 ? "s" : ""}`}
-        />
-        <Tuile label="Solde" valeur={eur(somme(realises, "solde"))} detail="Loyers − dépenses" />
-        <Tuile
-          label="À venir"
-          valeur={aVenir.length === 0 ? "—" : eur(somme(aVenir, "loyers"))}
-          detail={aVenir.length === 0 ? "Aucune réservation sur les mois à venir" : `${periode(aVenir)} · déjà réservé`}
-        />
-      </div>
+      {debut > 0 ? (
+        <button type="button" onClick={() => setAnciens((v) => !v)} className="w-full rounded-xl border bg-card px-3 py-2.5 text-center text-xs font-medium text-muted-foreground">
+          {anciens ? "Masquer les mois précédents" : "Voir les mois précédents"}
+        </button>
+      ) : null}
 
-      <div className="rounded-xl border bg-card px-2 pb-3 pt-4 sm:px-4">
-        <ChartContainer config={chartConfig} className="h-52 w-full sm:h-60">
+      <div className="rounded-xl border bg-card px-2 py-2 sm:px-4">
+        <ChartContainer config={chartConfig} className="h-36 w-full sm:h-52">
           <BarChart data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="30%">
             <CartesianGrid vertical={false} strokeDasharray="0" />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} fontSize={12} interval={data.length <= 8 ? 0 : "preserveStartEnd"} />
@@ -355,8 +342,7 @@ export function BilanProprietaire({ mois }: { mois: MoisBilan[] }) {
               {SOURCE_META[c].label}
             </span>
           ))}
-          {aVenir.length > 0 ? <span className="sm:ml-auto">Barres atténuées : mois à venir, déjà réservés.</span> : null}
-        </div>
+                  </div>
       </div>
 
       <div className="rounded-xl border bg-card text-sm">
@@ -374,6 +360,12 @@ export function BilanProprietaire({ mois }: { mois: MoisBilan[] }) {
             <LigneMois key={m.cle} m={m} />
           ))}
         </div>
+        <p className="flex justify-between gap-3 border-t bg-muted/40 px-3 py-2 text-xs">
+          <span className="text-muted-foreground">
+            {periode(realises)} · dépenses {eur(somme(realises, "depenses"))}
+          </span>
+          <span className="font-semibold tabular-nums">Solde {eur(somme(realises, "solde"))}</span>
+        </p>
       </div>
     </div>
   );
