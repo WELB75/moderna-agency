@@ -1,4 +1,6 @@
-// Décor des animations du logo Superhosts : nuages, étoiles et Terre. Partagé par le site des
+import { CARTE_HAUTEUR, MARRAKECH, MAROC, NOM_PAYS, VOISINS } from "@/components/app/carte-maroc-traces";
+
+// Décor des animations du logo Superhosts : nuages, étoiles et carte du Maroc. Partagé par le site des
 // hébergements (envoi, paiement reçu) et le lancement de l'app. Volontairement sans « use client » :
 // le lancement s'affiche avant que le JavaScript soit chargé.
 
@@ -40,52 +42,26 @@ export function Etoiles({ nombre = ETOILES.length }: { nombre?: number }) {
   );
 }
 
-export function Terre() {
+// La carte du Maroc, pays bien détaché de ses voisins (Kamel, 2026-12-28 : « qu'on voit bien le Maroc
+// et que l'étoile superhosts décolle de là-bas »). `children` est posé exactement sur Marrakech :
+// c'est le point de départ de l'envol, quelle que soit la taille de l'écran.
+export function CarteMaroc({ className, children }: { className?: string; children?: React.ReactNode }) {
   return (
-    <div className="absolute left-1/2 top-[74%] aspect-square w-[max(190vw,60rem)] max-w-[110rem] -translate-x-1/2" aria-hidden>
-      <div className="absolute inset-0 rounded-full shadow-[0_0_70px_16px_rgba(110,185,255,0.55),0_0_180px_60px_rgba(70,140,255,0.28)]" />
-      <svg viewBox="0 0 1000 1000" className="absolute inset-0 size-full">
-        <defs>
-          <radialGradient id="heb-ocean" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#0b2f63" />
-            <stop offset="78%" stopColor="#15599f" />
-            <stop offset="95%" stopColor="#3f97d9" />
-            <stop offset="100%" stopColor="#a5dcff" />
-          </radialGradient>
-          <linearGradient id="heb-nuit" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#04081c" stopOpacity="0" />
-            <stop offset="26%" stopColor="#04081c" stopOpacity="0.62" />
-          </linearGradient>
-          <clipPath id="heb-globe"><circle cx="500" cy="500" r="499" /></clipPath>
-        </defs>
-        <g clipPath="url(#heb-globe)">
-          <circle cx="500" cy="500" r="500" fill="url(#heb-ocean)" />
-          <g className="heb-terre-tourne">
-            {/* Europe, péninsule ibérique et îles */}
-            <path d="M470 62l16-14 20 3 8-15 24-8 30 6 34-3 42 14 30 24-8 15-28 3-15 15-22-5-7 13-15-9-14-17-13 3 15 22-9 4-22-24-20 1-13 16-22 6-15-9z" fill="#5d9b62" />
-            <path d="M462 34l11-13 10 5-3 17-13 5zM446 40l9-3 1 10-9 3z" fill="#6aa86d" />
-            {/* Afrique du Nord et de l'Ouest */}
-            <path d="M452 116l27-13 38-5 23 6 5 13 28 9 13-8 40 7 22 5 14 30 25 42-9 14 34 5-12 32-38 44-8 42-30 48-34 14-20-42-7-52-25-26-52 2-36-27-14-35 8-39z" fill="#c9a869" />
-            <path d="M428 208l40 8 60 2 70 6 50 4-12 24-34 36-8 42-30 48-34 14-20-42-7-52-25-26-40 2-28-20z" fill="#6f9f58" />
-            {/* Amériques, à l'ouest */}
-            <path d="M150 170l40-46 48-34 40-12 16 14-26 22 10 16-34 26-12 32-32 22-6 36-26-10-22-34z" fill="#5d9b62" />
-            <path d="M306 52l34-18 22 6-10 22-32 14z" fill="#eaf4f8" />
-            {/* Asie, à l'est */}
-            <path d="M676 62l46 12 58 34 62 56 40 58-20 34-40-8-18 38-26-34-34-10-22-34-36-6-20-36 14-26-20-26z" fill="#7aa562" />
-          </g>
-          <g className="heb-terre-nuages" fill="none" stroke="#fff" strokeLinecap="round" opacity="0.5">
-            <path d="M300 92q50-26 104-22" strokeWidth="9" />
-            <path d="M330 112q36-16 66-14" strokeWidth="6" />
-            <path d="M560 78q60-6 112 22" strokeWidth="8" />
-            <path d="M600 60q36 0 62 12" strokeWidth="5" />
-            <path d="M432 178q66-20 130-6" strokeWidth="7" />
-            <path d="M690 172q44 18 74 48" strokeWidth="9" />
-            <path d="M214 176q30-34 62-48" strokeWidth="7" />
-          </g>
-          <circle cx="500" cy="500" r="500" fill="url(#heb-nuit)" />
-        </g>
-        <circle cx="500" cy="500" r="498.5" fill="none" stroke="#d5f0ff" strokeOpacity="0.75" strokeWidth="2" />
-      </svg>
+    <div className={`absolute left-1/2 top-[46%] w-[min(94vw,54vh,38rem)] -translate-x-1/2 ${className ?? ""}`} aria-hidden>
+      <div className="carte-zoom relative" style={{ transformOrigin: `${MARRAKECH.x}% ${MARRAKECH.y}%` }}>
+        <svg viewBox={`0 0 1000 ${CARTE_HAUTEUR}`} className="block w-full overflow-visible">
+          <path d={VOISINS} fill="#232f5c" stroke="#46548c" strokeWidth="2" strokeLinejoin="round" />
+          {/* Le contour est dessiné sous le remplissage : seule sa moitié extérieure reste visible. */}
+          <path d={MAROC} fill="none" stroke="#ffd9e6" strokeWidth="14" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 22px rgba(255,150,190,0.85))" }} />
+          <path d={MAROC} fill="#9b1c50" stroke="#9b1c50" strokeWidth="1.5" />
+          <text x={NOM_PAYS.x} y={NOM_PAYS.y} textAnchor="middle" fill="#fff" fontSize="74" fontWeight="700" letterSpacing="14">MAROC</text>
+        </svg>
+      </div>
+      <div className="absolute size-0" style={{ left: `${MARRAKECH.x}%`, top: `${MARRAKECH.y}%` }}>
+        <span className="carte-onde absolute -left-7 -top-7 size-14 rounded-full border-2 border-white" />
+        <span className="absolute -left-1.5 -top-1.5 size-3 rounded-full bg-white shadow-[0_0_12px_4px_rgba(255,255,255,0.7)]" />
+        <div className="absolute -left-8 -top-8 size-16">{children}</div>
+      </div>
     </div>
   );
 }
