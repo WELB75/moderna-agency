@@ -1,8 +1,8 @@
-import { CarteMaroc, Etoiles, Nuages } from "@/components/app/decor-ciel";
+import { CarteMaroc, Etoiles, Nuages, SurMarrakech } from "@/components/app/decor-ciel";
 import { Logo } from "@/components/app/logo";
 
-// Ouverture de l'app (Kamel, 2026-12-25, surprise pour l'équipe) : les nuages s'écartent sur le Maroc,
-// le logo décolle de Marrakech et file vers les étoiles, en 4,4 secondes. L'app se charge dessous
+// Ouverture de l'app (Kamel, 2026-12-25, surprise pour l'équipe) : le logo décolle de Marrakech, sur la
+// carte du Maroc, traverse les nuages et file vers les étoiles, en moins de 5 secondes. L'app se charge dessous
 // pendant ce temps. Uniquement du CSS (globals.css, « film-* ») : ça part dès l'arrivée du HTML.
 //
 // Une fois par ouverture : un rechargement ou une mise à jour garde le petit écran bordeaux
@@ -16,13 +16,14 @@ export function FilmLancement() {
       <script dangerouslySetInnerHTML={{ __html: SCRIPT }} />
       <div className="film fixed inset-0 overflow-hidden bg-gradient-to-b from-[#03040f] via-[#0a0f2c] to-[#1c2a5c]" aria-hidden>
         <Etoiles nombre={45} />
-        <CarteMaroc>
+        <CarteMaroc />
+        <div className="film-ciel absolute inset-0 bg-gradient-to-b from-[#8cc4ee] via-[#cfe7f8] to-white"><Nuages /></div>
+        <SurMarrakech>
           <div className="film-logo relative">
             <span className="film-trainee absolute left-1/2 top-[88%] h-[26vh] w-8 -translate-x-1/2 rounded-full bg-gradient-to-b from-white/90 via-[#ffb3d1]/50 to-transparent blur-md" />
             <span className="relative block drop-shadow-[0_0_26px_rgba(255,190,215,0.9)]"><Logo size={64} /></span>
           </div>
-        </CarteMaroc>
-        <div className="film-ciel absolute inset-0 bg-gradient-to-b from-[#8cc4ee] via-[#cfe7f8] to-white"><Nuages /></div>
+        </SurMarrakech>
         <svg viewBox="0 0 32 32" className="film-etoile absolute left-1/2 top-[20%] -ml-7 size-14 drop-shadow-[0_0_16px_rgba(255,255,255,0.95)]">
           <path d="M16 1l3 12 12 3-12 3-3 12-3-12-12-3 12-3z" fill="#fff" />
         </svg>
