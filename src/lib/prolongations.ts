@@ -196,7 +196,7 @@ export async function transfererMenageDepart(origineId: string, prolongationId: 
       .select({ id: personnelAffectations.id, personnelId: personnelAffectations.personnelId, faitAt: personnelAffectations.faitAt, payeAt: personnelAffectations.payeAt })
       .from(personnelAffectations)
       .innerJoin(personnel, eq(personnelAffectations.personnelId, personnel.id))
-      .where(and(eq(personnelAffectations.reservationId, reservationId), eq(personnel.role, "menage"), ne(personnelAffectations.moment, "sejour")));
+      .where(and(eq(personnelAffectations.reservationId, reservationId), eq(personnel.role, "menage"), ne(personnelAffectations.moment, "sejour"), ne(personnelAffectations.moment, "arrivee")));
 
   const duPremier = await departMenage(origineId);
   const aDeplacer = duPremier.filter((a) => !a.faitAt && !a.payeAt);
@@ -237,7 +237,7 @@ export async function aMenageDepart(reservationId: string): Promise<boolean> {
     .select({ id: personnelAffectations.id })
     .from(personnelAffectations)
     .innerJoin(personnel, eq(personnelAffectations.personnelId, personnel.id))
-    .where(and(eq(personnelAffectations.reservationId, reservationId), eq(personnel.role, "menage"), ne(personnelAffectations.moment, "sejour"), isNull(personnelAffectations.faitAt)))
+    .where(and(eq(personnelAffectations.reservationId, reservationId), eq(personnel.role, "menage"), ne(personnelAffectations.moment, "sejour"), ne(personnelAffectations.moment, "arrivee"), isNull(personnelAffectations.faitAt)))
     .limit(1);
   return Boolean(a);
 }

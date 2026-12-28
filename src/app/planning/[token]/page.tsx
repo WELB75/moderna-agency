@@ -100,7 +100,9 @@ export default async function PublicPlanningPage({
       const role = p?.role ?? "menage";
       const plage = planningAffectationPlages.get(a.id);
       const concerne =
-        role === "menage" && a.moment === "depart"
+        a.moment === "arrivee"
+          ? isSameDay(jourDebut, new Date(r.checkIn))
+          : role === "menage" && a.moment === "depart"
           ? isSameDay(jourDebut, checkOut)
           : Boolean(plage) && jourDebut >= plage!.debut && jourDebut <= plage!.fin;
       if (!concerne) continue;

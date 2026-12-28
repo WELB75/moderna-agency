@@ -17,6 +17,7 @@ export function DecomptePersonnel({
   cuisine,
   menageSejour,
   menageDepart,
+  grosMenage = [],
   payeParProprietaireNoms,
   cuisineIncluse,
   petitDejOffert = false,
@@ -28,19 +29,21 @@ export function DecomptePersonnel({
   cuisine: PersonnelAssigne[];
   menageSejour: PersonnelAssigne[];
   menageDepart: PersonnelAssigne[];
+  grosMenage?: PersonnelAssigne[];
   payeParProprietaireNoms: string[];
   cuisineIncluse: boolean;
   petitDejOffert?: boolean;
   villa: { domaineNom: string | null; nbChambres: number | null } | null;
   repas?: RepasLigne[];
 }) {
-  if (cuisine.length + menageSejour.length + menageDepart.length === 0) return null;
+  if (cuisine.length + menageSejour.length + menageDepart.length + grosMenage.length === 0) return null;
   const d = calculerDecompte({
     checkIn: new Date(checkIn),
     checkOut: new Date(checkOut),
     cuisine: cuisine.map(versAffectation),
     menageSejour: menageSejour.map(versAffectation),
     menageDepart: menageDepart.map(versAffectation),
+    grosMenage: grosMenage.map(versAffectation),
     payeParProprietaireNoms,
     cuisineIncluse,
     petitDejOffert,

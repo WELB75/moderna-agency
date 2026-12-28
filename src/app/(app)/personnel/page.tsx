@@ -684,7 +684,7 @@ export default async function PersonnelPage({
     villaNumero: string | null;
     guestName: string;
     role: "menage" | "cuisine";
-    moment: "sejour" | "depart" | "unique";
+    moment: "sejour" | "depart" | "unique" | "arrivee";
     personnelNom: string;
     avecDejeuner: boolean;
     montantVisible: boolean;
@@ -703,7 +703,9 @@ export default async function PersonnelPage({
       // dans schema.ts.
       const plage = planningAffectationPlages.get(a.id);
       const concerne =
-        p.role === "menage" && a.moment === "depart"
+        a.moment === "arrivee"
+          ? isSameDay(jourDebut, new Date(r.checkIn))
+          : p.role === "menage" && a.moment === "depart"
           ? isSameDay(jourDebut, checkOut)
           : Boolean(plage) && jourDebut >= plage!.debut && jourDebut <= plage!.fin;
       if (!concerne) continue;

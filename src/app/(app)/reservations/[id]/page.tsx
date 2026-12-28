@@ -153,6 +153,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
       montantMenage: personnelAffectations.montantMenage,
       payeAt: personnelAffectations.payeAt,
       moment: personnelAffectations.moment,
+      payeur: personnelAffectations.payeur,
       commentaire: personnelAffectations.commentaire,
       qualiteNote: personnelAffectations.qualiteNote,
     })
@@ -171,11 +172,13 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     avecDejeuner: a.avecDejeuner,
     nbRepas: a.nbRepas,
     montantMenage: a.montantMenage,
+    payeur: a.payeur,
     payeAt: a.payeAt,
     qualiteNote: a.qualiteNote,
   });
   const menageSejourAssignes: PersonnelAssigne[] = affectations.filter((a) => a.role === "menage" && a.moment === "sejour").map(toAssigne);
   const menageDepartAssignes: PersonnelAssigne[] = affectations.filter((a) => a.role === "menage" && a.moment === "depart").map(toAssigne);
+  const grosMenageAssignes: PersonnelAssigne[] = affectations.filter((a) => a.role === "menage" && a.moment === "arrivee").map(toAssigne);
   const cuisineAssignes: PersonnelAssigne[] = affectations.filter((a) => a.role === "cuisine").map(toAssigne);
 
   const activePersonnel = await db.select().from(personnel).where(eq(personnel.actif, true)).orderBy(asc(personnel.nom));
@@ -250,6 +253,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
     contratId,
     menageSejourAssignes,
     menageDepartAssignes,
+    grosMenageAssignes,
     cuisineRepas,
     menageServices,
     cuisineAssignes,

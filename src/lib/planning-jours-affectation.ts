@@ -4,7 +4,7 @@ export type AffectationPourPlage = {
   id: string;
   reservationId: string;
   role: "menage" | "cuisine";
-  moment: "sejour" | "depart" | "unique";
+  moment: "sejour" | "depart" | "unique" | "arrivee";
   nbJours: number | null;
   createdAt: Date;
 };
@@ -77,7 +77,7 @@ export function plagesJoursParReservation(
   const groupes = new Map<string, AffectationPourPlage[]>();
   for (const a of affectations) {
     // Ménage "depart" reste un seul jour fixe (le check-out) — pas de notion de plage à partager.
-    if (a.role === "menage" && a.moment === "depart") continue;
+    if (a.role === "menage" && (a.moment === "depart" || a.moment === "arrivee")) continue;
     const cle = `${a.reservationId}:${a.role}:${a.moment}`;
     const groupe = groupes.get(cle);
     if (groupe) groupe.push(a);

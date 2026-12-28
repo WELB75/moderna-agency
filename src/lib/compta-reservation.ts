@@ -210,7 +210,7 @@ export function calculerCouts(e: {
       couts.push({
         cle: `menage-${a.nom}-${a.moment}`,
         categorie: "menage",
-        libelle: `Ménage · ${a.nom}${a.moment === "sejour" ? " (pendant le séjour)" : ""}`,
+        libelle: `Ménage · ${a.nom}${a.moment === "sejour" ? " (pendant le séjour)" : a.moment === "arrivee" ? " (gros ménage avant l'arrivée)" : ""}`,
         montant: sans ? 0 : arrondir(convertir(mad, "MAD", devise, madParEur)),
         montantOrigine: sans ? 0 : mad,
         deviseOrigine: "MAD",

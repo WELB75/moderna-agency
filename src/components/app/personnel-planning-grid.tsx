@@ -16,7 +16,7 @@ export type PlanningEntry = {
   villaNumero: string | null;
   guestName: string;
   role: "menage" | "cuisine";
-  moment: "sejour" | "depart" | "unique";
+  moment: "sejour" | "depart" | "unique" | "arrivee";
   personnelNom: string;
   avecDejeuner: boolean;
   montantVisible: boolean;
@@ -216,7 +216,7 @@ function regrouperMissions(entries: PlanningEntry[]): Mission[] {
 
 function detailLabel(role: PlanningEntry["role"], moment: PlanningEntry["moment"]): string {
   if (role === "cuisine") return "Cuisine";
-  return moment === "sejour" ? "Ménage pendant le séjour" : "Ménage de départ";
+  return moment === "sejour" ? "Ménage pendant le séjour" : moment === "arrivee" ? "Gros ménage avant l'arrivée" : "Ménage de départ";
 }
 
 function formuleRepasLabel(e: PlanningEntry): string {

@@ -45,12 +45,15 @@ export type Decompte = {
   cuisine: { clientPaie: number; cuisiniereRecoit: number; modernaGarde: number; jours: number } | null;
 };
 
+const GROS_MENAGE = "Gros ménage avant l'arrivée";
+
 export function calculerDecompte(e: {
   checkIn: Date;
   checkOut: Date;
   cuisine: AffectationDecompte[];
   menageSejour: AffectationDecompte[];
   menageDepart: AffectationDecompte[];
+  grosMenage?: AffectationDecompte[];
   payeParProprietaireNoms: string[];
   cuisineIncluse: boolean;
   // Villa Azur : le petit-déjeuner est offert, le client ne paie que les autres repas.
@@ -105,12 +108,13 @@ export function calculerDecompte(e: {
       const detaille = a.montantMenage != null;
       const brut = detaille ? a.montantMenage! : jours * tarifMenage;
       const total = parProprietaire ? 0 : brut;
-      const libelle = detaille ? `${base} : ${jours} jour${jours > 1 ? "s" : ""} (détail rafraîchissement / ménage)` : jours > 1 ? `${base} (${jours} jours)` : base;
+      const libelle = detaille && base !== GROS_MENAGE ? `${base} : ${jours} jour${jours > 1 ? "s" : ""} (détail rafraîchissement / ménage)` : jours > 1 ? `${base} (${jours} jours)` : base;
       personne(a).menages.push({ libelle, total, fait: a.faitAt !== null, payee: a.payeAt !== null, parProprietaire });
     }
   };
   ajouterMenage(e.menageSejour, "Ménage pendant le séjour");
   ajouterMenage(e.menageDepart, "Ménage de départ");
+  ajouterMenage(e.grosMenage ?? [], GROS_MENAGE);
 
   const personnes = [...parPersonne.values()].map((p) => {
     const total = p.cuisine.reduce((t, l) => t + l.total, 0) + p.menages.reduce((t, l) => t + l.total, 0);
