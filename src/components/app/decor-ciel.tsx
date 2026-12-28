@@ -1,4 +1,4 @@
-import { CARTE_HAUTEUR, MARRAKECH, MAROC, NOM_PAYS, VOISINS } from "@/components/app/carte-maroc-traces";
+import { CARTE_HAUTEUR, MARRAKECH, MAROC, VOISINS } from "@/components/app/carte-maroc-traces";
 
 // Décor des animations du logo Superhosts : nuages, étoiles et carte du Maroc. Partagé par le site des
 // hébergements (envoi, paiement reçu) et le lancement de l'app. Volontairement sans « use client » :
@@ -54,12 +54,23 @@ export function CarteMaroc({ className, children }: { className?: string; childr
           {/* Le contour est dessiné sous le remplissage : seule sa moitié extérieure reste visible. */}
           <path d={MAROC} fill="none" stroke="#ffd9e6" strokeWidth="14" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 22px rgba(255,150,190,0.85))" }} />
           <path d={MAROC} fill="#9b1c50" stroke="#9b1c50" strokeWidth="1.5" />
-          <text x={NOM_PAYS.x} y={NOM_PAYS.y} textAnchor="middle" fill="#fff" fontSize="74" fontWeight="700" letterSpacing="14">MAROC</text>
         </svg>
       </div>
       <div className="absolute size-0" style={{ left: `${MARRAKECH.x}%`, top: `${MARRAKECH.y}%` }}>
         <span className="carte-onde absolute -left-7 -top-7 size-14 rounded-full border-2 border-white" />
         <span className="absolute -left-1.5 -top-1.5 size-3 rounded-full bg-white shadow-[0_0_12px_4px_rgba(255,255,255,0.7)]" />
+        <div className="absolute -left-8 -top-8 size-16">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+// Même cadre que la carte, sans la dessiner : pose `children` sur Marrakech, au-dessus d'un autre
+// plan (le ciel et ses nuages, dans l'ouverture de l'app).
+export function SurMarrakech({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-[46%] w-[min(94vw,54vh,38rem)] -translate-x-1/2" style={{ aspectRatio: `1000 / ${CARTE_HAUTEUR}` }} aria-hidden>
+      <div className="absolute size-0" style={{ left: `${MARRAKECH.x}%`, top: `${MARRAKECH.y}%` }}>
         <div className="absolute -left-8 -top-8 size-16">{children}</div>
       </div>
     </div>

@@ -1141,36 +1141,40 @@ svg.lucide[stroke-width="2"] {
 /* Ouverture de l'app : des nuages au Maroc puis aux étoiles (components/app/film-lancement.tsx), 4,4 s. Le film
    passe devant l'écran de lancement (z-index 100) ; si l'app charge encore à la fin, cet écran prend
    la suite sur le même fond de nuit. Tout s'arrête après le film : rien ne tourne derrière l'app. */
-.film { z-index: 110; animation: film-fin 0.4s ease-in 4s both; }
+.film { z-index: 110; animation: film-fin 0.4s ease-in 4.4s both; }
 html[data-film="vu"] .film { display: none; }
 html:not([data-film="vu"]) .lancement { background: linear-gradient(to bottom, #03040f, #0a0f2c, #1c2a5c); }
-.film .heb-etoiles { animation-duration: 4.4s; }
-.film .carte-zoom { animation: carte-zoom 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) 0.4s both; }
-.film .carte-onde { animation-delay: 1.2s; }
+.film .heb-etoiles { animation-duration: 4.8s; }
+.film .carte-zoom { animation: carte-zoom 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.film .carte-onde { animation-delay: 0.3s; animation-iteration-count: 1; }
 .film .heb-etoile { animation-iteration-count: 3; }
 .film .heb-envol-nuage { animation-iteration-count: 3 !important; }
-.film-ciel { animation: film-ciel 0.7s ease-in-out 0.45s both; }
-.film-logo { animation: film-logo 2.3s cubic-bezier(0.4, 0, 0.4, 1) 1.2s both; }
-.film-trainee { animation: film-trainee 2.3s ease-in 1.2s both; }
-.film-etoile { animation: heb-arrivee 1.4s ease-out 3s both; }
-.film-nom { animation: heb-recu 0.45s ease-out 3s both; }
+.film-ciel { animation: film-ciel 1.8s ease-in-out 1.25s both; }
+.film-logo { animation: film-logo 2.9s cubic-bezier(0.4, 0, 0.4, 1) 0.3s both; }
+.film-trainee { animation: film-trainee 2.9s ease-in 0.3s both; }
+.film-etoile { animation: heb-arrivee 1.4s ease-out 3.1s both; }
+.film-nom { animation: heb-recu 0.45s ease-out 3.2s both; }
 @keyframes film-fin {
   to { opacity: 0; visibility: hidden; }
 }
 @keyframes film-ciel {
-  to { opacity: 0; visibility: hidden; }
+  0% { opacity: 0; visibility: visible; }
+  22%, 76% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
 }
 @keyframes film-logo {
   0% { transform: scale(0); opacity: 0; }
-  16% { transform: scale(1.25); opacity: 1; }
-  30% { transform: scale(1); }
-  44% { transform: translate3d(0, 1vh, 0) scale(0.92); }
+  10% { transform: scale(1.2); opacity: 1; }
+  17% { transform: scale(1); }
+  27% { transform: translate3d(0, 1vh, 0) scale(0.92); }
+  50% { transform: translate3d(0, -14vh, 0) scale(1.3) rotate(3deg); }
+  72% { transform: translate3d(0, -17vh, 0) scale(1.2) rotate(0deg); }
   92% { opacity: 1; }
-  100% { transform: translate3d(0, -38vh, 0) scale(0.2); opacity: 0; }
+  100% { transform: translate3d(0, -37vh, 0) scale(0.2); opacity: 0; }
 }
 @keyframes film-trainee {
-  0%, 40% { opacity: 0; }
-  60%, 100% { opacity: 1; }
+  0%, 28% { opacity: 0; }
+  45%, 100% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .film { display: none; }
