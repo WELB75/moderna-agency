@@ -12,7 +12,7 @@ import { calculerReleve, loyerNet, recuModernaParDefaut, type LigneDepense, type
 import { calculerRevenusPlateforme, estCanalPlateforme, prixBeds24DeRawData } from "@/lib/revenus-plateforme";
 import { assurerTableVersements } from "@/lib/versements-proprietaire-db";
 
-export const PREMIER_MOIS_RELEVE = "2026-12";
+export const PREMIER_MOIS_RELEVE = "2026-10";
 
 export type RecuPar = "proprietaire" | "moderna" | "partage";
 export type LigneLoyerDetail = LigneLoyer & { recuPar: RecuPar; note: string | null };
