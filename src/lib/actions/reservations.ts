@@ -12,7 +12,8 @@ import { parseSuperhoteCsv } from "@/lib/superhote-csv";
 import { beds24WriteBookings } from "@/lib/beds24/client";
 import { fermerDatesBeds24, rouvrirDatesBeds24 } from "@/lib/beds24/fermeture";
 import { normaliseCanal } from "@/lib/canal";
-import { libelleMotif } from "@/lib/annulation-resa";
+import { libelleMotif, plagesARouvrir } from "@/lib/annulation-resa";
+import { indisponibilites } from "@/lib/disponibilite";
 import { creerReservation, derniereNuit, resumeSejour } from "@/lib/reservation-creation";
 import { auteurConnecte, datesFermeesParLApp, journaliser, tracer, type Beds24Statut } from "@/lib/journal";
 
@@ -300,8 +301,11 @@ export async function updateOperationalInfo(formData: FormData) {
 // restent en base. La synchro Beds24 ne la recrée pas (voir statutApresSynchro) et rien n'est
 // annulé côté Booking.com / Airbnb / Beds24 : c'est un simple nettoyage du planning, par exemple
 // pour un client qui n'est jamais venu et dont la résa saisie à la main n'a pas d'ID Beds24.
+// Exception : les nuits que l'app avait elle-même fermées dans Beds24 (blocage ou résa directe saisis
+// à la main) sont rouvertes. Avant, elles restaient fermées sur Airbnb/Booking.com alors que le
+// planning les montrait libres (Lina cosy, 26-31/12/2026).
 // Planning, disponibilités, stats, exports iCal et liens propriétaires excluent déjà "annulee".
-export async function annulerReservation(reservationId: string, motif: string): Promise<void> {
+export async function annulerReservation(reservationId: string, motif: string): Promise<{ statut: Beds24Statut; detail: string }> {
   await auth.protect();
   const libelleDuMotif = libelleMotif(motif);
   if (!libelleDuMotif) throw new Error("Choisis un motif d'annulation.");
@@ -316,13 +320,15 @@ export async function annulerReservation(reservationId: string, motif: string): 
       checkIn: reservations.checkIn,
       checkOut: reservations.checkOut,
       status: reservations.status,
+      beds24BookingId: reservations.beds24BookingId,
+      beds24RoomId: villas.beds24RoomId,
     })
     .from(reservations)
     .leftJoin(villas, eq(reservations.villaId, villas.id))
     .where(eq(reservations.id, reservationId))
     .limit(1);
   if (!reservation) throw new Error("Réservation introuvable.");
-  if (reservation.status === "annulee") return; // déjà annulée (double clic, autre onglet)
+  if (reservation.status === "annulee") return { statut: "non_concerne", detail: "Réservation déjà annulée." }; // déjà annulée (double clic, autre onglet)
 
   const auteur = await auteurConnecte();
   const marqueur = { motif, par: auteur.nom, le: new Date().toISOString() };
@@ -334,6 +340,8 @@ export async function annulerReservation(reservationId: string, motif: string): 
       updatedAt: new Date(),
     })
     .where(eq(reservations.id, reservationId));
+
+  const beds24 = await rouvrirApresAnnulation(reservationId, reservation);
 
   await journaliser({
     action: "annulation",
@@ -349,8 +357,8 @@ export async function annulerReservation(reservationId: string, motif: string): 
       format(reservation.checkIn, "yyyy-MM-dd"),
       format(reservation.checkOut, "yyyy-MM-dd")
     )} · motif : ${libelleDuMotif}`,
-    beds24Statut: "non_concerne",
-    beds24Detail: "Annulation locale uniquement : rien n'a été annulé sur Beds24 ni sur la plateforme.",
+    beds24Statut: beds24.statut,
+    beds24Detail: beds24.detail,
   });
   await notifierReservation(reservationId, "annulee", { sauf: (await auth()).userId });
 
@@ -358,6 +366,44 @@ export async function annulerReservation(reservationId: string, motif: string): 
   revalidatePath("/dashboard");
   revalidatePath("/villas");
   revalidatePath("/journal");
+  return beds24;
+}
+
+// Rouvre dans Beds24 les nuits d'une réservation qu'on vient d'annuler, seulement si c'est l'app qui
+// les avait fermées (journal) et sauf les nuits prises par une autre réservation. Ne lève jamais :
+// l'annulation est déjà enregistrée, un échec est journalisé et affiché.
+async function rouvrirApresAnnulation(
+  reservationId: string,
+  r: { villaId: string | null; canal: string | null; checkIn: Date; checkOut: Date; beds24BookingId: string | null; beds24RoomId: string | null }
+): Promise<{ statut: Beds24Statut; detail: string }> {
+  const localeSeulement = "Annulation locale uniquement : rien n'a été annulé sur Beds24 ni sur la plateforme.";
+  if (r.beds24BookingId || !r.villaId || !r.beds24RoomId || !["direct", "bloque"].includes(normaliseCanal(r.canal))) {
+    return { statut: "non_concerne", detail: localeSeulement };
+  }
+  if (!(await datesFermeesParLApp(reservationId))) return { statut: "non_concerne", detail: localeSeulement };
+
+  const debut = format(r.checkIn, "yyyy-MM-dd");
+  const fin = format(r.checkOut, "yyyy-MM-dd");
+  const derniere = derniereNuit(debut, fin);
+  if (!derniere) return { statut: "non_concerne", detail: "Aucune nuit à rouvrir." };
+
+  try {
+    const { nuits } = await indisponibilites(r.villaId, debut, fin, reservationId, { seulementReservations: true });
+    const plages = plagesARouvrir(debut, derniere, nuits, format(nowInMorocco(), "yyyy-MM-dd"));
+    if (plages.length === 0) return { statut: "non_concerne", detail: "Rien à rouvrir : nuits passées ou prises par une autre réservation." };
+
+    const details: string[] = [];
+    let statut: Beds24Statut = "ok";
+    for (const plage of plages) {
+      const resultat = await rouvrirDatesBeds24(Number(r.beds24RoomId), plage.debut, plage.derniere);
+      if (resultat.statut === "echec") statut = "echec";
+      details.push(resultat.detail);
+    }
+    return { statut, detail: details.join(" ") };
+  } catch (err) {
+    console.error("Échec réouverture Beds24 après annulation:", err);
+    return { statut: "echec", detail: "Réouverture des dates dans Beds24 impossible : à rouvrir à la main." };
+  }
 }
 
 export async function deleteReservation(reservationId: string) {
