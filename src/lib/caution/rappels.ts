@@ -158,3 +158,39 @@ export async function envoyerRappels(): Promise<{ envoyes: number; echecs: numbe
   if (erreurs.length) await notifierKamelTelegram(`⚠️ Rappels de caution non envoyés :\n${erreurs.join("\n")}`);
   return bilan;
 }
+
+// Essai depuis le navigateur : le vrai message, pour la prochaine caution à faire, vers une seule
+// adresse interne. Rien n'est noté dans caution_rappels : le client ne perd aucun rappel.
+// Tant qu'aucun domaine n'est vérifié, Resend ne livre qu'à l'adresse de son propre compte.
+export async function envoyerEssai(): Promise<string> {
+  if (!process.env.RESEND_API_KEY) return "Échec : RESEND_API_KEY absente.";
+  const destinataire = process.env.CAUTION_EMAIL_ESSAI || "tmshparis@gmail.com";
+  const debut = new Date(`${nowInMorocco().toISOString().slice(0, 10)}T00:00:00Z`);
+  const resas = await getDb()
+    .select({ guestName: reservations.guestName, checkIn: reservations.checkIn, canal: reservations.canal, beds24BookingId: reservations.beds24BookingId })
+    .from(reservations)
+    .where(and(gte(reservations.checkIn, debut), ne(reservations.status, "annulee")))
+    .orderBy(reservations.checkIn);
+
+  for (const r of resas) {
+    if (!r.beds24BookingId || !canalDuRappel(r.canal) || estSejourProprietaire(r.guestName)) continue;
+    const etat = await etatPageCaution(r.beds24BookingId);
+    if (etat.type !== "a_faire") continue;
+    const { sujet, texte } = messageRappel("fr", 3, {
+      prenom: etat.ctx.prenom,
+      villa: etat.ctx.villaNom,
+      date: new Intl.DateTimeFormat("fr", { day: "numeric", month: "long", timeZone: "UTC" }).format(r.checkIn),
+      montant: formatEuros(etat.ctx.montantCentimes),
+      url: `${APP_ORIGIN}/caution/${r.beds24BookingId}`,
+    });
+    const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+      from: process.env.CAUTION_EMAIL_FROM || "Superhosts <onboarding@resend.dev>",
+      to: destinataire,
+      subject: `[Essai] ${sujet}`,
+      text: texte,
+    });
+    if (error) return `Échec de l'envoi vers ${destinataire} : ${error.message}`;
+    return `E-mail d'essai accepté par Resend pour ${destinataire} (n° ${data?.id}).\nRegardez la boîte de réception et les indésirables. Aucun client n'a rien reçu.\n\nObjet : [Essai] ${sujet}\n\n${texte}`;
+  }
+  return "Aucune caution à faire pour l'instant : rien à envoyer.";
+}
