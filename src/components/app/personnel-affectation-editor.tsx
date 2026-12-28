@@ -70,6 +70,7 @@ export type PersonnelAssigne = {
   nbRepas?: number | null;
   // Ménage pendant le séjour jour par jour (null = ancienne règle jours x tarif).
   montantMenage?: number | null;
+  payeur?: string | null;
   payeAt: Date | null;
   commentaire: string | null;
   qualiteNote: number | null;

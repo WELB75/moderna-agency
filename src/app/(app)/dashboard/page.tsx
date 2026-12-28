@@ -290,6 +290,7 @@ export default async function DashboardPage({
             avecDejeuner: personnelAffectations.avecDejeuner,
             nbRepas: personnelAffectations.nbRepas,
             montantMenage: personnelAffectations.montantMenage,
+            payeur: personnelAffectations.payeur,
             payeAt: personnelAffectations.payeAt,
             moment: personnelAffectations.moment,
             commentaire: personnelAffectations.commentaire,
@@ -343,11 +344,18 @@ export default async function DashboardPage({
   // personnelAffectationMomentEnum dans schema.ts.
   const menageSejourAssignesByReservation = new Map<string, PersonnelAssigne[]>();
   const menageDepartAssignesByReservation = new Map<string, PersonnelAssigne[]>();
+  const grosMenageAssignesByReservation = new Map<string, PersonnelAssigne[]>();
   const cuisineAssignesByReservation = new Map<string, PersonnelAssigne[]>();
   const affectationsByReservationForCash = new Map<string, typeof relatedAffectations>();
   for (const a of relatedAffectations) {
     const map =
-      a.role === "menage" ? (a.moment === "sejour" ? menageSejourAssignesByReservation : menageDepartAssignesByReservation) : cuisineAssignesByReservation;
+      a.role !== "menage"
+        ? cuisineAssignesByReservation
+        : a.moment === "sejour"
+          ? menageSejourAssignesByReservation
+          : a.moment === "arrivee"
+            ? grosMenageAssignesByReservation
+            : menageDepartAssignesByReservation;
     const list = map.get(a.reservationId) ?? [];
     list.push({
       affectationId: a.id,
@@ -359,6 +367,7 @@ export default async function DashboardPage({
       avecDejeuner: a.avecDejeuner,
       nbRepas: a.nbRepas,
       montantMenage: a.montantMenage,
+      payeur: a.payeur,
       payeAt: a.payeAt,
       commentaire: a.commentaire,
       qualiteNote: a.qualiteNote,
@@ -499,6 +508,7 @@ export default async function DashboardPage({
       contratId,
       menageSejourAssignes,
       menageDepartAssignes,
+      grosMenageAssignes: grosMenageAssignesByReservation.get(r.id) ?? [],
       cuisineAssignes,
       cuisineRepas: repasParReservation.get(r.id) ?? [],
       menageServices: servicesParReservation.get(r.id) ?? [],

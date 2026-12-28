@@ -61,6 +61,7 @@ import { CanalDot, CanalVoyageur } from "@/components/app/canal-badge";
 import { FicheSejour } from "@/components/app/fiche-sejour";
 import { CuisinePlanning } from "@/components/app/cuisine-planning";
 import { MenagePlanning } from "@/components/app/menage-planning";
+import { GrosMenage } from "@/components/app/gros-menage";
 import { DecomptePersonnel } from "@/components/app/decompte-personnel";
 import { SectionLabel, numeroLogementClass, actionRapideClass, actionRapideIconeClass } from "@/components/app/dashboard-ui";
 import {
@@ -586,6 +587,7 @@ export function ReservationAgendaCard({
               </div>
             ) : (
               <>
+                {!estProlongation ? <GrosMenage reservationId={r.id} assignes={r.grosMenageAssignes} options={r.menageOptions} /> : null}
                 {/* Pas de cuisinière dans les appartements (Kamel, 2026-12-24) ; le bloc reste si des repas y sont déjà notés. */}
                 {r.villaType !== "appartement" || r.cuisineAssignes.length > 0 || r.cuisineRepas.length > 0 ? (
                   <CuisinePlanning
@@ -647,6 +649,7 @@ export function ReservationAgendaCard({
               cuisine={isIn ? r.cuisineAssignes : []}
               menageSejour={isIn ? r.menageSejourAssignes : []}
               menageDepart={isIn ? [] : r.menageDepartAssignes}
+              grosMenage={isIn ? r.grosMenageAssignes : []}
               payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
               cuisineIncluse={r.repasInclusDansLoyer}
               petitDejOffert={petitDejOffert(r.villaId)}

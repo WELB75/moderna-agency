@@ -29,7 +29,7 @@ async function decrireAffectation(affectationId: string) {
     .where(eq(personnelAffectations.id, affectationId))
     .limit(1);
   if (!r) return null;
-  const mission = r.role === "cuisine" ? "cuisine" : r.moment === "depart" ? "ménage départ" : "ménage séjour";
+  const mission = r.role === "cuisine" ? "cuisine" : r.moment === "depart" ? "ménage départ" : r.moment === "arrivee" ? "gros ménage" : "ménage séjour";
   const resume = `${r.personneNom} - ${mission}${r.villaNom ? ` - ${r.villaNom}` : ""}${r.guestName ? ` (${r.guestName})` : ""}`;
   return { resume, villaId: r.villaId, villaNom: r.villaNom, reservationId: r.reservationId };
 }

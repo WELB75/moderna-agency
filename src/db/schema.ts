@@ -707,7 +707,7 @@ export const personnelRoleEnum = pgEnum("personnel_role", ["menage", "cuisine"])
 // = ménage de fin de séjour pour préparer l'arrivée du client suivant (souvent 2-3 femmes,
 // confirmé fait au check-out, tarif fixe). "unique" est la valeur neutre pour la cuisine (qui n'a
 // pas cette distinction) — sert aussi de valeur par défaut pour ne jamais avoir de moment nul.
-export const personnelAffectationMomentEnum = pgEnum("personnel_affectation_moment", ["sejour", "depart", "unique"]);
+export const personnelAffectationMomentEnum = pgEnum("personnel_affectation_moment", ["sejour", "depart", "unique", "arrivee"]);
 
 // Répertoire du personnel ménage/cuisine, indépendant des villas : une même personne peut
 // tourner sur plusieurs villas, on la retrouve donc toujours sous la même fiche pour compter
@@ -762,6 +762,8 @@ export const personnelAffectations = pgTable(
     // rafraîchissement, 200 MAD le ménage), posé par le planning de ménage (table menage_jours).
     // Null = ancienne ligne, payée selon nbJours x tarif journalier (voir montantMenageDu).
     montantMenage: integer("montant_menage"),
+    // Gros ménage avant l'arrivée : "moderna", "proprietaire", ou null tant que ce n'est pas décidé.
+    payeur: text("payeur"),
     // Coché une fois la personne payée en liquide (200 MAD/ménage confirmé, 100 ou 200 MAD/jour
     // de cuisine selon avecDejeuner) — permet de calculer ce qu'il reste à payer sans le compter
     // deux fois.

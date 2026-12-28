@@ -28,7 +28,7 @@ export type PublicPlanningEntry = {
   domaineNom: string | null;
   guestName: string;
   role: "menage" | "cuisine";
-  moment: "sejour" | "depart" | "unique";
+  moment: "sejour" | "depart" | "unique" | "arrivee";
   personnelId: string;
   personnelNom: string;
   telephone: string | null;
@@ -467,6 +467,8 @@ function MissionRow({
           </span>
           {e.role === "cuisine" ? (
             <InlineSelect value={e.avecDejeuner ? "oui" : "non"} options={OPTIONS_REPAS} onChange={handleRepasChange} disabled={isPending} />
+          ) : e.moment === "arrivee" ? (
+            <span className="text-xs text-muted-foreground">Gros ménage</span>
           ) : (
             <InlineSelect value={e.moment === "sejour" ? "sejour" : "depart"} options={OPTIONS_MOMENT} onChange={handleMomentChange} disabled={isPending} />
           )}

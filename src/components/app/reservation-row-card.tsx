@@ -30,6 +30,7 @@ import type { RepasLigne } from "@/lib/cuisine-repas-format";
 import { CuisinePlanning } from "@/components/app/cuisine-planning";
 import { MenagePlanning } from "@/components/app/menage-planning";
 import type { ServiceLigne } from "@/lib/menage-jours-format";
+import { GrosMenage } from "@/components/app/gros-menage";
 import { DecomptePersonnel } from "@/components/app/decompte-personnel";
 import { PersonnelAffectationEditor, type PersonnelAssigne } from "@/components/app/personnel-affectation-editor";
 import type { PersonnelOption } from "@/lib/personnel-options";
@@ -119,6 +120,7 @@ export type ReservationRow = {
   contratId: string | null;
   menageSejourAssignes: PersonnelAssigne[];
   menageDepartAssignes: PersonnelAssigne[];
+  grosMenageAssignes: PersonnelAssigne[];
   cuisineAssignes: PersonnelAssigne[];
   // Cuisine repas par repas (planning de la carte, voir lib/cuisine-repas.ts).
   cuisineRepas: RepasLigne[];
@@ -531,12 +533,15 @@ export function ReservationRowCard({ r, kind }: { r: ReservationRow; kind: "in" 
           />
         ) : null}
 
+        {showIn && !r.prolongation ? <GrosMenage reservationId={r.id} assignes={r.grosMenageAssignes} options={r.menageOptions} /> : null}
+
         <DecomptePersonnel
           checkIn={r.checkIn}
           checkOut={r.checkOut}
           cuisine={showIn ? r.cuisineAssignes : []}
           menageSejour={showIn ? r.menageSejourAssignes : []}
           menageDepart={showOut ? r.menageDepartAssignes : []}
+          grosMenage={showIn ? r.grosMenageAssignes : []}
           payeParProprietaireNoms={r.personnelPayeParProprietaireNoms}
           cuisineIncluse={r.repasInclusDansLoyer}
           petitDejOffert={petitDejOffert(r.villaId)}

@@ -110,7 +110,7 @@ export async function CalendrierJour({ date, onglet, now }: { date: Date; onglet
   // Ménage de départ = toute affectation ménage qui n'est pas un ménage "pendant le séjour".
   const menageParResa = new Map<string, string[]>();
   for (const a of affectationsMenage) {
-    if (a.moment === "sejour") continue;
+    if (a.moment === "sejour" || a.moment === "arrivee") continue;
     const list = menageParResa.get(a.reservationId) ?? [];
     list.push(a.nom);
     menageParResa.set(a.reservationId, list);
