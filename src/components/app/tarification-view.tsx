@@ -443,7 +443,11 @@ function TarificationCalendrier({
           onReservationSupprimee(villaId, resa.id);
           setResaSelectionnee(null);
           annulerReservation(resa.id, motif)
-            .then(() => toast.success("Réservation annulée."))
+            .then((beds24) => {
+              if (beds24.statut === "echec") toast.error(`Réservation annulée, mais dates toujours fermées. ${beds24.detail}`);
+              else if (beds24.statut === "ok") toast.success(`Réservation annulée. ${beds24.detail}`);
+              else toast.success("Réservation annulée.");
+            })
             .catch((err) => {
               onReservationRestauree(villaId, resa);
               toast.error(err instanceof Error ? err.message : "Annulation impossible, la réservation a été remise.");
@@ -1360,7 +1364,9 @@ function AnnulerReservationInline({ reservation, onAnnuler }: { reservation: Res
       <p className="text-xs text-muted-foreground">
         {synchronisee
           ? "Nettoyage local uniquement : rien n'est annulé sur Booking.com, Airbnb ou Beds24, et la prochaine synchro ne la recrée pas."
-          : "Nettoyage local uniquement : rien n'est annulé sur Booking.com, Airbnb ou Beds24. Pour rouvrir les dates, utilise « Supprimer »."}
+          : ["direct", "bloque"].includes(normaliseCanal(reservation.canal))
+            ? "Les dates fermées par l'app seront rouvertes sur Airbnb et Booking.com, sauf les nuits prises par une autre réservation."
+            : "Nettoyage local uniquement : rien n'est annulé sur Booking.com, Airbnb ou Beds24, et les dates restent fermées."}
       </p>
       <div className="flex gap-2">
         <Button type="button" variant="outline" size="sm" className="flex-1 max-md:h-10" onClick={() => setOuvert(false)}>

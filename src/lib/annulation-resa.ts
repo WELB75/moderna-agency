@@ -3,8 +3,9 @@
 // testable tel quel.
 //
 // Annuler = soft delete : la ligne passe en statut "annulee" (déjà exclu partout : planning,
-// disponibilités, stats, iCal, liens propriétaires) et garde son ID Beds24. Rien n'est annulé
-// côté Beds24 / Booking.com / Airbnb : c'est uniquement un nettoyage local.
+// disponibilités, stats, iCal, liens propriétaires) et garde son ID Beds24. Aucune réservation
+// n'est annulée côté Beds24 / Booking.com / Airbnb. En revanche, si c'est l'app qui avait fermé les
+// nuits dans Beds24 (blocage ou résa directe saisis à la main), elles sont rouvertes.
 
 export const MOTIFS_ANNULATION = [
   { code: "annulation", libelle: "Annulation" },
@@ -69,4 +70,26 @@ export function reservationsEnChevauchement(reservations: Sejour[]): Set<string>
     }
   }
   return ids;
+}
+
+// Plages de nuits à rouvrir dans Beds24 (bornes INCLUSES, "YYYY-MM-DD") quand on annule un blocage :
+// toutes les nuits de `debut` à `derniere`, sauf celles déjà passées et celles qu'une autre
+// réservation active occupe.
+export function plagesARouvrir(debut: string, derniere: string, occupees: string[], aujourdhui: string): { debut: string; derniere: string }[] {
+  const prises = new Set(occupees);
+  const plages: { debut: string; derniere: string }[] = [];
+  let enCours: { debut: string; derniere: string } | null = null;
+  const fin = new Date(`${derniere}T00:00:00Z`);
+  for (const d = new Date(`${debut}T00:00:00Z`); d <= fin; d.setUTCDate(d.getUTCDate() + 1)) {
+    const nuit = d.toISOString().slice(0, 10);
+    if (nuit < aujourdhui || prises.has(nuit)) {
+      enCours = null;
+    } else if (enCours) {
+      enCours.derniere = nuit;
+    } else {
+      enCours = { debut: nuit, derniere: nuit };
+      plages.push(enCours);
+    }
+  }
+  return plages;
 }

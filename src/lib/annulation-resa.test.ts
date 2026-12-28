@@ -5,6 +5,7 @@ import {
   avertissementEncaisse,
   encaisse,
   libelleMotif,
+  plagesARouvrir,
   reservationsEnChevauchement,
   statutApresSynchro,
 } from "./annulation-resa.ts";
@@ -83,4 +84,17 @@ test("chevauchement : une longue résa en recouvre plusieurs courtes", () => {
 
 test("chevauchement : une fois Nunzio annulée (retirée de la liste), plus d'alerte", () => {
   assert.equal(reservationsEnChevauchement([{ id: "pouna", checkIn: "2026-10-26", checkOut: "2026-10-30" }]).size, 0);
+});
+
+test("réouverture : toutes les nuits du blocage, sans les nuits passées", () => {
+  assert.deepEqual(plagesARouvrir("2026-12-26", "2026-12-31", [], "2026-12-28"), [{ debut: "2026-12-28", derniere: "2026-12-31" }]);
+  assert.deepEqual(plagesARouvrir("2026-12-20", "2026-12-22", [], "2026-12-28"), []);
+});
+
+test("réouverture : les nuits prises par une autre réservation restent fermées", () => {
+  assert.deepEqual(plagesARouvrir("2026-12-28", "2027-01-02", ["2026-12-30", "2026-12-31"], "2026-12-28"), [
+    { debut: "2026-12-28", derniere: "2026-12-29" },
+    { debut: "2027-01-01", derniere: "2027-01-02" },
+  ]);
+  assert.deepEqual(plagesARouvrir("2026-12-30", "2026-12-31", ["2026-12-30", "2026-12-31"], "2026-12-28"), []);
 });
