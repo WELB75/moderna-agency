@@ -1,5 +1,6 @@
 "use server";
 
+import { estFactureDuLogement } from "@/lib/facture-logement";
 import { sejourNommeDans } from "@/lib/caisse-lien";
 
 import { auth, currentUser } from "@clerk/nextjs/server";
@@ -32,7 +33,7 @@ export async function createCashEntry(formData: FormData) {
   const villaId = (villaIds[0] ?? String(formData.get("villaId") ?? "").trim()) || null;
   let reservationId = String(formData.get("reservationId") ?? "").trim() || null;
   const type = String(formData.get("type") ?? "");
-  const categorie = String(formData.get("categorie") ?? "").trim() || null;
+  let categorie = String(formData.get("categorie") ?? "").trim() || null;
   const caisse = String(formData.get("caisse") ?? "societe");
   const financePar = String(formData.get("financePar") ?? "societe");
   const moyenPaiement = String(formData.get("moyenPaiement") ?? "especes");
@@ -74,6 +75,7 @@ export async function createCashEntry(formData: FormData) {
   if (!montantNum || montantNum <= 0) {
     throw new Error("Le montant doit être un nombre positif.");
   }
+  if (type === "depense" && villaId && categorie === "coursier" && estFactureDuLogement(description)) categorie = "hebergement";
   // Voyageur nommé dans la description mais non choisi : on relie au séjour s'il n'y en a qu'un.
   if (!reservationId && villaId && villaIds.length <= 1 && description) {
     const sejours = await getDb()
