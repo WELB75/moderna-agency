@@ -49,6 +49,15 @@ export function Etoiles({ nombre = ETOILES.length }: { nombre?: number }) {
 const TERRE = "/film/terre.webp";
 const GROS_PLAN = "/film/maroc.webp";
 
+// Nuages de la montée : des dégradés déjà flous, qui ne coûtent rien à déplacer.
+const VOILES = [
+  { gauche: "-18%", largeur: "80vw", duree: "1.9s", retard: "0.5s" },
+  { gauche: "52%", largeur: "70vw", duree: "1.7s", retard: "0.8s" },
+  { gauche: "14%", largeur: "55vw", duree: "1.5s", retard: "1.1s" },
+  { gauche: "-10%", largeur: "65vw", duree: "1.6s", retard: "1.35s" },
+  { gauche: "46%", largeur: "85vw", duree: "1.8s", retard: "1.2s" },
+];
+
 export function Ascension() {
   preload(TERRE, { as: "image" });
   preload(GROS_PLAN, { as: "image" });
@@ -61,7 +70,11 @@ export function Ascension() {
         {/* eslint-enable @next/next/no-img-element */}
       </div>
       <div className="asc-brume absolute inset-0 bg-gradient-to-b from-[#7db8ee]/80 via-[#a9d2f5]/35 to-transparent" />
-      <div className="asc-nuages absolute inset-0"><Nuages /></div>
+      <div className="asc-nuages absolute inset-0">
+        {VOILES.map((v, k) => (
+          <span key={k} className="asc-nuage absolute top-0 block" style={{ left: v.gauche, width: v.largeur, height: `calc(${v.largeur} * 0.45)`, animationDuration: v.duree, animationDelay: v.retard }} />
+        ))}
+      </div>
     </div>
   );
 }
