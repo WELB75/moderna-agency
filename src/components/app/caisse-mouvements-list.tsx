@@ -119,8 +119,8 @@ export function CaisseMouvementsList({ entries }: { entries: Entry[] }) {
                   ) : null}
                   {e.guestName ? (
                     <span className="text-xs font-medium text-foreground">· Client : {e.guestName}</span>
-                  ) : e.type !== "remise" && !agence ? (
-                    <span className="text-xs text-amber-600 dark:text-amber-400">· Client non lié</span>
+                  ) : (e.categorie === "femmes_menage" || e.categorie === "cuisinieres") && !agence ? (
+                    <span className="text-xs text-amber-600 dark:text-amber-400">· Séjour à préciser</span>
                   ) : null}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">

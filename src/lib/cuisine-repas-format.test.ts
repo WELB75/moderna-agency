@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compterRepas, joursDuSejour, prixClientDuJour, repasEquivalents, revenuClientCuisine, type RepasLigne } from "./cuisine-repas-format.ts";
+import { compterRepas, joursDuSejour, prixClientDuJour, repasEquivalents, partsCuisiniere, revenuClientCuisine, type RepasLigne } from "./cuisine-repas-format.ts";
 
 const ci = new Date("2026-12-11T15:00:00Z");
 const co = new Date("2026-12-14T11:00:00Z");
@@ -57,4 +57,13 @@ test("repas équivalents : une cuisinière déjà en place sur ces repas n'est p
   repasEquivalents(jours, 1, false, "a", pris);
   const r = repasEquivalents(jours, 1, false, "b", pris);
   assert.equal(r.length, 0);
+});
+
+test("dîner seul : 300 MAD au client et 2 parts pour la cuisinière, à partir du 28/12/2026", () => {
+  const l = [{ jour: "2026-12-29", repas: "diner" as const, personnelId: "a" }];
+  assert.equal(revenuClientCuisine(l).clientPaie, 300);
+  assert.equal(partsCuisiniere(l, "a"), 2);
+  const avant = [{ jour: "2026-12-20", repas: "diner" as const, personnelId: "a" }];
+  assert.equal(revenuClientCuisine(avant).clientPaie, 200);
+  assert.equal(partsCuisiniere(avant, "a"), 1);
 });

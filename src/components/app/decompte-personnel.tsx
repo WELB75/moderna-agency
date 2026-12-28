@@ -71,7 +71,7 @@ export function DecomptePersonnel({
               {p.cuisine.map((l, i) => (
                 <li key={`c${i}`} className="flex justify-between gap-3">
                   <span>
-                    Cuisine : {l.nbRepas} repas sur {l.jours} jour{l.jours > 1 ? "s" : ""} × 100 MAD
+                    Cuisine : {l.nbRepas} repas sur {l.jours} jour{l.jours > 1 ? "s" : ""}
                     {l.parProprietaire ? " · payée par le propriétaire" : ""}
                   </span>
                   <span className={cn("shrink-0 tabular-nums", l.payee && "text-emerald-700")}>

@@ -1,10 +1,12 @@
 "use server";
 
+import { sejourNommeDans } from "@/lib/caisse-lien";
+
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { cashEntries, caisseReconciliations, villas } from "@/db/schema";
+import { cashEntries, caisseReconciliations, reservations, villas } from "@/db/schema";
 import { analyzeCashReceipt } from "@/lib/caisse-receipt-ai";
 import { tracer } from "@/lib/journal";
 import { AGENCE_CHOIX, AGENCE_LIBELLE, descriptionAgence } from "@/lib/depense-agence";
@@ -28,7 +30,7 @@ export async function createCashEntry(formData: FormData) {
   const pourAgence = villaIdsBruts.includes(AGENCE_CHOIX);
   const villaIds = Array.from(new Set(villaIdsBruts)).filter((id) => id !== AGENCE_CHOIX);
   const villaId = (villaIds[0] ?? String(formData.get("villaId") ?? "").trim()) || null;
-  const reservationId = String(formData.get("reservationId") ?? "").trim() || null;
+  let reservationId = String(formData.get("reservationId") ?? "").trim() || null;
   const type = String(formData.get("type") ?? "");
   const categorie = String(formData.get("categorie") ?? "").trim() || null;
   const caisse = String(formData.get("caisse") ?? "societe");
@@ -71,6 +73,14 @@ export async function createCashEntry(formData: FormData) {
   const montantNum = Number(montant.replace(",", "."));
   if (!montantNum || montantNum <= 0) {
     throw new Error("Le montant doit être un nombre positif.");
+  }
+  // Voyageur nommé dans la description mais non choisi : on relie au séjour s'il n'y en a qu'un.
+  if (!reservationId && villaId && villaIds.length <= 1 && description) {
+    const sejours = await getDb()
+      .select({ id: reservations.id, guestName: reservations.guestName, checkIn: reservations.checkIn })
+      .from(reservations)
+      .where(and(eq(reservations.villaId, villaId), ne(reservations.status, "annulee")));
+    reservationId = sejourNommeDans(description, sejours, new Date());
   }
 
   const db = getDb();

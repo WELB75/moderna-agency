@@ -42,6 +42,19 @@ export const PRIX_CLIENT_PAR_REPAS = 100;
 export const PRIX_CLIENT_TROIS_REPAS = 500;
 
 // Ce que le client paie pour un jour de service, selon le nombre de repas préparés ce jour-là.
+// Dîner seul (Kamel, 2026-12-28 : « la plupart ne veulent pas se déplacer pour 100 MAD ») : le client
+// paie 300 MAD, la cuisinière reçoit 200, Moderna garde 100. Pas rétroactif.
+export const DINER_SEUL_DEPUIS = "2026-12-28";
+export const PRIX_CLIENT_DINER_SEUL = 300;
+export const estDinerSeul = (jour: string, repasDuJour: Repas[]) => jour >= DINER_SEUL_DEPUIS && repasDuJour.length === 1 && repasDuJour[0] === "diner";
+
+// Parts de 100 MAD dues à une personne : une par repas, deux pour un dîner seul dans la journée.
+export function partsCuisiniere(lignes: RepasLigne[], personnelId: string): number {
+  return lignes
+    .filter((l) => l.personnelId === personnelId)
+    .reduce((t, l) => t + (estDinerSeul(l.jour, lignes.filter((x) => x.jour === l.jour).map((x) => x.repas)) ? 2 : 1), 0);
+}
+
 export function prixClientDuJour(nbRepas: number): number {
   if (nbRepas <= 0) return 0;
   if (nbRepas >= 3) return PRIX_CLIENT_TROIS_REPAS;
@@ -49,10 +62,10 @@ export function prixClientDuJour(nbRepas: number): number {
 }
 
 export function revenuClientCuisine(lignes: RepasLigne[]): { clientPaie: number; jours: number } {
-  const parJour = new Map<string, number>();
-  for (const l of lignes) parJour.set(l.jour, (parJour.get(l.jour) ?? 0) + 1);
+  const parJour = new Map<string, Repas[]>();
+  for (const l of lignes) parJour.set(l.jour, [...(parJour.get(l.jour) ?? []), l.repas]);
   let clientPaie = 0;
-  for (const nb of parJour.values()) clientPaie += prixClientDuJour(nb);
+  for (const [jour, repas] of parJour) clientPaie += estDinerSeul(jour, repas) ? PRIX_CLIENT_DINER_SEUL : prixClientDuJour(repas.length);
   return { clientPaie, jours: parJour.size };
 }
 

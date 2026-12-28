@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { personnel, personnelAffectations } from "@/db/schema";
-import { joursDuSejour, repasEquivalents, type Repas, type RepasLigne } from "@/lib/cuisine-repas-format";
+import { joursDuSejour, partsCuisiniere, repasEquivalents, type Repas, type RepasLigne } from "@/lib/cuisine-repas-format";
 
 // Planning de cuisine repas par repas (Kamel, 2026-12-19) : une ligne par repas préparé, avec la
 // cuisinière qui l'a préparé. Table créée à la volée (CREATE TABLE IF NOT EXISTS), rien à lancer
@@ -90,9 +90,13 @@ export async function synchroniserAffectationsCuisine(reservationId: string, per
   const db = getDb();
   const toutes = lignes(await db.execute(sql`SELECT reservation_id, jour, repas, personnel_id FROM cuisine_repas WHERE reservation_id = ${reservationId}`));
   let dejaPayee = false;
-  for (const pid of [...new Set(personnelIds)]) {
+  // Ajouter un repas un jour de dîner seul change aussi la part de la cuisinière du dîner.
+  const avecDiner = toutes.filter((l) => l.repas === "diner").map((l) => l.personnel_id);
+  for (const pid of [...new Set([...personnelIds, ...avecDiner])]) {
     const siens = toutes.filter((l) => l.personnel_id === pid);
     const repas = siens.length;
+    // nb_repas sert à la paie : il compte les parts de 100 MAD (dîner seul = 2 parts).
+    const parts = partsCuisiniere(toutes.map((l) => ({ jour: l.jour, repas: l.repas, personnelId: l.personnel_id })), pid);
     const jours = new Set(siens.map((l) => l.jour)).size;
     const [existante] = await db
       .select({ id: personnelAffectations.id, payeAt: personnelAffectations.payeAt, faitAt: personnelAffectations.faitAt })
@@ -101,10 +105,10 @@ export async function synchroniserAffectationsCuisine(reservationId: string, per
       .limit(1);
     if (repas > 0) {
       if (existante) {
-        if (existante.payeAt) dejaPayee = true;
-        await db.update(personnelAffectations).set({ nbJours: jours, nbRepas: repas, avecDejeuner: repas > jours }).where(eq(personnelAffectations.id, existante.id));
+        if (existante.payeAt && personnelIds.includes(pid)) dejaPayee = true;
+        await db.update(personnelAffectations).set({ nbJours: jours, nbRepas: parts, avecDejeuner: repas > jours }).where(eq(personnelAffectations.id, existante.id));
       } else {
-        await db.insert(personnelAffectations).values({ reservationId, personnelId: pid, moment: "unique", nbJours: jours, nbRepas: repas, avecDejeuner: repas > jours }).onConflictDoNothing();
+        await db.insert(personnelAffectations).values({ reservationId, personnelId: pid, moment: "unique", nbJours: jours, nbRepas: parts, avecDejeuner: repas > jours }).onConflictDoNothing();
       }
     } else if (existante) {
       if (!existante.payeAt && !existante.faitAt) await db.delete(personnelAffectations).where(eq(personnelAffectations.id, existante.id));

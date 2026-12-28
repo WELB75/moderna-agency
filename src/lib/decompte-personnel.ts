@@ -83,7 +83,8 @@ export function calculerDecompte(e: {
     const jours = a.nbJours ?? nuits;
     const nbRepas = nbRepasCuisine(a, nuits);
     const total = parProprietaire ? 0 : nbRepas * TARIF_REPAS;
-    personne(a).cuisine.push({ jours, nbRepas, total, payee: a.payeAt !== null, parProprietaire });
+    const notes = (e.repas ?? []).filter((l) => l.personnelId === a.personnelId).length;
+    personne(a).cuisine.push({ jours, nbRepas: notes || nbRepas, total, payee: a.payeAt !== null, parProprietaire });
     // Cuisine comprise dans le loyer : le client ne paie rien en plus, Moderna supporte le coût.
     if (!e.cuisineIncluse && !parProprietaire) {
       if (!e.petitDejOffert) clientPaieAncien += jours * MARGE_PAR_JOUR + nbRepas * PRIX_CLIENT_PAR_REPAS;

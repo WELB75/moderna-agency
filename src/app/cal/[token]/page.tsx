@@ -4,12 +4,13 @@ import { notFound } from "next/navigation";
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { interventions, personnel, personnelAffectations, reservations } from "@/db/schema";
+import { interventions, reservations } from "@/db/schema";
 import { getTarification, type TarificationVilla } from "@/lib/pricelabs/sync";
 import { CANAL_SEJOUR_PROPRIETAIRE, villaDuCalendrierToken } from "@/lib/calendrier-partage";
 import { nowInMorocco } from "@/lib/now";
 import { getBilanProprietaire } from "@/lib/bilan-proprietaire";
-import { TarificationView } from "@/components/app/tarification-view";
+import { CalendrierMoisProprietaire } from "@/components/app/calendrier-mois-proprietaire";
+import { servicesDesSejours } from "@/lib/services-sejours";
 import { ProprietaireReservation, type SejourProprietaire } from "@/components/app/proprietaire-reservation";
 import { BilanProprietaire } from "@/components/app/bilan-proprietaire";
 import { Logo } from "@/components/app/logo";
@@ -134,20 +135,7 @@ export default async function CalendrierPartagePage({ params }: { params: Promis
       : []
     ).map((f) => [f.id, f])
   );
-  const services = new Map<string, { cuisine: boolean; menageSejour: boolean }>();
-  if (ids.length) {
-    const affectations = await db
-      .select({ reservationId: personnelAffectations.reservationId, role: personnel.role, moment: personnelAffectations.moment })
-      .from(personnelAffectations)
-      .innerJoin(personnel, eq(personnelAffectations.personnelId, personnel.id))
-      .where(inArray(personnelAffectations.reservationId, ids));
-    for (const a of affectations) {
-      const cur = services.get(a.reservationId) ?? { cuisine: false, menageSejour: false };
-      if (a.role === "cuisine") cur.cuisine = true;
-      if (a.role === "menage" && a.moment === "sejour") cur.menageSejour = true;
-      services.set(a.reservationId, cur);
-    }
-  }
+  const services = await servicesDesSejours(ids);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-8">
@@ -161,7 +149,7 @@ export default async function CalendrierPartagePage({ params }: { params: Promis
       </div>
       <ProprietaireReservation token={token} nomParDefaut={villa.proprietaireNom || "Propriétaire"} sejours={sejours} />
       <ReservesProprietaire token={token} reserves={reserves} />
-      <TarificationView key={cleGrille} initialVillas={tarifs} lectureSeule />
+      {tarifs[0] ? <CalendrierMoisProprietaire key={cleGrille} villa={tarifs[0]} aujourdhui={aujourdhui} /> : null}
       {/* Bilan mensuel — Fouad, 2026-10-24 : "chaque mois, combien ils ont dépensé [...] et combien
           ils ont encaissé sur Airbnb, en direct [...] un petit graphique sur la même page", pour
           que le propriétaire voie la traçabilité et les chiffres d'un coup d'œil. Règles de calcul
@@ -190,7 +178,6 @@ export default async function CalendrierPartagePage({ params }: { params: Promis
               const total = f?.total ? Number(f.total) : 0;
               const paye = f?.paye ? Number(f.paye) : 0;
               const devise = f?.devise ?? "EUR";
-              const srv = services.get(r.id);
               return (
                 <li key={r.id} className="space-y-1 px-4 py-2.5">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -218,8 +205,7 @@ export default async function CalendrierPartagePage({ params }: { params: Promis
                         </span>
                       </>
                     ) : null}
-                    <span>Cuisinière : {srv?.cuisine ? "oui" : "non"}</span>
-                    <span>Ménage pendant le séjour : {srv?.menageSejour ? "oui" : "non"}</span>
+                    <span>Services pris : {services.get(r.id)?.join(" · ") || "aucun pour l'instant"}</span>
                   </div>
                 </li>
               );

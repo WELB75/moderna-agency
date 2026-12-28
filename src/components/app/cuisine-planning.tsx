@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { affecterCuisiniere, changerCuisiniereDuJour, definirRepas, retirerCuisiniere } from "@/lib/actions/cuisine-repas";
 import { markAffectationPaidSolo, setAffectationQualiteNote, unmarkAffectationPaid, updateAffectationCommentaire } from "@/lib/actions/personnel";
-import { REPAS, LIBELLE_REPAS, joursDuSejour, type Repas, type RepasLigne } from "@/lib/cuisine-repas-format";
+import { REPAS, LIBELLE_REPAS, joursDuSejour, partsCuisiniere, type Repas, type RepasLigne } from "@/lib/cuisine-repas-format";
 import { estPayeParProprietaire, nbRepasCuisine, TARIF_REPAS } from "@/lib/personnel-tarifs";
 import type { PersonnelOption } from "@/lib/personnel-options";
 import {
@@ -146,7 +146,7 @@ export function CuisinePlanning({
     const nb = detail ? siens.length : nbRepasCuisine(a, nuits);
     const nbJours = detail ? new Set(siens.map((l) => l.jour)).size : (a.nbJours ?? nuits);
     const proprietaire = estPayeParProprietaire(payeParProprietaireNoms, a.nom);
-    return { a, nb, nbJours, montant: proprietaire ? 0 : nb * TARIF_REPAS, proprietaire };
+    return { a, nb, nbJours, montant: proprietaire ? 0 : (siens.length > 0 ? partsCuisiniere(repas, a.personnelId) : nb) * TARIF_REPAS, proprietaire };
   });
   const totalRepas = cuisinieres.reduce((t, c) => t + c.nb, 0);
   const totalMontant = cuisinieres.reduce((t, c) => t + c.montant, 0);
@@ -320,7 +320,7 @@ export function CuisinePlanning({
       ) : null}
 
       <p className="border-t border-border/60 px-3 py-2 text-[0.6875rem] text-muted-foreground">
-        Chaque repas (petit-déjeuner, déjeuner ou dîner) = 100 MAD pour la cuisinière. Le client paie par jour : 1 repas 200 MAD, 2 repas 300 MAD, les 3 repas 500 MAD. Pour une autre cuisinière un jour donné, changez-la sur la ligne du jour.
+        Chaque repas (petit-déjeuner, déjeuner ou dîner) = 100 MAD pour la cuisinière. Le client paie par jour : 1 repas 200 MAD, 2 repas 300 MAD, les 3 repas 500 MAD. Un dîner seul dans la journée : 300 MAD au client, 200 MAD pour la cuisinière. Pour une autre cuisinière un jour donné, changez-la sur la ligne du jour.
       </p>
     </section>
   );
