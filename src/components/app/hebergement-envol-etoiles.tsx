@@ -30,8 +30,8 @@ export function EnvolEtoiles({ onFin }: { onFin: () => void }) {
       <Ascension />
       <SurMarrakech>
         <div className="heb-fusee relative">
-          <span className="heb-trainee absolute left-1/2 top-[88%] h-[26vh] w-8 -translate-x-1/2 rounded-full bg-gradient-to-b from-white/90 via-[#ffb3d1]/50 to-transparent blur-md" />
-          <span className="relative block drop-shadow-[0_0_26px_rgba(255,190,215,0.9)]"><Logo size={64} /></span>
+          <span className="heb-trainee absolute left-1/2 top-[88%] h-[26vh] w-8 -translate-x-1/2 bg-[radial-gradient(50%_60%_at_50%_30%,rgba(255,255,255,0.85),rgba(255,179,209,0.35)_55%,transparent_100%)]" />
+          <span className="relative block rounded-[18px] shadow-[0_0_28px_6px_rgba(255,190,215,0.55)]"><Logo size={64} /></span>
         </div>
       </SurMarrakech>
       <svg viewBox="0 0 32 32" className="heb-arrivee absolute left-1/2 top-[15%] -ml-6 size-12 drop-shadow-[0_0_16px_rgba(255,255,255,0.95)]" aria-hidden>
