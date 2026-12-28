@@ -1,5 +1,6 @@
 import { depenseAChargeDeModerna } from "@/lib/petit-dej-offert";
-import { and, asc, eq, gt, gte, inArray, ne } from "drizzle-orm";
+import { servicesDesSejours } from "@/lib/services-sejours";
+import { and, asc, eq, gt, gte, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, reservations } from "@/db/schema";
 import { normaliseCanal } from "@/lib/canal";
@@ -48,6 +49,7 @@ export type SejourBilan = {
   nuitsDansLeMois: number;
   montant: number; // part du loyer (EUR) attribuée à ce mois
   depuisEncaissement?: boolean; // loyer non saisi : montant = somme déjà encaissée
+  services: string[]; // cuisinière, ménage, piscine chauffée... pris par le voyageur
   loyerConnu: boolean; // false : séjour sans loyer renseigné (compte pour les nuits, pas pour les loyers)
 };
 
@@ -73,6 +75,9 @@ export type MoisBilan = {
   solde: number;
   sejours: SejourBilan[];
   depensesLignes: DepenseBilan[];
+  // Autres dépenses rattachées au logement (ménage, cuisine, courses réglés par l'agence) :
+  // visibles par le propriétaire mais NON déduites de son solde.
+  autresLignes: DepenseBilan[];
 };
 
 export type BilanProprietaire = {
@@ -159,7 +164,6 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
         and(
           eq(cashEntries.villaId, villaId),
           eq(cashEntries.type, "depense"),
-          inArray(cashEntries.categorie, [...CATEGORIES_DEPENSES_PROPRIETAIRE]),
           gte(cashEntries.createdAt, debut)
         )
       )
@@ -198,6 +202,9 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
       };
     })
     .filter((s) => s.jourOut > s.jourIn);
+
+  const services = await servicesDesSejours(sejours.map((s) => s.id));
+  const estDeduite = (categorie: string | null) => (CATEGORIES_DEPENSES_PROPRIETAIRE as readonly string[]).includes(categorie ?? "");
 
   // Du premier mois du bilan jusqu'au mois en cours, prolongé jusqu'au dernier mois touché par un
   // séjour confirmé (prévisionnel) — borné pour qu'une résa saisie très loin n'étire pas la page.
@@ -246,23 +253,26 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
         nuitsTotal,
         nuitsDansLeMois,
         montant,
+        services: services.get(s.id) ?? [],
         loyerConnu: s.loyerConnu,
         depuisEncaissement: s.depuisEncaissement,
       });
     }
 
     const cle = cleMois(annee, m);
-    const depensesLignes: DepenseBilan[] = lignesDepenses
+    const lignesDuMois: DepenseBilan[] = lignesDepenses
       .filter((d) => isoJourMaroc(new Date(d.createdAt)).slice(0, 7) === cle)
       .map((d) => ({
         id: d.id,
         date: isoJourMaroc(new Date(d.createdAt)),
         libelle: (d.description ?? "").trim() || (d.categorie === "jardinier" ? "Jardinage" : d.categorie === "autre" ? "Dépense" : "Dépense pour le logement"),
-        categorie: d.categorie ?? "hebergement",
+        categorie: d.categorie ?? "personnel",
         montantEur: versEuros(Number(d.montant), d.devise, madParEur),
         montantOrigine: Number(d.montant),
         devise: d.devise,
       }));
+    const depensesLignes = lignesDuMois.filter((d) => estDeduite(d.categorie));
+    const autresLignes = lignesDuMois.filter((d) => !estDeduite(d.categorie));
     const depenses = depensesLignes.reduce((somme, d) => somme + d.montantEur, 0);
 
     mois.push({
@@ -277,6 +287,7 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
       solde: loyers - depenses,
       sejours: sejoursDuMois,
       depensesLignes,
+      autresLignes,
     });
   }
 

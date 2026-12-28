@@ -1,5 +1,7 @@
 "use client";
 
+import { Fragment } from "react";
+
 import { ChevronDown } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 import { CanalDot } from "@/components/app/canal-badge";
@@ -170,7 +172,7 @@ function LigneDepense({ d }: { d: DepenseBilan }) {
 }
 
 function LigneMois({ m }: { m: MoisBilan }) {
-  const aDuDetail = m.sejours.length > 0 || m.depensesLignes.length > 0;
+  const aDuDetail = m.sejours.length > 0 || m.depensesLignes.length > 0 || m.autresLignes.length > 0;
   const sousTitre = `${m.nuits} nuit${m.nuits > 1 ? "s" : ""} louée${m.nuits > 1 ? "s" : ""}`;
 
   const resume = (
@@ -233,7 +235,10 @@ function LigneMois({ m }: { m: MoisBilan }) {
           ) : (
             <ul className="space-y-1.5">
               {m.sejours.map((s) => (
-                <LigneSejour key={s.id} s={s} />
+                <Fragment key={s.id}>
+                  <LigneSejour s={s} />
+                  {s.services.length > 0 ? <li className="-mt-1 text-muted-foreground">A pris : {s.services.join(" · ")}</li> : null}
+                </Fragment>
               ))}
             </ul>
           )}
@@ -250,6 +255,16 @@ function LigneMois({ m }: { m: MoisBilan }) {
             </ul>
           )}
         </div>
+        {m.autresLignes.length > 0 ? (
+          <div className="space-y-1.5">
+            <p className="font-semibold uppercase tracking-wide text-[0.625rem] text-muted-foreground">Ménage, cuisine et courses (non déduits de votre solde)</p>
+            <ul className="space-y-1.5">
+              {m.autresLignes.map((d) => (
+                <LigneDepense key={d.id} d={d} />
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <p className="flex items-center justify-between gap-3 border-t pt-2 font-medium">
           <span>Solde du mois (loyers − dépenses)</span>
           <span className="tabular-nums">{eur(m.solde)}</span>
@@ -291,7 +306,7 @@ export function BilanProprietaire({ mois }: { mois: MoisBilan[] }) {
     autre: Math.round(m.parCanal.autre),
   }));
 
-  const rienDuTout = mois.every((m) => m.nuits === 0 && m.depensesLignes.length === 0);
+  const rienDuTout = mois.every((m) => m.nuits === 0 && m.depensesLignes.length === 0 && m.autresLignes.length === 0);
   if (rienDuTout) {
     return (
       <div className="rounded-xl border bg-card px-4 py-6 text-center text-sm text-muted-foreground">

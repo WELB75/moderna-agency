@@ -229,7 +229,7 @@ export function calculerCouts(e: {
       const nbRepas = nbRepasCuisine(a, nuits);
       const mad = nbRepas * TARIF_REPAS;
       const sans = sansCout(a);
-      const repas = a.nbRepas != null ? `, ${nbRepas} repas` : a.avecDejeuner ? ", petit-déj + déjeuner" : ", petit-déj";
+      const repas = a.nbRepas != null ? ", repas notés" : a.avecDejeuner ? ", petit-déj + déjeuner" : ", petit-déj";
       couts.push({
         cle: `cuisine-${a.nom}`,
         categorie: "cuisine",
