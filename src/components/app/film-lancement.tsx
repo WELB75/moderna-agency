@@ -1,9 +1,10 @@
-import { CarteMaroc, Etoiles, Nuages, SurMarrakech } from "@/components/app/decor-ciel";
+import { Ascension, Etoiles, SurMarrakech } from "@/components/app/decor-ciel";
 import { Logo } from "@/components/app/logo";
 
-// Ouverture de l'app (Kamel, 2026-12-25, surprise pour l'équipe) : le logo décolle de Marrakech, sur la
-// carte du Maroc, traverse les nuages et file vers les étoiles, en moins de 5 secondes. L'app se charge dessous
-// pendant ce temps. Uniquement du CSS (globals.css, « film-* ») : ça part dès l'arrivée du HTML.
+// Ouverture de l'app (Kamel, 2026-12-25, surprise pour l'équipe) : le logo décolle de Marrakech, on
+// monte avec lui à travers les nuages, le Maroc puis la Terre s'effacent, et il ne reste que
+// l'espace. 5 secondes. L'app se charge dessous pendant ce temps. Uniquement du CSS (globals.css,
+// « film-* » et « asc-* ») : ça part dès l'arrivée du HTML.
 //
 // Une fois par ouverture : un rechargement ou une mise à jour garde le petit écran bordeaux
 // (ecran-lancement.tsx). Un appui passe le film. Posé hors du <Suspense> du layout, sinon il
@@ -14,10 +15,9 @@ export function FilmLancement() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: SCRIPT }} />
-      <div className="film fixed inset-0 overflow-hidden bg-gradient-to-b from-[#03040f] via-[#0a0f2c] to-[#1c2a5c]" aria-hidden>
-        <Etoiles nombre={45} />
-        <CarteMaroc />
-        <div className="film-ciel absolute inset-0 bg-gradient-to-b from-[#8cc4ee] via-[#cfe7f8] to-white"><Nuages /></div>
+      <div className="film fixed inset-0 overflow-hidden bg-gradient-to-b from-[#010208] via-[#040716] to-[#0b1230]" aria-hidden>
+        <div className="asc-etoiles absolute inset-0"><Etoiles /></div>
+        <Ascension />
         <SurMarrakech>
           <div className="film-logo relative">
             <span className="film-trainee absolute left-1/2 top-[88%] h-[26vh] w-8 -translate-x-1/2 rounded-full bg-gradient-to-b from-white/90 via-[#ffb3d1]/50 to-transparent blur-md" />

@@ -1085,23 +1085,57 @@ svg.lucide[stroke-width="2"] {
 }
 
 /* Paiement reçu : le logo quitte la Terre et file vers les étoiles, puis le message apparaît. */
-.heb-espace { animation: heb-ciel 6.2s linear both; }
-.heb-etoiles { animation: heb-etoiles-defile 6.2s ease-in-out both; }
+.heb-espace { animation: heb-ciel 7s linear both; }
+.heb-etoiles { animation: heb-etoiles-defile 7s ease-in-out both; }
 .heb-etoile { animation: heb-scintille 2.6s ease-in-out infinite; }
-.carte-zoom { animation: carte-zoom 2.4s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
-.carte-onde { opacity: 0; animation: carte-onde 1.1s ease-out 0.6s 2; }
-@keyframes carte-zoom {
-  from { transform: scale(1.35); }
-  to { transform: scale(1); }
+/* Montée depuis le Maroc, 4,2 s, commune à l'ouverture de l'app et au paiement reçu. Le zoom arrière
+   avance par paliers de même rapport (4 → 2 → 1 → …) : la vitesse paraît constante, comme en vrai. */
+.asc, .asc-etoiles { --r: 50vmax; }
+.asc-monde { animation: asc-monde 4.2s linear both; }
+.asc-pres { animation: asc-pres 4.2s linear both; }
+.asc-globe { animation: asc-globe 4.2s linear both; }
+.asc-brume { animation: asc-brume 4.2s linear both; }
+.asc-nuages { opacity: 0; filter: blur(15px); animation: asc-nuages 4.2s linear both; }
+.asc-etoiles { animation: asc-etoiles 4.2s linear both; }
+@keyframes asc-monde {
+  0%, 20% { transform: translate3d(0, 0, 0) scale(4); opacity: 1; }
+  31% { transform: translate3d(0, 0, 0) scale(2.5); }
+  42% { transform: translate3d(0, 1vh, 0) scale(1.45); }
+  53% { transform: translate3d(0, 3vh, 0) scale(0.8); }
+  65% { transform: translate3d(0, 9vh, 0) scale(0.45); opacity: 1; }
+  78% { transform: translate3d(0, 19vh, 0) scale(0.23); opacity: 0.85; }
+  100% { transform: translate3d(0, 40vh, 0) scale(0.06); opacity: 0; }
 }
-@keyframes carte-onde {
-  0% { opacity: 1; transform: scale(0.2); }
-  100% { opacity: 0; transform: scale(2); }
+@keyframes asc-pres {
+  0%, 38% { opacity: 1; }
+  55%, 100% { opacity: 0; }
 }
-.heb-fusee { animation: heb-fusee 3.1s cubic-bezier(0.5, 0, 0.35, 1) both; }
-.heb-trainee { animation: heb-trainee 3.1s ease-in both; }
-.heb-arrivee { animation: heb-arrivee 3.3s ease-out 2.8s both; }
-.heb-recu { animation: heb-recu 0.7s ease-out 2.9s both; }
+/* Sous le gros plan, le globe n'apparaît qu'une fois assez loin pour ne pas être flou. */
+@keyframes asc-globe {
+  0%, 24% { opacity: 0; }
+  38%, 100% { opacity: 1; }
+}
+@keyframes asc-brume {
+  0%, 22% { opacity: 1; }
+  62%, 100% { opacity: 0; }
+}
+@keyframes asc-nuages {
+  0%, 22% { opacity: 0; }
+  34%, 46% { opacity: 0.65; }
+  62%, 100% { opacity: 0; }
+}
+@keyframes asc-etoiles {
+  0%, 25% { opacity: 0; }
+  70%, 100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .asc-monde, .asc-brume, .asc-nuages { display: none; }
+  .asc-etoiles { animation: none; }
+}
+.heb-fusee { animation: heb-fusee 4.1s cubic-bezier(0.45, 0, 0.55, 1) both; }
+.heb-trainee { animation: heb-trainee 4.1s ease-in both; }
+.heb-arrivee { animation: heb-arrivee 2.4s ease-out 3.8s both; }
+.heb-recu { animation: heb-recu 0.7s ease-out 3.9s both; }
 @keyframes heb-etoiles-defile {
   from { transform: translate3d(0, -5vh, 0); }
   to { transform: translate3d(0, 3vh, 0); }
@@ -1112,11 +1146,11 @@ svg.lucide[stroke-width="2"] {
 }
 @keyframes heb-fusee {
   0% { transform: scale(0); opacity: 0; }
-  20% { transform: scale(1.2); opacity: 1; }
-  36% { transform: scale(1); }
-  48% { transform: translate3d(0, 1vh, 0) scale(0.92); }
-  92% { opacity: 1; }
-  100% { transform: translate3d(0, -48vh, 0) scale(0.25); opacity: 0; }
+  10% { transform: scale(1.2); opacity: 1; }
+  20% { transform: scale(1); }
+  45% { transform: translate3d(0, calc(9.2vmax - 18vh), 0) scale(1.2); }
+  75% { transform: translate3d(0, calc(9.2vmax - 20vh), 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(0, calc(9.2vmax - 45vh), 0) scale(0.15); opacity: 0; }
 }
 @keyframes heb-trainee {
   0%, 8% { opacity: 0; }
@@ -1134,47 +1168,37 @@ svg.lucide[stroke-width="2"] {
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .heb-espace, .heb-etoiles, .heb-etoile, .carte-zoom, .carte-onde, .heb-arrivee, .heb-recu { animation: none; }
+  .heb-espace, .heb-etoiles, .heb-etoile, .heb-arrivee, .heb-recu { animation: none; }
   .heb-fusee { display: none; }
 }
 
-/* Ouverture de l'app : des nuages au Maroc puis aux étoiles (components/app/film-lancement.tsx), 4,4 s. Le film
+/* Ouverture de l'app : du Maroc à l'espace (components/app/film-lancement.tsx), 5 s. Le film
    passe devant l'écran de lancement (z-index 100) ; si l'app charge encore à la fin, cet écran prend
    la suite sur le même fond de nuit. Tout s'arrête après le film : rien ne tourne derrière l'app. */
-.film { z-index: 110; animation: film-fin 0.4s ease-in 4.4s both; }
+.film { z-index: 110; animation: film-fin 0.4s ease-in 4.6s both; }
 html[data-film="vu"] .film { display: none; }
-html:not([data-film="vu"]) .lancement { background: linear-gradient(to bottom, #03040f, #0a0f2c, #1c2a5c); }
-.film .heb-etoiles { animation-duration: 4.8s; }
-.film .carte-zoom { animation: carte-zoom 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
-.film .carte-onde { animation-delay: 0.3s; animation-iteration-count: 1; }
+html:not([data-film="vu"]) .lancement { background: linear-gradient(to bottom, #010208, #040716, #0b1230); }
+.film .heb-etoiles { animation-duration: 5s; }
 .film .heb-etoile { animation-iteration-count: 3; }
 .film .heb-envol-nuage { animation-iteration-count: 3 !important; }
-.film-ciel { animation: film-ciel 1.8s ease-in-out 1.25s both; }
-.film-logo { animation: film-logo 2.9s cubic-bezier(0.4, 0, 0.4, 1) 0.3s both; }
-.film-trainee { animation: film-trainee 2.9s ease-in 0.3s both; }
-.film-etoile { animation: heb-arrivee 1.4s ease-out 3.1s both; }
-.film-nom { animation: heb-recu 0.45s ease-out 3.2s both; }
+.film-logo { animation: film-logo 4.2s cubic-bezier(0.45, 0, 0.55, 1) both; }
+.film-trainee { animation: film-trainee 4.2s ease-in both; }
+.film-etoile { animation: heb-arrivee 1.2s ease-out 3.8s both; }
+.film-nom { animation: heb-recu 0.45s ease-out 3.9s both; }
 @keyframes film-fin {
   to { opacity: 0; visibility: hidden; }
 }
-@keyframes film-ciel {
-  0% { opacity: 0; visibility: visible; }
-  22%, 76% { opacity: 1; }
-  100% { opacity: 0; visibility: hidden; }
-}
 @keyframes film-logo {
   0% { transform: scale(0); opacity: 0; }
-  10% { transform: scale(1.2); opacity: 1; }
-  17% { transform: scale(1); }
-  27% { transform: translate3d(0, 1vh, 0) scale(0.92); }
-  50% { transform: translate3d(0, -14vh, 0) scale(1.3) rotate(3deg); }
-  72% { transform: translate3d(0, -17vh, 0) scale(1.2) rotate(0deg); }
-  92% { opacity: 1; }
-  100% { transform: translate3d(0, -37vh, 0) scale(0.2); opacity: 0; }
+  9% { transform: scale(1.2); opacity: 1; }
+  20% { transform: scale(1); }
+  45% { transform: translate3d(0, calc(9.2vmax - 18vh), 0) scale(1.2); }
+  75% { transform: translate3d(0, calc(9.2vmax - 20vh), 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(0, calc(9.2vmax - 40vh), 0) scale(0.15); opacity: 0; }
 }
 @keyframes film-trainee {
-  0%, 28% { opacity: 0; }
-  45%, 100% { opacity: 1; }
+  0%, 20% { opacity: 0; }
+  35%, 100% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .film { display: none; }
