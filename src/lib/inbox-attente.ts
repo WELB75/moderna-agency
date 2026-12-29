@@ -17,8 +17,8 @@ export async function calculerAttente(): Promise<Attente[]> {
   const { items } = await chargerBoiteReception();
   const limite = Date.now() - WHATSAPP_JOURS * 86_400_000;
   return items
-    .filter((c) => c.unread)
+    .filter((c) => c.awaitingReply)
     .filter((c) => c.channel !== "whatsapp" || new Date(c.lastAt).getTime() >= limite)
-    .map((c) => ({ key: c.key, lastAt: new Date(c.lastAt).getTime(), channel: c.channel, nom: c.name ?? null, logement: c.logement ?? null }));
+    .map((c) => ({ key: c.key, lastAt: new Date(c.lastAt).getTime(), channel: c.channel, nom: c.name ?? null, logement: c.logement ?? null, type: c.logementType ?? null, nonLu: c.unread, equipe: ["Ménage", "Cuisine", "Technicien"].includes(c.statusLabel) }));
 }
 

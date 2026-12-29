@@ -14,6 +14,7 @@ const isPublicRoute = createRouteMatcher([
   "/api/telegram-webhook",
   "/api/telegram-rappels", // crons matin/soir, protégés par CRON_SECRET dans la route
   "/api/staff-requests/sweep",
+  "/api/relances/sweep", // relances de Mohamed et Imane, protégé par CRON_SECRET dans la route
   "/api/maintenance/dispatch",
   "/api/messages-agent/apprendre", // cron quotidien (mémoire de l'agent IA), protégé par CRON_SECRET dans la route
   "/api/beds24/sync", // cron quotidien, protégé par CRON_SECRET dans la route

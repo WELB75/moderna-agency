@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  BellRing,
   Wallet,
   Receipt,
   ClipboardCheck,
@@ -60,6 +61,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { href: "/chat", label: "Messages", icon: MessagesSquare, essentiel: 3 },
       { href: "/demandes", label: "Demandes voyageurs", icon: ConciergeBell, essentiel: 9 },
+      { href: "/relances", label: "À traiter", icon: BellRing },
       { href: "/memoire-agent", label: "Mémoire de l'agent", icon: Brain },
       { href: "/inventaire", label: "États des lieux", icon: ClipboardCheck },
       { href: "/maintenance", label: "Maintenance", icon: Wrench, essentiel: 8 },
