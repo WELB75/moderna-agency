@@ -1,7 +1,6 @@
 "use server";
 
-import { executerPression, telephoneResponsable } from "@/lib/pression";
-import { responsableDe } from "@/lib/pression-regles";
+import { executerPression } from "@/lib/pression";
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
 import { and, eq, sql } from "drizzle-orm";
@@ -31,6 +30,11 @@ function resumeParService(l: { serviceKey: string; serviceLabel: string; jour: s
     })
     .join(" ; ");
 }
+
+// Mohamed, villa manager : reçoit chaque demande de l'espace voyageur sur WhatsApp, en plus des
+// numéros de l'équipe (Kamel, 2026-12-05 : « quand ils ont fini tout ça, il faudrait que ça envoie
+// directement sur WhatsApp un message à Mohamed »).
+const WHATSAPP_VILLA_MANAGER = "+33768907966";
 
 // Demandes de services du voyageur depuis son lien public /sejour/[id] — volontairement sans
 // connexion : la réservation désignée par l'adresse (UUID aléatoire) borne la portée, et tout est
@@ -111,14 +115,14 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
     detail: resumeParService(lignes.map((l) => ({ serviceKey: l.serviceKey, serviceLabel: l.serviceLabel, jour: l.jour, nbPersonnes: l.nbPersonnes ?? 1 }))),
   });
   await synchroniserNotesVoyageur(reservationId);
+  await executerPression({ seulementNouveautes: true }).catch((e) => console.error("Relances :", e));
 
   try {
     const resume = lignes
       .map((l) => `${l.serviceLabel} le ${l.jour.slice(8, 10)}/${l.jour.slice(5, 7)}${l.heure === HEURE_FLEXIBLE ? "" : ` à ${l.heure}`} (${l.nbPersonnes} pers.)${l.note ? ` — ${l.note}` : ""}`)
       .join("\n• ");
     const message = `Demande de services — ${resa.guestName}${resa.villaNom ? `, ${resa.villaNom}${resa.villaNumero ? ` (n°${resa.villaNumero})` : ""}` : ""} :\n• ${resume}`;
-    await Promise.all([notifyPhoneWhatsApp(telephoneResponsable(responsableDe(resa.villaType)), message), notifyStaffWhatsApp(message)]);
-    await executerPression({ seulementNouveautes: true });
+    await Promise.all([notifyPhoneWhatsApp(WHATSAPP_VILLA_MANAGER, message), notifyStaffWhatsApp(message)]);
   } catch (err) {
     console.error("Notification demande de services:", err);
   }
@@ -131,7 +135,7 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
 // Côté voyageur (lien public) : annuler ou modifier une de ses demandes tant qu'elle n'est pas
 // terminée (Kamel, 2026-12-05 : « supprimer ou modifier une demande une fois validée, directement
 // depuis l'espace »). La demande doit appartenir à la réservation du lien. Une annulation ou une
-// modification d'une demande déjà confirmée prévient le responsable et l'équipe.
+// modification d'une demande déjà confirmée prévient Mohamed et l'équipe.
 async function demandeDuVoyageur(reservationId: string, demandeId: string) {
   if (!UUID_RE.test(reservationId) || !UUID_RE.test(demandeId)) return null;
   const [d] = await getDb()
@@ -145,13 +149,13 @@ async function demandeDuVoyageur(reservationId: string, demandeId: string) {
 async function prevenirEquipe(reservationId: string, texte: string) {
   try {
     const [resa] = await getDb()
-      .select({ guestName: reservations.guestName, villaNom: villas.nom, villaType: villas.type })
+      .select({ guestName: reservations.guestName, villaNom: villas.nom })
       .from(reservations)
       .leftJoin(villas, eq(reservations.villaId, villas.id))
       .where(eq(reservations.id, reservationId))
       .limit(1);
     const message = `${texte} — ${resa?.guestName ?? ""}${resa?.villaNom ? `, ${resa.villaNom}` : ""}`;
-    await Promise.all([notifyPhoneWhatsApp(telephoneResponsable(responsableDe(resa?.villaType)), message), notifyStaffWhatsApp(message)]);
+    await Promise.all([notifyPhoneWhatsApp(WHATSAPP_VILLA_MANAGER, message), notifyStaffWhatsApp(message)]);
   } catch (err) {
     console.error("Notification modification de demande :", err);
   }
@@ -294,7 +298,7 @@ export async function definirHeuresVoyageur(reservationId: string, checkInTime: 
 
   const db = getDb();
   const [resa] = await db
-    .select({ checkIn: reservations.checkIn, checkOut: reservations.checkOut, villaId: reservations.villaId, villaNom: villas.nom, villaType: villas.type, guestName: reservations.guestName, status: reservations.status })
+    .select({ checkIn: reservations.checkIn, checkOut: reservations.checkOut, villaId: reservations.villaId, villaNom: villas.nom, guestName: reservations.guestName, status: reservations.status })
     .from(reservations)
     .leftJoin(villas, eq(reservations.villaId, villas.id))
     .where(eq(reservations.id, reservationId))
@@ -323,7 +327,7 @@ export async function definirHeuresVoyageur(reservationId: string, checkInTime: 
   await noterActivite({ reservationId, type: "horaires", cle: "horaires", titre: "Horaires choisis", detail: `Arrivée ${checkInTime.replace(":", "h")}, départ ${checkOutTime.replace(":", "h")}` });
   try {
     const message = `Heures choisies par le voyageur — ${resa.guestName}${resa.villaNom ? `, ${resa.villaNom}` : ""} : arrivée ${checkInTime.replace(":", "h")}, départ ${checkOutTime.replace(":", "h")}.`;
-    await Promise.all([notifyPhoneWhatsApp(telephoneResponsable(responsableDe(resa.villaType)), message), notifyStaffWhatsApp(message)]);
+    await Promise.all([notifyPhoneWhatsApp(WHATSAPP_VILLA_MANAGER, message), notifyStaffWhatsApp(message)]);
   } catch (err) {
     console.error("Notification heures voyageur :", err);
   }

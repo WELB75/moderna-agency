@@ -8,28 +8,16 @@ import { villaEstGeree } from "@/lib/domaines-actifs";
 import { calculerEcheance } from "@/lib/echeance-documents";
 import { calculerAttente } from "@/lib/inbox-attente";
 import { lireAttente } from "@/lib/inbox-pastille";
-import { KAMEL_PHONE } from "@/lib/kamel-phone";
 import { nowInMorocco } from "@/lib/now";
-import { pousserVers } from "@/lib/notifications";
-import { sendWhatsAppTemplate, sendWhatsAppText } from "@/lib/whatsapp-agent/send";
+import { renotifier } from "@/lib/notifications";
 import {
   aEscalader, dansLesHeures, duree, ECART_RELANCE_MS, NOM_RESPONSABLE, plusAncienneMin, responsableDe, resumeTaches, titreRelance,
   type Responsable, type TachePression, type TacheSuivie,
 } from "@/lib/pression-regles";
 
-// Relève ce qui attend Mohamed et Imane, et les relance (app + WhatsApp) jusqu'à ce que ce soit
+// Relève ce qui attend Mohamed et Imane, et les relance dans l'app (visible par toute l'équipe) jusqu'à ce que ce soit
 // fait. Règles dans pression-regles.ts. Déclenché toutes les 30 min par
 // .github/workflows/relances.yml, et tout de suite après une demande d'un voyageur.
-
-const MODELE_WHATSAPP = "moderna_suivi_equipe";
-const KAMEL_EMAIL = "tmshparis@gmail.com";
-
-// Les numéros viennent des réglages Vercel : le dépôt est public.
-export function telephoneResponsable(r: Responsable): string | null {
-  return (r === "mohamed" ? process.env.RESPONSABLE_MOHAMED_TEL || "+33768907966" : process.env.RESPONSABLE_IMANE_TEL) || null;
-}
-
-const EMAIL_RESPONSABLE: Record<Responsable, string> = { mohamed: "grandeclasse89@gmail.com", imane: "modernaagency04@gmail.com" };
 
 function court(logement: string | null | undefined): string {
   return (logement ?? "Logement").replace(/^Villa\s+/i, "").trim();
@@ -189,13 +177,6 @@ export async function ecarterTacheAvecLibelle(cle: string, par: string): Promise
 // ---------------------------------------------------------------------------------------------
 // Envoi
 
-// Modèle Meta (seul à passer hors de la fenêtre de 24 h) ; texte simple tant qu'il n'est pas approuvé.
-async function whatsApp(tel: string | null, nom: string, quoi: string, depuis: string): Promise<boolean> {
-  if (!tel) return false;
-  if (await sendWhatsAppTemplate(tel, MODELE_WHATSAPP, "fr", [nom, quoi, depuis], "pression")) return true;
-  return sendWhatsAppText(tel, `${nom}, à traiter dans l'app (en attente depuis ${depuis}) : ${quoi}`, "pression");
-}
-
 // Droit d'envoyer à cette personne maintenant : une seule instance le gagne (cron et demande d'un
 // voyageur peuvent tomber en même temps). Une nouveauté part sans attendre les 25 min.
 async function reserverEnvoi(r: Responsable, nouveaute: boolean): Promise<boolean> {
@@ -231,26 +212,23 @@ export async function executerPression(options: { seulementNouveautes?: boolean 
     const nouveaute = siennes.some((t) => !suivi.has(t.cle));
     if (siennes.length === 0 || (options.seulementNouveautes && !nouveaute)) continue;
     if (!(await reserverEnvoi(r, nouveaute))) continue;
-    const titre = titreRelance(r, siennes);
     const quoi = resumeTaches(siennes);
-    const depuis = duree(plusAncienneMin(siennes, maintenant));
-    await Promise.all([
-      pousserVers([EMAIL_RESPONSABLE[r]], { titre, corps: quoi, lien: "/relances", tag: `pression-${r}` }),
-      whatsApp(telephoneResponsable(r), NOM_RESPONSABLE[r], quoi, depuis),
-    ]);
+    // App seulement, et toute l'équipe le voit (Kamel, 2026-12-29).
+    await renotifier({ categorie: "urgence", titre: titreRelance(r, siennes), corps: quoi, lien: "/relances", tag: `pression-${r}` });
     for (const t of siennes) await db.execute(sql`UPDATE pression_taches SET nb = nb + 1 WHERE cle = ${t.cle}`);
     bilan.relances.push(r);
 
     const enRetard = aEscalader(siennes, maintenant);
     if (enRetard.length === 0) continue;
-    // Marquées d'abord : Kamel n'est prévenu qu'une fois par tâche.
+    // Marquées d'abord : le retard n'est annoncé qu'une fois par tâche.
     for (const t of enRetard) await db.execute(sql`UPDATE pression_taches SET escalade_at = now() WHERE cle = ${t.cle}`);
-    const resume = `${NOM_RESPONSABLE[r]} n'a pas traité : ${resumeTaches(enRetard)}`;
-    const age = duree(plusAncienneMin(enRetard, maintenant));
-    await Promise.all([
-      pousserVers([KAMEL_EMAIL], { titre: `${NOM_RESPONSABLE[r]} est en retard (${age})`, corps: resume, lien: "/relances", tag: `escalade-${r}` }),
-      whatsApp(KAMEL_PHONE, "Kamel", resume, age),
-    ]);
+    await renotifier({
+      categorie: "urgence",
+      titre: `${NOM_RESPONSABLE[r]} est en retard (${duree(plusAncienneMin(enRetard, maintenant))})`,
+      corps: resumeTaches(enRetard),
+      lien: "/relances",
+      tag: `retard-${r}`,
+    });
     bilan.escalades += enRetard.length;
   }
   return bilan;
