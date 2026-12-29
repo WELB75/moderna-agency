@@ -30,6 +30,8 @@ export type NotifAEnvoyer = {
   sauf?: string | null;
   // Son joué par l'app quand elle est ouverte à l'arrivée de la notification (lib/son-caisse.ts).
   son?: "caisse";
+  // Sur le téléphone, une notification de même tag remplace la précédente (par défaut : sa clé).
+  tag?: string;
 };
 
 // Qui reçoit quoi (« chacun selon son rôle ») :

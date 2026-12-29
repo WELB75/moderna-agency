@@ -1,7 +1,7 @@
 // Pression sur les responsables (Kamel, 2026-12-29 : « envoyer des notifs à Mohamed et à Imane pour
 // les responsabiliser… écrire leurs noms ou faire un système de pression »). Choix arrêtés avec lui :
 // Mohamed répond des villas, Imane des appartements ; alerte tout de suite, relance toutes les
-// 30 min tant que ce n'est pas fait, Kamel prévenu au bout de 2 h ; de 9 h à 21 h (Maroc).
+// 30 min tant que ce n'est pas fait, retard affiché à toute l'équipe au bout de 2 h ; de 9 h à 21 h (Maroc).
 // Ce fichier : les règles, sans accès base (testé avec node --test). L'envoi est dans pression.ts.
 
 export type Responsable = "mohamed" | "imane";

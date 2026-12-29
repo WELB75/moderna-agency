@@ -217,7 +217,7 @@ export async function notifierAvecBilan(n: NotifAEnvoyer): Promise<BilanEnvoi> {
       const destinataires = abonnements.filter((a) => a.clerk_user_id !== n.sauf && peutRecevoir(roleDe(a.email, roles), perimetreDesEmails([a.email]), n));
       bilan.appareils = destinataires.length;
       bilan.comptes = new Set(destinataires.map((a) => a.clerk_user_id)).size;
-      bilan.recus = await pousser(destinataires, { titre: n.titre, corps: n.corps, lien: n.lien, tag: n.cle ?? cree[0].id, son: n.son });
+      bilan.recus = await pousser(destinataires, { titre: n.titre, corps: n.corps, lien: n.lien, tag: n.tag ?? n.cle ?? cree[0].id, son: n.son });
     } catch (e) {
       console.error("[notifications] envoi sur les téléphones impossible :", e);
     }
@@ -228,20 +228,11 @@ export async function notifierAvecBilan(n: NotifAEnvoyer): Promise<BilanEnvoi> {
   }
 }
 
-// Pousse sur les téléphones de ces comptes seulement, sans ligne dans la cloche : les relances
-// (lib/pression.ts) reviennent toutes les 30 min et la rempliraient. Ne lève jamais.
-export async function pousserVers(emails: string[], charge: Charge): Promise<number> {
-  try {
-    const voulus = new Set(emails.map(normaliserEmail));
-    const [abonnements, roles] = await Promise.all([
-      avecTables(() => getDb().execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements`)).then((r) => lignes<LigneAbonnement>(r)),
-      rolesActuels(),
-    ]);
-    return await pousser(abonnements.filter((a) => voulus.has(normaliserEmail(a.email)) && roleDe(a.email, roles)), charge);
-  } catch (e) {
-    console.error("[notifications] relance non poussée :", e);
-    return 0;
-  }
+// Notification qui revient (relances de lib/pression.ts) : la précédente du même tag quitte la
+// cloche, pour n'y garder que la dernière au lieu d'une ligne toutes les 30 min.
+export async function renotifier(n: NotifAEnvoyer & { tag: string }): Promise<void> {
+  await avecTables(() => getDb().execute(sql`DELETE FROM notifications WHERE cle LIKE ${n.tag + "-%"}`)).catch((e) => console.error("[notifications] ancienne relance :", e));
+  await notifier({ ...n, cle: `${n.tag}-${Date.now()}` });
 }
 
 // Envoi d'essai (bouton « Tester » de la cloche) sur l'appareil qui le demande, et lui seul.

@@ -21,7 +21,7 @@ export default async function RelancesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">À traiter</h1>
-        <p className="text-sm text-muted-foreground">Relance toutes les 30 min de 9 h à 21 h. Kamel est prévenu au bout de 2 h.</p>
+        <p className="text-sm text-muted-foreground">Relance toutes les 30 min de 9 h à 21 h. Au bout de 2 h, le retard est signalé à toute l'équipe.</p>
       </div>
       {(["mohamed", "imane"] as const).map((r) => {
         const siennes = taches.filter((t) => t.responsable === r).sort((a, b) => a.vueAt.getTime() - b.vueAt.getTime());
