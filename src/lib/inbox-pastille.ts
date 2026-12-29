@@ -19,7 +19,9 @@ import { nouveauxMessages, notifDepuisMessage } from "@/lib/notifications-regles
 
 // `nom` et `logement` (facultatifs, absents des instantanés d'avant le 2026-12-18) : pour le texte
 // de la notification « message à répondre ».
-export type Attente = { key: string; lastAt: number; channel: string; nom?: string | null; logement?: string | null };
+// `type`, `nonLu`, `equipe` (depuis le 2026-12-29) : la liste garde toute conversation sans réponse,
+// même déjà ouverte, pour les relances (lib/pression.ts).
+export type Attente = { key: string; lastAt: number; channel: string; nom?: string | null; logement?: string | null; type?: "villa" | "appartement" | null; nonLu?: boolean; equipe?: boolean };
 
 const DUREE_VALIDE_MS = 20 * 60 * 1000;
 
@@ -89,7 +91,7 @@ export async function lireAttente(calculer: () => Promise<Attente[]>, force = fa
     // Conversations où un voyageur vient d'écrire (nouvelles, ou relancées depuis le dernier
     // relevé) : notification de l'app, une seule fois par message (clé = conversation + heure).
     // Au plus cinq d'un coup : au-delà c'est un rattrapage, pas une alerte.
-    for (const m of nouveauxMessages(actuel.attente, frais).slice(0, 5)) await notifier(notifDepuisMessage(m));
+    for (const m of nouveauxMessages(actuel.attente, frais).filter((a) => frais.some((f) => f.key === a.key && f.nonLu !== false)).slice(0, 5)) await notifier(notifDepuisMessage(m));
     return frais;
   } catch (e) {
     await getDb().execute(sql`UPDATE inbox_pastille SET calcul_en_cours_at = NULL WHERE id = 1`).catch(() => undefined);

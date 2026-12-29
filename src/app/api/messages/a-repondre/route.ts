@@ -28,7 +28,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     // Relit les lectures à chaque appel : une conversation ouverte après le chargement en cache
     // ne doit plus compter.
     const lectures = new Map((await getDb().select().from(inboxReads)).map((r) => [r.convKey, r.readAt.getTime()]));
-    const count = attente.filter((c) => c.lastAt > (lectures.get(c.key) ?? 0)).length;
+    const count = attente.filter((c) => c.nonLu !== false && c.lastAt > (lectures.get(c.key) ?? 0)).length;
     return NextResponse.json({ count, demandes });
   } catch (error) {
     console.error("[messages/a-repondre]", error);

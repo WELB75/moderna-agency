@@ -228,6 +228,22 @@ export async function notifierAvecBilan(n: NotifAEnvoyer): Promise<BilanEnvoi> {
   }
 }
 
+// Pousse sur les téléphones de ces comptes seulement, sans ligne dans la cloche : les relances
+// (lib/pression.ts) reviennent toutes les 30 min et la rempliraient. Ne lève jamais.
+export async function pousserVers(emails: string[], charge: Charge): Promise<number> {
+  try {
+    const voulus = new Set(emails.map(normaliserEmail));
+    const [abonnements, roles] = await Promise.all([
+      avecTables(() => getDb().execute(sql`SELECT endpoint, clerk_user_id, email, p256dh, auth FROM push_abonnements`)).then((r) => lignes<LigneAbonnement>(r)),
+      rolesActuels(),
+    ]);
+    return await pousser(abonnements.filter((a) => voulus.has(normaliserEmail(a.email)) && roleDe(a.email, roles)), charge);
+  } catch (e) {
+    console.error("[notifications] relance non poussée :", e);
+    return 0;
+  }
+}
+
 // Envoi d'essai (bouton « Tester » de la cloche) sur l'appareil qui le demande, et lui seul.
 // Avant le 2026-12-19 l'essai partait sur tous les appareils du compte : il annonçait « envoyée »
 // dès qu'un autre appareil (le téléphone) l'acceptait, même si celui qu'on testait ne recevait rien.
