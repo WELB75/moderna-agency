@@ -12,6 +12,8 @@
 // Fichier sans import : testé avec node --test.
 
 export const TAUX_GESTION = 0.2;
+// À augmenter quand une règle change le résultat : les relevés validés avant sont alors signalés.
+export const REGLES = 1;
 
 export type Encaisseur = "moderna" | "proprietaire";
 export type Paiement = {
@@ -54,6 +56,7 @@ export type LigneDepense = {
 
 export type Releve = {
   version: 2; // les relevés validés avant le 2026-12-30 (en euros) n'ont pas ce champ
+  regles?: number; // REGLES au moment du calcul : un relevé validé avant garde l'ancien résultat
   recettes: LigneRecette[];
   depenses: LigneDepense[];
   totalRecettes: number;
@@ -124,6 +127,7 @@ export function calculerReleve(recettes: LigneRecette[], depenses: LigneDepense[
   const gain = arrondir(totalRecettes - gestion - totalDepenses + menages);
   return {
     version: 2,
+    regles: REGLES,
     recettes,
     depenses,
     totalRecettes,
@@ -140,10 +144,10 @@ export function calculerReleve(recettes: LigneRecette[], depenses: LigneDepense[
 // Dépenses facturées au propriétaire sans rien cocher (cahier des charges du 2026-12-30) : jardinier,
 // pisciniste, maintenance, consommables, achats pour le logement, ménage de fin de travaux ou de
 // rafraîchissement. Le ménage des séjours, la cuisine, les courses et le bureau n'y sont pas ; la
-// comptabilité peut corriger ligne par ligne. Le ménage n'est reconnu qu'à partir de décembre 2026,
-// pour ne pas changer les mois déjà montrés aux propriétaires.
+// comptabilité peut corriger ligne par ligne. Même règle pour tous les mois de relevé, passés compris
+// (Fouad, 2026-12-30) : le premier est octobre 2026.
 const CATEGORIES_FACTUREES = ["hebergement", "jardinier", "autre"];
-const MENAGE_FACTURE_DEPUIS = "2026-12-01";
+const MENAGE_FACTURE_DEPUIS = "2026-10-01";
 const MENAGE_FACTURE = /travaux|chantier|rafra[iî]ch/i;
 
 export function factureeParDefaut(d: { categorie: string | null; description: string | null; jour: string }): boolean {

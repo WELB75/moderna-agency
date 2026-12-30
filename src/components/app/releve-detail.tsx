@@ -140,6 +140,11 @@ export function TotalDepenses({ releve }: { releve: Releve }) {
   );
 }
 
+export function phraseBalance(releve: Releve): string {
+  const montant = dirhams(Math.abs(releve.balance));
+  return releve.balance === 0 ? "rien à régler" : releve.balance > 0 ? `Moderna Agency doit verser ${montant} au propriétaire` : `le propriétaire doit verser ${montant} à Moderna Agency`;
+}
+
 export function Balance({ releve, pourProprietaire }: { releve: Releve; pourProprietaire?: boolean }) {
   const b = releve.balance;
   const menages = Math.round(releve.depenses.reduce((t, d) => t + (d.menageDe ? d.mad : 0), 0) * 100) / 100;
@@ -214,7 +219,7 @@ function DetailEuros({ releve }: { releve: ReleveEuros }) {
       {releve.loyers.map((l) => (
         <Ligne key={l.reservationId} libelle={`${l.nom} · ${jourCourt(l.arrivee)} → ${jourCourt(l.depart)}`} valeur={euros(loyerNet(l))} />
       ))}
-      <Ligne libelle="Loyers net hors ménage et commission des plateformes" valeur={euros(releve.totalLoyers)} fort />
+      <Ligne libelle="Loyers nets de commission" valeur={euros(releve.totalLoyers)} fort />
       <div className="border-t pt-1" />
       <Ligne libelle="Reçu par Moderna" valeur={euros(releve.recuModerna)} />
       <Ligne libelle="Gestion 20 %" valeur={`− ${euros(releve.gestion)}`} />

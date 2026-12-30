@@ -8,7 +8,7 @@ import { depensesAjoutees, reglagesDepenses } from "@/lib/depenses-releve-db";
 import { codeDevise, getMadParEur, tauxPourUnEuro } from "@/lib/devises";
 import { nowInMorocco } from "@/lib/now";
 import { depenseAChargeDeModerna } from "@/lib/petit-dej-offert";
-import { DEVISES_RELEVE, arrondir, calculerReleve, encaisseurParDefaut, factureeParDefaut, loyerNet, type LigneDepense, type LigneRecette, type Paiement, type Releve, type ReleveEuros } from "@/lib/releve";
+import { DEVISES_RELEVE, REGLES, arrondir, calculerReleve, encaisseurParDefaut, factureeParDefaut, loyerNet, type LigneDepense, type LigneRecette, type Paiement, type Releve, type ReleveEuros } from "@/lib/releve";
 import { calculerRevenusPlateforme, estCanalPlateforme, prixBeds24DeRawData } from "@/lib/revenus-plateforme";
 import { tarifsOptionsLogement } from "@/lib/compta-reservation";
 import { assurerTableVersements } from "@/lib/versements-proprietaire-db";
@@ -23,9 +23,10 @@ export type ReleveVilla = {
   releve: Releve | ReleveEuros; // euros : validé avant le passage en dirhams
   notes: Record<string, string>; // note de chaque réservation, pour l'équipe seulement
   nonFacturees: LigneDepense[]; // dépenses du logement laissées hors du relevé, pour l'équipe seulement
+  nouveauCalcul: Releve | null; // validé avec d'anciennes règles : ce que donneraient les règles actuelles
   cloture: ClotureReleve | null; // validé : `releve` est la copie figée à la validation
 };
-type MoisCalcule = Omit<ReleveVilla, "cloture" | "releve"> & { releve: Releve };
+type MoisCalcule = Omit<ReleveVilla, "cloture" | "releve" | "nouveauCalcul"> & { releve: Releve };
 
 // Tables créées à la volée, comme les autres tables de la compta : pas de migration à lancer.
 let tablesPretes: Promise<void> | null = null;
@@ -314,7 +315,7 @@ export async function relevesDuMois(mois: string): Promise<ReleveVilla[]> {
   const figes = new Map((res.rows as LigneCloture[]).map((l) => [l.villa_id, l]));
   return calcules.map((v) => {
     const f = figes.get(v.villaId);
-    return f ? { ...v, releve: f.donnees as ReleveVilla["releve"], nonFacturees: [], cloture: cloture(f) } : { ...v, cloture: null };
+    return f ? { ...v, releve: f.donnees as ReleveVilla["releve"], nonFacturees: [], nouveauCalcul: (f.donnees as Partial<Releve>).regles === REGLES ? null : v.releve, cloture: cloture(f) } : { ...v, nouveauCalcul: null, cloture: null };
   });
 }
 

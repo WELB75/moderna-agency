@@ -64,7 +64,7 @@ test("dépenses facturées par défaut", () => {
   assert.ok(f("hebergement") && f("jardinier") && f("autre"));
   assert.ok(f("femmes_menage", "Ménage de fin de travaux") && f("femmes_menage", "ménage rafraichissement"));
   assert.ok(!f("femmes_menage", "Ménage départ client") && !f("cuisinieres") && !f("coursier") && !f("bureau") && !f(null));
-  assert.ok(!f("femmes_menage", "Ménage fin de travaux", "2026-11-20"));
+  assert.ok(!f("femmes_menage", "Ménage fin de travaux", "2026-09-20"));
 });
 
 test("saisie des paiements", () => {

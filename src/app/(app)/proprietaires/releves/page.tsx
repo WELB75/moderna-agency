@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "@/components/app/link";
-import { Balance, DetailReleve, LoyersNets, Partie, SousTitre, TotalDepenses, TotauxRecettes, aRegler, dirhams, nomMois } from "@/components/app/releve-detail";
+import { Balance, DetailReleve, LoyersNets, Partie, SousTitre, TotalDepenses, TotauxRecettes, aRegler, dirhams, nomMois, phraseBalance } from "@/components/app/releve-detail";
 import { AjoutDepense, DepenseSaisie, RecetteSaisie, TauxSaisie } from "@/components/app/releve-saisie";
 import { annulerReglementReleve, annulerValidationReleve, reglerReleve, validerReleve } from "@/lib/actions/releves";
 import { PREMIER_MOIS_RELEVE, decalerMois, hebergementsSansReleve, moisParDefaut, moisTermine, moisValide, relevesDuMois, tauxDirhams, tauxDuMois, type ReleveVilla } from "@/lib/releve-db";
@@ -83,6 +83,11 @@ function Carte({ v, mois, taux }: { v: ReleveVilla; mois: string; taux: Record<s
         </div>
       </summary>
       <div className="space-y-3 border-t p-3">
+        {v.cloture && v.nouveauCalcul ? (
+          <p className="rounded-md bg-muted px-3 py-2 text-xs text-amber-700">
+            Validé avec l&apos;ancien calcul. Avec les règles actuelles : {phraseBalance(v.nouveauCalcul)}. Pour les appliquer, {v.cloture.regleLe ? "annule le règlement puis clique" : "clique"} sur « Modifier », vérifie les recettes et valide de nouveau.
+          </p>
+        ) : null}
         {v.cloture ? <DetailReleve releve={v.releve} /> : <Preparation v={v} mois={mois} taux={taux} />}
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
