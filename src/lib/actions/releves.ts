@@ -12,8 +12,8 @@ import { dateValide, reglagesDepenses, reglerDepense } from "@/lib/depenses-rele
 import { codeDevise } from "@/lib/devises";
 import { auteurConnecte, tracer } from "@/lib/journal";
 import { nowInMorocco } from "@/lib/now";
-import { arrondir, lirePaiements, totalRecu, type Paiement } from "@/lib/releve";
-import { assurerTablesReleve, moisEstValide, moisTermine, moisValide, releveVilla, tauxDirhams } from "@/lib/releve-db";
+import { arrondir, lirePaiements, lireTaux, totalRecu, type Paiement } from "@/lib/releve";
+import { assurerTablesReleve, moisEstValide, moisTermine, moisValide, releveVilla, tauxDirhams, tauxDuMois } from "@/lib/releve-db";
 
 async function exigerAdmin(): Promise<string | null> {
   const { userId } = await auth.protect();
@@ -51,7 +51,7 @@ export async function validerRecette(saisie: { reservationId: string; paiements:
   if ("erreur" in lus) return refus(lus.erreur);
   const { resa, erreur } = await reservationOuverte(saisie.reservationId);
   if (!resa) return refus(erreur);
-  const taux = await tauxDirhams();
+  const taux = await tauxDirhams(await tauxDuMois(new Date(resa.checkIn).toISOString().slice(0, 7)));
   const paiements: Paiement[] = lus.paiements.map((p) => ({ ...p, mad: arrondir(p.montant * taux[p.devise]) }));
   const encaisseurs = new Set(paiements.map((p) => p.par));
   const recuPar = encaisseurs.size > 1 ? "partage" : [...encaisseurs][0];
@@ -67,6 +67,21 @@ export async function validerRecette(saisie: { reservationId: string; paiements:
     resume: `${resa.nom} · ${paiements.map((p) => `${p.par === "moderna" ? "Moderna" : "propriétaire"} ${p.montant} ${p.devise} (${p.moyen === "virement" ? "virement" : "espèces"})`).join(" + ")} · ${totalRecu(paiements)} MAD · facturé en ${codeDevise(resa.devise)}`,
     reservationId: saisie.reservationId,
   });
+  rafraichir();
+  return { ok: true };
+}
+
+export async function enregistrerTauxMois(mois: string, saisie: { eur: string; usd: string }): Promise<Resultat> {
+  const auteur = await exigerAdmin();
+  if (!moisValide(mois)) return refus("Mois introuvable.");
+  const eur = lireTaux(saisie.eur);
+  const usd = lireTaux(saisie.usd);
+  if (eur === null || usd === null) return refus("Indique combien de dirhams valent 1 € et 1 $ (entre 5 et 20).");
+  await getDb().execute(sql`
+    INSERT INTO releve_taux (mois, eur, usd, saisi_par) VALUES (${mois}, ${eur}, ${usd}, ${auteur})
+    ON CONFLICT (mois) DO UPDATE SET eur = excluded.eur, usd = excluded.usd, saisi_par = excluded.saisi_par, saisi_le = now()
+  `);
+  await tracer({ categorie: "paiement", action: "releve_taux", libelle: "Taux de change d'un mois enregistré", resume: `${mois} · 1 € = ${eur} MAD · 1 $ = ${usd} MAD` });
   rafraichir();
   return { ok: true };
 }

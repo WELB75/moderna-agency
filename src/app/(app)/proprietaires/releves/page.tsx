@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "@/components/app/link";
 import { Balance, DetailReleve, LoyersNets, Partie, SousTitre, TotalDepenses, TotauxRecettes, aRegler, dirhams, nomMois } from "@/components/app/releve-detail";
-import { DepenseSaisie, RecetteSaisie } from "@/components/app/releve-saisie";
+import { DepenseSaisie, RecetteSaisie, TauxSaisie } from "@/components/app/releve-saisie";
 import { annulerReglementReleve, annulerValidationReleve, reglerReleve, validerReleve } from "@/lib/actions/releves";
-import { PREMIER_MOIS_RELEVE, decalerMois, moisParDefaut, moisTermine, moisValide, relevesDuMois, tauxDirhams, type ReleveVilla } from "@/lib/releve-db";
+import { PREMIER_MOIS_RELEVE, decalerMois, moisParDefaut, moisTermine, moisValide, relevesDuMois, tauxDirhams, tauxDuMois, type ReleveVilla } from "@/lib/releve-db";
 
 const bouton = "rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-muted";
 const boutonPlein = "rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground";
@@ -27,7 +27,7 @@ function Preparation({ v, taux }: { v: ReleveVilla; taux: Record<string, number>
             <LoyersNets recettes={recettes} />
             <SousTitre>Qui a reçu chaque loyer ?</SousTitre>
             {recettes.map((r) => (
-              <RecetteSaisie key={`${r.reservationId}-${r.valideLe ?? "ouverte"}`} r={r} note={v.notes[r.reservationId]} taux={taux} />
+              <RecetteSaisie key={`${r.reservationId}-${r.valideLe ?? "ouverte"}-${taux.EUR}`} r={r} note={v.notes[r.reservationId]} taux={taux} />
             ))}
             <SousTitre>Résumé{aValider(v) > 0 ? " (provisoire tant que tout n'est pas validé)" : ""}</SousTitre>
           </>
@@ -127,7 +127,8 @@ function Carte({ v, mois, taux }: { v: ReleveVilla; mois: string; taux: Record<s
 export default async function RelevesPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const { mois: demande } = await searchParams;
   const mois = moisValide(demande) ? demande : moisParDefaut();
-  const [releves, taux] = await Promise.all([relevesDuMois(mois), tauxDirhams()]);
+  const reference = await tauxDuMois(mois);
+  const [releves, taux] = await Promise.all([relevesDuMois(mois), tauxDirhams(reference)]);
   const aVerser = releves.reduce((s, v) => s + Math.max(0, aRegler(v.releve).mad), 0);
   const aRecevoir = releves.reduce((s, v) => s + Math.max(0, -aRegler(v.releve).mad), 0);
 
@@ -150,6 +151,7 @@ export default async function RelevesPage({ searchParams }: { searchParams: Prom
           <ChevronRight className="h-4 w-4" />
         </Link>
       </div>
+      <TauxSaisie key={`${mois}-${reference?.eur}-${reference?.usd}`} mois={mois} taux={{ eur: taux.EUR, usd: taux.USD }} saisi={reference !== null} par={reference?.par ?? null} />
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl border bg-card px-3 py-2">
           <p className="text-xs text-muted-foreground">À verser</p>

@@ -80,7 +80,7 @@ export function LoyersNets({ recettes }: { recettes: LigneRecette[] }) {
         </div>
       ))}
       <div className="border-t pt-2">
-        <Ligne libelle="Loyers nets de commission" valeur={[...parDevise].map(([d, n]) => enDevise(Math.round(n * 100) / 100, d)).join(" + ")} fort />
+        <Ligne libelle="Loyers net hors ménage et commission des plateformes" valeur={[...parDevise].map(([d, n]) => enDevise(Math.round(n * 100) / 100, d)).join(" + ")} fort />
       </div>
     </div>
   );
@@ -198,7 +198,7 @@ function DetailEuros({ releve }: { releve: ReleveEuros }) {
       {releve.loyers.map((l) => (
         <Ligne key={l.reservationId} libelle={`${l.nom} · ${jourCourt(l.arrivee)} → ${jourCourt(l.depart)}`} valeur={euros(loyerNet(l))} />
       ))}
-      <Ligne libelle="Loyers nets de commission" valeur={euros(releve.totalLoyers)} fort />
+      <Ligne libelle="Loyers net hors ménage et commission des plateformes" valeur={euros(releve.totalLoyers)} fort />
       <div className="border-t pt-1" />
       <Ligne libelle="Reçu par Moderna" valeur={euros(releve.recuModerna)} />
       <Ligne libelle="Gestion 20 %" valeur={`− ${euros(releve.gestion)}`} />

@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import Link from "@/components/app/link";
 import { LigneDepenseReleve, PaiementsRecus, Plateforme, dirhams } from "@/components/app/releve-detail";
-import { reglerDepenseReleve, rouvrirRecette, validerRecette, type Resultat } from "@/lib/actions/releves";
+import { enregistrerTauxMois, reglerDepenseReleve, rouvrirRecette, validerRecette, type Resultat } from "@/lib/actions/releves";
 import { nomCaissePerso } from "@/lib/caisses-perso";
 import { DEVISES_RELEVE, arrondir, lireMontant, type Encaisseur, type LigneDepense, type LigneRecette } from "@/lib/releve";
 
@@ -26,6 +26,40 @@ function useAction() {
       }
     });
   return { enCours, lancer };
+}
+
+// Taux de change de référence du mois, le même pour tous les hébergements.
+export function TauxSaisie({ mois, taux, saisi, par }: { mois: string; taux: { eur: number; usd: number }; saisi: boolean; par: string | null }) {
+  const { enCours, lancer } = useAction();
+  const texte = (n: number) => String(Math.round(n * 10000) / 10000).replace(".", ",");
+  const [eur, setEur] = useState(texte(taux.eur));
+  const [usd, setUsd] = useState(texte(taux.usd));
+  const change = !saisi || eur !== texte(taux.eur) || usd !== texte(taux.usd);
+  return (
+    <form
+      className="space-y-2 rounded-xl border bg-card p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        lancer(() => enregistrerTauxMois(mois, { eur, usd }), "Taux du mois enregistré.");
+      }}
+    >
+      <p className="text-sm font-semibold">Taux de change de référence du mois</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <label className="flex items-center gap-2 whitespace-nowrap">
+          1 € = <input value={eur} onChange={(e) => setEur(e.target.value)} inputMode="decimal" className={`${champ} w-24`} /> MAD
+        </label>
+        <label className="flex items-center gap-2 whitespace-nowrap">
+          1 $ = <input value={usd} onChange={(e) => setUsd(e.target.value)} inputMode="decimal" className={`${champ} w-24`} /> MAD
+        </label>
+        <button type="submit" disabled={enCours || !change} className={bouton}>Enregistrer</button>
+      </div>
+      {saisi ? (
+        <p className="text-xs text-muted-foreground">Enregistré{par ? ` par ${par}` : ""}. Les relevés déjà validés gardent leur taux.</p>
+      ) : (
+        <p className="text-xs text-amber-700">Taux par défaut : à remplir par la comptabilité.</p>
+      )}
+    </form>
+  );
 }
 
 type Saisie = { par: Encaisseur; montant: string; devise: string; moyen: "virement" | "especes" };

@@ -60,6 +60,15 @@ export function assurerTablesReleve(): Promise<void> {
           PRIMARY KEY (villa_id, mois)
         )
       `);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS releve_taux (
+          mois text PRIMARY KEY,
+          eur numeric(10,4) NOT NULL,
+          usd numeric(10,4) NOT NULL,
+          saisi_le timestamptz NOT NULL DEFAULT now(),
+          saisi_par text
+        )
+      `);
     })().catch((err) => {
       tablesPretes = null;
       throw err;
@@ -89,11 +98,21 @@ export function moisTermine(mois: string): boolean {
   return mois < nowInMorocco().toISOString().slice(0, 7);
 }
 
-// Dirhams pour une unité de chaque devise : 11 pour l'euro (fixe), taux du jour pour dollar et livre.
-export async function tauxDirhams(): Promise<Record<string, number>> {
-  const madParEur = await getMadParEur();
+// Taux de référence du mois, saisi par la comptabilité : dirhams pour 1 euro et pour 1 dollar.
+export type TauxMois = { eur: number; usd: number; par: string | null };
+export async function tauxDuMois(mois: string): Promise<TauxMois | null> {
+  await assurerTablesReleve();
+  const res = await getDb().execute(sql`SELECT eur, usd, saisi_par FROM releve_taux WHERE mois = ${mois}`);
+  const t = res.rows[0] as { eur: string; usd: string; saisi_par: string | null } | undefined;
+  return t ? { eur: Number(t.eur), usd: Number(t.usd), par: t.saisi_par } : null;
+}
+
+// Dirhams pour une unité de chaque devise. Sans taux de référence pour le mois : 11 pour l'euro,
+// taux du jour pour le dollar. La livre suit toujours le taux du jour, à partir de l'euro.
+export async function tauxDirhams(reference: TauxMois | null): Promise<Record<string, number>> {
+  const madParEur = reference?.eur ?? (await getMadParEur());
   const taux = await Promise.all(DEVISES_RELEVE.map(async (d) => [d, madParEur / ((await tauxPourUnEuro(d)) ?? 1)] as const));
-  return { ...Object.fromEntries(taux), MAD: 1, EUR: madParEur };
+  return { ...Object.fromEntries(taux), MAD: 1, EUR: madParEur, ...(reference ? { USD: reference.usd } : {}) };
 }
 
 const LIBELLES_PLATEFORME: Record<string, string> = { airbnb: "Airbnb", booking: "Booking", direct: "Direct" };
@@ -127,8 +146,11 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
   const fin = new Date(`${decalerMois(mois, 1)}-01T00:00:00Z`);
   // Les dépenses ont un vrai horodatage : on élargit d'un jour puis on filtre sur le jour marocain.
   const jour = 86400000;
-  const [taux, reglages] = await Promise.all([tauxDirhams(), reglagesDepenses()]);
+  const reference = await tauxDuMois(mois);
+  const [taux, reglages] = await Promise.all([tauxDirhams(reference), reglagesDepenses()]);
   const mad = (n: number, d: string) => arrondir(n * (taux[d] ?? taux.EUR));
+  // Le taux de référence s'applique aussi aux recettes déjà validées, tant que le relevé ne l'est pas.
+  const auTauxDuMois = (p: Paiement): Paiement => (reference && (p.devise === "EUR" || p.devise === "USD") ? { ...p, mad: mad(p.montant, p.devise) } : p);
   // Dépenses dont la vraie date tombe dans le mois, même saisies bien après.
   const redatees = [...reglages].filter(([, r]) => r.date?.slice(0, 7) === mois).map(([id]) => id);
   const [listeVillas, resas, caisse] = await Promise.all([
@@ -212,7 +234,7 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
             commission,
             net,
             netMad: mad(net, devise),
-            paiements: saisie?.paiements ?? paiementsProposes(saisie, canal, net, devise, mad),
+            paiements: saisie?.paiements?.map(auTauxDuMois) ?? paiementsProposes(saisie, canal, net, devise, mad),
             valideLe: saisie?.valide_le ? new Date(saisie.valide_le).toISOString() : null,
             validePar: saisie?.valide_par ?? null,
           };
