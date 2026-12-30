@@ -2,8 +2,9 @@
 // d'après son cahier des charges du 2026-12-30 (Recettes, Dépenses, Balance) :
 // - 20 % de gestion sur les recettes : loyers après commission de la plateforme, hors ménage et extras ;
 // - un séjour compte en entier dans son mois d'arrivée ;
-// - pour chaque séjour, la comptabilité valide ce qui a été reçu, par qui, dans quelle devise et comment ;
-//   c'est ce montant réellement reçu, en dirhams, qui fait la recette ;
+// - recettes = loyers nets hors ménage et commission des plateformes, en dirhams (Fouad, 2026-12-30) ;
+// - pour chaque séjour, la comptabilité valide ce qui a été reçu, par qui, dans quelle devise et comment :
+//   cela dit qui détient l'argent, sans changer la recette ;
 // - balance = recettes − gestion − dépenses − recettes encaissées par le propriétaire (− déjà versé).
 //   Positive : Moderna verse au propriétaire. Négative : le propriétaire doit à Moderna.
 // Fichier sans import : testé avec node --test.
@@ -88,11 +89,20 @@ export function totalRecu(paiements: Paiement[], par?: Encaisseur): number {
   return arrondir(paiements.filter((p) => !par || p.par === par).reduce((s, p) => s + p.mad, 0));
 }
 
+// Loyer net impossible à calculer (commission non transmise, loyer absent) : le montant reçu fait foi.
+export function netInconnu(r: { commission: number | null; loyer: number }): boolean {
+  return r.commission === null || r.loyer <= 0;
+}
+
+export function recetteMad(r: LigneRecette): number {
+  return netInconnu(r) ? totalRecu(r.paiements) : r.netMad;
+}
+
 export function calculerReleve(recettes: LigneRecette[], depenses: LigneDepense[], dejaVerse: number): Releve {
   const paiements = recettes.flatMap((r) => r.paiements);
   const recuModerna = totalRecu(paiements, "moderna");
   const recuProprietaire = totalRecu(paiements, "proprietaire");
-  const totalRecettes = arrondir(recuModerna + recuProprietaire);
+  const totalRecettes = arrondir(recettes.reduce((s, r) => s + recetteMad(r), 0));
   const gestion = arrondir(totalRecettes * TAUX_GESTION);
   const totalDepenses = arrondir(depenses.reduce((s, d) => s + d.mad, 0));
   const verse = arrondir(dejaVerse);

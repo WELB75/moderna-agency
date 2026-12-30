@@ -8,7 +8,7 @@ import { LigneDepenseReleve, PaiementsRecus, Plateforme, dirhams } from "@/compo
 import { ajouterDepenseReleve, enregistrerTauxMois, reglerDepenseReleve, rouvrirRecette, supprimerDepenseReleve, validerRecette, type Resultat } from "@/lib/actions/releves";
 import { nomCaissePerso } from "@/lib/caisses-perso";
 import { upload } from "@/lib/storage/client";
-import { DEVISES_RELEVE, TYPES_DEPENSE_AJOUTEE, arrondir, lireMontant, type Encaisseur, type LigneDepense, type LigneRecette } from "@/lib/releve";
+import { DEVISES_RELEVE, TYPES_DEPENSE_AJOUTEE, arrondir, lireMontant, netInconnu, type Encaisseur, type LigneDepense, type LigneRecette } from "@/lib/releve";
 
 const champ = "h-10 min-w-0 rounded-lg border bg-background px-2 text-base md:h-9 md:text-sm";
 const bouton = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50";
@@ -73,9 +73,9 @@ type Cas = Encaisseur | "deux";
 // devise et son moyen. Le total en dirhams se met à jour pendant la saisie.
 export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: string; taux: Record<string, number> }) {
   const { enCours, lancer } = useAction();
-  const inconnue = r.commission === null;
+  const inconnue = netInconnu(r);
   const [cas, setCas] = useState<Cas>(new Set(r.paiements.map((p) => p.par)).size > 1 ? "deux" : (r.paiements[0]?.par ?? "proprietaire"));
-  const [lignes, setLignes] = useState<Saisie[]>(r.paiements.map((p) => ({ par: p.par, montant: inconnue || r.loyer <= 0 ? "" : String(p.montant), devise: p.devise, moyen: p.moyen })));
+  const [lignes, setLignes] = useState<Saisie[]>(r.paiements.map((p) => ({ par: p.par, montant: inconnue && r.paiements.every((x) => x.montant === r.net) ? "" : String(p.montant), devise: p.devise, moyen: p.moyen })));
 
   if (r.valideLe) {
     return (
@@ -156,7 +156,7 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
           </div>
         </div>
       ))}
-      {inconnue ? <p className="text-xs text-amber-700">Commission non transmise par la plateforme : saisis le montant réellement reçu.</p> : null}
+      {r.commission === null ? <p className="text-xs text-amber-700">Commission non transmise par la plateforme : saisis le montant réellement reçu, il servira de recette.</p> : null}
       {r.loyer <= 0 ? <p className="text-xs text-amber-700">Loyer non renseigné sur la réservation : saisis le montant reçu.</p> : null}
       {note ? <p className="line-clamp-3 text-xs text-muted-foreground">Note : {note}</p> : null}
       <p className="text-sm tabular-nums">

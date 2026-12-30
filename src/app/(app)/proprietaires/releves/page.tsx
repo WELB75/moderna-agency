@@ -32,7 +32,7 @@ function Preparation({ v, mois, taux }: { v: ReleveVilla; mois: string; taux: Re
             <SousTitre>Résumé{aValider(v) > 0 ? " (provisoire tant que tout n'est pas validé)" : ""}</SousTitre>
           </>
         )}
-        <TotauxRecettes releve={v.releve} />
+        <TotauxRecettes releve={v.releve} equipe />
       </Partie>
       <Partie titre="Dépenses">
         {depenses.length === 0 ? <p className="text-sm text-muted-foreground">Aucune dépense à facturer ce mois-ci.</p> : depenses.map((d) => <DepenseSaisie key={`${d.id}-${d.date}`} d={d} facturee />)}
