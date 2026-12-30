@@ -85,6 +85,16 @@ export const navGroups: NavGroup[] = [
   },
 ];
 
+// Sous-onglets de l'espace Comptabilité (components/app/compta-onglets.tsx). Les adresses n'ont
+// pas changé : les liens et favoris existants restent bons.
+export const ONGLETS_COMPTA = [
+  { href: "/comptabilite", label: "Séjours" },
+  { href: "/caisse", label: "Caisse" },
+  { href: "/extras", label: "Caisse extras" },
+  { href: "/extras/catalogue", label: "Catalogue extras" },
+  { href: "/proprietaires/releves", label: "Relevés propriétaires" },
+] as const;
+
 // Liste à plat (grille de raccourcis mobile, recherche du titre de page…).
 export const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
 
@@ -92,7 +102,12 @@ export const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
 // terrain, un propriétaire que son espace. Les sections vides disparaissent.
 export function navGroupsPourRole(role: RoleAcces): NavGroup[] {
   if (role === "proprietaire") return [{ label: "Mon espace", items: [{ href: "/mon-espace", label: "Mes logements", icon: Building2 }] }];
-  return navGroups.map((g) => ({ ...g, items: g.items.filter((i) => menuVisible(role, i.href)) })).filter((g) => g.items.length > 0);
+  // Administrateur : la caisse et les extras sont des onglets de « Comptabilité », qui prend leur
+  // place dans le menu. Les autres comptes n'ont pas cet espace et gardent leurs entrées.
+  const visible = (i: NavItem) => menuVisible(role, i.href) && !(role === "admin" && i.href !== "/comptabilite" && ONGLETS_COMPTA.some((o) => o.href === i.href));
+  return navGroups
+    .map((g) => ({ ...g, items: g.items.filter(visible).map((i) => (role === "admin" && i.href === "/comptabilite" ? { ...i, essentiel: 7 } : i)) }))
+    .filter((g) => g.items.length > 0);
 }
 
 export function navItemsPourRole(role: RoleAcces): NavItem[] {
@@ -135,7 +150,12 @@ export function isNavItemActive(pathname: string, searchParams: URLSearchParams,
     const wanted = new URLSearchParams(itemQuery);
     return [...wanted.entries()].every(([key, value]) => searchParams.get(key) === value);
   }
-  if (!(pathname === itemPath || pathname.startsWith(itemPath + "/"))) return false;
+  // Pour un administrateur, les onglets de l'espace Comptabilité allument son entrée de menu (les
+  // autres comptes ne la voient pas). Les relevés n'allument donc plus « Propriétaires ».
+  const sous = (p: string) => pathname === p || pathname.startsWith(p + "/");
+  if (itemPath === "/comptabilite" && ONGLETS_COMPTA.some((o) => sous(o.href))) return true;
+  if (itemPath === "/proprietaires" && sous("/proprietaires/releves")) return false;
+  if (!sous(itemPath)) return false;
   // Une entrée plus précise (/extras/catalogue sous /extras) prend la main sur la plus générale.
   return !navItems.some((i) => i.href !== itemPath && i.href.startsWith(itemPath + "/") && (pathname === i.href || pathname.startsWith(i.href + "/")));
 }
