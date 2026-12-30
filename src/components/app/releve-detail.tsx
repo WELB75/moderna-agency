@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { PlatformIcon, platformFromCanal } from "@/components/app/platform-badge";
 import { CATEGORIE_LABELS } from "@/lib/caisse-labels";
-import { loyerNet, type LigneDepense, type LigneRecette, type Paiement, type Releve, type ReleveEuros } from "@/lib/releve";
+import { loyerNet, netInconnu, recetteMad, type LigneDepense, type LigneRecette, type Paiement, type Releve, type ReleveEuros } from "@/lib/releve";
 
 const SYMBOLES: Record<string, string> = { EUR: "€", USD: "$", GBP: "£" };
 export const enDevise = (n: number, devise: string) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} ${SYMBOLES[devise] ?? devise}`;
@@ -70,12 +70,12 @@ export function LoyersNets({ recettes }: { recettes: LigneRecette[] }) {
                 {jourCourt(r.arrivee)} → {jourCourt(r.depart)}
               </span>
               <Plateforme nom={r.plateforme} />
-              {r.commission === null ? <span className="text-amber-700">commission non déduite</span> : null}
+              {r.commission === null ? <span className="text-amber-700">commission inconnue</span> : null}
             </p>
           </div>
           <div className="shrink-0 whitespace-nowrap text-right tabular-nums">
             <p>{enDevise(r.net, r.devise)}</p>
-            {r.devise !== "MAD" ? <p className="text-xs text-muted-foreground">{dirhams(r.netMad)}</p> : null}
+            {r.devise !== "MAD" || netInconnu(r) ? <p className="text-xs text-muted-foreground">{dirhams(recetteMad(r))}</p> : null}
           </div>
         </div>
       ))}
@@ -97,12 +97,14 @@ export function PaiementsRecus({ paiements }: { paiements: Paiement[] }) {
 }
 
 // 3e partie des recettes.
-export function TotauxRecettes({ releve }: { releve: Releve }) {
+export function TotauxRecettes({ releve, equipe }: { releve: Releve; equipe?: boolean }) {
+  const ecart = Math.round((releve.recuModerna + releve.recuProprietaire - releve.totalRecettes) * 100) / 100;
   return (
     <div className="space-y-1 text-sm">
       <Ligne libelle="Total recettes" valeur={dirhams(releve.totalRecettes)} fort />
       <Ligne libelle="Reçu par Moderna Agency" valeur={dirhams(releve.recuModerna)} />
       <Ligne libelle="Reçu par le propriétaire" valeur={dirhams(releve.recuProprietaire)} />
+      {equipe && Math.abs(ecart) >= 1 ? <p className="text-xs text-amber-700">{dirhams(Math.abs(ecart))} {ecart > 0 ? "de plus" : "de moins"} reçus que le total des recettes : à vérifier.</p> : null}
     </div>
   );
 }

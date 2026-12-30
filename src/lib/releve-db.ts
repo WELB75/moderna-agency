@@ -219,7 +219,7 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
           const loyer = arrondir(revenus ? revenus.fraisChambre : menage > 0 && menage < total ? total - menage : total);
           const commissionSaisie =
             saisie?.commission_origine != null ? Number(saisie.commission_origine) : saisie?.commission != null ? arrondir(mad(Number(saisie.commission), "EUR") / (taux[devise] ?? taux.EUR)) : null;
-          const commission = commissionSaisie ?? (plateforme ? (revenus?.fraisServiceHote ?? null) : 0);
+          const commission = commissionSaisie ?? (plateforme ? (revenus?.fraisServiceHote ?? null) : canal === "direct" ? 0 : null);
           const net = loyerNet({ loyer, commission });
           const note = [r.notesPaiement, r.notes].filter(Boolean).join(" · ");
           if (note) notes[r.id] = note;

@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { calculerReleve, encaisseurParDefaut, factureeParDefaut, lireMontant, lirePaiements, lireTaux, loyerNet, type LigneDepense, type LigneRecette, type Paiement } from "./releve.ts";
 
 const paye = (par: Paiement["par"], mad: number): Paiement => ({ par, montant: mad, devise: "MAD", moyen: "virement", mad });
-const sejour = (...paiements: Paiement[]): LigneRecette => ({
+const sejour = (...paiements: Paiement[]): LigneRecette => sejourNet(paiements.reduce((s, p) => s + p.mad, 0), ...paiements);
+const sejourNet = (netMad: number, ...paiements: Paiement[]): LigneRecette => ({
   reservationId: "r", nom: "Client", plateforme: "Airbnb", arrivee: "2026-12-05", depart: "2026-12-09", devise: "EUR",
-  loyer: 1150, commission: 150, net: 1000, netMad: 11000, paiements, valideLe: null, validePar: null,
+  loyer: 1150, commission: 150, net: 1000, netMad, paiements, valideLe: null, validePar: null,
 });
 const depense = (mad: number): LigneDepense => ({ id: "d", date: "2026-12-10", libelle: "Eau", categorie: "hebergement", caisse: "societe", photos: [], mad });
 
@@ -31,6 +32,18 @@ test("ce qui est déjà versé réduit la balance, pas le gain", () => {
   const r = calculerReleve([sejour(paye("moderna", 10000))], [], 3000);
   assert.equal(r.balance, 5000);
   assert.equal(r.gain, 8000);
+});
+
+test("la recette est le loyer net, pas le montant reçu", () => {
+  const r = calculerReleve([sejourNet(10000, paye("proprietaire", 10600))], [], 0);
+  assert.equal(r.totalRecettes, 10000);
+  assert.equal(r.gestion, 2000);
+  assert.equal(r.balance, -2600);
+});
+
+test("commission inconnue : le montant reçu sert de recette", () => {
+  const r = calculerReleve([{ ...sejourNet(3300, paye("proprietaire", 2800)), commission: null }], [], 0);
+  assert.equal(r.totalRecettes, 2800);
 });
 
 test("par défaut, seul le direct arrive chez Moderna", () => {
