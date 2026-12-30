@@ -4,8 +4,8 @@ import { Camera, Check, Loader2, Plus, X } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import Link from "@/components/app/link";
-import { LigneDepenseReleve, PaiementsRecus, Plateforme, dirhams } from "@/components/app/releve-detail";
-import { ajouterDepenseReleve, enregistrerTauxMois, reglerDepenseReleve, rouvrirRecette, supprimerDepenseReleve, validerRecette, type Resultat } from "@/lib/actions/releves";
+import { LigneDepenseReleve, PaiementsRecus, Plateforme, dirhams, enDevise } from "@/components/app/releve-detail";
+import { ajouterDepenseReleve, enregistrerTauxMois, facturerMenage, reglerDepenseReleve, rouvrirRecette, supprimerDepenseReleve, validerRecette, type Resultat } from "@/lib/actions/releves";
 import { nomCaissePerso } from "@/lib/caisses-perso";
 import { upload } from "@/lib/storage/client";
 import { DEVISES_RELEVE, TYPES_DEPENSE_AJOUTEE, arrondir, lireMontant, netInconnu, type Encaisseur, type LigneDepense, type LigneRecette } from "@/lib/releve";
@@ -100,6 +100,7 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
   const attendu = arrondir(net * (taux[r.devise] ?? taux.EUR));
   const recu = arrondir(lignes.reduce((s, l) => s + (lireMontant(l.montant) ?? 0) * taux[l.devise], 0));
   const ecart = arrondir(recu - attendu);
+  const menageMad = arrondir((r.menage ?? 0) * (taux[r.devise] ?? taux.EUR));
 
   const modifier = (i: number, m: Partial<Saisie>) => setLignes((ls) => ls.map((l, j) => (j === i ? { ...l, ...m } : l)));
   function choisirCas(c: Cas) {
@@ -156,6 +157,7 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
           </div>
         </div>
       ))}
+      {r.menage ? <p className="text-xs text-muted-foreground">Montant hors ménage : les {enDevise(r.menage, r.devise)} de ménage sont comptés à part, dans les dépenses.</p> : null}
       {r.commission === null ? <p className="text-xs text-amber-700">Commission non transmise par la plateforme : saisis le montant réellement reçu, il servira de recette.</p> : null}
       {r.loyer <= 0 ? <p className="text-xs text-amber-700">Loyer non renseigné sur la réservation : saisis le montant reçu.</p> : null}
       {note ? <p className="line-clamp-3 text-xs text-muted-foreground">Note : {note}</p> : null}
@@ -163,6 +165,7 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
         Reçu : <span className="font-semibold">{dirhams(recu)}</span>
         {attendu > 0 && Math.abs(ecart) >= 1 ? <span className="text-amber-700"> · {ecart < 0 ? "il manque" : "en trop :"} {dirhams(Math.abs(ecart))} sur {dirhams(attendu)} attendus</span> : null}
       </p>
+      {menageMad > 0 && attendu > 0 && Math.abs(ecart - menageMad) < 5 ? <p className="text-xs text-amber-700">Ce montant semble inclure le ménage : retire-le, sinon il sera compté deux fois.</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" className={bouton} disabled={lignes.length >= 10} onClick={() => setLignes((ls) => [...ls, { par: cas === "deux" ? "moderna" : cas, montant: "", devise: "MAD", moyen: "especes" }])}>
           <Plus className="h-3.5 w-3.5" />
@@ -197,8 +200,8 @@ export function DepenseSaisie({ d, facturee }: { d: LigneDepense; facturee: bool
         d={d}
         detail={
           <>
-            {" "}· {d.caisse === null ? `ajoutée${d.par ? ` par ${d.par}` : ""}` : `caisse ${d.caisse === "societe" ? "société" : nomCaissePerso(d.caisse)}`}
-            {d.photos.length === 0 ? <span className="text-amber-700"> · sans justificatif</span> : null}
+            {" "}· {d.menageDe ? "ajouté automatiquement" : d.caisse === null ? `ajoutée${d.par ? ` par ${d.par}` : ""}` : `caisse ${d.caisse === "societe" ? "société" : nomCaissePerso(d.caisse)}`}
+            {d.photos.length === 0 && !d.menageDe ? <span className="text-amber-700"> · sans justificatif</span> : null}
             {d.photos.map((url, i) => (
               <span key={url}>
                 {" · "}
@@ -210,7 +213,13 @@ export function DepenseSaisie({ d, facturee }: { d: LigneDepense; facturee: bool
       />
       <details className="text-xs">
         <summary className="inline-block cursor-pointer py-1 text-muted-foreground underline underline-offset-2">Corriger</summary>
-        {d.caisse === null ? (
+        {d.menageDe ? (
+          <div className="pb-2 pt-1">
+            <button type="button" className={bouton} disabled={enCours} onClick={() => lancer(() => facturerMenage(d.menageDe!, !facturee), facturee ? "Ménage retiré du relevé." : "Ménage ajouté au relevé.")}>
+              {facturee ? "Ne pas facturer" : "Facturer au propriétaire"}
+            </button>
+          </div>
+        ) : d.caisse === null ? (
           <div className="pb-2 pt-1">
             <button type="button" className={bouton} disabled={enCours} onClick={() => lancer(() => supprimerDepenseReleve(d.id), "Dépense supprimée.")}>
               Supprimer cette dépense

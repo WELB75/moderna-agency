@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { PlatformIcon, platformFromCanal } from "@/components/app/platform-badge";
 import { CATEGORIE_LABELS } from "@/lib/caisse-labels";
-import { loyerNet, netInconnu, recetteMad, type LigneDepense, type LigneRecette, type Paiement, type Releve, type ReleveEuros } from "@/lib/releve";
+import { loyerNet, netInconnu, recetteAffichee, recetteMad, type LigneDepense, type LigneRecette, type Paiement, type Releve, type ReleveEuros } from "@/lib/releve";
 
 const SYMBOLES: Record<string, string> = { EUR: "€", USD: "$", GBP: "£" };
 export const enDevise = (n: number, devise: string) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} ${SYMBOLES[devise] ?? devise}`;
@@ -58,27 +58,35 @@ export function Plateforme({ nom }: { nom: string }) {
 // 1re partie des recettes : client, dates, plateforme, loyer net dans la devise de facturation.
 export function LoyersNets({ recettes }: { recettes: LigneRecette[] }) {
   const parDevise = new Map<string, number>();
-  for (const r of recettes) parDevise.set(r.devise, (parDevise.get(r.devise) ?? 0) + r.net);
+  for (const r of recettes) {
+    const { montant, devise } = recetteAffichee(r);
+    parDevise.set(devise, (parDevise.get(devise) ?? 0) + montant);
+  }
   return (
     <div className="space-y-2 text-sm">
-      {recettes.map((r) => (
-        <div key={r.reservationId} className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="break-words">{r.nom}</p>
-            <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-              <span className="whitespace-nowrap">
-                {jourCourt(r.arrivee)} → {jourCourt(r.depart)}
-              </span>
-              <Plateforme nom={r.plateforme} />
-              {r.commission === null ? <span className="text-amber-700">commission inconnue</span> : null}
-            </p>
+      {recettes.map((r) => {
+        const { montant, devise } = recetteAffichee(r);
+        const corrigee = r.recu && !netInconnu(r) && Math.abs(recetteMad(r) - r.netMad) >= 1;
+        return (
+          <div key={r.reservationId} className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="break-words">{r.nom}</p>
+              <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                <span className="whitespace-nowrap">
+                  {jourCourt(r.arrivee)} → {jourCourt(r.depart)}
+                </span>
+                <Plateforme nom={r.plateforme} />
+                {r.commission === null ? <span className="text-amber-700">commission inconnue</span> : null}
+                {corrigee ? <span>montant reçu (prévu : {enDevise(r.net, r.devise)})</span> : null}
+              </p>
+            </div>
+            <div className="shrink-0 whitespace-nowrap text-right tabular-nums">
+              <p>{enDevise(montant, devise)}</p>
+              {devise !== "MAD" ? <p className="text-xs text-muted-foreground">{dirhams(recetteMad(r))}</p> : null}
+            </div>
           </div>
-          <div className="shrink-0 whitespace-nowrap text-right tabular-nums">
-            <p>{enDevise(r.net, r.devise)}</p>
-            {r.devise !== "MAD" || netInconnu(r) ? <p className="text-xs text-muted-foreground">{dirhams(recetteMad(r))}</p> : null}
-          </div>
-        </div>
-      ))}
+        );
+      })}
       <div className="border-t pt-2">
         <Ligne libelle="Loyers net hors ménage et commission des plateformes" valeur={[...parDevise].map(([d, n]) => enDevise(Math.round(n * 100) / 100, d)).join(" + ")} fort />
       </div>
@@ -97,14 +105,12 @@ export function PaiementsRecus({ paiements }: { paiements: Paiement[] }) {
 }
 
 // 3e partie des recettes.
-export function TotauxRecettes({ releve, equipe }: { releve: Releve; equipe?: boolean }) {
-  const ecart = Math.round((releve.recuModerna + releve.recuProprietaire - releve.totalRecettes) * 100) / 100;
+export function TotauxRecettes({ releve }: { releve: Releve }) {
   return (
     <div className="space-y-1 text-sm">
       <Ligne libelle="Total recettes" valeur={dirhams(releve.totalRecettes)} fort />
       <Ligne libelle="Reçu par Moderna Agency" valeur={dirhams(releve.recuModerna)} />
       <Ligne libelle="Reçu par le propriétaire" valeur={dirhams(releve.recuProprietaire)} />
-      {equipe && Math.abs(ecart) >= 1 ? <p className="text-xs text-amber-700">{dirhams(Math.abs(ecart))} {ecart > 0 ? "de plus" : "de moins"} reçus que le total des recettes : à vérifier.</p> : null}
     </div>
   );
 }

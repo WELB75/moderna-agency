@@ -46,7 +46,8 @@ export function assurerTablesReleve(): Promise<void> {
           ADD COLUMN IF NOT EXISTS paiements jsonb,
           ADD COLUMN IF NOT EXISTS commission_origine numeric(12,2),
           ADD COLUMN IF NOT EXISTS valide_le timestamptz,
-          ADD COLUMN IF NOT EXISTS valide_par text
+          ADD COLUMN IF NOT EXISTS valide_par text,
+          ADD COLUMN IF NOT EXISTS menage_facture boolean
       `);
       await db.execute(sql`
         CREATE TABLE IF NOT EXISTS releves_proprietaire (
@@ -127,6 +128,7 @@ type SaisieLoyer = {
   paiements: Paiement[] | null;
   valide_le: string | null;
   valide_par: string | null;
+  menage_facture: boolean | null; // choix de la comptabilité pour le ménage de la plateforme
 };
 
 // Tant que rien n'est validé : le loyer attendu, reçu par qui l'encaisse d'habitude (ou par qui la
@@ -196,7 +198,7 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
   const liste = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
   const [saisies, versements] = ids.length
     ? await Promise.all([
-        db.execute(sql`SELECT reservation_id, recu_par, montant_moderna, commission, commission_origine, paiements, valide_le, valide_par FROM releve_loyers WHERE reservation_id IN (${liste})`),
+        db.execute(sql`SELECT reservation_id, recu_par, montant_moderna, commission, commission_origine, paiements, valide_le, valide_par, menage_facture FROM releve_loyers WHERE reservation_id IN (${liste})`),
         db.execute(sql`SELECT reservation_id, montant, devise FROM versements_proprietaire WHERE reservation_id IN (${liste})`),
       ])
     : [{ rows: [] }, { rows: [] }];
@@ -207,6 +209,8 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
       // Ménage de la fiche du logement (en euros), quand ni la plateforme ni la réservation ne le donnent.
       const menageFiche = tarifsOptionsLogement({ villaId: villa.id, type: villa.type ?? null, repasInclus: Boolean(villa.repasInclus) }).menage ?? 0;
       const notes: Record<string, string> = {};
+      const depenses: LigneDepense[] = [];
+      const nonFacturees: LigneDepense[] = [];
       const recettes: LigneRecette[] = resas
         .filter((r) => r.villaId === villa.id)
         .filter((r) => !sejourSansVoyageur({ canal: r.canal, guestName: r.nom }) && normaliseCanal(r.canal) !== "bloque")
@@ -226,6 +230,23 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
           const net = loyerNet({ loyer, commission });
           const note = [r.notesPaiement, r.notes].filter(Boolean).join(" · ");
           if (note) notes[r.id] = note;
+          const paiements = saisie?.paiements?.map(auTauxDuMois) ?? paiementsProposes(saisie, canal, net, devise, mad);
+          // Seulement le ménage écrit par la plateforme, jamais celui de la fiche. Si Moderna a tout
+          // reçu, elle a déjà le ménage : la ligne reste dans les « non facturées ».
+          const menagePlateforme = revenus?.origineMenage === "plateforme" ? arrondir(revenus.fraisMenage) : 0;
+          if (menagePlateforme > 0) {
+            const facturee = saisie?.menage_facture ?? paiements.some((p) => p.par === "proprietaire" && p.montant > 0);
+            (facturee ? depenses : nonFacturees).push({
+              id: `menage-${r.id}`,
+              date: new Date(r.checkOut).toISOString().slice(0, 10),
+              libelle: `Ménage du séjour de ${r.nom}`,
+              categorie: `Ménage ${LIBELLES_PLATEFORME[canal]}`,
+              caisse: null,
+              photos: [],
+              mad: mad(menagePlateforme, devise),
+              menageDe: r.id,
+            });
+          }
           return {
             reservationId: r.id,
             nom: r.nom,
@@ -237,14 +258,14 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
             commission,
             net,
             netMad: mad(net, devise),
-            paiements: saisie?.paiements?.map(auTauxDuMois) ?? paiementsProposes(saisie, canal, net, devise, mad),
+            paiements,
+            recu: saisie?.paiements != null,
+            menage: menagePlateforme,
             valideLe: saisie?.valide_le ? new Date(saisie.valide_le).toISOString() : null,
             validePar: saisie?.valide_par ?? null,
           };
         });
 
-      const depenses: LigneDepense[] = [];
-      const nonFacturees: LigneDepense[] = [];
       for (const d of caisse) {
         if (d.villaId !== villa.id) continue;
         const reglage = reglages.get(d.id);
