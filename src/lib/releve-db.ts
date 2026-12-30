@@ -10,6 +10,7 @@ import { nowInMorocco } from "@/lib/now";
 import { depenseAChargeDeModerna } from "@/lib/petit-dej-offert";
 import { DEVISES_RELEVE, arrondir, calculerReleve, encaisseurParDefaut, factureeParDefaut, loyerNet, type LigneDepense, type LigneRecette, type Paiement, type Releve, type ReleveEuros } from "@/lib/releve";
 import { calculerRevenusPlateforme, estCanalPlateforme, prixBeds24DeRawData } from "@/lib/revenus-plateforme";
+import { tarifsOptionsLogement } from "@/lib/compta-reservation";
 import { assurerTableVersements } from "@/lib/versements-proprietaire-db";
 
 export const PREMIER_MOIS_RELEVE = "2026-10";
@@ -154,7 +155,7 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
   // Dépenses dont la vraie date tombe dans le mois, même saisies bien après.
   const redatees = [...reglages].filter(([, r]) => r.date?.slice(0, 7) === mois).map(([id]) => id);
   const [listeVillas, resas, caisse] = await Promise.all([
-    db.select({ id: villas.id, nom: villas.nom, proprietaire: villas.proprietaireNom }).from(villas).where(villaId ? eq(villas.id, villaId) : undefined).orderBy(asc(villas.nom)),
+    db.select({ id: villas.id, nom: villas.nom, proprietaire: villas.proprietaireNom, type: villas.type, repasInclus: villas.repasInclusDansLoyer }).from(villas).where(villaId ? eq(villas.id, villaId) : undefined).orderBy(asc(villas.nom)),
     db
       .select({
         id: reservations.id,
@@ -203,6 +204,8 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
 
   return listeVillas
     .map((villa) => {
+      // Ménage de la fiche du logement (en euros), quand ni la plateforme ni la réservation ne le donnent.
+      const menageFiche = tarifsOptionsLogement({ villaId: villa.id, type: villa.type ?? null, repasInclus: Boolean(villa.repasInclus) }).menage ?? 0;
       const notes: Record<string, string> = {};
       const recettes: LigneRecette[] = resas
         .filter((r) => r.villaId === villa.id)
@@ -215,7 +218,7 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
           const menage = Number(r.fraisMenage ?? 0);
           const canal = normaliseCanal(r.canal);
           const plateforme = estCanalPlateforme(r.canal);
-          const revenus = plateforme && total > 0 ? calculerRevenusPlateforme(prixBeds24DeRawData(r.rawData), total, menage > 0 ? menage : null, r.canal) : null;
+          const revenus = plateforme && total > 0 ? calculerRevenusPlateforme(prixBeds24DeRawData(r.rawData), total, menage > 0 ? menage : arrondir(mad(menageFiche, "EUR") / (taux[devise] ?? taux.EUR)), r.canal) : null;
           const loyer = arrondir(revenus ? revenus.fraisChambre : menage > 0 && menage < total ? total - menage : total);
           const commissionSaisie =
             saisie?.commission_origine != null ? Number(saisie.commission_origine) : saisie?.commission != null ? arrondir(mad(Number(saisie.commission), "EUR") / (taux[devise] ?? taux.EUR)) : null;

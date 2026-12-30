@@ -65,6 +65,21 @@ export function nuiteesDeRateDescription(texte: string | null | undefined): numb
   return trouve && somme > 0 ? somme : null;
 }
 
+// Détail transmis par Airbnb via Beds24 : « Base Price 127 EUR », « Cleaning fee 30.00 EUR »,
+// « Host Fee -29.21 EUR ». C'est lui qui fait foi (Fouad, 2026-12-30, résa Taoufik Mesbahi : l'app
+// affichait 137 € de chambre et les 20 € de ménage de la fiche, au lieu de 127 € et 30 €).
+// null si le prix de base n'y est pas.
+export function detailAirbnb(texte: string | null | undefined): { chambre: number; menage: number | null; frais: number | null } | null {
+  const lire = (intitule: string): number | null => {
+    const m = (texte ?? "").match(new RegExp(`^\\s*${intitule}\\s*:?\\s*(-?\\d[\\d,.]*)`, "im"));
+    if (!m) return null;
+    const n = Number.parseFloat(m[1].includes(".") ? m[1].replace(/,/g, "") : m[1].replace(",", "."));
+    return Number.isFinite(n) ? Math.abs(n) : null;
+  };
+  const chambre = lire("base price");
+  return chambre ? { chambre, menage: lire("cleaning fee"), frais: lire("host fee") } : null;
+}
+
 // Tarif de chaque nuit du détail Booking.com / Beds24 ("2026-10-19 (50754861 Standard Rate) EUR 378 genius").
 // Liste vide si rien de lisible (Airbnb ne transmet que des totaux, pas le prix de chaque nuit).
 export function tarifsParNuit(texte: string | null | undefined): { date: string; montant: number }[] {
@@ -107,7 +122,8 @@ export function calculerRevenusPlateforme(
     lignes.filter((i) => garde(i.description ?? "")).reduce((s, i) => s + totalLigne(i), 0) * echelle;
 
   const menageLignes = lignes.filter((i) => MOT_MENAGE.test(i.description ?? ""));
-  const menagePlateforme = menageLignes.length > 0 ? Math.abs(somme((d) => MOT_MENAGE.test(d))) : 0;
+  const airbnb = /airbnb/i.test(canal ?? "") ? detailAirbnb(prix.rateDescription) : null;
+  const menagePlateforme = airbnb?.menage != null ? airbnb.menage * echelle : menageLignes.length > 0 ? Math.abs(somme((d) => MOT_MENAGE.test(d))) : 0;
   let fraisMenage = menagePlateforme;
   let origineMenage: RevenusPlateforme["origineMenage"] = menagePlateforme > 0 ? "plateforme" : "aucun";
   if (menagePlateforme === 0 && fraisMenageReservation && fraisMenageReservation > 0 && fraisMenageReservation < total) {
@@ -120,7 +136,8 @@ export function calculerRevenusPlateforme(
   if (typeof prix.commission === "number" && Math.abs(prix.commission) > 0) commission = Math.abs(prix.commission) * echelle;
   else {
     const lignesFrais = lignes.filter((i) => MOT_FRAIS_SERVICE.test(i.description ?? ""));
-    if (lignesFrais.length > 0) commission = Math.abs(lignesFrais.reduce((s, i) => s + totalLigne(i), 0)) * echelle;
+    if (airbnb?.frais) commission = airbnb.frais * echelle;
+    else if (lignesFrais.length > 0) commission = Math.abs(lignesFrais.reduce((s, i) => s + totalLigne(i), 0)) * echelle;
   }
 
   const chambreLignes = lignes.filter((i) => MOT_CHAMBRE.test(i.description ?? "") && !MOT_MENAGE.test(i.description ?? "") && !MOT_FRAIS_SERVICE.test(i.description ?? "") && totalLigne(i) > 0);
@@ -136,7 +153,11 @@ export function calculerRevenusPlateforme(
   const nuitees = /airbnb/i.test(canal ?? "") ? null : nuiteesDeRateDescription(prix.rateDescription);
   const nuiteesEchelle = nuitees === null ? null : nuitees * echelle;
   const taxe = typeof prix.tax === "number" && prix.tax > 0 ? prix.tax * echelle : 0;
-  if (nuiteesEchelle !== null && nuiteesEchelle <= total + 0.05) {
+  if (airbnb) {
+    // Remise accordée après coup : la chambre ne dépasse pas ce qui reste du total sans le ménage.
+    fraisChambre = Math.min(airbnb.chambre * echelle, menagePlateforme < total ? total - menagePlateforme : total);
+    origineChambre = "tarifs";
+  } else if (nuiteesEchelle !== null && nuiteesEchelle <= total + 0.05) {
     fraisChambre = nuiteesEchelle;
     origineChambre = "tarifs";
   } else if (chambreLignes.length > 0 && !lignesNetCommission) {

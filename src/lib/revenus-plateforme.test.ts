@@ -183,3 +183,35 @@ test("transmis par la plateforme : nuits, lignes et remarques tels quels", async
   assert.deepEqual(t.infos.map((i) => i.label), ["Référence", "Pays", "Remarques du voyageur"]);
   assert.equal(transmisParPlateforme({}), null);
 });
+
+// Fouad, 2026-12-30 : résa Airbnb de Taoufik Mesbahi (Amal Cosy). Le détail transmis fait foi, même
+// quand la fiche du logement indique un autre ménage (20 €).
+const AIRBNB_TAOUFIK = {
+  price: 157,
+  commission: 29.21,
+  rateDescription: "Cancel policy flexible\nBase Price 127 EUR\nCleaning fee 30.00 EUR\nHost Fee -29.21 EUR\nExpected Payout Amount 127.79 EUR",
+  invoiceItems: [{ type: "charge", description: "[ROOMNAME1] [FIRSTNIGHT] - [LEAVINGDAY]", qty: 1, amount: 127.79, lineTotal: 127.79 }],
+};
+test("Airbnb : base price, cleaning fee et host fee transmis font foi", () => {
+  for (const fiche of [20, null]) {
+    const r = calculerRevenusPlateforme(AIRBNB_TAOUFIK, 157, fiche, "Airbnb");
+    assert.ok(r);
+    assert.equal(r.fraisChambre, 127);
+    assert.equal(r.fraisMenage, 30);
+    assert.equal(r.origineMenage, "plateforme");
+    assert.equal(r.fraisServiceHote, 29.21);
+    assert.equal(r.prixNetNuitees, 97.79);
+    assert.equal(r.autresFrais, 0);
+  }
+});
+
+test("Airbnb : commission lue dans Host Fee, sans ménage, avec remise, loyer converti", () => {
+  const d = (rateDescription: string, price: number, loyer = price, fiche: number | null = null) => calculerRevenusPlateforme({ price, rateDescription, invoiceItems: [] }, loyer, fiche, "Airbnb");
+  assert.equal(d("Base Price 1,270.50 EUR\nHost Fee -200 EUR", 1270.5)?.prixNetNuitees, 1070.5);
+  const sans = d("Base Price 100 EUR\nHost Fee -15 EUR", 100, 100, 20);
+  assert.equal(sans?.fraisChambre, 100);
+  assert.equal(sans?.fraisMenage, 0);
+  assert.equal(d("Base Price 100 EUR\nCleaning fee 20 EUR", 110)?.fraisChambre, 90);
+  const mad = d("Base Price 1100 MAD\nCleaning fee 110 MAD\nHost Fee -220 MAD", 1210, 110);
+  assert.deepEqual([mad?.fraisChambre, mad?.fraisMenage, mad?.fraisServiceHote], [100, 10, 20]);
+});
