@@ -142,6 +142,7 @@ export function TotalDepenses({ releve }: { releve: Releve }) {
 
 export function Balance({ releve, pourProprietaire }: { releve: Releve; pourProprietaire?: boolean }) {
   const b = releve.balance;
+  const menages = Math.round(releve.depenses.reduce((t, d) => t + (d.menageDe ? d.mad : 0), 0) * 100) / 100;
   const montant = dirhams(Math.abs(b));
   const phrase =
     b === 0
@@ -162,8 +163,15 @@ export function Balance({ releve, pourProprietaire }: { releve: Releve; pourProp
         </div>
       </div>
       <p className={`rounded-md bg-muted px-3 py-2 text-sm font-semibold ${b > 0 ? "text-emerald-700" : b < 0 ? "text-amber-700" : ""}`}>{phrase}</p>
-      <div className="text-sm">
-        <Ligne libelle={pourProprietaire ? "Votre gain ce mois-ci" : "Gain du propriétaire ce mois-ci"} valeur={releve.gain < 0 ? `− ${dirhams(-releve.gain)}` : dirhams(releve.gain)} fort />
+      <div className="space-y-1 text-sm">
+        <SousTitre>{pourProprietaire ? "Calcul de votre gain" : "Calcul du gain du propriétaire"}</SousTitre>
+        <Ligne libelle="Total recettes" valeur={dirhams(releve.totalRecettes)} />
+        {menages > 0 ? <Ligne libelle="Frais de ménage reçus via les plateformes" valeur={`+ ${dirhams(menages)}`} /> : null}
+        <Ligne libelle="Frais de gestion (20 %)" valeur={moins(releve.gestion)} />
+        <Ligne libelle={menages > 0 ? "Total dépenses, ménage compris" : "Total dépenses"} valeur={moins(releve.totalDepenses)} />
+        <div className="border-t pt-2">
+          <Ligne libelle={pourProprietaire ? "Votre gain ce mois-ci" : "Gain du propriétaire ce mois-ci"} valeur={releve.gain < 0 ? `− ${dirhams(-releve.gain)}` : dirhams(releve.gain)} fort />
+        </div>
       </div>
     </Partie>
   );
