@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { jourMaroc } from "@/lib/jour-maroc";
 import { createCashEntry, donnerArgentPersonne, analyzeCashReceiptPhotos } from "@/lib/actions/caisse";
 import { CATEGORIE_LABELS } from "@/lib/caisse-labels";
 import { cn } from "@/lib/utils";
@@ -175,6 +176,8 @@ function BrahimRemiseDialog({ personne, nom }: { personne: string; nom: string }
 function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom: string; villas: { id: string; nom: string; numero: string }[] }) {
   const [open, setOpen] = useState(false);
   const [montant, setMontant] = useState("");
+  // Vide : aujourd'hui (recalculé à l'affichage, la page peut rester ouverte plusieurs jours).
+  const [dateDepense, setDateDepense] = useState("");
   const [description, setDescription] = useState("");
   // Un ou plusieurs logements : le montant est réparti à parts égales entre eux (Imane, 2026-12-16).
   const [villaIds, setVillaIds] = useState<string[]>([]);
@@ -250,6 +253,7 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
     formData.set("financePar", "societe");
     formData.set("moyenPaiement", "especes");
     formData.set("montant", montant);
+    formData.set("dateDepense", dateDepense);
     formData.set("devise", "MAD");
     formData.set("description", description);
     formData.set("responsable", nom);
@@ -258,9 +262,14 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
     formData.set("photoUrls", JSON.stringify(photoUrls));
     startTransition(async () => {
       try {
-        await createCashEntry(formData);
+        const refus = await createCashEntry(formData);
+        if (refus) {
+          toast.error(refus.erreur);
+          return;
+        }
         toast.success("Dépense enregistrée.");
         setOpen(false);
+        setDateDepense("");
         setMontant("");
         setDescription("");
         setVillaIds([]);
@@ -336,6 +345,10 @@ function BrahimDepenseDialog({ personne, nom, villas }: { personne: string; nom:
               onChange={(e) => setMontant(e.target.value)}
               placeholder="Se remplit après la photo, ou saisis-le toi-même"
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="depense-date">Date de la dépense</Label>
+            <Input id="depense-date" type="date" value={dateDepense || jourMaroc()} max={jourMaroc()} onChange={(e) => setDateDepense(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="depense-categorie">Catégorie</Label>

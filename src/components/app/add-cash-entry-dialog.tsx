@@ -25,6 +25,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { jourMaroc } from "@/lib/jour-maroc";
 import { createCashEntry, analyzeCashReceiptPhotos } from "@/lib/actions/caisse";
 
 const MOYEN_LABELS: Record<string, string> = {
@@ -146,7 +147,11 @@ export function AddCashEntryDialog({
     formData.set("photoUrls", JSON.stringify(photoUrls));
     startTransition(async () => {
       try {
-        await createCashEntry(formData);
+        const refus = await createCashEntry(formData);
+        if (refus) {
+          toast.error(refus.erreur);
+          return;
+        }
         toast.success("Mouvement enregistré.");
         setOpen(false);
         setPhotoUrls([]);
@@ -263,6 +268,12 @@ export function AddCashEntryDialog({
               </Select>
             </div>
           </div>
+          {type === "depense" ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="dateDepense">Date de la dépense</Label>
+              <Input id="dateDepense" name="dateDepense" type="date" defaultValue={jourMaroc()} max={jourMaroc()} required />
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="reservationId">Client / réservation concernée</Label>
             <Select name="reservationId" value={reservationId} onValueChange={handleReservationChange}>

@@ -3,6 +3,8 @@ import { servicesDesSejours } from "@/lib/services-sejours";
 import { and, asc, eq, gt, gte, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, reservations } from "@/db/schema";
+import { reglagesDepenses } from "@/lib/depenses-releve-db";
+import { factureeParDefaut } from "@/lib/releve";
 import { normaliseCanal } from "@/lib/canal";
 import { sejourSansVoyageur } from "@/lib/conditions-sejour";
 import { estDirham, getMadParEur } from "@/lib/devises";
@@ -32,7 +34,6 @@ import { nowInMorocco } from "@/lib/now";
 // lib/devises.ts — le montant d'origine est gardé sur chaque ligne de dépense.
 
 export const DEBUT_BILAN = { annee: 2026, mois: 7 }; // août 2026 (mois 0-11)
-export const CATEGORIES_DEPENSES_PROPRIETAIRE = ["hebergement", "jardinier", "autre"] as const;
 const MAX_MOIS_A_VENIR = 12;
 
 export type CanalBilan = "airbnb" | "booking" | "direct" | "autre";
@@ -134,7 +135,8 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
   const anneeCourante = maintenant.getUTCFullYear();
   const moisCourant = maintenant.getUTCMonth();
 
-  const [madParEur, lignesResa, toutesDepenses] = await Promise.all([
+  const [reglages, madParEur, lignesResa, toutesDepenses] = await Promise.all([
+    reglagesDepenses(),
     getMadParEur(),
     db
       .select({
@@ -171,7 +173,15 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
   ]);
 
   // Villa Azur : courses et essence du petit-déjeuner offert, à la charge de Moderna.
-  const lignesDepenses = toutesDepenses.filter((d) => !depenseAChargeDeModerna({ villaId, description: d.description, jour: isoJourMaroc(new Date(d.createdAt)) }));
+  // Date réelle et choix « facturée / non facturée » : les mêmes que sur le relevé mensuel.
+  const lignesDepenses = toutesDepenses
+    .map((d) => {
+      const reglage = reglages.get(d.id);
+      const jour = reglage?.date ?? isoJourMaroc(new Date(d.createdAt));
+      return { ...d, jour, reglage, deduite: reglage?.facturee ?? factureeParDefaut({ categorie: d.categorie, description: d.description, jour }) };
+    })
+    .filter((d) => d.reglage?.facturee === true || !depenseAChargeDeModerna({ villaId, description: d.description, jour: d.jour }))
+    .sort((a, b) => a.jour.localeCompare(b.jour));
 
   // Séjours payants seulement : ni les blocages (propriétaire, travaux, "Blocage Airbnb", dates
   // fermées), ni les séjours "Famille", ni le propriétaire chez lui.
@@ -204,7 +214,6 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
     .filter((s) => s.jourOut > s.jourIn);
 
   const services = await servicesDesSejours(sejours.map((s) => s.id));
-  const estDeduite = (categorie: string | null) => (CATEGORIES_DEPENSES_PROPRIETAIRE as readonly string[]).includes(categorie ?? "");
 
   // Du premier mois du bilan jusqu'au mois en cours, prolongé jusqu'au dernier mois touché par un
   // séjour confirmé (prévisionnel) — borné pour qu'une résa saisie très loin n'étire pas la page.
@@ -260,19 +269,20 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
     }
 
     const cle = cleMois(annee, m);
-    const lignesDuMois: DepenseBilan[] = lignesDepenses
-      .filter((d) => isoJourMaroc(new Date(d.createdAt)).slice(0, 7) === cle)
+    const lignesDuMois = lignesDepenses
+      .filter((d) => d.jour.slice(0, 7) === cle)
       .map((d) => ({
         id: d.id,
-        date: isoJourMaroc(new Date(d.createdAt)),
+        date: d.jour,
         libelle: (d.description ?? "").trim() || (d.categorie === "jardinier" ? "Jardinage" : d.categorie === "autre" ? "Dépense" : "Dépense pour le logement"),
         categorie: d.categorie ?? "personnel",
         montantEur: versEuros(Number(d.montant), d.devise, madParEur),
         montantOrigine: Number(d.montant),
         devise: d.devise,
+        deduite: d.deduite,
       }));
-    const depensesLignes = lignesDuMois.filter((d) => estDeduite(d.categorie));
-    const autresLignes = lignesDuMois.filter((d) => !estDeduite(d.categorie));
+    const depensesLignes: DepenseBilan[] = lignesDuMois.filter((d) => d.deduite);
+    const autresLignes: DepenseBilan[] = lignesDuMois.filter((d) => !d.deduite);
     const depenses = depensesLignes.reduce((somme, d) => somme + d.montantEur, 0);
 
     mois.push({
