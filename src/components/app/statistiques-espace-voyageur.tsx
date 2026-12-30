@@ -46,10 +46,10 @@ function Bloc({ titre, aide, lignes, base }: { titre: string; aide: string; lign
   );
 }
 
-export function StatistiquesEspaceVoyageur({ stats, annee, type }: { stats: StatsEspaceVoyageur; annee: number; type: string }) {
+export function StatistiquesEspaceVoyageur({ stats, annee, mois, type }: { stats: StatsEspaceVoyageur; annee: number; mois: number; type: string }) {
   const par = (t: string) => stats.lignes.filter((l) => l.type === t);
   const base = stats.voyageursOuverts;
-  const href = (j: number) => `/statistiques?annee=${annee}&type=${type}&jours=${j}`;
+  const href = (j: number) => `/statistiques?annee=${annee}&mois=${mois + 1}&type=${type}&jours=${j}`;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">

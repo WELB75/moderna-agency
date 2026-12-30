@@ -1,6 +1,6 @@
 import Link from "@/components/app/link";
 import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
-import { addDays, addMonths, endOfDay, format, isSameDay, startOfMonth, startOfYear } from "date-fns";
+import { addDays, addMonths, endOfDay, format, isSameDay, isSameMonth, startOfYear } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
   AlertTriangle,
@@ -31,10 +31,15 @@ const euros = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 // du mois, montants convertis en euros.
 export async function PerformanceEtActions({
   now,
+  annee,
+  mois,
   unreadChatCount,
   perimetre = "total",
 }: {
   now: Date;
+  // Mois affiché par les deux blocs de chiffres (mois : 0 à 11). Les actions restent sur aujourd'hui.
+  annee: number;
+  mois: number;
   unreadChatCount: number;
   perimetre?: TypeStats;
 }) {
@@ -42,12 +47,18 @@ export async function PerformanceEtActions({
   const madParEur = await getMadParEur();
   const todayEnd = endOfDay(now);
   const debutAnnee = startOfYear(now);
-  const year = now.getFullYear();
-  const monthIndex = now.getMonth();
-  const moisDernier = addMonths(startOfMonth(now), -1);
+  const year = annee;
+  const monthIndex = mois;
+  const debutMois = new Date(year, monthIndex, 1);
+  const estMoisCourant = isSameMonth(debutMois, now);
+  const moisDernier = addMonths(debutMois, -1);
   // Fenêtre élargie à l'année précédant le mois dernier (en janvier, mois dernier = décembre N-1,
   // référence = décembre N-2) : un seul aller-retour base pour les comparaisons N-1.
-  const debutFenetre = new Date(moisDernier.getFullYear() - 1, 0, 1);
+  const debutReference = new Date(moisDernier.getFullYear() - 1, 0, 1);
+  const debutFenetre = debutReference < debutAnnee ? debutReference : debutAnnee;
+  const finActions = addDays(todayEnd, 31);
+  const finMois = addMonths(debutMois, 1);
+  const finFenetre = finMois > finActions ? finMois : finActions;
 
   // Même périmètre que le tableau Statistiques (villas + appartements Beds24, cf. logementEstIntegre),
   // restreint à l'onglet choisi (Villas / Appartements / Total).
@@ -81,7 +92,7 @@ export async function PerformanceEtActions({
       .where(
         and(
           ne(reservations.status, "annulee"),
-          lt(reservations.checkIn, addDays(todayEnd, 31)),
+          lt(reservations.checkIn, finFenetre),
           gte(reservations.checkOut, debutFenetre)
         )
       );
@@ -91,7 +102,7 @@ export async function PerformanceEtActions({
   const resaAnnee = resaFenetre.filter((r) => r.villaId && logementIds.has(r.villaId));
   // Les compteurs « Ce qui a besoin de vous » restent limités à l'année en cours, comme avant
   // l'élargissement de la fenêtre.
-  const resaToutes = resaFenetre.filter((r) => new Date(r.checkOut) >= debutAnnee);
+  const resaToutes = resaFenetre.filter((r) => new Date(r.checkOut) >= debutAnnee && new Date(r.checkIn) < finActions);
 
   // --- Performance du mois ---------------------------------------------------------------------
   // Mêmes règles pour tous les mois : nuits et loyers au prorata, euros, dénominateur = nombre de
@@ -199,7 +210,9 @@ export async function PerformanceEtActions({
   return (
     <div className="space-y-6">
       <section className="space-y-2.5">
-        <SectionHeader title="Performance du mois" />
+        <SectionHeader
+          title={estMoisCourant ? "Performance du mois" : `Performance · ${format(debutMois, "MMMM yyyy", { locale: fr })}`}
+        />
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
           <KpiTile
             icon={Gauge}
@@ -210,7 +223,7 @@ export async function PerformanceEtActions({
           />
           <KpiTile
             icon={Wallet}
-            label={`CA de ${format(now, "MMMM", { locale: fr })}`}
+            label={`CA de ${format(debutMois, "MMMM", { locale: fr })}`}
             value={euros.format(moisCourant.ca)}
             unit="€"
             detail={detailCommission(moisCourant.ca, moisCourant.commission, moisCourant.menage, moisCourant.sansCommission)}
@@ -218,7 +231,13 @@ export async function PerformanceEtActions({
           />
           <KpiTile
             icon={HandCoins}
-            label={`Depuis le 1ᵉʳ janvier ${year}`}
+            label={
+              estMoisCourant
+                ? `Depuis le 1ᵉʳ janvier ${year}`
+                : monthIndex === 0
+                  ? `Cumul ${year}`
+                  : `Cumul janvier à ${format(debutMois, "MMMM yyyy", { locale: fr })}`
+            }
             value={euros.format(moisCourant.caCumul)}
             unit="€"
             compare={comparerMontant(
@@ -239,7 +258,7 @@ export async function PerformanceEtActions({
       </section>
 
       <section className="space-y-2.5">
-        <SectionHeader title={`Mois dernier · ${format(moisDernier, "MMMM yyyy", { locale: fr })}`} />
+        <SectionHeader title={`${estMoisCourant ? "Mois dernier" : "Mois précédent"} · ${format(moisDernier, "MMMM yyyy", { locale: fr })}`} />
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
           <KpiTile
             icon={Gauge}

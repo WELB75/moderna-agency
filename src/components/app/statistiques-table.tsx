@@ -73,7 +73,7 @@ function formatValeur(value: number, onglet: Onglet): string {
   return `${Math.round(value).toLocaleString("fr-FR")} €`;
 }
 
-export function StatistiquesTable({ rows, year, perimetre }: { rows: LogementStatsRow[]; year: number; perimetre: TypeStats }) {
+export function StatistiquesTable({ rows, year, month, perimetre }: { rows: LogementStatsRow[]; year: number; month: number; perimetre: TypeStats }) {
   const [onglet, setOnglet] = useState<Onglet>("nuitees");
 
   // Min/max par colonne (mois), calculés sur l'onglet actif — les couleurs changent donc bien
@@ -101,14 +101,14 @@ export function StatistiquesTable({ rows, year, perimetre }: { rows: LogementSta
         </Tabs>
         <div className="flex items-center gap-2 text-sm">
           <Link
-            href={lienStatistiques({ annee: year - 1, type: perimetre })}
+            href={lienStatistiques({ annee: year - 1, mois: month, type: perimetre })}
             className="inline-flex min-h-10 items-center rounded-md border px-3 py-1 text-muted-foreground hover:bg-muted hover:text-foreground md:min-h-0 md:px-2"
           >
             {year - 1}
           </Link>
           <span className="font-medium">{year}</span>
           <Link
-            href={lienStatistiques({ annee: year + 1, type: perimetre })}
+            href={lienStatistiques({ annee: year + 1, mois: month, type: perimetre })}
             className="inline-flex min-h-10 items-center rounded-md border px-3 py-1 text-muted-foreground hover:bg-muted hover:text-foreground md:min-h-0 md:px-2"
           >
             {year + 1}
