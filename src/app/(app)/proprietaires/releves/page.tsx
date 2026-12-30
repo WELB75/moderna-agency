@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "@/components/app/link";
 import { Balance, DetailReleve, LoyersNets, Partie, SousTitre, TotalDepenses, TotauxRecettes, aRegler, dirhams, nomMois } from "@/components/app/releve-detail";
-import { DepenseSaisie, RecetteSaisie, TauxSaisie } from "@/components/app/releve-saisie";
+import { AjoutDepense, DepenseSaisie, RecetteSaisie, TauxSaisie } from "@/components/app/releve-saisie";
 import { annulerReglementReleve, annulerValidationReleve, reglerReleve, validerReleve } from "@/lib/actions/releves";
-import { PREMIER_MOIS_RELEVE, decalerMois, moisParDefaut, moisTermine, moisValide, relevesDuMois, tauxDirhams, tauxDuMois, type ReleveVilla } from "@/lib/releve-db";
+import { PREMIER_MOIS_RELEVE, decalerMois, hebergementsSansReleve, moisParDefaut, moisTermine, moisValide, relevesDuMois, tauxDirhams, tauxDuMois, type ReleveVilla } from "@/lib/releve-db";
 
 const bouton = "rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-muted";
 const boutonPlein = "rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground";
@@ -14,7 +14,7 @@ function aValider(v: ReleveVilla): number {
 }
 
 // Relevé en préparation, dans l'ordre du cahier des charges : Recettes, Dépenses, Balance.
-function Preparation({ v, taux }: { v: ReleveVilla; taux: Record<string, number> }) {
+function Preparation({ v, mois, taux }: { v: ReleveVilla; mois: string; taux: Record<string, number> }) {
   if (v.releve.version !== 2) return null;
   const { recettes, depenses } = v.releve;
   return (
@@ -36,6 +36,7 @@ function Preparation({ v, taux }: { v: ReleveVilla; taux: Record<string, number>
       </Partie>
       <Partie titre="Dépenses">
         {depenses.length === 0 ? <p className="text-sm text-muted-foreground">Aucune dépense à facturer ce mois-ci.</p> : depenses.map((d) => <DepenseSaisie key={`${d.id}-${d.date}`} d={d} facturee />)}
+        <AjoutDepense villaId={v.villaId} mois={mois} />
         <TotalDepenses releve={v.releve} />
         {v.nonFacturees.length > 0 ? (
           <details>
@@ -82,7 +83,7 @@ function Carte({ v, mois, taux }: { v: ReleveVilla; mois: string; taux: Record<s
         </div>
       </summary>
       <div className="space-y-3 border-t p-3">
-        {v.cloture ? <DetailReleve releve={v.releve} /> : <Preparation v={v} taux={taux} />}
+        {v.cloture ? <DetailReleve releve={v.releve} /> : <Preparation v={v} mois={mois} taux={taux} />}
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
           {!v.cloture ? (
@@ -129,6 +130,7 @@ export default async function RelevesPage({ searchParams }: { searchParams: Prom
   const mois = moisValide(demande) ? demande : moisParDefaut();
   const reference = await tauxDuMois(mois);
   const [releves, taux] = await Promise.all([relevesDuMois(mois), tauxDirhams(reference)]);
+  const autres = await hebergementsSansReleve(releves.map((r) => r.villaId));
   const aVerser = releves.reduce((s, v) => s + Math.max(0, aRegler(v.releve).mad), 0);
   const aRecevoir = releves.reduce((s, v) => s + Math.max(0, -aRegler(v.releve).mad), 0);
 
@@ -171,6 +173,7 @@ export default async function RelevesPage({ searchParams }: { searchParams: Prom
           ))}
         </div>
       )}
+      {autres.length > 0 ? <AjoutDepense key={mois} mois={mois} choix={autres} /> : null}
     </div>
   );
 }

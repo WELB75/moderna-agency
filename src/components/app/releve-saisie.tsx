@@ -1,13 +1,14 @@
 "use client";
 
-import { Check, Loader2, Plus, X } from "lucide-react";
+import { Camera, Check, Loader2, Plus, X } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import Link from "@/components/app/link";
 import { LigneDepenseReleve, PaiementsRecus, Plateforme, dirhams } from "@/components/app/releve-detail";
-import { enregistrerTauxMois, reglerDepenseReleve, rouvrirRecette, validerRecette, type Resultat } from "@/lib/actions/releves";
+import { ajouterDepenseReleve, enregistrerTauxMois, reglerDepenseReleve, rouvrirRecette, supprimerDepenseReleve, validerRecette, type Resultat } from "@/lib/actions/releves";
 import { nomCaissePerso } from "@/lib/caisses-perso";
-import { DEVISES_RELEVE, arrondir, lireMontant, type Encaisseur, type LigneDepense, type LigneRecette } from "@/lib/releve";
+import { upload } from "@/lib/storage/client";
+import { DEVISES_RELEVE, TYPES_DEPENSE_AJOUTEE, arrondir, lireMontant, type Encaisseur, type LigneDepense, type LigneRecette } from "@/lib/releve";
 
 const champ = "h-10 min-w-0 rounded-lg border bg-background px-2 text-base md:h-9 md:text-sm";
 const bouton = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50";
@@ -15,11 +16,14 @@ const NOM_DEVISE: Record<string, string> = { MAD: "MAD", EUR: "€", USD: "$", G
 
 function useAction() {
   const [enCours, demarrer] = useTransition();
-  const lancer = (action: () => Promise<Resultat>, succes: string) =>
+  const lancer = (action: () => Promise<Resultat>, succes: string, ensuite?: () => void) =>
     demarrer(async () => {
       try {
         const r = await action();
-        if (r.ok) toast.success(succes);
+        if (r.ok) {
+          toast.success(succes);
+          ensuite?.();
+        }
         else toast.error(r.message);
       } catch {
         toast.error("L'enregistrement a échoué. Vérifie ta connexion puis réessaie.");
@@ -193,7 +197,7 @@ export function DepenseSaisie({ d, facturee }: { d: LigneDepense; facturee: bool
         d={d}
         detail={
           <>
-            {" "}· caisse {d.caisse === "societe" ? "société" : nomCaissePerso(d.caisse)}
+            {" "}· {d.caisse === null ? `ajoutée${d.par ? ` par ${d.par}` : ""}` : `caisse ${d.caisse === "societe" ? "société" : nomCaissePerso(d.caisse)}`}
             {d.photos.length === 0 ? <span className="text-amber-700"> · sans justificatif</span> : null}
             {d.photos.map((url, i) => (
               <span key={url}>
@@ -206,6 +210,13 @@ export function DepenseSaisie({ d, facturee }: { d: LigneDepense; facturee: bool
       />
       <details className="text-xs">
         <summary className="inline-block cursor-pointer py-1 text-muted-foreground underline underline-offset-2">Corriger</summary>
+        {d.caisse === null ? (
+          <div className="pb-2 pt-1">
+            <button type="button" className={bouton} disabled={enCours} onClick={() => lancer(() => supprimerDepenseReleve(d.id), "Dépense supprimée.")}>
+              Supprimer cette dépense
+            </button>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center gap-2 pb-2 pt-1">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={champ} aria-label={`Date de la dépense ${d.libelle}`} />
           <button type="button" className={bouton} disabled={enCours || !date || date === d.date} onClick={() => lancer(() => reglerDepenseReleve(d.id, { date }), "Date corrigée.")}>
@@ -215,7 +226,121 @@ export function DepenseSaisie({ d, facturee }: { d: LigneDepense; facturee: bool
             {facturee ? "Ne pas facturer" : "Facturer au propriétaire"}
           </button>
         </div>
+        )}
       </details>
     </div>
+  );
+}
+
+// Dépense qui n'est dans aucune caisse (pisciniste, jardinier...), ajoutée par la comptabilité.
+// `choix` : pour un hébergement absent de la liste du mois, on le choisit d'abord.
+export function AjoutDepense({ villaId, mois, choix }: { villaId?: string; mois: string; choix?: { id: string; nom: string }[] }) {
+  const { enCours, lancer } = useAction();
+  const vide = { villaId: villaId ?? "", type: "", description: "", montant: "", devise: "MAD", date: "", photos: [] as string[] };
+  const [ouvert, setOuvert] = useState(false);
+  const [f, setF] = useState(vide);
+  const [envoi, setEnvoi] = useState(false);
+  const maj = (m: Partial<typeof vide>) => setF((a) => ({ ...a, ...m }));
+  const dernierJour = `${mois}-${new Date(Date.UTC(Number(mois.slice(0, 4)), Number(mois.slice(5)), 0)).getUTCDate()}`;
+
+  async function joindre(fichiers: File[]) {
+    setEnvoi(true);
+    try {
+      for (const fichier of fichiers) {
+        const blob = await upload(`caisse/${Date.now()}-${fichier.name}`, fichier, { access: "public", handleUploadUrl: "/api/blob/upload" });
+        setF((a) => ({ ...a, photos: [...a.photos, blob.url] }));
+      }
+    } catch {
+      toast.error("Le justificatif n'a pas pu être envoyé. Réessaie.");
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  if (!ouvert) {
+    return (
+      <button type="button" className={bouton} onClick={() => setOuvert(true)}>
+        <Plus className="h-3.5 w-3.5" />
+        {choix ? "Ajouter une dépense à un autre hébergement" : "Ajouter une dépense"}
+      </button>
+    );
+  }
+  const etiquette = "flex min-w-36 flex-1 flex-col gap-1 text-xs text-muted-foreground";
+  return (
+    <form
+      className="space-y-2 rounded-lg border p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        lancer(() => ajouterDepenseReleve({ ...f, mois }), "Dépense ajoutée au relevé.", () => {
+          setF(vide);
+          setOuvert(false);
+        });
+      }}
+    >
+      <p className="text-sm font-semibold">Nouvelle dépense hors caisse</p>
+      {choix ? (
+        <label className={etiquette}>
+          Hébergement
+          <select required value={f.villaId} onChange={(e) => maj({ villaId: e.target.value })} className={`${champ} text-foreground`}>
+            <option value="">Choisir</option>
+            {choix.map((v) => (
+              <option key={v.id} value={v.id}>{v.nom}</option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <label className={etiquette}>
+          Type
+          <select required value={f.type} onChange={(e) => maj({ type: e.target.value })} className={`${champ} text-foreground`}>
+            <option value="">Choisir</option>
+            {TYPES_DEPENSE_AJOUTEE.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label className={etiquette}>
+          Date
+          <input required type="date" min={`${mois}-01`} max={dernierJour} value={f.date} onChange={(e) => maj({ date: e.target.value })} className={`${champ} text-foreground`} />
+        </label>
+      </div>
+      <label className={etiquette}>
+        Description{f.type === "Autre" ? "" : " (facultatif)"}
+        <input required={f.type === "Autre"} maxLength={300} value={f.description} onChange={(e) => maj({ description: e.target.value })} className={`${champ} text-foreground`} />
+      </label>
+      <div className="flex items-end gap-2">
+        <label className={etiquette}>
+          Montant
+          <input required inputMode="decimal" value={f.montant} onChange={(e) => maj({ montant: e.target.value })} className={`${champ} text-foreground`} />
+        </label>
+        <select value={f.devise} onChange={(e) => maj({ devise: e.target.value })} className={champ} aria-label="Devise de la dépense">
+          {DEVISES_RELEVE.map((d) => (
+            <option key={d} value={d}>{NOM_DEVISE[d]}</option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <label className={`${bouton} cursor-pointer`}>
+          {envoi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+          {f.photos.length > 0 ? `${f.photos.length} justificatif${f.photos.length > 1 ? "s" : ""}` : "Justificatif"}
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            disabled={envoi}
+            onChange={(e) => {
+              const fichiers = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              void joindre(fichiers);
+            }}
+          />
+        </label>
+        <div className="flex gap-2">
+          <button type="button" className={bouton} onClick={() => setOuvert(false)}>Annuler</button>
+          <button type="submit" disabled={enCours || envoi} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-50">Ajouter</button>
+        </div>
+      </div>
+    </form>
   );
 }

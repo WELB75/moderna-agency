@@ -8,15 +8,49 @@ import { getDb } from "@/db";
 // corbeille retrouve ainsi ses réglages.
 export type ReglageDepense = { date: string | null; facturee: boolean | null };
 
-let tablePrete: Promise<unknown> | null = null;
-export function assurerTableDepensesReleve(): Promise<unknown> {
-  tablePrete ??= getDb()
-    .execute(sql`CREATE TABLE IF NOT EXISTS releve_depenses (cash_entry_id uuid PRIMARY KEY, date_depense date, facturee boolean)`)
-    .catch((err) => {
-      tablePrete = null;
-      throw err;
-    });
+let tablePrete: Promise<void> | null = null;
+export function assurerTableDepensesReleve(): Promise<void> {
+  tablePrete ??= (async () => {
+    const db = getDb();
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS releve_depenses (cash_entry_id uuid PRIMARY KEY, date_depense date, facturee boolean)`);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS releve_depenses_ajoutees (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        villa_id uuid NOT NULL REFERENCES villas(id) ON DELETE CASCADE,
+        date_depense date NOT NULL,
+        type text NOT NULL,
+        description text,
+        montant numeric(12,2) NOT NULL,
+        devise text NOT NULL DEFAULT 'MAD',
+        photos jsonb NOT NULL DEFAULT '[]'::jsonb,
+        par text,
+        cree_le timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+  })().catch((err) => {
+    tablePrete = null;
+    throw err;
+  });
   return tablePrete;
+}
+
+// Dépenses ajoutées par la comptabilité directement sur le relevé (pisciniste, jardinier...) : elles
+// ne passent par aucune caisse, donc ne changent aucun solde.
+export type DepenseAjoutee = { id: string; villaId: string; date: string; type: string; description: string | null; montant: number; devise: string; photos: string[]; par: string | null };
+
+export async function depensesAjoutees(filtre: { mois?: string; villaId?: string; id?: string }): Promise<DepenseAjoutee[]> {
+  await assurerTableDepensesReleve();
+  const res = await getDb().execute(sql`
+    SELECT id, villa_id, to_char(date_depense, 'YYYY-MM-DD') AS date, type, description, montant, devise, photos, par
+    FROM releve_depenses_ajoutees
+    WHERE (${filtre.mois ?? null}::text IS NULL OR to_char(date_depense, 'YYYY-MM') = ${filtre.mois ?? null}::text)
+      AND (${filtre.villaId ?? null}::uuid IS NULL OR villa_id = ${filtre.villaId ?? null}::uuid)
+      AND (${filtre.id ?? null}::uuid IS NULL OR id = ${filtre.id ?? null}::uuid)
+    ORDER BY date_depense, cree_le
+  `);
+  return (res.rows as { id: string; villa_id: string; date: string; type: string; description: string | null; montant: string; devise: string; photos: string[] | null; par: string | null }[]).map((r) => ({
+    id: r.id, villaId: r.villa_id, date: r.date, type: r.type, description: r.description, montant: Number(r.montant), devise: r.devise, photos: r.photos ?? [], par: r.par,
+  }));
 }
 
 export async function reglagesDepenses(): Promise<Map<string, ReglageDepense>> {
