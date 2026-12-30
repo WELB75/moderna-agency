@@ -8,11 +8,11 @@ import { cashEntries, reservations } from "@/db/schema";
 import { statutAcces } from "@/lib/acces";
 import { estAdmin, normaliserRole } from "@/lib/acces-roles";
 import { isoJourMaroc } from "@/lib/bilan-proprietaire";
-import { dateValide, reglagesDepenses, reglerDepense } from "@/lib/depenses-releve-db";
+import { dateValide, depensesAjoutees, reglagesDepenses, reglerDepense } from "@/lib/depenses-releve-db";
 import { codeDevise } from "@/lib/devises";
 import { auteurConnecte, tracer } from "@/lib/journal";
 import { nowInMorocco } from "@/lib/now";
-import { arrondir, lirePaiements, lireTaux, totalRecu, type Paiement } from "@/lib/releve";
+import { DEVISES_RELEVE, TYPES_DEPENSE_AJOUTEE, arrondir, lireMontant, lirePaiements, lireTaux, totalRecu, type Paiement } from "@/lib/releve";
 import { assurerTablesReleve, moisEstValide, moisTermine, moisValide, releveVilla, tauxDirhams, tauxDuMois } from "@/lib/releve-db";
 
 async function exigerAdmin(): Promise<string | null> {
@@ -116,6 +116,37 @@ export async function reglerDepenseReleve(id: string, reglage: { date?: string; 
     resume: [d.description, reglage.date ? `date ${reglage.date}` : null, reglage.facturee === undefined ? null : reglage.facturee ? "facturée au propriétaire" : "non facturée au propriétaire"].filter(Boolean).join(" · "),
     villaId: d.villaId,
   });
+  rafraichir();
+  return { ok: true };
+}
+
+export async function ajouterDepenseReleve(d: { villaId: string; mois: string; type: string; description: string; montant: string; devise: string; date: string; photos: string[] }): Promise<Resultat> {
+  const auteur = await exigerAdmin();
+  const montant = lireMontant(d.montant);
+  if (!montant) return refus("Indique le montant de la dépense.");
+  if (!TYPES_DEPENSE_AJOUTEE.includes(d.type)) return refus("Choisis le type de dépense.");
+  if (!DEVISES_RELEVE.includes(d.devise)) return refus("Devise inconnue.");
+  const description = d.description.trim().slice(0, 300);
+  if (d.type === "Autre" && !description) return refus("Précise de quelle dépense il s'agit.");
+  if (!moisValide(d.mois) || !dateValide(d.date) || d.date.slice(0, 7) !== d.mois) return refus("La date doit être dans le mois du relevé.");
+  const photos = (Array.isArray(d.photos) ? d.photos : []).filter((u) => typeof u === "string" && /^(https:\/\/|\/)/.test(u)).slice(0, 10);
+  if (await moisEstValide(d.villaId, d.mois)) return refus(MOIS_FERME);
+  await getDb().execute(sql`
+    INSERT INTO releve_depenses_ajoutees (villa_id, date_depense, type, description, montant, devise, photos, par)
+    VALUES (${d.villaId}::uuid, ${d.date}::date, ${d.type}, ${description || null}, ${montant}, ${d.devise}, ${JSON.stringify(photos)}::jsonb, ${auteur})
+  `);
+  await tracer({ categorie: "paiement", action: "releve_depense_ajoutee", libelle: "Dépense ajoutée à un relevé", resume: `${d.date} · ${d.type}${description ? ` · ${description}` : ""} · ${montant} ${d.devise} (hors caisse)`, villaId: d.villaId });
+  rafraichir();
+  return { ok: true };
+}
+
+export async function supprimerDepenseReleve(id: string): Promise<Resultat> {
+  await exigerAdmin();
+  const [d] = await depensesAjoutees({ id });
+  if (!d) return refus("Dépense introuvable.");
+  if (await moisEstValide(d.villaId, d.date.slice(0, 7))) return refus(MOIS_FERME);
+  await getDb().execute(sql`DELETE FROM releve_depenses_ajoutees WHERE id = ${id}::uuid`);
+  await tracer({ categorie: "paiement", action: "releve_depense_supprimee", libelle: "Dépense retirée d'un relevé", resume: `${d.date} · ${d.type}${d.description ? ` · ${d.description}` : ""} · ${d.montant} ${d.devise} (hors caisse)`, villaId: d.villaId });
   rafraichir();
   return { ok: true };
 }

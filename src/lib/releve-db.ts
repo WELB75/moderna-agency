@@ -4,7 +4,7 @@ import { cashEntries, reservations, villas } from "@/db/schema";
 import { estSejourDuProprietaire, isoJourMaroc } from "@/lib/bilan-proprietaire";
 import { normaliseCanal } from "@/lib/canal";
 import { sejourSansVoyageur } from "@/lib/conditions-sejour";
-import { reglagesDepenses } from "@/lib/depenses-releve-db";
+import { depensesAjoutees, reglagesDepenses } from "@/lib/depenses-releve-db";
 import { codeDevise, getMadParEur, tauxPourUnEuro } from "@/lib/devises";
 import { nowInMorocco } from "@/lib/now";
 import { depenseAChargeDeModerna } from "@/lib/petit-dej-offert";
@@ -147,7 +147,7 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
   // Les dépenses ont un vrai horodatage : on élargit d'un jour puis on filtre sur le jour marocain.
   const jour = 86400000;
   const reference = await tauxDuMois(mois);
-  const [taux, reglages] = await Promise.all([tauxDirhams(reference), reglagesDepenses()]);
+  const [taux, reglages, ajoutees] = await Promise.all([tauxDirhams(reference), reglagesDepenses(), depensesAjoutees({ mois, villaId })]);
   const mad = (n: number, d: string) => arrondir(n * (taux[d] ?? taux.EUR));
   // Le taux de référence s'applique aussi aux recettes déjà validées, tant que le relevé ne l'est pas.
   const auTauxDuMois = (p: Paiement): Paiement => (reference && (p.devise === "EUR" || p.devise === "USD") ? { ...p, mad: mad(p.montant, p.devise) } : p);
@@ -259,6 +259,9 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
           mad: mad(Number(d.montant), codeDevise(d.devise)),
         });
       }
+      for (const d of ajoutees) {
+        if (d.villaId === villa.id) depenses.push({ id: d.id, date: d.date, libelle: d.description || d.type, categorie: d.type, caisse: null, par: d.par, photos: d.photos, mad: mad(d.montant, d.devise) });
+      }
       depenses.sort((a, b) => a.date.localeCompare(b.date));
       nonFacturees.sort((a, b) => a.date.localeCompare(b.date));
 
@@ -307,4 +310,11 @@ export async function moisEstValide(villaId: string, mois: string): Promise<bool
   await assurerTablesReleve();
   const res = await getDb().execute(sql`SELECT 1 FROM releves_proprietaire WHERE villa_id = ${villaId}::uuid AND mois = ${mois}`);
   return res.rows.length > 0;
+}
+
+// Hébergements sans séjour ni dépense dans le mois : absents de la liste, mais on doit pouvoir leur
+// ajouter une dépense (pisciniste d'une villa vide, par exemple).
+export async function hebergementsSansReleve(presents: string[]): Promise<{ id: string; nom: string }[]> {
+  const liste = await getDb().select({ id: villas.id, nom: villas.nom }).from(villas).orderBy(asc(villas.nom));
+  return liste.filter((v) => !presents.includes(v.id));
 }

@@ -40,7 +40,8 @@ export type LigneDepense = {
   date: string; // date de la dépense, AAAA-MM-JJ
   libelle: string;
   categorie: string;
-  caisse: string;
+  caisse: string | null; // null : ajoutée sur le relevé par la comptabilité, hors caisse
+  par?: string | null; // qui l'a ajoutée
   photos: string[];
   mad: number;
 };
@@ -124,6 +125,9 @@ export function factureeParDefaut(d: { categorie: string | null; description: st
   if (CATEGORIES_FACTUREES.includes(d.categorie ?? "")) return true;
   return d.categorie === "femmes_menage" && d.jour >= MENAGE_FACTURE_DEPUIS && MENAGE_FACTURE.test(d.description ?? "");
 }
+
+// Dépenses ajoutées à la main sur le relevé, sans passer par une caisse (Fouad, 2026-12-30).
+export const TYPES_DEPENSE_AJOUTEE = ["Pisciniste", "Jardinier", "Maintenance", "Consommables", "Ménage de fin de travaux", "Ménage de rafraîchissement", "Achat pour l'hébergement", "Autre"];
 
 export type SaisiePaiement = { par: Encaisseur; montant: number; devise: string; moyen: "virement" | "especes" };
 export const DEVISES_RELEVE = ["MAD", "EUR", "USD", "GBP"];

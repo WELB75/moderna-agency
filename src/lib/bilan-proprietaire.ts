@@ -3,7 +3,7 @@ import { servicesDesSejours } from "@/lib/services-sejours";
 import { and, asc, eq, gt, gte, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, reservations } from "@/db/schema";
-import { reglagesDepenses } from "@/lib/depenses-releve-db";
+import { depensesAjoutees, reglagesDepenses } from "@/lib/depenses-releve-db";
 import { factureeParDefaut } from "@/lib/releve";
 import { normaliseCanal } from "@/lib/canal";
 import { sejourSansVoyageur } from "@/lib/conditions-sejour";
@@ -135,7 +135,8 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
   const anneeCourante = maintenant.getUTCFullYear();
   const moisCourant = maintenant.getUTCMonth();
 
-  const [reglages, madParEur, lignesResa, toutesDepenses] = await Promise.all([
+  const [ajoutees, reglages, madParEur, lignesResa, toutesDepenses] = await Promise.all([
+    depensesAjoutees({ villaId }),
     reglagesDepenses(),
     getMadParEur(),
     db
@@ -181,6 +182,9 @@ export async function getBilanProprietaire(villaId: string, options: { proprieta
       return { ...d, jour, reglage, deduite: reglage?.facturee ?? factureeParDefaut({ categorie: d.categorie, description: d.description, jour }) };
     })
     .filter((d) => d.reglage?.facturee === true || !depenseAChargeDeModerna({ villaId, description: d.description, jour: d.jour }))
+    .map((d) => ({ id: d.id, jour: d.jour, categorie: d.categorie as string | null, description: d.description, montant: Number(d.montant), devise: d.devise, deduite: d.deduite }))
+    // Dépenses ajoutées à la main sur le relevé, hors caisse.
+    .concat(ajoutees.map((d) => ({ id: d.id, jour: d.date, categorie: d.type, description: d.description || d.type, montant: d.montant, devise: d.devise, deduite: true })))
     .sort((a, b) => a.jour.localeCompare(b.jour));
 
   // Séjours payants seulement : ni les blocages (propriétaire, travaux, "Blocage Airbnb", dates
