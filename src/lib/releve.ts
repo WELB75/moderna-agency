@@ -150,3 +150,9 @@ export function lireMontant(brut: unknown): number | null {
   const n = Number(texte);
   return Number.isFinite(n) && n >= 0 && n <= 10_000_000 ? arrondir(n) : null;
 }
+
+// Dirhams pour 1 € ou 1 $, quatre décimales ; hors de 5 à 20, c'est une faute de frappe ou un taux inversé.
+export function lireTaux(brut: unknown): number | null {
+  const n = Number(String(brut ?? "").replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(n) && n >= 5 && n <= 20 ? Math.round(n * 10000) / 10000 : null;
+}

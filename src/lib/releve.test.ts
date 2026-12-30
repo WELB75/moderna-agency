@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calculerReleve, encaisseurParDefaut, factureeParDefaut, lireMontant, lirePaiements, loyerNet, type LigneDepense, type LigneRecette, type Paiement } from "./releve.ts";
+import { calculerReleve, encaisseurParDefaut, factureeParDefaut, lireMontant, lirePaiements, lireTaux, loyerNet, type LigneDepense, type LigneRecette, type Paiement } from "./releve.ts";
 
 const paye = (par: Paiement["par"], mad: number): Paiement => ({ par, montant: mad, devise: "MAD", moyen: "virement", mad });
 const sejour = (...paiements: Paiement[]): LigneRecette => ({
@@ -60,4 +60,11 @@ test("saisie des paiements", () => {
   assert.ok("erreur" in lirePaiements([{ par: "moderna", montant: "", devise: "MAD", moyen: "especes" }]));
   assert.ok("erreur" in lirePaiements([{ par: "x", montant: "1", devise: "MAD", moyen: "especes" }]));
   assert.deepEqual(lirePaiements([{ par: "moderna", montant: "500", devise: "EUR", moyen: "virement" }]), { paiements: [{ par: "moderna", montant: 500, devise: "EUR", moyen: "virement" }] });
+});
+
+test("taux de référence du mois", () => {
+  assert.equal(lireTaux("10,7825"), 10.7825);
+  assert.equal(lireTaux(""), null);
+  assert.equal(lireTaux("0,093"), null);
+  assert.equal(lireTaux("110"), null);
 });
