@@ -1,4 +1,3 @@
-import { ComptaOnglets } from "@/components/app/compta-onglets";
 import { cn } from "@/lib/utils";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
@@ -199,7 +198,6 @@ export default async function CaissePage({
     const moi = CAISSES_PERSO.find((c) => c.code === caisseSeule)!;
     return (
       <div className="space-y-6">
-        <ComptaOnglets actif="/caisse" />
         <div>
           <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Ma caisse</h1>
           <p className="text-sm text-muted-foreground">Argent confié, dépenses et restitutions</p>
@@ -216,10 +214,9 @@ export default async function CaissePage({
 
   return (
     <div className="space-y-6">
-      <ComptaOnglets actif="/caisse" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Caisse</h1>
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Caisse principale</h1>
           <p className="text-sm text-muted-foreground">Argent confié, dépenses et restitutions</p>
         </div>
         <div className="flex min-w-0 max-w-full flex-col items-start gap-1 sm:items-end">

@@ -1,4 +1,3 @@
-import { ComptaOnglets } from "@/components/app/compta-onglets";
 import Link from "@/components/app/link";
 import { addMonths, format, subMonths } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -95,11 +94,9 @@ export default async function ComptabilitePage({ searchParams }: { searchParams:
     <div className="mx-auto max-w-6xl space-y-6 p-4 print:max-w-none print:space-y-4 print:p-0">
       <style>{"@media print { @page { size: A4 landscape; margin: 10mm; } }"}</style>
 
-      <ComptaOnglets actif="/comptabilite" />
-
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
-          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Comptabilité</h1>
+          <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Détail des séjours</h1>
           <p className="text-sm text-muted-foreground">
             Séjours terminés du {format(debut, "d MMM", { locale: fr })} au {format(finAffichee, "d MMM yyyy", { locale: fr })} · {lignes.length} séjour{lignes.length > 1 ? "s" : ""}
           </p>

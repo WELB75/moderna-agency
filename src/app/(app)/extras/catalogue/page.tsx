@@ -1,4 +1,5 @@
-import { ComptaOnglets } from "@/components/app/compta-onglets";
+import Link from "@/components/app/link";
+import { ChevronLeft } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 import { statutAcces } from "@/lib/acces";
 import { estAdmin, normaliserRole } from "@/lib/acces-roles";
@@ -16,8 +17,11 @@ export default async function CatalogueExtrasPage() {
 
   return (
     <div className="space-y-5">
-      <ComptaOnglets actif="/extras/catalogue" />
       <div>
+        <Link href="/extras" className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ChevronLeft className="h-4 w-4" />
+          Caisse des extras
+        </Link>
         <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Catalogue des extras</h1>
         <p className="text-sm text-muted-foreground">Les prestations proposées aux voyageurs, leurs tarifs et la société qui les assure</p>
       </div>
