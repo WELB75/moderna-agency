@@ -2,12 +2,18 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { cashEntries, reservations } from "@/db/schema";
 import { statutAcces } from "@/lib/acces";
 import { estAdmin, normaliserRole } from "@/lib/acces-roles";
+import { isoJourMaroc } from "@/lib/bilan-proprietaire";
+import { dateValide, reglagesDepenses, reglerDepense } from "@/lib/depenses-releve-db";
+import { codeDevise } from "@/lib/devises";
 import { auteurConnecte, tracer } from "@/lib/journal";
-import { assurerTablesReleve, moisTermine, moisValide, releveVilla } from "@/lib/releve-db";
+import { nowInMorocco } from "@/lib/now";
+import { arrondir, lireMontant, lirePaiements, totalRecu, type Paiement } from "@/lib/releve";
+import { assurerTablesReleve, moisEstValide, moisTermine, moisValide, releveVilla, tauxDirhams } from "@/lib/releve-db";
 
 async function exigerAdmin(): Promise<string | null> {
   const { userId } = await auth.protect();
@@ -24,32 +30,82 @@ function lireCible(form: FormData): { villaId: string; mois: string } {
   return { villaId, mois };
 }
 
-function nombre(form: FormData, cle: string): number | null {
-  const brut = String(form.get(cle) ?? "").trim().replace(",", ".");
-  if (!brut) return null;
-  const n = Number(brut);
-  if (!Number.isFinite(n) || n < 0 || n > 10_000_000) throw new Error("Montant invalide.");
-  return Math.round(n * 100) / 100;
-}
-
 const rafraichir = () => revalidatePath("/proprietaires/releves");
 
-export async function enregistrerLoyerReleve(form: FormData): Promise<void> {
-  await exigerAdmin();
-  const reservationId = String(form.get("reservationId") ?? "");
-  const recuPar = String(form.get("recuPar") ?? "");
-  if (!["proprietaire", "moderna", "partage"].includes(recuPar)) throw new Error("Choisis qui a reçu le loyer.");
-  const montant = recuPar === "partage" ? nombre(form, "montantModerna") : null;
-  if (recuPar === "partage" && montant === null) throw new Error("Indique le montant reçu par Moderna.");
-  const commission = nombre(form, "commission");
+// Les erreurs de saisie sont renvoyées (et non levées) : en production, Next masque le texte des
+// exceptions des actions serveur.
+export type Resultat = { ok: true } | { ok: false; message: string };
+const refus = (message: string): Resultat => ({ ok: false, message });
+const MOIS_FERME = "Ce relevé est déjà validé : clique d'abord sur « Modifier » en bas du relevé.";
+
+async function reservationOuverte(reservationId: string) {
+  const [r] = await getDb().select({ villaId: reservations.villaId, checkIn: reservations.checkIn, devise: reservations.devisePaiement, nom: reservations.guestName }).from(reservations).where(eq(reservations.id, reservationId)).limit(1);
+  if (!r?.villaId) return { erreur: "Réservation introuvable." };
+  if (await moisEstValide(r.villaId, new Date(r.checkIn).toISOString().slice(0, 7))) return { erreur: MOIS_FERME };
+  return { resa: r };
+}
+
+export async function validerRecette(saisie: { reservationId: string; commission: string | null; paiements: unknown }): Promise<Resultat> {
+  const auteur = await exigerAdmin();
+  const lus = lirePaiements(saisie.paiements);
+  if ("erreur" in lus) return refus(lus.erreur);
+  const commission = saisie.commission === null ? null : lireMontant(saisie.commission);
+  if (saisie.commission !== null && commission === null) return refus("Indique la commission de la plateforme (0 s'il n'y en a pas).");
+  const { resa, erreur } = await reservationOuverte(saisie.reservationId);
+  if (!resa) return refus(erreur);
+  const taux = await tauxDirhams();
+  const paiements: Paiement[] = lus.paiements.map((p) => ({ ...p, mad: arrondir(p.montant * taux[p.devise]) }));
+  const encaisseurs = new Set(paiements.map((p) => p.par));
+  const recuPar = encaisseurs.size > 1 ? "partage" : [...encaisseurs][0];
   await getDb().execute(sql`
-    INSERT INTO releve_loyers (reservation_id, recu_par, montant_moderna, commission)
-    VALUES (${reservationId}::uuid, ${recuPar}, ${montant}, ${commission})
-    ON CONFLICT (reservation_id) DO UPDATE SET recu_par = excluded.recu_par, montant_moderna = excluded.montant_moderna,
-      commission = COALESCE(excluded.commission, releve_loyers.commission)
+    INSERT INTO releve_loyers (reservation_id, recu_par, paiements, commission_origine, valide_le, valide_par)
+    VALUES (${saisie.reservationId}::uuid, ${recuPar}, ${JSON.stringify(paiements)}::jsonb, ${commission}, now(), ${auteur})
+    ON CONFLICT (reservation_id) DO UPDATE SET recu_par = excluded.recu_par, montant_moderna = NULL, paiements = excluded.paiements,
+      commission_origine = COALESCE(excluded.commission_origine, releve_loyers.commission_origine), valide_le = excluded.valide_le, valide_par = excluded.valide_par
   `);
-  await tracer({ categorie: "paiement", action: "releve_loyer", libelle: "Loyer d'un relevé précisé", resume: `reçu par ${recuPar}${montant !== null ? ` (${montant} €)` : ""}`, reservationId });
+  await tracer({
+    categorie: "paiement",
+    action: "releve_recette_validee",
+    libelle: "Recette d'un relevé validée",
+    resume: `${resa.nom} · ${paiements.map((p) => `${p.par === "moderna" ? "Moderna" : "propriétaire"} ${p.montant} ${p.devise} (${p.moyen === "virement" ? "virement" : "espèces"})`).join(" + ")} · ${totalRecu(paiements)} MAD · facturé en ${codeDevise(resa.devise)}`,
+    reservationId: saisie.reservationId,
+  });
   rafraichir();
+  return { ok: true };
+}
+
+export async function rouvrirRecette(reservationId: string): Promise<Resultat> {
+  await exigerAdmin();
+  const { resa, erreur } = await reservationOuverte(reservationId);
+  if (!resa) return refus(erreur);
+  await getDb().execute(sql`UPDATE releve_loyers SET valide_le = NULL, valide_par = NULL WHERE reservation_id = ${reservationId}::uuid`);
+  await tracer({ categorie: "paiement", action: "releve_recette_rouverte", libelle: "Validation d'une recette retirée", resume: resa.nom, reservationId });
+  rafraichir();
+  return { ok: true };
+}
+
+export async function reglerDepenseReleve(id: string, reglage: { date?: string; facturee?: boolean }): Promise<Resultat> {
+  await exigerAdmin();
+  const [d] = await getDb().select({ villaId: cashEntries.villaId, type: cashEntries.type, description: cashEntries.description, createdAt: cashEntries.createdAt }).from(cashEntries).where(eq(cashEntries.id, id)).limit(1);
+  if (!d?.villaId || d.type !== "depense") return refus("Dépense introuvable.");
+  if (reglage.date !== undefined) {
+    if (!dateValide(reglage.date)) return refus("Date invalide.");
+    if (reglage.date > nowInMorocco().toISOString().slice(0, 10)) return refus("La date ne peut pas être dans le futur.");
+  }
+  const actuelle = (await reglagesDepenses()).get(id)?.date ?? isoJourMaroc(new Date(d.createdAt));
+  for (const mois of new Set([actuelle.slice(0, 7), (reglage.date ?? actuelle).slice(0, 7)])) {
+    if (await moisEstValide(d.villaId, mois)) return refus(mois === actuelle.slice(0, 7) ? MOIS_FERME : "Le relevé du mois choisi est déjà validé pour ce logement.");
+  }
+  await reglerDepense(id, reglage);
+  await tracer({
+    categorie: "caisse",
+    action: "releve_depense_reglee",
+    libelle: "Dépense d'un relevé corrigée",
+    resume: [d.description, reglage.date ? `date ${reglage.date}` : null, reglage.facturee === undefined ? null : reglage.facturee ? "facturée au propriétaire" : "non facturée au propriétaire"].filter(Boolean).join(" · "),
+    villaId: d.villaId,
+  });
+  rafraichir();
+  return { ok: true };
 }
 
 export async function validerReleve(form: FormData): Promise<void> {
@@ -58,12 +114,13 @@ export async function validerReleve(form: FormData): Promise<void> {
   if (!moisTermine(mois)) throw new Error("Le mois n'est pas terminé.");
   const v = await releveVilla(villaId, mois);
   if (!v) throw new Error("Rien à valider pour ce mois.");
+  if (v.releve.recettes.some((r) => !r.valideLe)) throw new Error("Valide d'abord chaque recette.");
   await getDb().execute(sql`
     INSERT INTO releves_proprietaire (villa_id, mois, donnees, valide_par)
     VALUES (${villaId}::uuid, ${mois}, ${JSON.stringify(v.releve)}::jsonb, ${auteur})
     ON CONFLICT (villa_id, mois) DO NOTHING
   `);
-  await tracer({ categorie: "paiement", action: "releve_valide", libelle: "Relevé propriétaire validé", resume: `${v.villa} · ${mois} · solde ${v.releve.solde} €`, villaId });
+  await tracer({ categorie: "paiement", action: "releve_valide", libelle: "Relevé propriétaire validé", resume: `${v.villa} · ${mois} · balance ${v.releve.balance} MAD`, villaId });
   rafraichir();
 }
 

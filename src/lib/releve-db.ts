@@ -1,29 +1,30 @@
-import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cashEntries, reservations, villas } from "@/db/schema";
-import { CATEGORIES_DEPENSES_PROPRIETAIRE, estSejourDuProprietaire, isoJourMaroc } from "@/lib/bilan-proprietaire";
+import { estSejourDuProprietaire, isoJourMaroc } from "@/lib/bilan-proprietaire";
 import { normaliseCanal } from "@/lib/canal";
 import { sejourSansVoyageur } from "@/lib/conditions-sejour";
-import { getMadParEur } from "@/lib/devises";
-import { versEuros } from "@/lib/logement-stats";
+import { reglagesDepenses } from "@/lib/depenses-releve-db";
+import { codeDevise, getMadParEur, tauxPourUnEuro } from "@/lib/devises";
 import { nowInMorocco } from "@/lib/now";
 import { depenseAChargeDeModerna } from "@/lib/petit-dej-offert";
-import { calculerReleve, loyerNet, recuModernaParDefaut, type LigneDepense, type LigneLoyer, type Releve } from "@/lib/releve";
+import { DEVISES_RELEVE, arrondir, calculerReleve, encaisseurParDefaut, factureeParDefaut, loyerNet, type LigneDepense, type LigneRecette, type Paiement, type Releve, type ReleveEuros } from "@/lib/releve";
 import { calculerRevenusPlateforme, estCanalPlateforme, prixBeds24DeRawData } from "@/lib/revenus-plateforme";
 import { assurerTableVersements } from "@/lib/versements-proprietaire-db";
 
 export const PREMIER_MOIS_RELEVE = "2026-10";
 
-export type RecuPar = "proprietaire" | "moderna" | "partage";
-export type LigneLoyerDetail = LigneLoyer & { recuPar: RecuPar; note: string | null };
 export type ClotureReleve = { valideLe: string; validePar: string | null; regleLe: string | null; regleMoyen: string | null };
 export type ReleveVilla = {
   villaId: string;
   villa: string;
   proprietaire: string | null;
-  releve: Omit<Releve, "loyers"> & { loyers: LigneLoyerDetail[] };
+  releve: Releve | ReleveEuros; // euros : validé avant le passage en dirhams
+  notes: Record<string, string>; // note de chaque réservation, pour l'équipe seulement
+  nonFacturees: LigneDepense[]; // dépenses du logement laissées hors du relevé, pour l'équipe seulement
   cloture: ClotureReleve | null; // validé : `releve` est la copie figée à la validation
 };
+type MoisCalcule = Omit<ReleveVilla, "cloture" | "releve"> & { releve: Releve };
 
 // Tables créées à la volée, comme les autres tables de la compta : pas de migration à lancer.
 let tablesPretes: Promise<void> | null = null;
@@ -38,6 +39,13 @@ export function assurerTablesReleve(): Promise<void> {
           montant_moderna numeric(12,2),
           commission numeric(12,2)
         )
+      `);
+      await db.execute(sql`
+        ALTER TABLE releve_loyers
+          ADD COLUMN IF NOT EXISTS paiements jsonb,
+          ADD COLUMN IF NOT EXISTS commission_origine numeric(12,2),
+          ADD COLUMN IF NOT EXISTS valide_le timestamptz,
+          ADD COLUMN IF NOT EXISTS valide_par text
       `);
       await db.execute(sql`
         CREATE TABLE IF NOT EXISTS releves_proprietaire (
@@ -81,15 +89,49 @@ export function moisTermine(mois: string): boolean {
   return mois < nowInMorocco().toISOString().slice(0, 7);
 }
 
-async function calculerMois(mois: string, villaId?: string): Promise<Omit<ReleveVilla, "cloture">[]> {
+// Dirhams pour une unité de chaque devise : 11 pour l'euro (fixe), taux du jour pour dollar et livre.
+export async function tauxDirhams(): Promise<Record<string, number>> {
+  const madParEur = await getMadParEur();
+  const taux = await Promise.all(DEVISES_RELEVE.map(async (d) => [d, madParEur / ((await tauxPourUnEuro(d)) ?? 1)] as const));
+  return { ...Object.fromEntries(taux), MAD: 1, EUR: madParEur };
+}
+
+const LIBELLES_PLATEFORME: Record<string, string> = { airbnb: "Airbnb", booking: "Booking", direct: "Direct" };
+
+type SaisieLoyer = {
+  reservation_id: string;
+  recu_par: "proprietaire" | "moderna" | "partage" | null;
+  montant_moderna: string | null; // ancienne saisie, en euros
+  commission: string | null; // ancienne saisie, en euros
+  commission_origine: string | null;
+  paiements: Paiement[] | null;
+  valide_le: string | null;
+  valide_par: string | null;
+};
+
+// Tant que rien n'est validé : le loyer attendu, reçu par qui l'encaisse d'habitude (ou par qui la
+// comptabilité l'avait déjà indiqué avant le passage en dirhams).
+function paiementsProposes(saisie: SaisieLoyer | undefined, canal: string, net: number, devise: string, mad: (n: number, d: string) => number): Paiement[] {
+  const ligne = (par: Paiement["par"], montant: number, d: string): Paiement => ({ par, montant, devise: d, moyen: "virement", mad: mad(montant, d) });
+  if (saisie?.recu_par === "partage") {
+    const moderna = Math.min(mad(Number(saisie.montant_moderna ?? 0), "EUR"), mad(net, devise));
+    return [ligne("moderna", moderna, "MAD"), ligne("proprietaire", arrondir(mad(net, devise) - moderna), "MAD")];
+  }
+  return [ligne(saisie?.recu_par ?? encaisseurParDefaut(canal), net, devise)];
+}
+
+async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule[]> {
   await Promise.all([assurerTablesReleve(), assurerTableVersements()]);
   const db = getDb();
   const debut = new Date(`${mois}-01T00:00:00Z`);
   const fin = new Date(`${decalerMois(mois, 1)}-01T00:00:00Z`);
   // Les dépenses ont un vrai horodatage : on élargit d'un jour puis on filtre sur le jour marocain.
   const jour = 86400000;
-  const [madParEur, listeVillas, resas, caisse] = await Promise.all([
-    getMadParEur(),
+  const [taux, reglages] = await Promise.all([tauxDirhams(), reglagesDepenses()]);
+  const mad = (n: number, d: string) => arrondir(n * (taux[d] ?? taux.EUR));
+  // Dépenses dont la vraie date tombe dans le mois, même saisies bien après.
+  const redatees = [...reglages].filter(([, r]) => r.date?.slice(0, 7) === mois).map(([id]) => id);
+  const [listeVillas, resas, caisse] = await Promise.all([
     db.select({ id: villas.id, nom: villas.nom, proprietaire: villas.proprietaireNom }).from(villas).where(villaId ? eq(villas.id, villaId) : undefined).orderBy(asc(villas.nom)),
     db
       .select({
@@ -110,16 +152,18 @@ async function calculerMois(mois: string, villaId?: string): Promise<Omit<Releve
       .from(reservations)
       .where(and(ne(reservations.status, "annulee"), gte(reservations.checkIn, debut), lt(reservations.checkIn, fin), villaId ? eq(reservations.villaId, villaId) : undefined))
       .orderBy(asc(reservations.checkIn)),
+    // Toutes les caisses et toutes les catégories : le tri facturé / non facturé se fait plus bas.
     db
-      .select({ id: cashEntries.id, villaId: cashEntries.villaId, categorie: cashEntries.categorie, montant: cashEntries.montant, devise: cashEntries.devise, description: cashEntries.description, createdAt: cashEntries.createdAt })
+      .select({ id: cashEntries.id, villaId: cashEntries.villaId, categorie: cashEntries.categorie, caisse: cashEntries.caisse, montant: cashEntries.montant, devise: cashEntries.devise, description: cashEntries.description, photoUrls: cashEntries.photoUrls, createdAt: cashEntries.createdAt })
       .from(cashEntries)
       .where(
         and(
           eq(cashEntries.type, "depense"),
-          inArray(cashEntries.categorie, [...CATEGORIES_DEPENSES_PROPRIETAIRE]),
-          gte(cashEntries.createdAt, new Date(debut.getTime() - jour)),
-          lt(cashEntries.createdAt, new Date(fin.getTime() + jour)),
-          villaId ? eq(cashEntries.villaId, villaId) : undefined
+          villaId ? eq(cashEntries.villaId, villaId) : isNotNull(cashEntries.villaId),
+          or(
+            and(gte(cashEntries.createdAt, new Date(debut.getTime() - jour)), lt(cashEntries.createdAt, new Date(fin.getTime() + jour))),
+            redatees.length > 0 ? inArray(cashEntries.id, redatees) : undefined
+          )
         )
       )
       .orderBy(asc(cashEntries.createdAt)),
@@ -129,67 +173,81 @@ async function calculerMois(mois: string, villaId?: string): Promise<Omit<Releve
   const liste = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
   const [saisies, versements] = ids.length
     ? await Promise.all([
-        db.execute(sql`SELECT reservation_id, recu_par, montant_moderna, commission FROM releve_loyers WHERE reservation_id IN (${liste})`),
+        db.execute(sql`SELECT reservation_id, recu_par, montant_moderna, commission, commission_origine, paiements, valide_le, valide_par FROM releve_loyers WHERE reservation_id IN (${liste})`),
         db.execute(sql`SELECT reservation_id, montant, devise FROM versements_proprietaire WHERE reservation_id IN (${liste})`),
       ])
     : [{ rows: [] }, { rows: [] }];
-  const saisieDe = new Map((saisies.rows as { reservation_id: string; recu_par: RecuPar | null; montant_moderna: string | null; commission: string | null }[]).map((s) => [s.reservation_id, s]));
+  const saisieDe = new Map((saisies.rows as SaisieLoyer[]).map((s) => [s.reservation_id, s]));
 
   return listeVillas
     .map((villa) => {
-      const loyers: LigneLoyerDetail[] = resas
+      const notes: Record<string, string> = {};
+      const recettes: LigneRecette[] = resas
         .filter((r) => r.villaId === villa.id)
         .filter((r) => !sejourSansVoyageur({ canal: r.canal, guestName: r.nom }) && normaliseCanal(r.canal) !== "bloque")
         .filter((r) => !estSejourDuProprietaire(r.nom, villa.proprietaire, Number(r.loyerTotal ?? 0) > 0))
         .map((r) => {
           const saisie = saisieDe.get(r.id);
-          const brut = Number(r.loyerTotal ?? 0) > 0 ? Number(r.loyerTotal) : Number(r.montantPaye ?? 0);
-          const total = versEuros(brut, r.devise, madParEur);
-          const menage = versEuros(Number(r.fraisMenage ?? 0), r.devise, madParEur);
-          const canal = normaliseCanal(r.canal) ?? "autre";
+          const devise = codeDevise(r.devise);
+          const total = Number(r.loyerTotal ?? 0) > 0 ? Number(r.loyerTotal) : Number(r.montantPaye ?? 0);
+          const menage = Number(r.fraisMenage ?? 0);
+          const canal = normaliseCanal(r.canal);
           const plateforme = estCanalPlateforme(r.canal);
           const revenus = plateforme && total > 0 ? calculerRevenusPlateforme(prixBeds24DeRawData(r.rawData), total, menage > 0 ? menage : null, r.canal) : null;
-          const loyer = revenus ? revenus.fraisChambre : menage > 0 && menage < total ? total - menage : total;
-          const commissionSaisie = saisie?.commission != null ? Number(saisie.commission) : null;
+          const loyer = arrondir(revenus ? revenus.fraisChambre : menage > 0 && menage < total ? total - menage : total);
+          const commissionSaisie =
+            saisie?.commission_origine != null ? Number(saisie.commission_origine) : saisie?.commission != null ? arrondir(mad(Number(saisie.commission), "EUR") / (taux[devise] ?? taux.EUR)) : null;
           const commission = commissionSaisie ?? (plateforme ? (revenus?.fraisServiceHote ?? null) : 0);
           const net = loyerNet({ loyer, commission });
-          const recuPar: RecuPar = saisie?.recu_par ?? (recuModernaParDefaut(canal, net) > 0 ? "moderna" : "proprietaire");
-          const recuModerna = recuPar === "moderna" ? net : recuPar === "partage" ? Number(saisie?.montant_moderna ?? 0) : 0;
+          const note = [r.notesPaiement, r.notes].filter(Boolean).join(" · ");
+          if (note) notes[r.id] = note;
           return {
             reservationId: r.id,
             nom: r.nom,
-            canal,
+            plateforme: LIBELLES_PLATEFORME[canal] ?? r.canal?.trim() ?? "Autre",
             arrivee: new Date(r.checkIn).toISOString().slice(0, 10),
             depart: new Date(r.checkOut).toISOString().slice(0, 10),
+            devise,
             loyer,
             commission,
-            recuPar,
-            recuModerna,
-            recuSaisi: saisie?.recu_par != null,
-            note: [r.notesPaiement, r.notes].filter(Boolean).join(" · ") || null,
+            net,
+            netMad: mad(net, devise),
+            paiements: saisie?.paiements ?? paiementsProposes(saisie, canal, net, devise, mad),
+            valideLe: saisie?.valide_le ? new Date(saisie.valide_le).toISOString() : null,
+            validePar: saisie?.valide_par ?? null,
           };
         });
 
-      const depenses: LigneDepense[] = caisse
-        .filter((d) => d.villaId === villa.id)
-        .map((d) => ({ d, date: isoJourMaroc(new Date(d.createdAt)) }))
-        .filter(({ d, date }) => date.slice(0, 7) === mois && !depenseAChargeDeModerna({ villaId: villa.id, description: d.description, jour: date }))
-        .map(({ d, date }) => ({
+      const depenses: LigneDepense[] = [];
+      const nonFacturees: LigneDepense[] = [];
+      for (const d of caisse) {
+        if (d.villaId !== villa.id) continue;
+        const reglage = reglages.get(d.id);
+        const date = reglage?.date ?? isoJourMaroc(new Date(d.createdAt));
+        if (date.slice(0, 7) !== mois) continue;
+        const facturee =
+          reglage?.facturee ?? (factureeParDefaut({ categorie: d.categorie, description: d.description, jour: date }) && !depenseAChargeDeModerna({ villaId: villa.id, description: d.description, jour: date }));
+        (facturee ? depenses : nonFacturees).push({
           id: d.id,
           date,
           libelle: (d.description ?? "").trim() || (d.categorie === "jardinier" ? "Jardinage" : "Dépense pour le logement"),
-          montant: versEuros(Number(d.montant), d.devise, madParEur),
-        }));
+          categorie: d.categorie ?? "personnel",
+          caisse: d.caisse,
+          photos: d.photoUrls ?? [],
+          mad: mad(Number(d.montant), codeDevise(d.devise)),
+        });
+      }
+      depenses.sort((a, b) => a.date.localeCompare(b.date));
+      nonFacturees.sort((a, b) => a.date.localeCompare(b.date));
 
-      const sejoursIds = new Set(loyers.map((l) => l.reservationId));
+      const sejoursIds = new Set(recettes.map((l) => l.reservationId));
       const dejaVerse = (versements.rows as { reservation_id: string; montant: string; devise: string }[])
         .filter((v) => sejoursIds.has(v.reservation_id))
-        .reduce((s, v) => s + versEuros(Number(v.montant), v.devise, madParEur), 0);
+        .reduce((s, v) => s + mad(Number(v.montant), codeDevise(v.devise)), 0);
 
-      const releve = calculerReleve(loyers, depenses, dejaVerse) as ReleveVilla["releve"];
-      return { villaId: villa.id, villa: villa.nom, proprietaire: villa.proprietaire, releve };
+      return { villaId: villa.id, villa: villa.nom, proprietaire: villa.proprietaire, releve: calculerReleve(recettes, depenses, dejaVerse), notes, nonFacturees };
     })
-    .filter((v) => v.releve.loyers.length > 0 || v.releve.depenses.length > 0);
+    .filter((v) => v.releve.recettes.length > 0 || v.releve.depenses.length > 0 || v.nonFacturees.length > 0);
 }
 
 type LigneCloture = { villa_id: string; mois: string; donnees: unknown; valide_le: string; valide_par: string | null; regle_le: string | null; regle_moyen: string | null };
@@ -207,7 +265,7 @@ export async function relevesDuMois(mois: string): Promise<ReleveVilla[]> {
   const figes = new Map((res.rows as LigneCloture[]).map((l) => [l.villa_id, l]));
   return calcules.map((v) => {
     const f = figes.get(v.villaId);
-    return f ? { ...v, releve: f.donnees as ReleveVilla["releve"], cloture: cloture(f) } : { ...v, cloture: null };
+    return f ? { ...v, releve: f.donnees as ReleveVilla["releve"], nonFacturees: [], cloture: cloture(f) } : { ...v, cloture: null };
   });
 }
 
@@ -220,4 +278,11 @@ export async function relevesValides(villaId: string): Promise<{ mois: string; r
   await assurerTablesReleve();
   const res = await getDb().execute(sql`SELECT * FROM releves_proprietaire WHERE villa_id = ${villaId}::uuid ORDER BY mois DESC LIMIT 12`);
   return (res.rows as LigneCloture[]).map((l) => ({ mois: l.mois, releve: l.donnees as ReleveVilla["releve"], cloture: cloture(l) }));
+}
+
+// Un mois validé est figé : plus aucune recette ni dépense n'y entre ou n'en sort.
+export async function moisEstValide(villaId: string, mois: string): Promise<boolean> {
+  await assurerTablesReleve();
+  const res = await getDb().execute(sql`SELECT 1 FROM releves_proprietaire WHERE villa_id = ${villaId}::uuid AND mois = ${mois}`);
+  return res.rows.length > 0;
 }

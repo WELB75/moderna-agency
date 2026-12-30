@@ -11,11 +11,15 @@ import { cashEntries, caisseReconciliations, reservations, villas } from "@/db/s
 import { analyzeCashReceipt } from "@/lib/caisse-receipt-ai";
 import { tracer } from "@/lib/journal";
 import { AGENCE_CHOIX, AGENCE_LIBELLE, descriptionAgence } from "@/lib/depense-agence";
+import { isoJourMaroc } from "@/lib/bilan-proprietaire";
+import { dateValide, reglerDepense } from "@/lib/depenses-releve-db";
+import { moisEstValide } from "@/lib/releve-db";
 import { assurerTablesControle } from "@/lib/caisses-controle-db";
 import { estCaissePerso, nomCaissePerso, type CaissePerso } from "@/lib/caisses-perso";
 import { caisseSeuleDuCompte, exigerAccesCaisse } from "@/lib/caisses-perso-acces";
 
-export async function createCashEntry(formData: FormData) {
+// Renvoie { erreur } pour un refus que l'équipe doit comprendre (Next masque le texte des exceptions).
+export async function createCashEntry(formData: FormData): Promise<{ erreur: string } | undefined> {
   await auth.protect();
   const user = await currentUser();
 
@@ -85,6 +89,17 @@ export async function createCashEntry(formData: FormData) {
     reservationId = sejourNommeDans(description, sejours, new Date());
   }
 
+  // Date réelle de la dépense, si elle n'est pas du jour : c'est elle qui choisit le mois du relevé propriétaire.
+  const aujourdhui = isoJourMaroc(new Date());
+  const dateSaisie = type === "depense" ? String(formData.get("dateDepense") ?? "").trim() : "";
+  const dateDepense = dateSaisie && dateSaisie !== aujourdhui ? dateSaisie : null;
+  if (dateDepense) {
+    if (!dateValide(dateDepense) || dateDepense > aujourdhui) return { erreur: "La date de la dépense est invalide ou dans le futur." };
+    for (const id of new Set([villaId, ...villaIds])) {
+      if (id && (await moisEstValide(id, dateDepense.slice(0, 7)))) return { erreur: "Le relevé propriétaire de ce mois est déjà validé pour ce logement. Rouvre-le d'abord, ou choisis une date du mois en cours." };
+    }
+  }
+
   const db = getDb();
   const agence = type === "depense" && pourAgence;
   const repartition = type === "depense" && villaIds.length + (agence ? 1 : 0) > 1;
@@ -98,7 +113,7 @@ export async function createCashEntry(formData: FormData) {
   for (let i = 0; i < cibles.length; i++) {
     const cents = part + (i === 0 ? centimes - part * cibles.length : 0);
     const texte = repartition ? `${description ? `${description} ` : ""}(part ${i + 1}/${cibles.length} de ${montantNum.toFixed(2)} ${devise})` : description || null;
-    await db.insert(cashEntries).values({
+    const [creee] = await db.insert(cashEntries).values({
     villaId: cibles[i],
     groupeDepense,
     reservationId,
@@ -117,7 +132,8 @@ export async function createCashEntry(formData: FormData) {
     photoUrls,
     createdByUserId: user?.id ?? "inconnu",
     createdByName: user?.fullName ?? user?.username ?? "Équipe",
-    });
+    }).returning({ id: cashEntries.id });
+    if (dateDepense) await reglerDepense(creee.id, { date: dateDepense });
   }
 
   const [villa] = villaId ? await db.select({ nom: villas.nom }).from(villas).where(eq(villas.id, villaId)).limit(1) : [];

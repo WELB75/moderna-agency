@@ -1,24 +1,197 @@
-import type { Releve } from "@/lib/releve";
-import { loyerNet } from "@/lib/releve";
+import type { ReactNode } from "react";
+import { PlatformIcon, platformFromCanal } from "@/components/app/platform-badge";
+import { CATEGORIE_LABELS } from "@/lib/caisse-labels";
+import { loyerNet, type LigneDepense, type LigneRecette, type Paiement, type Releve, type ReleveEuros } from "@/lib/releve";
 
-export const euros = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €`;
+const SYMBOLES: Record<string, string> = { EUR: "€", USD: "$", GBP: "£" };
+export const enDevise = (n: number, devise: string) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} ${SYMBOLES[devise] ?? devise}`;
+export const dirhams = (n: number) => enDevise(n, "MAD");
+const euros = (n: number) => enDevise(n, "EUR");
 export const jourCourt = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 export const nomMois = (mois: string) => {
   const s = new Date(`${mois}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
+export const NOM_ENCAISSEUR = { moderna: "Moderna Agency", proprietaire: "Propriétaire" } as const;
+export const NOM_MOYEN = { virement: "virement", especes: "espèces" } as const;
 
-function Ligne({ libelle, valeur, fort }: { libelle: string; valeur: string; fort?: boolean }) {
+// Résultat à régler, le même pour les deux formats de relevé.
+export function aRegler(r: Releve | ReleveEuros): { montant: number; mad: number; texte: string } {
+  if (r.version === 2) return { montant: r.balance, mad: r.balance, texte: dirhams(Math.abs(r.balance)) };
+  return { montant: r.solde, mad: r.solde * 11, texte: euros(Math.abs(r.solde)) };
+}
+
+const moins = (n: number) => (n === 0 ? dirhams(0) : `− ${dirhams(n)}`);
+
+function Ligne({ libelle, valeur, fort }: { libelle: ReactNode; valeur: string; fort?: boolean }) {
   return (
     <div className={`flex justify-between gap-3 ${fort ? "font-semibold" : ""}`}>
-      <span className="min-w-0 truncate">{libelle}</span>
-      <span className="shrink-0 tabular-nums">{valeur}</span>
+      <span className="min-w-0">{libelle}</span>
+      <span className="shrink-0 whitespace-nowrap tabular-nums">{valeur}</span>
     </div>
   );
 }
 
-// Le calcul du solde, ligne par ligne — même présentation pour l'équipe et pour le propriétaire.
-export function CalculReleve({ releve }: { releve: Releve }) {
+export function Partie({ titre, children }: { titre: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3 rounded-lg border p-3">
+      <h3 className="text-base font-semibold">{titre}</h3>
+      {children}
+    </section>
+  );
+}
+
+export function SousTitre({ children }: { children: ReactNode }) {
+  return <h4 className="text-xs font-semibold text-muted-foreground">{children}</h4>;
+}
+
+export function Plateforme({ nom }: { nom: string }) {
+  const cle = platformFromCanal(nom);
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      {cle ? <PlatformIcon platform={cle} className="h-3 w-3" /> : null}
+      {nom}
+    </span>
+  );
+}
+
+// 1re partie des recettes : client, dates, plateforme, loyer net dans la devise de facturation.
+export function LoyersNets({ recettes }: { recettes: LigneRecette[] }) {
+  const parDevise = new Map<string, number>();
+  for (const r of recettes) parDevise.set(r.devise, (parDevise.get(r.devise) ?? 0) + r.net);
+  return (
+    <div className="space-y-2 text-sm">
+      {recettes.map((r) => (
+        <div key={r.reservationId} className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="break-words">{r.nom}</p>
+            <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+              <span className="whitespace-nowrap">
+                {jourCourt(r.arrivee)} → {jourCourt(r.depart)}
+              </span>
+              <Plateforme nom={r.plateforme} />
+            </p>
+          </div>
+          <div className="shrink-0 whitespace-nowrap text-right tabular-nums">
+            <p>{enDevise(r.net, r.devise)}</p>
+            {r.devise !== "MAD" ? <p className="text-xs text-muted-foreground">{dirhams(r.netMad)}</p> : null}
+          </div>
+        </div>
+      ))}
+      <div className="border-t pt-2">
+        <Ligne libelle="Loyers nets de commission" valeur={[...parDevise].map(([d, n]) => enDevise(Math.round(n * 100) / 100, d)).join(" + ")} fort />
+      </div>
+    </div>
+  );
+}
+
+export function PaiementsRecus({ paiements }: { paiements: Paiement[] }) {
+  return (
+    <div className="space-y-0.5 text-sm">
+      {paiements.map((p, i) => (
+        <Ligne key={i} libelle={<>{NOM_ENCAISSEUR[p.par]} <span className="text-muted-foreground">· {p.devise === "MAD" ? "" : `${enDevise(p.montant, p.devise)} en `}{NOM_MOYEN[p.moyen]}</span></>} valeur={dirhams(p.mad)} />
+      ))}
+    </div>
+  );
+}
+
+// 3e partie des recettes.
+export function TotauxRecettes({ releve }: { releve: Releve }) {
+  return (
+    <div className="space-y-1 text-sm">
+      <Ligne libelle="Total recettes" valeur={dirhams(releve.totalRecettes)} fort />
+      <Ligne libelle="Reçu par Moderna Agency" valeur={dirhams(releve.recuModerna)} />
+      <Ligne libelle="Reçu par le propriétaire" valeur={dirhams(releve.recuProprietaire)} />
+    </div>
+  );
+}
+
+export const nomCategorie = (c: string) => (c === "personnel" ? "Paiement du personnel" : (CATEGORIE_LABELS[c] ?? c));
+
+export function LigneDepenseReleve({ d, detail }: { d: LigneDepense; detail?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 text-sm">
+      <div className="min-w-0">
+        <p className="break-words">{d.libelle}</p>
+        <p className="text-xs text-muted-foreground">
+          {jourCourt(d.date)} · {nomCategorie(d.categorie)}
+          {detail}
+        </p>
+      </div>
+      <p className="shrink-0 whitespace-nowrap tabular-nums">{dirhams(d.mad)}</p>
+    </div>
+  );
+}
+
+export function TotalDepenses({ releve }: { releve: Releve }) {
+  return (
+    <div className="border-t pt-2 text-sm">
+      <Ligne libelle="Total dépenses" valeur={dirhams(releve.totalDepenses)} fort />
+    </div>
+  );
+}
+
+export function Balance({ releve, pourProprietaire }: { releve: Releve; pourProprietaire?: boolean }) {
+  const b = releve.balance;
+  const montant = dirhams(Math.abs(b));
+  const phrase =
+    b === 0
+      ? "Rien à régler"
+      : b > 0
+        ? pourProprietaire ? `Moderna Agency vous verse ${montant}` : `Moderna Agency doit verser ${montant} au propriétaire`
+        : pourProprietaire ? `Vous devez verser ${montant} à Moderna Agency` : `Le propriétaire doit verser ${montant} à Moderna Agency`;
+  return (
+    <Partie titre="Balance">
+      <div className="space-y-1 text-sm">
+        <Ligne libelle="Total recettes" valeur={dirhams(releve.totalRecettes)} />
+        <Ligne libelle="Frais de gestion (20 %)" valeur={moins(releve.gestion)} />
+        <Ligne libelle="Total dépenses" valeur={moins(releve.totalDepenses)} />
+        <Ligne libelle="Recettes encaissées par le propriétaire" valeur={moins(releve.recuProprietaire)} />
+        {releve.dejaVerse > 0 ? <Ligne libelle="Déjà versé au propriétaire" valeur={moins(releve.dejaVerse)} /> : null}
+        <div className="border-t pt-2">
+          <Ligne libelle="Balance" valeur={b < 0 ? `− ${montant}` : montant} fort />
+        </div>
+      </div>
+      <p className={`rounded-md bg-muted px-3 py-2 text-sm font-semibold ${b > 0 ? "text-emerald-700" : b < 0 ? "text-amber-700" : ""}`}>{phrase}</p>
+      <div className="text-sm">
+        <Ligne libelle={pourProprietaire ? "Votre gain ce mois-ci" : "Gain du propriétaire ce mois-ci"} valeur={releve.gain < 0 ? `− ${dirhams(-releve.gain)}` : dirhams(releve.gain)} fort />
+      </div>
+    </Partie>
+  );
+}
+
+// Relevé en lecture seule : mois validé (équipe) et espace propriétaire.
+export function DetailReleve({ releve, pourProprietaire }: { releve: Releve | ReleveEuros; pourProprietaire?: boolean }) {
+  if (releve.version !== 2) return <DetailEuros releve={releve} />;
+  return (
+    <div className="space-y-3">
+      <Partie titre="Recettes">
+        <LoyersNets recettes={releve.recettes} />
+        {releve.recettes.length > 0 ? (
+          <>
+            <SousTitre>Qui a reçu chaque loyer</SousTitre>
+            {releve.recettes.map((r) => (
+              <div key={r.reservationId}>
+                <p className="text-sm font-medium">{r.nom}</p>
+                <PaiementsRecus paiements={r.paiements} />
+              </div>
+            ))}
+            <SousTitre>Résumé</SousTitre>
+          </>
+        ) : null}
+        <TotauxRecettes releve={releve} />
+      </Partie>
+      <Partie titre="Dépenses">
+        {releve.depenses.length === 0 ? <p className="text-sm text-muted-foreground">Aucune dépense ce mois-ci.</p> : releve.depenses.map((d) => <LigneDepenseReleve key={d.id} d={d} />)}
+        <TotalDepenses releve={releve} />
+      </Partie>
+      <Balance releve={releve} pourProprietaire={pourProprietaire} />
+    </div>
+  );
+}
+
+// Mois validés avant le passage en dirhams : inchangés.
+function DetailEuros({ releve }: { releve: ReleveEuros }) {
   return (
     <div className="space-y-1 text-sm">
       {releve.loyers.map((l) => (
