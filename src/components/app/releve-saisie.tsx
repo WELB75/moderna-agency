@@ -7,7 +7,7 @@ import Link from "@/components/app/link";
 import { LigneDepenseReleve, PaiementsRecus, Plateforme, dirhams } from "@/components/app/releve-detail";
 import { reglerDepenseReleve, rouvrirRecette, validerRecette, type Resultat } from "@/lib/actions/releves";
 import { nomCaissePerso } from "@/lib/caisses-perso";
-import { DEVISES_RELEVE, arrondir, lireMontant, loyerNet, type Encaisseur, type LigneDepense, type LigneRecette } from "@/lib/releve";
+import { DEVISES_RELEVE, arrondir, lireMontant, type Encaisseur, type LigneDepense, type LigneRecette } from "@/lib/releve";
 
 const champ = "h-10 min-w-0 rounded-lg border bg-background px-2 text-base md:h-9 md:text-sm";
 const bouton = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50";
@@ -38,8 +38,6 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
   const inconnue = r.commission === null;
   const [cas, setCas] = useState<Cas>(new Set(r.paiements.map((p) => p.par)).size > 1 ? "deux" : (r.paiements[0]?.par ?? "proprietaire"));
   const [lignes, setLignes] = useState<Saisie[]>(r.paiements.map((p) => ({ par: p.par, montant: inconnue || r.loyer <= 0 ? "" : String(p.montant), devise: p.devise, moyen: p.moyen })));
-  const [commission, setCommission] = useState(r.commission === null ? "" : String(r.commission));
-  const plateforme = r.plateforme === "Airbnb" || r.plateforme === "Booking";
 
   if (r.valideLe) {
     return (
@@ -59,7 +57,8 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
     );
   }
 
-  const net = loyerNet({ loyer: r.loyer, commission: lireMontant(commission) });
+  // Commission inconnue : le loyer net l'est aussi, on ne propose ni montant ni écart.
+  const net = inconnue ? 0 : r.net;
   const attendu = arrondir(net * (taux[r.devise] ?? taux.EUR));
   const recu = arrondir(lignes.reduce((s, l) => s + (lireMontant(l.montant) ?? 0) * taux[l.devise], 0));
   const ecart = arrondir(recu - attendu);
@@ -73,19 +72,12 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
     } else if (cas === "deux") setLignes([{ par: c, montant: net > 0 ? String(net) : "", devise: r.devise, moyen: "virement" }]);
     else setLignes((ls) => ls.map((l) => ({ ...l, par: c })));
   }
-  // La commission change le loyer attendu : un paiement unique resté à l'ancien montant attendu suit.
-  function changerCommission(v: string) {
-    const nouveau = loyerNet({ loyer: r.loyer, commission: lireMontant(v) });
-    setCommission(v);
-    if (lireMontant(v) !== null && lignes.length === 1 && lignes[0].devise === r.devise && (lignes[0].montant === "" || lireMontant(lignes[0].montant) === net)) modifier(0, { montant: String(nouveau) });
-  }
-
   return (
     <form
       className="space-y-2 rounded-lg border p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        lancer(() => validerRecette({ reservationId: r.reservationId, commission: plateforme ? commission : null, paiements: lignes }), "Recette validée.");
+        lancer(() => validerRecette({ reservationId: r.reservationId, paiements: lignes }), "Recette validée.");
       }}
     >
       <EnTete r={r} />
@@ -98,12 +90,6 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
             <option value="deux">Les deux</option>
           </select>
         </label>
-        {plateforme ? (
-          <label className="flex min-w-36 flex-1 flex-col gap-1 text-xs text-muted-foreground">
-            Commission {r.plateforme} ({NOM_DEVISE[r.devise] ?? r.devise})
-            <input value={commission} onChange={(e) => changerCommission(e.target.value)} inputMode="decimal" className={`${champ} text-foreground`} />
-          </label>
-        ) : null}
       </div>
       {lignes.map((l, i) => (
         <div key={i} className="space-y-1">
@@ -132,7 +118,7 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
           </div>
         </div>
       ))}
-      {inconnue ? <p className="text-xs text-amber-700">Commission de la plateforme non transmise : à saisir.</p> : null}
+      {inconnue ? <p className="text-xs text-amber-700">Commission non transmise par la plateforme : saisis le montant réellement reçu.</p> : null}
       {r.loyer <= 0 ? <p className="text-xs text-amber-700">Loyer non renseigné sur la réservation : saisis le montant reçu.</p> : null}
       {note ? <p className="line-clamp-3 text-xs text-muted-foreground">Note : {note}</p> : null}
       <p className="text-sm tabular-nums">

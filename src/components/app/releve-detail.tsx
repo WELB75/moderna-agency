@@ -70,6 +70,7 @@ export function LoyersNets({ recettes }: { recettes: LigneRecette[] }) {
                 {jourCourt(r.arrivee)} → {jourCourt(r.depart)}
               </span>
               <Plateforme nom={r.plateforme} />
+              {r.commission === null ? <span className="text-amber-700">commission non déduite</span> : null}
             </p>
           </div>
           <div className="shrink-0 whitespace-nowrap text-right tabular-nums">

@@ -12,7 +12,7 @@ import { dateValide, reglagesDepenses, reglerDepense } from "@/lib/depenses-rele
 import { codeDevise } from "@/lib/devises";
 import { auteurConnecte, tracer } from "@/lib/journal";
 import { nowInMorocco } from "@/lib/now";
-import { arrondir, lireMontant, lirePaiements, totalRecu, type Paiement } from "@/lib/releve";
+import { arrondir, lirePaiements, totalRecu, type Paiement } from "@/lib/releve";
 import { assurerTablesReleve, moisEstValide, moisTermine, moisValide, releveVilla, tauxDirhams } from "@/lib/releve-db";
 
 async function exigerAdmin(): Promise<string | null> {
@@ -45,12 +45,10 @@ async function reservationOuverte(reservationId: string) {
   return { resa: r };
 }
 
-export async function validerRecette(saisie: { reservationId: string; commission: string | null; paiements: unknown }): Promise<Resultat> {
+export async function validerRecette(saisie: { reservationId: string; paiements: unknown }): Promise<Resultat> {
   const auteur = await exigerAdmin();
   const lus = lirePaiements(saisie.paiements);
   if ("erreur" in lus) return refus(lus.erreur);
-  const commission = saisie.commission === null ? null : lireMontant(saisie.commission);
-  if (saisie.commission !== null && commission === null) return refus("Indique la commission de la plateforme (0 s'il n'y en a pas).");
   const { resa, erreur } = await reservationOuverte(saisie.reservationId);
   if (!resa) return refus(erreur);
   const taux = await tauxDirhams();
@@ -58,10 +56,9 @@ export async function validerRecette(saisie: { reservationId: string; commission
   const encaisseurs = new Set(paiements.map((p) => p.par));
   const recuPar = encaisseurs.size > 1 ? "partage" : [...encaisseurs][0];
   await getDb().execute(sql`
-    INSERT INTO releve_loyers (reservation_id, recu_par, paiements, commission_origine, valide_le, valide_par)
-    VALUES (${saisie.reservationId}::uuid, ${recuPar}, ${JSON.stringify(paiements)}::jsonb, ${commission}, now(), ${auteur})
-    ON CONFLICT (reservation_id) DO UPDATE SET recu_par = excluded.recu_par, montant_moderna = NULL, paiements = excluded.paiements,
-      commission_origine = COALESCE(excluded.commission_origine, releve_loyers.commission_origine), valide_le = excluded.valide_le, valide_par = excluded.valide_par
+    INSERT INTO releve_loyers (reservation_id, recu_par, paiements, valide_le, valide_par)
+    VALUES (${saisie.reservationId}::uuid, ${recuPar}, ${JSON.stringify(paiements)}::jsonb, now(), ${auteur})
+    ON CONFLICT (reservation_id) DO UPDATE SET recu_par = excluded.recu_par, montant_moderna = NULL, paiements = excluded.paiements, valide_le = excluded.valide_le, valide_par = excluded.valide_par
   `);
   await tracer({
     categorie: "paiement",
