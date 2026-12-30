@@ -1,3 +1,4 @@
+import { ComptaOnglets } from "@/components/app/compta-onglets";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "@/components/app/link";
 import { Balance, DetailReleve, LoyersNets, Partie, SousTitre, TotalDepenses, TotauxRecettes, aRegler, dirhams, nomMois, phraseBalance } from "@/components/app/releve-detail";
@@ -141,6 +142,7 @@ export default async function RelevesPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
+      <ComptaOnglets actif="/proprietaires/releves" />
       <div>
         <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Relevés propriétaires</h1>
         <p className="text-sm text-muted-foreground">Le propriétaire ne voit un mois qu&apos;une fois validé.</p>

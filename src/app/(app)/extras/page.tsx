@@ -1,3 +1,4 @@
+import { ComptaOnglets } from "@/components/app/compta-onglets";
 import { auth } from "@clerk/nextjs/server";
 import Link from "@/components/app/link";
 import { addMonths, format, subMonths } from "date-fns";
@@ -41,6 +42,7 @@ export default async function DefiExtrasPage({ searchParams }: { searchParams: P
 
   return (
     <div className="space-y-6">
+      <ComptaOnglets actif="/extras" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[1.375rem] font-semibold leading-tight tracking-tight md:text-[1.75rem]">Défi extras</h1>
