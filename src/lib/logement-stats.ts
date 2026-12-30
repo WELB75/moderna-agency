@@ -53,9 +53,11 @@ export function logementDansPerimetre(type: "villa" | "appartement", perimetre: 
   return perimetre === "total" || type === perimetre;
 }
 
-export function lienStatistiques(params: { annee?: number; type: TypeStats }): string {
+// `mois` : 0 (janvier) à 11, écrit 1 à 12 dans l'adresse.
+export function lienStatistiques(params: { annee?: number; mois?: number; type: TypeStats }): string {
   const search = new URLSearchParams();
   if (params.annee !== undefined) search.set("annee", String(params.annee));
+  if (params.mois !== undefined) search.set("mois", String(params.mois + 1));
   if (params.type !== "total") search.set("type", params.type);
   const qs = search.toString();
   return qs ? `/statistiques?${qs}` : "/statistiques";

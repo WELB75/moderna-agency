@@ -18,6 +18,7 @@ import { PerformanceEtActions } from "@/components/app/performance-et-actions";
 import { StatistiquesCanauxLogements, type CanalStats, type LogementAnneeStats } from "@/components/app/statistiques-canaux-logements";
 import { normaliseCanal, type CanalKey } from "@/lib/canal";
 import { StatistiquesTypeTabs } from "@/components/app/statistiques-type-tabs";
+import { StatistiquesNavMois } from "@/components/app/statistiques-nav-mois";
 import { getUnreadChatCount } from "@/lib/actions/chat";
 import { StatistiquesIndicateurs } from "@/components/app/statistiques-indicateurs";
 import { calculerIndicateurs, type ReservationStats } from "@/lib/stats-avancees";
@@ -31,13 +32,17 @@ import { StatistiquesEspaceVoyageur } from "@/components/app/statistiques-espace
 export default async function StatistiquesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ annee?: string; type?: string; jours?: string }>;
+  searchParams: Promise<{ annee?: string; mois?: string; type?: string; jours?: string }>;
 }) {
-  const { annee, type, jours } = await searchParams;
+  const { annee, mois, type, jours } = await searchParams;
   const joursEspace = [30, 90, 365].includes(Number(jours)) ? Number(jours) : 90;
   const perimetre = parseTypeStats(type);
   const unreadChatCount = await getUnreadChatCount();
-  const year = Number.isFinite(Number(annee)) && annee ? Math.trunc(Number(annee)) : new Date().getFullYear();
+  const maintenant = new Date();
+  const anneeDemandee = Math.trunc(Number(annee));
+  const year = anneeDemandee >= 2020 && anneeDemandee <= 2100 ? anneeDemandee : maintenant.getFullYear();
+  const moisDemande = Math.trunc(Number(mois));
+  const moisChoisi = moisDemande >= 1 && moisDemande <= 12 ? moisDemande - 1 : maintenant.getMonth();
   const db = getDb();
   const madParEur = await getMadParEur();
 
@@ -302,9 +307,12 @@ export default async function StatistiquesPage({
         <p className="text-sm text-muted-foreground">Nuitées, chiffre d&apos;affaires, trésorerie et dépenses par logement, mois par mois</p>
       </div>
 
-      <StatistiquesTypeTabs type={perimetre} year={year} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <StatistiquesTypeTabs type={perimetre} year={year} month={moisChoisi} />
+        <StatistiquesNavMois annee={year} mois={moisChoisi} type={perimetre} maintenant={maintenant} />
+      </div>
 
-      <PerformanceEtActions now={new Date()} unreadChatCount={unreadChatCount} perimetre={perimetre} />
+      <PerformanceEtActions now={maintenant} annee={year} mois={moisChoisi} unreadChatCount={unreadChatCount} perimetre={perimetre} />
 
       <StatistiquesCharts mois={portfolioMois} moisPrecedent={portfolioMoisPrec} annee={year} perimetre={perimetre} />
 
@@ -312,9 +320,9 @@ export default async function StatistiquesPage({
 
       <StatistiquesCanauxLogements year={year} parCanal={parCanal} logements={[...anneeParVilla.values()]} />
 
-      <StatistiquesTable rows={rows} year={year} perimetre={perimetre} />
+      <StatistiquesTable rows={rows} year={year} month={moisChoisi} perimetre={perimetre} />
 
-      {statsEspace ? <StatistiquesEspaceVoyageur stats={statsEspace} annee={year} type={perimetre} /> : null}
+      {statsEspace ? <StatistiquesEspaceVoyageur stats={statsEspace} annee={year} mois={moisChoisi} type={perimetre} /> : null}
     </div>
   );
 }
