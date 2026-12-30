@@ -34,11 +34,13 @@ test("ce qui est déjà versé réduit la balance, pas le gain", () => {
   assert.equal(r.gain, 8000);
 });
 
-test("la recette est le loyer net, pas le montant reçu", () => {
-  const r = calculerReleve([sejourNet(10000, paye("proprietaire", 10600))], [], 0);
-  assert.equal(r.totalRecettes, 10000);
-  assert.equal(r.gestion, 2000);
-  assert.equal(r.balance, -2600);
+test("la recette est le loyer net, puis le montant reçu dès qu'il est saisi", () => {
+  const ligne = sejourNet(10000, paye("proprietaire", 10600));
+  assert.equal(calculerReleve([ligne], [], 0).totalRecettes, 10000);
+  const r = calculerReleve([{ ...ligne, recu: true }], [], 0);
+  assert.equal(r.totalRecettes, 10600);
+  assert.equal(r.gestion, 2120);
+  assert.equal(r.balance, -2120);
 });
 
 test("commission inconnue : le montant reçu sert de recette", () => {
@@ -80,4 +82,12 @@ test("taux de référence du mois", () => {
   assert.equal(lireTaux(""), null);
   assert.equal(lireTaux("0,093"), null);
   assert.equal(lireTaux("110"), null);
+});
+
+test("ménage de la plateforme : réclamé au propriétaire, sans réduire son gain", () => {
+  // Taoufik Mesbahi : 97,79 € de loyer net, 30 € de ménage, tout versé au propriétaire.
+  const r = calculerReleve([sejourNet(1075.69, paye("proprietaire", 1075.69))], [{ ...depense(330), menageDe: "r" }], 0);
+  assert.equal(r.totalRecettes, 1075.69);
+  assert.equal(r.balance, -545.14); // 215,14 de gestion + 330 de ménage
+  assert.equal(r.gain, 860.55);
 });

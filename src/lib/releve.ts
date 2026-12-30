@@ -3,8 +3,10 @@
 // - 20 % de gestion sur les recettes : loyers après commission de la plateforme, hors ménage et extras ;
 // - un séjour compte en entier dans son mois d'arrivée ;
 // - recettes = loyers nets hors ménage et commission des plateformes, en dirhams (Fouad, 2026-12-30) ;
-// - pour chaque séjour, la comptabilité valide ce qui a été reçu, par qui, dans quelle devise et comment :
-//   cela dit qui détient l'argent, sans changer la recette ;
+// - pour chaque séjour, la comptabilité saisit ce qui a été reçu, par qui, dans quelle devise et comment :
+//   ce montant réel remplace alors le loyer net dans les recettes (Fouad, 2026-12-30) ;
+// - le ménage transmis par Airbnb ou Booking revient à Moderna : s'il a été versé au propriétaire avec
+//   le loyer, il est ajouté automatiquement à ses dépenses (Fouad, 2026-12-30) ;
 // - balance = recettes − gestion − dépenses − recettes encaissées par le propriétaire (− déjà versé).
 //   Positive : Moderna verse au propriétaire. Négative : le propriétaire doit à Moderna.
 // Fichier sans import : testé avec node --test.
@@ -32,6 +34,8 @@ export type LigneRecette = {
   net: number; // loyer après commission, dans la devise de facturation
   netMad: number; // le même en dirhams : ce qu'on s'attend à recevoir
   paiements: Paiement[]; // validés, ou proposés par défaut
+  recu?: boolean; // la comptabilité a saisi les montants reçus : ils font la recette
+  menage?: number; // ménage transmis par la plateforme, dans la devise de facturation (jamais dans la recette)
   valideLe: string | null;
   validePar: string | null;
 };
@@ -43,6 +47,7 @@ export type LigneDepense = {
   categorie: string;
   caisse: string | null; // null : ajoutée sur le relevé par la comptabilité, hors caisse
   par?: string | null; // qui l'a ajoutée
+  menageDe?: string; // réservation dont c'est le ménage, ajouté automatiquement
   photos: string[];
   mad: number;
 };
@@ -95,7 +100,14 @@ export function netInconnu(r: { commission: number | null; loyer: number }): boo
 }
 
 export function recetteMad(r: LigneRecette): number {
-  return netInconnu(r) ? totalRecu(r.paiements) : r.netMad;
+  return r.recu || netInconnu(r) ? totalRecu(r.paiements) : r.netMad;
+}
+
+// Montant affiché sur la ligne : celui reçu, dans sa devise s'il n'y en a qu'une, sinon en dirhams.
+export function recetteAffichee(r: LigneRecette): { montant: number; devise: string } {
+  if (!r.recu) return { montant: r.net, devise: r.devise };
+  const devises = new Set(r.paiements.map((p) => p.devise));
+  return devises.size === 1 ? { montant: arrondir(r.paiements.reduce((s, p) => s + p.montant, 0)), devise: [...devises][0] } : { montant: totalRecu(r.paiements), devise: "MAD" };
 }
 
 export function calculerReleve(recettes: LigneRecette[], depenses: LigneDepense[], dejaVerse: number): Releve {
@@ -106,7 +118,10 @@ export function calculerReleve(recettes: LigneRecette[], depenses: LigneDepense[
   const gestion = arrondir(totalRecettes * TAUX_GESTION);
   const totalDepenses = arrondir(depenses.reduce((s, d) => s + d.mad, 0));
   const verse = arrondir(dejaVerse);
-  const gain = arrondir(totalRecettes - gestion - totalDepenses);
+  // Le ménage payé par le voyageur n'est pas dans les recettes : le propriétaire ne fait que le
+  // transmettre à Moderna. Il compte dans la balance, pas dans son gain.
+  const menages = arrondir(depenses.reduce((s, d) => s + (d.menageDe ? d.mad : 0), 0));
+  const gain = arrondir(totalRecettes - gestion - totalDepenses + menages);
   return {
     version: 2,
     recettes,
@@ -117,7 +132,7 @@ export function calculerReleve(recettes: LigneRecette[], depenses: LigneDepense[
     gestion,
     totalDepenses,
     dejaVerse: verse,
-    balance: arrondir(gain - recuProprietaire - verse),
+    balance: arrondir(totalRecettes - gestion - totalDepenses - recuProprietaire - verse),
     gain,
   };
 }

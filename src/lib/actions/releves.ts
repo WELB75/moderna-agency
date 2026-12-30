@@ -96,6 +96,20 @@ export async function rouvrirRecette(reservationId: string): Promise<Resultat> {
   return { ok: true };
 }
 
+// Ménage transmis par la plateforme : le facturer ou non au propriétaire.
+export async function facturerMenage(reservationId: string, facture: boolean): Promise<Resultat> {
+  await exigerAdmin();
+  const { resa, erreur } = await reservationOuverte(reservationId);
+  if (!resa) return refus(erreur);
+  await getDb().execute(sql`
+    INSERT INTO releve_loyers (reservation_id, menage_facture) VALUES (${reservationId}::uuid, ${facture})
+    ON CONFLICT (reservation_id) DO UPDATE SET menage_facture = excluded.menage_facture
+  `);
+  await tracer({ categorie: "paiement", action: "releve_menage", libelle: "Ménage d'un relevé corrigé", resume: `${resa.nom} · ${facture ? "facturé au propriétaire" : "non facturé au propriétaire"}`, reservationId });
+  rafraichir();
+  return { ok: true };
+}
+
 export async function reglerDepenseReleve(id: string, reglage: { date?: string; facturee?: boolean }): Promise<Resultat> {
   await exigerAdmin();
   const [d] = await getDb().select({ villaId: cashEntries.villaId, type: cashEntries.type, description: cashEntries.description, createdAt: cashEntries.createdAt }).from(cashEntries).where(eq(cashEntries.id, id)).limit(1);
