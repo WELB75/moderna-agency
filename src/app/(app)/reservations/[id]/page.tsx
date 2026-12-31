@@ -1,3 +1,4 @@
+import { EditPaymentDialog } from "@/components/app/payment-info";
 import { repasDesReservations, semerRepasDepuisAffectations } from "@/lib/cuisine-repas";
 import { semerServicesDepuisAffectations, servicesDesReservations } from "@/lib/menage-jours";
 import { synchroniserMenageWimiliim, VILLA_WIMILIIM_ID } from "@/lib/equipe-villa-wimiliim";
@@ -345,6 +346,20 @@ export default async function ReservationDetailPage({ params }: { params: Promis
           revenus={compta.revenus}
           revenusEnAttente={compta.revenusEnAttente}
           transmis={compta.transmis}
+          boutonMontant={
+            <EditPaymentDialog
+              libelle="Modifier le montant"
+              reservationId={r.id}
+              loyerTotal={r.loyerTotal}
+              fraisMenage={compta.fraisMenage}
+              montantPaye={r.montantPaye}
+              caution={r.caution}
+              cautionPayee={r.cautionPayee}
+              devisePaiement={r.devisePaiement}
+              moyenPaiement={compta.moyenPaiement}
+              notesPaiement={compta.notesPaiement}
+            />
+          }
         />
       ) : null}
 

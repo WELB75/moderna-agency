@@ -1,5 +1,9 @@
 "use server";
 
+import { lignesDeLaReservation } from "@/lib/compta-reservation";
+import { codeDeviseLigne } from "@/lib/compta-reservation-format";
+import { listerEncaissements } from "@/lib/actions/encaissements";
+import { estCanalPlateforme } from "@/lib/revenus-plateforme";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { notifierReservation } from "@/lib/notifications-evenements";
 import { revalidatePath } from "next/cache";
@@ -37,7 +41,7 @@ export async function createReservation(formData: FormData) {
   return creerReservation(formData, { auteur: await auteurConnecte(), saufUserId: (await auth()).userId });
 }
 
-export async function updatePaymentInfo(formData: FormData) {
+export async function updatePaymentInfo(formData: FormData): Promise<{ erreur?: string }> {
   await auth.protect();
 
   const reservationId = String(formData.get("reservationId") ?? "");
@@ -57,11 +61,37 @@ export async function updatePaymentInfo(formData: FormData) {
   const montantPaye = montantPayeRaw ? Number(montantPayeRaw.replace(",", ".")).toFixed(2) : null;
   const caution = cautionRaw ? Number(cautionRaw.replace(",", ".")).toFixed(2) : null;
 
+  const fraisMenageRaw = String(formData.get("fraisMenage") ?? "").trim();
+  const fraisMenage = formData.has("fraisMenage") ? (fraisMenageRaw ? Number(fraisMenageRaw.replace(",", ".")).toFixed(2) : null) : undefined;
+
   const db = getDb();
+  const [avant] = await db
+    .select({ loyerTotal: reservations.loyerTotal, fraisMenage: reservations.fraisMenage, devise: reservations.devisePaiement, canal: reservations.canal })
+    .from(reservations)
+    .where(eq(reservations.id, reservationId))
+    .limit(1);
+  if (!avant) return { erreur: "Réservation introuvable." };
+
+  const ancienneDevise = codeDeviseLigne(avant.devise || "EUR");
+  const deviseChange = ancienneDevise !== codeDeviseLigne(devisePaiement);
+  const montantChange =
+    Number(avant.loyerTotal ?? 0) !== Number(loyerTotal ?? 0) || (fraisMenage !== undefined && Number(avant.fraisMenage ?? 0) !== Number(fraisMenage ?? 0));
+  if (deviseChange && (await listerEncaissements(reservationId)).encaissements.length > 0) {
+    return { erreur: "Des paiements détaillés sont enregistrés : retire-les d'abord (« Détail des paiements »), puis change la devise." };
+  }
+  if (loyerTotal !== null && Number(fraisMenage ?? 0) > Number(loyerTotal)) return { erreur: "Le ménage ne peut pas dépasser le loyer total." };
+
+  // Le détail facturé (séjour, ménage) doit suivre le nouveau montant : sinon « 2 × 38 € » se lirait
+  // « 2 × 38 DH ». Les extras gardent leur montant dans leur devise d'origine.
+  if ((deviseChange || montantChange) && loyerTotal !== null && !estCanalPlateforme(avant.canal)) {
+    await corrigerLignes(reservationId, Number(loyerTotal), fraisMenage === undefined ? null : Number(fraisMenage ?? 0), deviseChange ? ancienneDevise : null);
+  }
+
   await db
     .update(reservations)
     .set({
       loyerTotal,
+      ...(fraisMenage !== undefined ? { fraisMenage } : {}),
       montantPaye,
       caution,
       devisePaiement,
@@ -83,6 +113,46 @@ export async function updatePaymentInfo(formData: FormData) {
 
   revalidatePath("/dashboard");
   revalidatePath("/villas");
+  revalidatePath(`/reservations/${reservationId}`);
+  return {};
+}
+
+// `menage` null = inchangé ; `ancienneDevise` renseignée seulement quand la devise change.
+async function corrigerLignes(reservationId: string, loyer: number, menage: number | null, ancienneDevise: string | null) {
+  const lignes = await lignesDeLaReservation(reservationId);
+  if (lignes.length === 0) return;
+  const db = getDb();
+  const sejours = lignes.filter((l) => l.categorie === "sejour");
+  const menages = lignes.filter((l) => l.categorie === "menage");
+  const montantMenage = menage ?? menages.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0);
+
+  if (ancienneDevise) {
+    for (const l of lignes) {
+      if (l.categorie !== "sejour" && l.categorie !== "menage" && !l.devise) {
+        await db.execute(sql`UPDATE reservation_lignes SET devise = ${ancienneDevise} WHERE id = ${l.id}`);
+      }
+    }
+  }
+
+  const [premierMenage, ...autresMenages] = menages;
+  if (premierMenage) {
+    if (montantMenage > 0) {
+      await db.execute(sql`UPDATE reservation_lignes SET quantite = 1, prix_unitaire = ${montantMenage}, devise = NULL WHERE id = ${premierMenage.id}`);
+    } else {
+      await db.execute(sql`DELETE FROM reservation_lignes WHERE id = ${premierMenage.id}`);
+    }
+  }
+
+  const [premierSejour, ...autresSejours] = sejours;
+  if (premierSejour) {
+    const reste = Math.round((loyer - (premierMenage ? montantMenage : 0)) * 100) / 100;
+    let quantite = premierSejour.quantite;
+    let prix = Math.round((reste / quantite) * 100) / 100;
+    if (Math.abs(prix * quantite - reste) > 0.001) [quantite, prix] = [1, reste];
+    await db.execute(sql`UPDATE reservation_lignes SET quantite = ${quantite}, prix_unitaire = ${prix}, devise = NULL WHERE id = ${premierSejour.id}`);
+  }
+
+  for (const l of [...autresMenages, ...autresSejours]) await db.execute(sql`DELETE FROM reservation_lignes WHERE id = ${l.id}`);
 }
 
 // Actions rapides pour le check-in physique : Kamel/l'équipe encaisse le solde restant et/ou
