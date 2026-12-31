@@ -48,7 +48,8 @@ export function assurerTablesReleve(): Promise<void> {
           ADD COLUMN IF NOT EXISTS commission_origine numeric(12,2),
           ADD COLUMN IF NOT EXISTS valide_le timestamptz,
           ADD COLUMN IF NOT EXISTS valide_par text,
-          ADD COLUMN IF NOT EXISTS menage_facture boolean
+          ADD COLUMN IF NOT EXISTS menage_facture boolean,
+          ADD COLUMN IF NOT EXISTS versement_exact boolean
       `);
       await db.execute(sql`
         CREATE TABLE IF NOT EXISTS releves_proprietaire (
@@ -129,7 +130,8 @@ type SaisieLoyer = {
   paiements: Paiement[] | null;
   valide_le: string | null;
   valide_par: string | null;
-  menage_facture: boolean | null; // choix de la comptabilité pour le ménage de la plateforme
+  menage_facture: boolean | null; // ménage compris dans le versement, donc à déduire
+  versement_exact: boolean | null; // saisi selon la règle du 2026-12-31 : ménage compris
 };
 
 // Tant que rien n'est validé : le loyer attendu, reçu par qui l'encaisse d'habitude (ou par qui la
@@ -199,7 +201,7 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
   const liste = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
   const [saisies, versements] = ids.length
     ? await Promise.all([
-        db.execute(sql`SELECT reservation_id, recu_par, montant_moderna, commission, commission_origine, paiements, valide_le, valide_par, menage_facture FROM releve_loyers WHERE reservation_id IN (${liste})`),
+        db.execute(sql`SELECT reservation_id, recu_par, montant_moderna, commission, commission_origine, paiements, valide_le, valide_par, menage_facture, versement_exact FROM releve_loyers WHERE reservation_id IN (${liste})`),
         db.execute(sql`SELECT reservation_id, montant, devise FROM versements_proprietaire WHERE reservation_id IN (${liste})`),
       ])
     : [{ rows: [] }, { rows: [] }];
@@ -231,12 +233,26 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
           const net = loyerNet({ loyer, commission });
           const note = [r.notesPaiement, r.notes].filter(Boolean).join(" · ");
           if (note) notes[r.id] = note;
-          const paiements = saisie?.paiements?.map(auTauxDuMois) ?? paiementsProposes(saisie, canal, net, devise, mad);
-          // Seulement le ménage écrit par la plateforme, jamais celui de la fiche. Si Moderna a tout
-          // reçu, elle a déjà le ménage : la ligne reste dans les « non facturées ».
-          const menagePlateforme = revenus?.origineMenage === "plateforme" ? arrondir(revenus.fraisMenage) : 0;
-          if (menagePlateforme > 0) {
-            const facturee = saisie?.menage_facture ?? paiements.some((p) => p.par === "proprietaire" && p.montant > 0);
+          // Airbnb et Booking versent le loyer et le ménage ensemble. Un ménage seulement repris de la
+          // fiche du logement reste à confirmer : il n'est pas déduit tant que ce n'est pas coché.
+          const menageSejour = revenus ? arrondir(revenus.fraisMenage) : 0;
+          const menageConfirme = menageSejour > 0 && (revenus?.origineMenage === "plateforme" || menage > 0);
+          // Airbnb verse aussi ses autres frais (voyageur en plus, par exemple) ; sur Booking ce sont des taxes.
+          const attendu = arrondir(net + menageSejour + (canal === "airbnb" ? (revenus?.autresFrais ?? 0) : 0));
+          const menageInclus = menageSejour > 0 && (saisie?.menage_facture ?? menageConfirme);
+          // Saisies d'avant le 2026-12-31, faites hors ménage : on rajoute le ménage dans la même devise.
+          const aVerifier = saisie?.paiements != null && !saisie.versement_exact && menageConfirme && menageInclus;
+          let paiements = saisie?.paiements?.map(auTauxDuMois) ?? paiementsProposes(saisie, canal, attendu, devise, mad);
+          if (aVerifier) {
+            const cible = Math.max(0, paiements.findIndex((p) => p.par === "proprietaire"));
+            paiements = paiements.map((p, i) => {
+              if (i !== cible) return p;
+              const ajout = mad(menageSejour, devise);
+              return { ...p, montant: arrondir(p.montant + ajout / (taux[p.devise] ?? taux.EUR)), mad: arrondir(p.mad + ajout) };
+            });
+          }
+          if (menageSejour > 0) {
+            const facturee = menageInclus;
             (facturee ? depenses : nonFacturees).push({
               id: `menage-${r.id}`,
               date: new Date(r.checkOut).toISOString().slice(0, 10),
@@ -244,7 +260,7 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
               categorie: `Ménage ${LIBELLES_PLATEFORME[canal]}`,
               caisse: null,
               photos: [],
-              mad: mad(menagePlateforme, devise),
+              mad: mad(menageSejour, devise),
               menageDe: r.id,
             });
           }
@@ -259,10 +275,15 @@ async function calculerMois(mois: string, villaId?: string): Promise<MoisCalcule
             commission,
             net,
             netMad: mad(net, devise),
+            attendu,
+            attenduMad: mad(attendu, devise),
             paiements,
             recu: saisie?.paiements != null,
-            menage: menagePlateforme,
-            valideLe: saisie?.valide_le ? new Date(saisie.valide_le).toISOString() : null,
+            menage: menageSejour,
+            menageConfirme,
+            menageInclus,
+            aVerifier,
+            valideLe: saisie?.valide_le && !aVerifier ? new Date(saisie.valide_le).toISOString() : null,
             validePar: saisie?.valide_par ?? null,
           };
         });
@@ -315,7 +336,7 @@ export async function relevesDuMois(mois: string): Promise<ReleveVilla[]> {
   const figes = new Map((res.rows as LigneCloture[]).map((l) => [l.villa_id, l]));
   return calcules.map((v) => {
     const f = figes.get(v.villaId);
-    return f ? { ...v, releve: f.donnees as ReleveVilla["releve"], nonFacturees: [], nouveauCalcul: (f.donnees as Partial<Releve>).regles === REGLES ? null : v.releve, cloture: cloture(f) } : { ...v, nouveauCalcul: null, cloture: null };
+    return f ? { ...v, releve: f.donnees as ReleveVilla["releve"], nonFacturees: [], nouveauCalcul: (f.donnees as Partial<Releve>).regles === REGLES || (f.donnees as Partial<Releve>).balance === v.releve.balance ? null : v.releve, cloture: cloture(f) } : { ...v, nouveauCalcul: null, cloture: null };
   });
 }
 

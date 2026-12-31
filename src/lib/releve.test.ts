@@ -84,10 +84,14 @@ test("taux de référence du mois", () => {
   assert.equal(lireTaux("110"), null);
 });
 
-test("ménage de la plateforme : réclamé au propriétaire, sans réduire son gain", () => {
-  // Taoufik Mesbahi : 97,79 € de loyer net, 30 € de ménage, tout versé au propriétaire.
-  const r = calculerReleve([sejourNet(1075.69, paye("proprietaire", 1075.69))], [{ ...depense(330), menageDe: "r" }], 0);
-  assert.equal(r.totalRecettes, 1075.69);
-  assert.equal(r.balance, -545.14); // 215,14 de gestion + 330 de ménage
-  assert.equal(r.gain, 860.55);
+test("recette = versement exact ; ménage compris déduit, sans gestion dessus", () => {
+  // Taoufik Mesbahi : 127,79 € versés, dont 30 € de ménage, au taux de 11.
+  const menage = { ...depense(330), menageDe: "r" };
+  const proprietaire = calculerReleve([sejourNet(1405.69, paye("proprietaire", 1405.69))], [menage], 0);
+  assert.equal(proprietaire.totalRecettes, 1405.69);
+  assert.equal(proprietaire.gestion, 215.14);
+  assert.equal(proprietaire.gain, 860.55);
+  assert.equal(proprietaire.balance, -545.14);
+  // Versé à Moderna : elle garde gestion et ménage, et reverse le reste.
+  assert.equal(calculerReleve([sejourNet(1405.69, paye("moderna", 1405.69))], [menage], 0).balance, 860.55);
 });

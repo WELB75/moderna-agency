@@ -45,10 +45,11 @@ async function reservationOuverte(reservationId: string) {
   return { resa: r };
 }
 
-export async function validerRecette(saisie: { reservationId: string; paiements: unknown }): Promise<Resultat> {
+export async function validerRecette(saisie: { reservationId: string; paiements: unknown; menageInclus: boolean | null }): Promise<Resultat> {
   const auteur = await exigerAdmin();
   const lus = lirePaiements(saisie.paiements);
   if ("erreur" in lus) return refus(lus.erreur);
+  const menageInclus = typeof saisie.menageInclus === "boolean" ? saisie.menageInclus : null;
   const { resa, erreur } = await reservationOuverte(saisie.reservationId);
   if (!resa) return refus(erreur);
   const taux = await tauxDirhams(await tauxDuMois(new Date(resa.checkIn).toISOString().slice(0, 7)));
@@ -56,15 +57,15 @@ export async function validerRecette(saisie: { reservationId: string; paiements:
   const encaisseurs = new Set(paiements.map((p) => p.par));
   const recuPar = encaisseurs.size > 1 ? "partage" : [...encaisseurs][0];
   await getDb().execute(sql`
-    INSERT INTO releve_loyers (reservation_id, recu_par, paiements, valide_le, valide_par)
-    VALUES (${saisie.reservationId}::uuid, ${recuPar}, ${JSON.stringify(paiements)}::jsonb, now(), ${auteur})
-    ON CONFLICT (reservation_id) DO UPDATE SET recu_par = excluded.recu_par, montant_moderna = NULL, paiements = excluded.paiements, valide_le = excluded.valide_le, valide_par = excluded.valide_par
+    INSERT INTO releve_loyers (reservation_id, recu_par, paiements, menage_facture, versement_exact, valide_le, valide_par)
+    VALUES (${saisie.reservationId}::uuid, ${recuPar}, ${JSON.stringify(paiements)}::jsonb, ${menageInclus}, true, now(), ${auteur})
+    ON CONFLICT (reservation_id) DO UPDATE SET recu_par = excluded.recu_par, montant_moderna = NULL, paiements = excluded.paiements, menage_facture = excluded.menage_facture, versement_exact = true, valide_le = excluded.valide_le, valide_par = excluded.valide_par
   `);
   await tracer({
     categorie: "paiement",
     action: "releve_recette_validee",
     libelle: "Recette d'un relevé validée",
-    resume: `${resa.nom} · ${paiements.map((p) => `${p.par === "moderna" ? "Moderna" : "propriétaire"} ${p.montant} ${p.devise} (${p.moyen === "virement" ? "virement" : "espèces"})`).join(" + ")} · ${totalRecu(paiements)} MAD · facturé en ${codeDevise(resa.devise)}`,
+    resume: `${resa.nom} · ${paiements.map((p) => `${p.par === "moderna" ? "Moderna" : "propriétaire"} ${p.montant} ${p.devise} (${p.moyen === "virement" ? "virement" : "espèces"})`).join(" + ")} · ${totalRecu(paiements)} MAD · facturé en ${codeDevise(resa.devise)}${menageInclus === null ? "" : menageInclus ? " · ménage compris" : " · sans ménage"}`,
     reservationId: saisie.reservationId,
   });
   rafraichir();

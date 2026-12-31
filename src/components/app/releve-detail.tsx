@@ -66,7 +66,7 @@ export function LoyersNets({ recettes }: { recettes: LigneRecette[] }) {
     <div className="space-y-2 text-sm">
       {recettes.map((r) => {
         const { montant, devise } = recetteAffichee(r);
-        const corrigee = r.recu && !netInconnu(r) && Math.abs(recetteMad(r) - r.netMad) >= 1;
+        const corrigee = r.recu && !netInconnu(r) && Math.abs(recetteMad(r) - (r.attenduMad ?? r.netMad)) >= 1;
         return (
           <div key={r.reservationId} className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -77,7 +77,8 @@ export function LoyersNets({ recettes }: { recettes: LigneRecette[] }) {
                 </span>
                 <Plateforme nom={r.plateforme} />
                 {r.commission === null ? <span className="text-amber-700">commission inconnue</span> : null}
-                {corrigee ? <span>montant reçu (prévu : {enDevise(r.net, r.devise)})</span> : null}
+                {r.menageInclus && r.menage ? <span>dont ménage {enDevise(r.menage, r.devise)}</span> : null}
+                {corrigee ? <span>prévu : {enDevise(r.attendu ?? r.net, r.devise)}</span> : null}
               </p>
             </div>
             <div className="shrink-0 whitespace-nowrap text-right tabular-nums">
@@ -88,7 +89,7 @@ export function LoyersNets({ recettes }: { recettes: LigneRecette[] }) {
         );
       })}
       <div className="border-t pt-2">
-        <Ligne libelle="Loyers net hors ménage et commission des plateformes" valeur={[...parDevise].map(([d, n]) => enDevise(Math.round(n * 100) / 100, d)).join(" + ")} fort />
+        <Ligne libelle={recettes.some((r) => r.attendu !== undefined) ? "Montants versés, après commission des plateformes" : "Loyers net hors ménage et commission des plateformes"} valeur={[...parDevise].map(([d, n]) => enDevise(Math.round(n * 100) / 100, d)).join(" + ")} fort />
       </div>
     </div>
   );
@@ -147,6 +148,8 @@ export function phraseBalance(releve: Releve): string {
 
 export function Balance({ releve, pourProprietaire }: { releve: Releve; pourProprietaire?: boolean }) {
   const b = releve.balance;
+  // Relevés validés avant le 2026-12-31 : le ménage n'était pas dans les recettes.
+  const nouveau = (releve.regles ?? 0) >= 2;
   const menages = Math.round(releve.depenses.reduce((t, d) => t + (d.menageDe ? d.mad : 0), 0) * 100) / 100;
   const montant = dirhams(Math.abs(b));
   const phrase =
@@ -159,7 +162,7 @@ export function Balance({ releve, pourProprietaire }: { releve: Releve; pourProp
     <Partie titre="Balance">
       <div className="space-y-1 text-sm">
         <Ligne libelle="Total recettes" valeur={dirhams(releve.totalRecettes)} />
-        <Ligne libelle="Frais de gestion (20 %)" valeur={moins(releve.gestion)} />
+        <Ligne libelle={nouveau && menages > 0 ? "Frais de gestion (20 % hors ménage)" : "Frais de gestion (20 %)"} valeur={moins(releve.gestion)} />
         <Ligne libelle="Total dépenses" valeur={moins(releve.totalDepenses)} />
         <Ligne libelle="Recettes encaissées par le propriétaire" valeur={moins(releve.recuProprietaire)} />
         {releve.dejaVerse > 0 ? <Ligne libelle="Déjà versé au propriétaire" valeur={moins(releve.dejaVerse)} /> : null}
@@ -171,8 +174,8 @@ export function Balance({ releve, pourProprietaire }: { releve: Releve; pourProp
       <div className="space-y-1 text-sm">
         <SousTitre>{pourProprietaire ? "Calcul de votre gain" : "Calcul du gain du propriétaire"}</SousTitre>
         <Ligne libelle="Total recettes" valeur={dirhams(releve.totalRecettes)} />
-        {menages > 0 ? <Ligne libelle="Frais de ménage reçus via les plateformes" valeur={`+ ${dirhams(menages)}`} /> : null}
-        <Ligne libelle="Frais de gestion (20 %)" valeur={moins(releve.gestion)} />
+        {menages > 0 && !nouveau ? <Ligne libelle="Frais de ménage reçus via les plateformes" valeur={`+ ${dirhams(menages)}`} /> : null}
+        <Ligne libelle={nouveau && menages > 0 ? "Frais de gestion (20 % hors ménage)" : "Frais de gestion (20 %)"} valeur={moins(releve.gestion)} />
         <Ligne libelle={menages > 0 ? "Total dépenses, ménage compris" : "Total dépenses"} valeur={moins(releve.totalDepenses)} />
         <div className="border-t pt-2">
           <Ligne libelle={pourProprietaire ? "Votre gain ce mois-ci" : "Gain du propriétaire ce mois-ci"} valeur={releve.gain < 0 ? `− ${dirhams(-releve.gain)}` : dirhams(releve.gain)} fort />
