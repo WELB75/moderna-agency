@@ -47,6 +47,8 @@ type Props = {
   revenus: RevenusPlateforme | null;
   revenusEnAttente: boolean;
   transmis?: TransmisPlateforme | null;
+  // Bouton « Modifier le montant » (loyer, devise, reçu), posé à côté de « Modifier le détail ».
+  boutonMontant?: React.ReactNode;
 };
 
 type LigneEdition = { cle: string; categorie: CategorieLigne; libelle: string; quantite: string; prixUnitaire: string; devise: string };
@@ -105,9 +107,12 @@ export function ComptaReservationCard(props: Props) {
           <Receipt className="h-4 w-4 text-primary" aria-hidden />
           <h2 className="text-sm font-semibold">Détail financier</h2>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setOuvert(true)}>
-          {lignes.length > 0 ? "Modifier le détail" : "Détailler le séjour"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {props.boutonMontant}
+          <Button type="button" variant="outline" size="sm" onClick={() => setOuvert(true)}>
+            {lignes.length > 0 ? "Modifier le détail" : "Détailler le séjour"}
+          </Button>
+        </div>
       </header>
 
       {/* Les trois chiffres que la comptable cherche d'abord */}

@@ -286,7 +286,12 @@ export function EditPaymentDialog({
   devisePaiement,
   moyenPaiement,
   notesPaiement,
+  fraisMenage,
+  libelle = "Paiement",
 }: {
+  // Absent : le champ n'est pas affiché et le ménage enregistré ne bouge pas.
+  fraisMenage?: number | null;
+  libelle?: string;
   reservationId: string;
   loyerTotal: string | null;
   montantPaye: string | null;
@@ -298,7 +303,7 @@ export function EditPaymentDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [cautionPayeeState, setCautionPayeeState] = useState(cautionPayee);
-  const [devise, setDevise] = useState(devisePaiement || "EUR");
+  const [devise, setDevise] = useState(/^(mad|dh|dhs)$/i.test((devisePaiement || "").trim()) ? "DH" : devisePaiement || "EUR");
   const [isPending, startTransition] = useTransition();
   const [cautionSaisie, setCautionSaisie] = useState(caution ?? "");
 
@@ -312,7 +317,11 @@ export function EditPaymentDialog({
     formData.set("devisePaiement", devise);
     startTransition(async () => {
       try {
-        await updatePaymentInfo(formData);
+        const resultat = await updatePaymentInfo(formData);
+        if (resultat.erreur) {
+          toast.error(resultat.erreur);
+          return;
+        }
         toast.success("Paiement mis à jour.");
         setOpen(false);
       } catch (err) {
@@ -326,10 +335,10 @@ export function EditPaymentDialog({
       <DialogTrigger asChild>
         <Button variant="ghost" size="sm">
           <Wallet className="h-4 w-4" />
-          Paiement
+          {libelle}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Paiement de la réservation</DialogTitle>
           <DialogDescription>
@@ -373,6 +382,12 @@ export function EditPaymentDialog({
               />
             </div>
           </div>
+          {fraisMenage !== undefined ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="fraisMenage">Dont ménage de fin de séjour ({devise})</Label>
+              <Input id="fraisMenage" name="fraisMenage" type="number" step="0.01" defaultValue={fraisMenage ?? ""} />
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="caution">Caution ({devise})</Label>
             <Input
