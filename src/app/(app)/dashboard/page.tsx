@@ -113,6 +113,7 @@ export default async function DashboardPage({
       nbAdultes: reservations.nbAdultes,
       nbEnfants: reservations.nbEnfants,
       guestPhone: reservations.guestPhone,
+      guestEmail: reservations.guestEmail,
       villaNom: villas.nom,
       villaNumero: villas.numero,
       villaId: villas.id,

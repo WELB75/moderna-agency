@@ -16,6 +16,7 @@ import {
   modifierOptionFacturee,
   modifierOptionLibre,
   noterLigneExtra,
+  choisirModePrevu,
   ajouterPiecesLigneExtra,
   retirerPieceLigneExtra,
   retirerOptionLibre,
@@ -126,6 +127,7 @@ export function OptionsFacturees({
     recu: recuSurLigne(l, paiementsExtras, devise),
     toutSolde: soldeManuel,
     desactive: enCours,
+    onModePrevu: (mode: "especes" | "virement" | null) => agir(`reglement-${cleLigneExtra(l)}`, () => choisirModePrevu(reservationId, cleLigneExtra(l), mode, deviseExtras)),
     onEncaisser: (saisie: { montant: number; devise: string; moyen: string; par?: string }) => agir(`reglement-${cleLigneExtra(l)}`, () => encaisserExtra(reservationId, cleLigneExtra(l), saisie, deviseExtras)),
     onReverser: (id: string, mode: "virement" | "especes" | null) => agir(`reglement-${cleLigneExtra(l)}`, () => marquerReverseProprietaire(reservationId, id, mode, deviseExtras)),
     onRetirer: (id: string) => agir(`reglement-${cleLigneExtra(l)}`, () => retirerPaiementExtra(reservationId, id, deviseExtras)),
@@ -506,6 +508,7 @@ function Coche({ active }: { active: boolean }) {
 // Avant : « Encaissé · Espèces 1 200 MAD » en vert. Chaque paiement se retire d'une croix.
 // « Mohamed » pour « Mohamed Coach » : le prénom suffit pour dire qui a encaissé.
 const prenomDe = (nom: string | null) => nom?.trim().split(/\s+/)[0] || null;
+const jourEtHeure = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Casablanca" });
 const jourCourt = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Casablanca" });
 // « par Mohamed le 9 déc. » (plusieurs encaisseurs : « par Mohamed et Kamel », date du dernier paiement).
 function parEtQuand(paiements: PaiementExtra[]): string {
@@ -580,6 +583,7 @@ function Reglement({
   onReverser,
   onAjouterPieces,
   onRetirerPiece,
+  onModePrevu,
 }: {
   ligne: LigneFacture;
   deviseLigne: string;
@@ -593,13 +597,14 @@ function Reglement({
   onReverser: (id: string, mode: "virement" | "especes" | null) => void;
   onAjouterPieces: (id: string, urls: string[]) => void;
   onRetirerPiece: (id: string, url: string) => void;
+  onModePrevu: (mode: "especes" | "virement" | null) => void;
 }) {
   const du = montantLigne(ligne);
   const reste = Math.max(0, Math.round((du - recu) * 100) / 100);
   const solde = du > 0 && reste <= 0.009;
   const [ouvert, setOuvert] = useState(false);
   const [montant, setMontant] = useState("");
-  const [moyen, setMoyen] = useState("especes");
+  const [moyen, setMoyen] = useState<string>(ligne.modePrevu ?? "especes");
   const [encaisseur, setEncaisseur] = useState(""); // "" = le compte connecté
   const [encaisseurLibre, setEncaisseurLibre] = useState("");
   const [reverserId, setReverserId] = useState<string | null>(null);
@@ -688,17 +693,33 @@ function Reglement({
         </p>
       ) : null}
       {solde ? (
-        <p className="font-medium text-emerald-700 dark:text-emerald-400">{["Encaissé", parEtQuand(paiements)].filter(Boolean).join(" ")}</p>
+        <p className="font-medium text-emerald-700 dark:text-emerald-400">{paiements.length > 0 && paiements.every((p) => p.par === "Stripe") ? `Payé par carte (Stripe) le ${jourEtHeure(paiements[paiements.length - 1].le)}` : ["Encaissé", parEtQuand(paiements)].filter(Boolean).join(" ")}</p>
       ) : toutSolde ? null : (
         <>
-          <button
-            type="button"
-            onClick={() => setOuvert((o) => !o)}
-            aria-expanded={ouvert}
-            className="font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-400"
-          >
-            {recu > 0 ? `Reste ${formaterMontant(reste, deviseLigne)} · encaisser` : "Encaisser cet extra"}
-          </button>
+          {/* Non payé : en rouge, avec le mode prévu (Kamel, 2026-12-31). */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-semibold text-red-700 dark:text-red-400">
+              {recu > 0 ? `Reste ${formaterMontant(reste, deviseLigne)}` : "Non payé"}
+            </span>
+            {(["especes", "virement"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={desactive}
+                aria-pressed={ligne.modePrevu === m}
+                onClick={() => {
+                  setMoyen(m);
+                  onModePrevu(ligne.modePrevu === m ? null : m);
+                }}
+                className={cn("h-7 rounded-md border px-2 font-medium", ligne.modePrevu === m ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground hover:text-foreground")}
+              >
+                {m === "especes" ? "Espèces" : "Virement"}
+              </button>
+            ))}
+            <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} className="h-7 font-medium text-foreground underline underline-offset-2">
+              Encaisser
+            </button>
+          </div>
           {ouvert ? (
             <form
               className="flex flex-wrap items-center gap-1.5"

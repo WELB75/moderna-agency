@@ -71,6 +71,7 @@ export type ReservationRow = {
   nbAdultes: number | null;
   nbEnfants: number | null;
   guestPhone: string | null;
+  guestEmail?: string | null;
   villaNom: string | null;
   villaNumero: string | null;
   villaId: string | null;
