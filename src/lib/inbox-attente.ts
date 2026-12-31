@@ -1,4 +1,5 @@
 import { chargerBoiteReception } from "@/app/(app)/chat/messages-boite-reception";
+import { sansSuite } from "@/lib/message-cloture";
 import type { Attente } from "@/lib/inbox-pastille";
 
 // Nombre de conversations NON LUES, pour la pastille "Messages" du menu (Kamel, 2026-10-15 : "une
@@ -19,6 +20,6 @@ export async function calculerAttente(): Promise<Attente[]> {
   return items
     .filter((c) => c.awaitingReply)
     .filter((c) => c.channel !== "whatsapp" || new Date(c.lastAt).getTime() >= limite)
-    .map((c) => ({ key: c.key, lastAt: new Date(c.lastAt).getTime(), channel: c.channel, nom: c.name ?? null, logement: c.logement ?? null, type: c.logementType ?? null, nonLu: c.unread, equipe: ["Ménage", "Cuisine", "Technicien"].includes(c.statusLabel) }));
+    .map((c) => ({ key: c.key, lastAt: new Date(c.lastAt).getTime(), channel: c.channel, nom: c.name ?? null, logement: c.logement ?? null, type: c.logementType ?? null, nonLu: c.unread, equipe: ["Ménage", "Cuisine", "Technicien"].includes(c.statusLabel), sansSuite: sansSuite(c.messages) }));
 }
 

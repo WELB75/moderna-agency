@@ -21,7 +21,7 @@ import { nouveauxMessages, notifDepuisMessage } from "@/lib/notifications-regles
 // de la notification « message à répondre ».
 // `type`, `nonLu`, `equipe` (depuis le 2026-12-29) : la liste garde toute conversation sans réponse,
 // même déjà ouverte, pour les relances (lib/pression.ts).
-export type Attente = { key: string; lastAt: number; channel: string; nom?: string | null; logement?: string | null; type?: "villa" | "appartement" | null; nonLu?: boolean; equipe?: boolean };
+export type Attente = { key: string; lastAt: number; channel: string; nom?: string | null; logement?: string | null; type?: "villa" | "appartement" | null; nonLu?: boolean; equipe?: boolean; sansSuite?: boolean };
 
 const DUREE_VALIDE_MS = 20 * 60 * 1000;
 

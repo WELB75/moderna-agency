@@ -89,7 +89,7 @@ async function menagesNonAssignes(): Promise<TachePression[]> {
 async function messagesSansReponse(): Promise<TachePression[]> {
   const limite = Date.now() - 48 * 3_600_000;
   return (await lireAttente(calculerAttente))
-    .filter((m) => m.lastAt >= limite && !m.equipe)
+    .filter((m) => m.lastAt >= limite && !m.equipe && !m.sansSuite)
     .map((m) => ({
       cle: `message-${m.key}-${m.lastAt}`,
       responsable: responsableDe(m.type),
