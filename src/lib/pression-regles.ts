@@ -26,10 +26,10 @@ export function responsableDe(typeLogement: string | null | undefined): Responsa
   return typeLogement === "appartement" ? "imane" : "mohamed";
 }
 
-const heureMaroc = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", hourCycle: "h23" });
-
+// Le Maroc est à l'heure GMT depuis le 20/09/2026 (voir lib/now.ts) : on lit l'heure UTC, sans la
+// base des fuseaux du serveur, parfois restée à UTC+1.
 export function dansLesHeures(d: Date): boolean {
-  const h = Number(heureMaroc.format(d));
+  const h = d.getUTCHours();
   return h >= HEURE_DEBUT && h < HEURE_FIN;
 }
 

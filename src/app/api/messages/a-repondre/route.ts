@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { executerPression } from "@/lib/pression";
 import { getDb } from "@/db";
 import { inboxReads } from "@/db/schema-recaps";
 import { lireAttente } from "@/lib/inbox-pastille";
@@ -21,6 +22,8 @@ async function compterDemandesEnAttente(): Promise<number> {
 
 export async function GET(request: Request): Promise<NextResponse> {
   await auth.protect();
+  // Les crons sont imprécis : un onglet ouvert fait aussi partir les relances dues (lib/pression.ts).
+  after(() => executerPression().catch((e) => console.error("[pression]", e)));
   const force = new URL(request.url).searchParams.get("force") === "1";
   const demandes = await compterDemandesEnAttente().catch(() => 0);
   try {

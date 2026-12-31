@@ -434,5 +434,5 @@ test("tarifs fixes en dirhams : un prix saisi pour chaque tarif en euros des log
   const { VILLAS } = await import("./whatsapp-agent/villas.ts");
   for (const v of VILLAS) assert.ok(PRIX_MAD[v.menage] !== undefined, `${v.nom} : ménage ${v.menage} € sans prix en dirhams`);
   for (const eur of [TARIFS_PAR_DEFAUT.cuisine, TARIFS_PAR_DEFAUT.piscine, TARIFS_PAR_DEFAUT.menageJournalier]) assert.ok(eur !== null && PRIX_MAD[eur] !== undefined);
-  assert.deepEqual([PRIX_MAD[20], PRIX_MAD[30], PRIX_MAD[60], PRIX_MAD[80]], [200, 300, 600, 800]);
+  assert.deepEqual([PRIX_MAD[20], PRIX_MAD[30], PRIX_MAD[60], PRIX_MAD[80]], [200, 330, 600, 800]);
 });

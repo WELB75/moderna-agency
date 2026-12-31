@@ -177,6 +177,12 @@ export async function ecarterTacheAvecLibelle(cle: string, par: string): Promise
 // ---------------------------------------------------------------------------------------------
 // Envoi
 
+async function relancesRecentes(): Promise<boolean> {
+  await assurerTables();
+  const res = (await getDb().execute(sql`SELECT count(*)::int AS n FROM pression_envois WHERE envoye_at > now() - make_interval(secs => ${ECART_RELANCE_MS / 1000})`)) as unknown as { rows?: { n: number }[] };
+  return Number(res.rows?.[0]?.n ?? 0) >= 2;
+}
+
 // Droit d'envoyer à cette personne maintenant : une seule instance le gagne (cron et demande d'un
 // voyageur peuvent tomber en même temps). Une nouveauté part sans attendre les 25 min.
 async function reserverEnvoi(r: Responsable, nouveaute: boolean): Promise<boolean> {
@@ -197,6 +203,9 @@ export async function executerPression(options: { seulementNouveautes?: boolean 
   const maintenant = new Date();
   const bilan: BilanPression = { envoi: dansLesHeures(maintenant), taches: 0, relances: [], escalades: 0 };
   if (!bilan.envoi) return bilan;
+
+  // Appelée souvent (crons, pastille de l'app) : rien à relire si les deux ont été relancés à l'instant.
+  if (!options.seulementNouveautes && (await relancesRecentes())) return bilan;
 
   const [taches, suivi] = await Promise.all([tachesOuvertes(), lireSuivi()]);
   const db = getDb();
