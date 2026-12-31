@@ -449,7 +449,7 @@ export function AddReservationWizard({
                 {reservationPassee ? (
                   <p className="text-xs text-muted-foreground">
                     Seul le chevauchement avec une réservation existante de ce logement est contrôlé. Rien n&apos;est envoyé à Beds24 ni à
-                    PriceLabs, et aucune demande de ménage n&apos;est lancée.
+                    PriceLabs, et aucun message n&apos;est envoyé. Le ménage de départ s&apos;affecte à la dernière étape.
                   </p>
                 ) : !indispos?.tempsReel ? (
                   <p className="text-xs text-amber-700 dark:text-amber-400">
@@ -568,9 +568,11 @@ export function AddReservationWizard({
             <p className="rounded-lg border p-3 text-sm">
               {typeResa === "famille"
                 ? "Aucun loyer : la famille ne paie que les frais de ménage. Les dates sont bloquées sur tous les canaux (Beds24, Airbnb, Booking.com)."
+                : typeResa === "proprietaire"
+                ? "Aucun loyer : seul le ménage de départ compte. Les dates sont bloquées sur tous les canaux (Beds24, Airbnb, Booking.com)."
                 : "Aucun tarif : le logement est simplement bloqué sur ces dates, sur tous les canaux (Beds24, Airbnb, Booking.com)."}
             </p>
-            {typeResa === "famille" ? (
+            {typeResa === "famille" || typeResa === "proprietaire" ? (
               <div className="space-y-1.5">
                 <Label htmlFor="fraisMenageFamille">Frais de ménage de départ</Label>
                 <div className="flex items-center gap-2">
@@ -807,10 +809,11 @@ export function AddReservationWizard({
             ) : null}
             {reservationPassee ? (
               <p className="rounded-lg border p-3 text-sm">
-                Réservation passée enregistrée. Aucune demande de ménage ni envoi vers Beds24 : tout reste dans l&apos;app.
+                Réservation passée enregistrée. Aucun message ni envoi vers Beds24 : tout reste dans l&apos;app.
               </p>
             ) : null}
-            {showPersonnelStep && !estBlocage && !reservationPassee ? (
+            {/* Séjour du propriétaire ou passé : le ménage de départ reste à affecter (Imane, 2026-12-31). */}
+            {showPersonnelStep && (!estBlocage || typeResa === "proprietaire") ? (
               <>
                 <p className="text-xs text-muted-foreground">Affecte le personnel si tu le connais déjà (facultatif).</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -826,7 +829,7 @@ export function AddReservationWizard({
                       minimal
                     />
                   ) : null}
-                  {cuisineOptions || cuisineOptionsByDomaine ? (
+                  {!estBlocage && !reservationPassee && (cuisineOptions || cuisineOptionsByDomaine) ? (
                     <PersonnelAffectationEditor
                       reservationId={createdReservationId}
                       role="cuisine"
