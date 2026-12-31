@@ -30,7 +30,7 @@ export function AEncaisserChip({ reservationId, initial, className }: { reservat
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-800 dark:text-amber-300",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-semibold tabular-nums text-red-700 dark:text-red-400",
         className
       )}
       title="Reste à encaisser auprès du client"

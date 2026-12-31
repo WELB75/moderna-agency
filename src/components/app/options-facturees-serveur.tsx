@@ -16,5 +16,6 @@ async function lireEtat(reservationId: string): Promise<EtatOptions | null> {
 export async function OptionsFactureesServeur({ reservationId }: { reservationId: string }) {
   const etat = await lireEtat(reservationId);
   if (!etat) return null;
-  return <OptionsFacturees reservationId={reservationId} etat={etat} />;
+  // La clé reprend lignes et paiements : après une confirmation ou un paiement, le bloc repart des données à jour.
+  return <OptionsFacturees key={JSON.stringify([etat.lignes, etat.paiementsExtras])} reservationId={reservationId} etat={etat} />;
 }

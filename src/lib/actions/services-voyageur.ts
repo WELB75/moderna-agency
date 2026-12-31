@@ -1,5 +1,6 @@
 "use server";
 
+import { synchroniserExtrasDemandes } from "@/lib/extras-demandes";
 import { executerPression } from "@/lib/pression";
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
@@ -115,6 +116,7 @@ export async function envoyerDemandesServices(reservationId: string, demandes: D
     detail: resumeParService(lignes.map((l) => ({ serviceKey: l.serviceKey, serviceLabel: l.serviceLabel, jour: l.jour, nbPersonnes: l.nbPersonnes ?? 1 }))),
   });
   await synchroniserNotesVoyageur(reservationId);
+  await synchroniserExtrasDemandes(reservationId);
   await executerPression({ seulementNouveautes: true }).catch((e) => console.error("Relances :", e));
 
   try {
@@ -170,6 +172,7 @@ export async function annulerDemandeVoyageur(reservationId: string, demandeId: s
   await getDb().delete(demandesServices).where(eq(demandesServices.id, demandeId));
   await noterActivite({ reservationId, type: "service", titre: "Demande annulée par le voyageur", detail: `${d.serviceLabel} le ${d.jour.slice(8, 10)}/${d.jour.slice(5, 7)}` });
   await synchroniserNotesVoyageur(reservationId);
+  await synchroniserExtrasDemandes(reservationId);
   if (d.statut === "confirmee") await prevenirEquipe(reservationId, `Annulation par le voyageur : ${d.serviceLabel} le ${d.jour.slice(8, 10)}/${d.jour.slice(5, 7)}`);
   revalidatePath(`/sejour/${reservationId}`);
   revalidatePath("/demandes");
@@ -203,6 +206,7 @@ export async function modifierDemandeVoyageur(reservationId: string, demandeId: 
     detail: `${d.serviceLabel} : ${d.jour.slice(8, 10)}/${d.jour.slice(5, 7)} ${d.heure} (${d.nbPersonnes} pers.) devient ${patch.jour.slice(8, 10)}/${patch.jour.slice(5, 7)} ${patch.heure} (${nb} pers.), à reconfirmer`,
   });
   await synchroniserNotesVoyageur(reservationId);
+  await synchroniserExtrasDemandes(reservationId);
   await prevenirEquipe(reservationId, `Modification par le voyageur : ${d.serviceLabel} → le ${patch.jour.slice(8, 10)}/${patch.jour.slice(5, 7)}${patch.heure === HEURE_FLEXIBLE ? "" : ` à ${patch.heure}`} (${nb} pers.), à reconfirmer`);
   revalidatePath(`/sejour/${reservationId}`);
   revalidatePath("/demandes");
@@ -251,8 +255,10 @@ export async function changerStatutDemandeService(
   if (row) {
     revalidatePath(`/sejour/${row.reservationId}`);
     await synchroniserNotesVoyageur(row.reservationId);
+    await synchroniserExtrasDemandes(row.reservationId);
   }
   revalidatePath("/demandes");
+  revalidatePath("/dashboard");
 }
 
 // Côté voyageur (lien public) : démarre le paiement Stripe de tout ce qui est « à payer » sur son

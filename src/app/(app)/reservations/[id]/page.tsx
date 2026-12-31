@@ -33,6 +33,7 @@ import { activiteDeLaReservation, lireCoordonnees, lirePropositionsEquipe } from
 import { EnvoyerFicheVoyageur } from "@/components/app/envoyer-fiche-voyageur";
 import { estProprietaireDuLogement } from "@/lib/sejour-proprietaire";
 import { ActiviteVoyageurCard } from "@/components/app/activite-voyageur-card";
+import { DemandesFiche } from "@/components/app/demandes-fiche";
 import { ComptaReservationCard } from "@/components/app/compta-reservation-card";
 import { SuiviVol } from "@/components/app/suivi-vol";
 import { volDeLaReservation } from "@/lib/vols";
@@ -325,6 +326,8 @@ export default async function ReservationDetailPage({ params }: { params: Promis
           volInitial={volInitial}
           arriveeIso={new Date(r.checkIn).toISOString()}
         />
+
+      <DemandesFiche reservationId={r.id} />
 
       {compta ? (
         <ComptaReservationCard

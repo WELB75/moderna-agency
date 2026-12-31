@@ -1,5 +1,6 @@
 "use server";
 
+import { synchroniserExtrasDemandes } from "@/lib/extras-demandes";
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
@@ -52,7 +53,8 @@ export async function traduireEnDarija(texte: string, ecriture: EcritureDarija =
 // Supprimer une demande (test, doublon, erreur) — définitif.
 export async function supprimerDemandeService(id: string): Promise<void> {
   await auth.protect();
-  await getDb().delete(demandesServices).where(eq(demandesServices.id, id));
+  const [supprimee] = await getDb().delete(demandesServices).where(eq(demandesServices.id, id)).returning({ reservationId: demandesServices.reservationId });
+  if (supprimee) await synchroniserExtrasDemandes(supprimee.reservationId);
   revalidatePath("/demandes");
 }
 

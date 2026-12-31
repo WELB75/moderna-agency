@@ -43,6 +43,10 @@ export type LigneFacture = {
   note?: string | null;
   // Fichiers joints à la prestation (reçu, photo, facture) : visibles avant et après l'encaissement.
   piecesJointes?: string[];
+  // Créée par une demande du voyageur (lib/extras-demandes.ts) ; faux dès que l'équipe la modifie.
+  demandeAuto?: boolean;
+  // Comment le client compte régler ce qui n'est pas encore payé.
+  modePrevu?: "especes" | "virement" | null;
 };
 
 // Code de devise normalisé ("DH", "dhs" => "MAD").

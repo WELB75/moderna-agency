@@ -36,6 +36,9 @@ export function assurerTableEncaissements(): Promise<void> {
       await db.execute(sql`ALTER TABLE reservation_encaissements ADD COLUMN IF NOT EXISTS reverse_par text`);
       // Pièces jointes d'un paiement (reçu, photo, preuve de virement) : liste d'adresses (Kamel, 2026-12-11).
       await db.execute(sql`ALTER TABLE reservation_encaissements ADD COLUMN IF NOT EXISTS pieces_jointes jsonb NOT NULL DEFAULT '[]'::jsonb`);
+      // Paiement Stripe d'une demande du voyageur : noté une seule fois (lib/extras-demandes.ts).
+      await db.execute(sql`ALTER TABLE reservation_encaissements ADD COLUMN IF NOT EXISTS demande_id uuid`);
+      await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS reservation_encaissements_demande_idx ON reservation_encaissements (demande_id) WHERE demande_id IS NOT NULL`);
     })().catch((err) => {
       tablePrete = null;
       throw err;

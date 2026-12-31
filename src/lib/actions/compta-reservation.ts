@@ -86,6 +86,7 @@ export async function enregistrerLignesReservation(reservationId: string, lignes
     `);
   }
 
+  await reporterSuivi(reservationId, anciennes);
   await synchroniserVentesExtras(reservationId);
 
   const total = totalFacture(propres);
@@ -123,11 +124,34 @@ export async function enregistrerNotePaiement(reservationId: string, note: strin
   revalidatePath("/caisse/rapport/reservations");
 }
 
+// Les lignes sont supprimées puis recréées : on reporte le mode de paiement prévu, et l'origine
+// « demande du voyageur » seulement si l'équipe n'a pas changé le montant.
+async function reporterSuivi(reservationId: string, anciennes: LigneFacture[]) {
+  const db = getDb();
+  for (const l of await lignesDeLaReservation(reservationId)) {
+    const avant = anciennes.find((a) => cleLigneExtra(a) === cleLigneExtra(l));
+    if (!avant) continue;
+    const auto = Boolean(avant.demandeAuto) && avant.quantite * avant.prixUnitaire === l.quantite * l.prixUnitaire && (avant.devise ?? null) === (l.devise ?? null);
+    await db.execute(sql`UPDATE reservation_lignes SET demande_auto = ${auto}, mode_prevu = ${avant.modePrevu ?? null} WHERE id = ${l.id}`);
+  }
+}
+
+// « Le client paiera en espèces / par virement » : noté sur la ligne tant qu'elle n'est pas réglée.
+export async function choisirModePrevu(reservationId: string, cle: string, mode: "especes" | "virement" | null, deviseExtras?: string | null): Promise<EtatOptions> {
+  await auth.protect();
+  if (mode !== null && mode !== "especes" && mode !== "virement") throw new Error("Mode inconnu.");
+  const ligne = (await lignesDeLaReservation(reservationId)).find((l) => cleLigneExtra(l) === cle);
+  if (!ligne) throw new Error("Cet extra n'est plus sur la réservation. Recharge la page.");
+  await getDb().execute(sql`UPDATE reservation_lignes SET mode_prevu = ${mode} WHERE id = ${ligne.id}`);
+  return etatOptions(reservationId, deviseExtrasValide(deviseExtras));
+}
+
 // ---- Cases à cocher du tableau de bord ----
 
 async function remplacerLignes(reservationId: string, lignes: { categorie: CategorieLigne; libelle: string; quantite: number; prixUnitaire: number; devise?: string | null; note?: string | null; piecesJointes?: string[] }[]) {
   await assurerTableLignes();
   const db = getDb();
+  const anciennes = await lignesDeLaReservation(reservationId);
   await db.execute(sql`DELETE FROM reservation_lignes WHERE reservation_id = ${reservationId}`);
   let ordre = 0;
   for (const l of lignes) {
@@ -136,6 +160,7 @@ async function remplacerLignes(reservationId: string, lignes: { categorie: Categ
       VALUES (${reservationId}, ${l.categorie}, ${l.libelle}, ${l.quantite}, ${l.prixUnitaire}, ${ordre++}, ${l.devise ?? null}, ${l.note ?? null}, ${JSON.stringify(l.piecesJointes ?? [])}::jsonb)
     `);
   }
+  await reporterSuivi(reservationId, anciennes);
   await synchroniserVentesExtras(reservationId);
   // Pas de revalidatePath ici : il recharge la page en cours (le tableau de bord) et referme la
   // fenêtre de note à chaque clic. L'appelant l'appelle une fois à la fermeture (rafraichirApresOptions).

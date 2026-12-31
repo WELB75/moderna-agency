@@ -15,6 +15,8 @@ import {
   Home,
   Info,
   KeyRound,
+  Mail,
+  Phone,
   MessageCircle,
   MessageCircleWarning,
   Moon,
@@ -48,6 +50,7 @@ import { ContratStatusChip } from "@/components/app/contrat-status-chip";
 import { DeclarationSyndicChip } from "@/components/app/declaration-syndic-chip";
 import { EspaceVoyageurStatusChip } from "@/components/app/espace-voyageur-status-chip";
 import { PaymentSummary } from "@/components/app/payment-info";
+import { DemandesFiche } from "@/components/app/demandes-fiche";
 import { OptionsFactureesServeur } from "@/components/app/options-facturees-serveur";
 import { PersonnelAffectationEditor } from "@/components/app/personnel-affectation-editor";
 import { GuestWhatsAppButton } from "@/components/app/guest-whatsapp-button";
@@ -520,6 +523,24 @@ export function ReservationAgendaCard({
           {r.lienPlateforme ? <LienPlateforme lien={r.lienPlateforme} variant="action" /> : null}
         </section>
 
+        {/* Coordonnées du client, visibles sans rien ouvrir. */}
+        {!isBloque && !isProprietaire && (r.guestPhone || r.guestEmail) ? (
+          <section className={cn(carteBloc, "divide-y divide-border text-sm")} aria-label="Coordonnées">
+            {r.guestPhone ? (
+              <a href={`tel:${r.guestPhone.replace(/[^+\d]/g, "")}`} className="flex items-center gap-2 px-4 py-2.5 tabular-nums">
+                <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
+                {r.guestPhone}
+              </a>
+            ) : null}
+            {r.guestEmail ? (
+              <a href={`mailto:${r.guestEmail}`} className="flex items-center gap-2 px-4 py-2.5 [overflow-wrap:anywhere]">
+                <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+                {r.guestEmail}
+              </a>
+            ) : null}
+          </section>
+        ) : null}
+
         {(isIn && r.clientConnu) || (!isIn && r.cashAPrevoir > 0) || r.notes || r.recap ? (
           <section className="space-y-1.5 [&>*]:rounded-xl">
             {isIn && r.clientConnu ? (
@@ -744,6 +765,8 @@ export function ReservationAgendaCard({
             )}
           </Bloc>
         )}
+
+        {isProprietaire ? null : <DemandesFiche reservationId={r.id} />}
 
         {isProprietaire ? null : (
           // Le bloc des extras garde son propre titre : il est calé comme les autres (16 px à

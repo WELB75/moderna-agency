@@ -142,6 +142,8 @@ export async function enregistrerPaiementExtras(checkoutSessionId: string): Prom
     .update(demandesServices)
     .set({ paiementStatut: "payee", payeeAt: new Date(), stripePaymentIntentId: idDe(session.payment_intent), updatedAt: new Date() })
     .where(and(inArray(demandesServices.id, ids), eq(demandesServices.reservationId, reservationId), eq(demandesServices.paiementStatut, "a_payer")));
+  const { synchroniserExtrasDemandes } = await import("@/lib/extras-demandes");
+  await synchroniserExtrasDemandes(reservationId);
   await noterActivite({
     reservationId,
     type: "paiement",

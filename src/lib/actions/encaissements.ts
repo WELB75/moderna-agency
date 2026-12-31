@@ -12,6 +12,7 @@ import { codeDevise, convertirMontant } from "@/lib/devises";
 import { auteurConnecte, tracer } from "@/lib/journal";
 import { estCanalPlateforme } from "@/lib/revenus-plateforme";
 import { MOYENS_ENCAISSEMENT, resumeEncaissements, type Encaissement, type EtatEncaissements, type MoyenEncaissement } from "@/lib/encaissements";
+import { synchroniserExtrasDemandes } from "@/lib/extras-demandes";
 import { assurerTableEncaissements } from "@/lib/encaissements-db";
 import { etatOptionsReservation, lignesDeLaReservation, type EtatOptions } from "@/lib/compta-reservation";
 import { deviseDeLigne, montantLigne } from "@/lib/compta-reservation-format";
@@ -190,6 +191,7 @@ export async function encaisserExtra(reservationId: string, cle: string, entree:
     villaId: r.villaId,
     villaNom: r.villaNom,
   });
+  await synchroniserExtrasDemandes(reservationId);
   rafraichir(reservationId);
   return etatOptionsReservation(reservationId, deviseExtras);
 }
@@ -214,6 +216,7 @@ export async function retirerPaiementExtra(reservationId: string, paiementId: st
       villaNom: r.villaNom,
     });
   }
+  await synchroniserExtrasDemandes(reservationId);
   rafraichir(reservationId);
   return etatOptionsReservation(reservationId, deviseExtras);
 }
