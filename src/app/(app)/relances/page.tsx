@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BoutonIgnorer } from "@/components/app/bouton-ignorer";
 import { Button } from "@/components/ui/button";
 import { etatPression, tachesEcartees } from "@/lib/pression";
 import { duree, minutesOuvrees, NOM_RESPONSABLE, DELAI_ESCALADE_MIN } from "@/lib/pression-regles";
@@ -34,17 +35,22 @@ export default async function RelancesPage() {
             {siennes.map((t) => {
               const minutes = minutesOuvrees(t.vueAt, maintenant);
               return (
-                <div key={t.cle} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-                  <Link href={lien(t.cle)} className="min-w-0 flex-1">
+                <div key={t.cle} className="space-y-2 rounded-lg border p-3">
+                  <Link href={lien(t.cle)} className="block">
                     <p className="text-sm">{t.libelle}</p>
                     <p className={`text-xs ${minutes >= DELAI_ESCALADE_MIN ? "font-semibold text-red-600" : "text-muted-foreground"}`}>
                       {t.nb === 0 ? "Pas encore relancé" : `Depuis ${duree(minutes)} · ${t.nb} relance${t.nb > 1 ? "s" : ""}`}
                     </p>
                   </Link>
-                  <form action={ecarter}>
-                    <input type="hidden" name="cle" value={t.cle} />
-                    <Button type="submit" variant="ghost" size="sm">Rien à faire</Button>
-                  </form>
+                  <div className="flex items-center justify-between gap-3">
+                    <Button asChild size="sm">
+                      <Link href={lien(t.cle)}>Ouvrir</Link>
+                    </Button>
+                    <form action={ecarter}>
+                      <input type="hidden" name="cle" value={t.cle} />
+                      <BoutonIgnorer libelle={t.libelle} />
+                    </form>
+                  </div>
                 </div>
               );
             })}
@@ -53,7 +59,7 @@ export default async function RelancesPage() {
       })}
       {ecartees.length > 0 ? (
         <section className="space-y-1">
-          <h2 className="text-sm font-semibold">Fermées « rien à faire » (7 jours)</h2>
+          <h2 className="text-sm font-semibold">Ignorées (7 jours)</h2>
           {ecartees.map((e) => (
             <p key={e.cle} className="text-xs text-muted-foreground">{e.par}</p>
           ))}
