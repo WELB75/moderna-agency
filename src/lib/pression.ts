@@ -162,7 +162,7 @@ async function ecarterTache(cle: string, par: string): Promise<void> {
   `);
 }
 
-// Qui a fermé quoi sans le faire : montré à toute l'équipe, pour que « Rien à faire » se voie.
+// Qui a fermé quoi sans le faire : montré à toute l'équipe, pour qu'une tâche ignorée se voie.
 export async function tachesEcartees(): Promise<{ cle: string; par: string }[]> {
   await assurerTables();
   const r = (await getDb().execute(sql`SELECT cle, ecartee_par AS par FROM pression_taches WHERE ecartee_at > now() - interval '7 days' ORDER BY ecartee_at DESC`)) as unknown as { rows?: { cle: string; par: string }[] };
