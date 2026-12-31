@@ -76,7 +76,8 @@ async function menagesNonAssignes(): Promise<TachePression[]> {
       sql`NOT EXISTS (SELECT 1 FROM ${personnelAffectations} pa WHERE pa.reservation_id = ${reservations.id} AND pa.moment = 'depart')`
     ));
   return departs
-    .filter((d) => !(d.canal ?? "").startsWith("Blocage") && villaEstGeree(d.villaNom ?? ""))
+    // Un séjour du propriétaire se termine aussi par un ménage ; les autres blocages non.
+    .filter((d) => (!(d.canal ?? "").startsWith("Blocage") || d.canal === "Blocage · Propriétaire") && villaEstGeree(d.villaNom ?? ""))
     .map((d) => ({
       cle: `menage-${d.id}`,
       responsable: responsableDe(d.villaType),
