@@ -75,7 +75,9 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
   const { enCours, lancer } = useAction();
   const inconnue = netInconnu(r);
   const [cas, setCas] = useState<Cas>(new Set(r.paiements.map((p) => p.par)).size > 1 ? "deux" : (r.paiements[0]?.par ?? "proprietaire"));
-  const [lignes, setLignes] = useState<Saisie[]>(r.paiements.map((p) => ({ par: p.par, montant: inconnue && r.paiements.every((x) => x.montant === r.net) ? "" : String(p.montant), devise: p.devise, moyen: p.moyen })));
+  const [lignes, setLignes] = useState<Saisie[]>(r.paiements.map((p) => ({ par: p.par, montant: inconnue && r.paiements.every((x) => x.montant === (r.attendu ?? r.net)) ? "" : String(p.montant), devise: p.devise, moyen: p.moyen })));
+
+  const [menageInclus, setMenageInclus] = useState(r.menageInclus ?? false);
 
   if (r.valideLe) {
     return (
@@ -95,8 +97,8 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
     );
   }
 
-  // Commission inconnue : le loyer net l'est aussi, on ne propose ni montant ni écart.
-  const net = inconnue ? 0 : r.net;
+  // Commission inconnue : le versement l'est aussi, on ne propose ni montant ni écart.
+  const net = inconnue ? 0 : (r.attendu ?? r.net);
   const attendu = arrondir(net * (taux[r.devise] ?? taux.EUR));
   const recu = arrondir(lignes.reduce((s, l) => s + (lireMontant(l.montant) ?? 0) * taux[l.devise], 0));
   const ecart = arrondir(recu - attendu);
@@ -116,7 +118,7 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
       className="space-y-2 rounded-lg border p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        lancer(() => validerRecette({ reservationId: r.reservationId, paiements: lignes }), "Recette validée.");
+        lancer(() => validerRecette({ reservationId: r.reservationId, paiements: lignes, menageInclus: r.menage ? menageInclus : null }), "Recette validée.");
       }}
     >
       <EnTete r={r} />
@@ -139,7 +141,7 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
             </select>
           ) : null}
           <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-            <input value={l.montant} onChange={(e) => modifier(i, { montant: e.target.value })} inputMode="decimal" placeholder="Montant reçu" className={`${champ} w-full sm:w-0 sm:flex-1`} aria-label={`Paiement ${i + 1} : montant reçu`} />
+            <input value={l.montant} onChange={(e) => modifier(i, { montant: e.target.value })} inputMode="decimal" placeholder="Montant exact versé" className={`${champ} w-full sm:w-0 sm:flex-1`} aria-label={`Paiement ${i + 1} : montant reçu`} />
             <select value={l.devise} onChange={(e) => modifier(i, { devise: e.target.value })} className={`${champ} flex-1 sm:flex-none`} aria-label={`Paiement ${i + 1} : devise`}>
               {DEVISES_RELEVE.map((d) => (
                 <option key={d} value={d}>{NOM_DEVISE[d]}</option>
@@ -157,7 +159,19 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
           </div>
         </div>
       ))}
-      {r.menage ? <p className="text-xs text-muted-foreground">Montant hors ménage : les {enDevise(r.menage, r.devise)} de ménage sont comptés à part, dans les dépenses.</p> : null}
+      {r.menage ? (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={menageInclus} onChange={(e) => setMenageInclus(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Ménage compris dans le versement ({enDevise(r.menage, r.devise)})
+            <span className="block text-xs text-muted-foreground">
+              {menageInclus ? "Ajouté aux dépenses." : "Pas de ligne dans les dépenses."}
+              {r.menageConfirme ? "" : " Montant repris de la fiche du logement : à vérifier."}
+            </span>
+          </span>
+        </label>
+      ) : null}
+      {r.aVerifier ? <p className="text-xs text-amber-700">Montant estimé : la somme saisie hors ménage, plus le ménage. Vérifie la somme exacte versée par {r.plateforme}, puis valide.</p> : null}
       {r.commission === null ? <p className="text-xs text-amber-700">Commission non transmise par la plateforme : saisis le montant réellement reçu, il servira de recette.</p> : null}
       {r.loyer <= 0 ? <p className="text-xs text-amber-700">Loyer non renseigné sur la réservation : saisis le montant reçu.</p> : null}
       {note ? <p className="line-clamp-3 text-xs text-muted-foreground">Note : {note}</p> : null}
@@ -165,7 +179,7 @@ export function RecetteSaisie({ r, note, taux }: { r: LigneRecette; note?: strin
         Reçu : <span className="font-semibold">{dirhams(recu)}</span>
         {attendu > 0 && Math.abs(ecart) >= 1 ? <span className="text-amber-700"> · {ecart < 0 ? "il manque" : "en trop :"} {dirhams(Math.abs(ecart))} sur {dirhams(attendu)} attendus</span> : null}
       </p>
-      {menageMad > 0 && attendu > 0 && Math.abs(ecart - menageMad) < 5 ? <p className="text-xs text-amber-700">Ce montant semble inclure le ménage : retire-le, sinon il sera compté deux fois.</p> : null}
+      {menageMad > 0 && attendu > 0 && menageInclus && Math.abs(ecart + menageMad) < menageMad / 4 ? <p className="text-xs text-amber-700">Ce montant semble saisi sans le ménage : indique la somme exacte versée, ou décoche la case.</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" className={bouton} disabled={lignes.length >= 10} onClick={() => setLignes((ls) => [...ls, { par: cas === "deux" ? "moderna" : cas, montant: "", devise: "MAD", moyen: "especes" }])}>
           <Plus className="h-3.5 w-3.5" />
