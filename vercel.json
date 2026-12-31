@@ -59,6 +59,102 @@
     {
       "path": "/api/avis/sync",
       "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 9 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 9 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 10 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 10 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 11 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 11 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 12 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 12 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 13 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 13 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 14 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 14 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 15 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 15 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 16 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 16 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 17 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 17 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 18 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 18 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 19 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 19 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "5 20 * * *"
+    },
+    {
+      "path": "/api/relances/sweep",
+      "schedule": "35 20 * * *"
     }
   ]
 }

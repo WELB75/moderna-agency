@@ -508,7 +508,8 @@ function Coche({ active }: { active: boolean }) {
 // Avant : « Encaissé · Espèces 1 200 MAD » en vert. Chaque paiement se retire d'une croix.
 // « Mohamed » pour « Mohamed Coach » : le prénom suffit pour dire qui a encaissé.
 const prenomDe = (nom: string | null) => nom?.trim().split(/\s+/)[0] || null;
-const jourEtHeure = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Casablanca" });
+// Maroc à l'heure GMT depuis le 20/09/2026 (voir lib/now.ts).
+const jourEtHeure = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 const jourCourt = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Casablanca" });
 // « par Mohamed le 9 déc. » (plusieurs encaisseurs : « par Mohamed et Kamel », date du dernier paiement).
 function parEtQuand(paiements: PaiementExtra[]): string {

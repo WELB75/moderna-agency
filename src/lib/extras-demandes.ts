@@ -9,7 +9,7 @@ import { cleLigneExtra, deviseDeLigne, montantLigne, suggererLignes, type LigneF
 import { assurerTableEncaissements, paiementsExtrasDeLaReservation } from "@/lib/encaissements-db";
 import { synchroniserVentesExtras } from "@/lib/extras-ventes-db";
 import { assurerColonnesExtras } from "@/lib/extras-paiement";
-import { eurDepuisMad, madDepuisEur } from "@/lib/services-catalogue";
+import { eurDepuisMad } from "@/lib/services-catalogue";
 import { grouperDemandes, ligneDuGroupe, quantiteEtPrix } from "@/lib/extras-demandes-regles";
 
 // Met la fiche d'un séjour en accord avec les demandes du voyageur (règles dans
@@ -51,6 +51,8 @@ export async function synchroniserExtrasDemandes(reservationId: string): Promise
           for (const [i, b] of base.entries()) {
             await db.execute(sql`INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise) VALUES (${reservationId}, ${b.categorie}, ${b.libelle}, ${b.quantite}, ${b.prixUnitaire}, ${i}, ${b.devise ?? null})`);
           }
+          // Relu : sans ça, le service suivant reposerait le loyer une deuxième fois.
+          lignes = await lignesDeLaReservation(reservationId);
         }
         await db.execute(sql`
           INSERT INTO reservation_lignes (reservation_id, categorie, libelle, quantite, prix_unitaire, ordre, devise, demande_auto)
@@ -80,10 +82,9 @@ export async function synchroniserExtrasDemandes(reservationId: string): Promise
         `);
       }
 
-      // Espèces ou virement déjà reçus en entier : plus de paiement en ligne (et l'inverse si on les retire).
-      const surPlace = paiements.filter((p) => p.cle === cle && p.par !== "Stripe").reduce((s, p) => s + (p.devise === "EUR" ? madDepuisEur(p.montant) : p.montant), 0);
-      const totalLigneMad = devise === "EUR" ? madDepuisEur(montantLigne(ligne)) : montantLigne(ligne);
-      const reglee = surPlace > 0 && surPlace >= Math.min(totalLigneMad, g.totalMad);
+      // Dès que l'équipe a reçu quelque chose sur place, plus de paiement en ligne (le bouton réclamerait
+      // la somme entière, donc deux fois) ; il revient si on retire l'encaissement.
+      const reglee = paiements.some((p) => p.cle === cle && p.par !== "Stripe" && p.montant > 0);
       const ids = g.demandes.filter((x) => x.paiementStatut === (reglee ? "a_payer" : "non_demande")).map((x) => x.id);
       if (ids.length > 0) {
         await db.update(demandesServices).set({ paiementStatut: reglee ? "non_demande" : "a_payer" }).where(and(inArray(demandesServices.id, ids), eq(demandesServices.reservationId, reservationId)));

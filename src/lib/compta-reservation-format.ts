@@ -314,7 +314,9 @@ export function noteContientUnMontant(note: string): boolean {
 // ce que l'app facturait jusque-là (annonce à 10 MAD pour 1 €) : 20 € = 200 MAD (ménage appartement
 // et femme de ménage), 30 € = 300 MAD (cuisinière, piscine chauffée), 60 € = 600 MAD et 80 € = 800 MAD
 // (ménage de fin de séjour des villas). Un nouveau tarif en euros s'ajoute ici avec son prix en MAD.
-export const PRIX_MAD: Record<number, number> = { 20: 200, 30: 300, 60: 600, 80: 800 };
+// 2026-12-31 (Kamel) : cuisinière et piscine passent à 30 € = 330 MAD, le prix que le voyageur voit
+// et paie dans son espace. Les ménages (20, 60, 80 €) sont inchangés.
+export const PRIX_MAD: Record<number, number> = { 20: 200, 30: 330, 60: 600, 80: 800 };
 
 export type TarifsOptions = {
   menage: number;

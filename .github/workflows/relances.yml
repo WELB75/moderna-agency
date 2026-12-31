@@ -1,11 +1,10 @@
 name: Relances Mohamed et Imane (30 min)
 
-# Vercel Hobby limite ses crons à un passage par jour : les relances (lib/pression.ts) sont
-# déclenchées d'ici. L'app ne garde que 9 h – 21 h au Maroc, d'où la plage large en UTC.
-# Gratuit tant que le dépôt est public ; privé, compter environ 800 minutes par mois.
+# Secours seulement : GitHub saute la plupart des passages planifiés (3 sur ~26 le 30/12). Les
+# relances partent des crons de vercel.json et de l'app ouverte. Gratuit tant que le dépôt est public.
 on:
   schedule:
-    - cron: "7,37 8-21 * * *"
+    - cron: "20,50 9-20 * * *"
   workflow_dispatch: {}
 
 jobs:
