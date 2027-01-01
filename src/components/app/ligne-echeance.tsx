@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/app/link";
-import { FileSignature, FileText, MessageCircle, MessageCircleWarning, PlaneLanding, ShieldCheck, TriangleAlert, Undo2, X, type LucideIcon } from "lucide-react";
+import { ConciergeBell, FileSignature, FileText, MessageCircle, MessageCircleWarning, PlaneLanding, ShieldCheck, TriangleAlert, Undo2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CanalVoyageur } from "@/components/app/canal-badge";
@@ -9,6 +9,7 @@ import { PastilleType } from "@/components/app/dashboard-ui";
 import { nowInMorocco, formatUtcDayMonthTime } from "@/lib/now";
 import { calculerEcheance, dureeCourte, echeanceDocuments } from "@/lib/echeance-documents";
 import { messageRelanceDocuments } from "@/lib/message-relance-documents";
+import { etatExtras } from "@/lib/actualite-regles";
 import { toWhatsAppUrl } from "@/lib/phone";
 import { originApp } from "@/lib/app-origin";
 
@@ -112,6 +113,8 @@ export type LigneEcheanceProps = {
   cautionStatut?: "recue" | "a_recevoir" | "aucune";
   cautionMontant?: number | null;
   cautionDevise?: string | null;
+  // Le client a choisi au moins un extra (espace voyageur ou fiche). Absent : icône non affichée.
+  extras?: boolean;
 };
 
 export function LigneEcheance({
@@ -132,6 +135,7 @@ export function LigneEcheance({
   cautionStatut = "aucune",
   cautionMontant = null,
   cautionDevise = null,
+  extras,
   masquee = false,
   retrait = null,
   onRetrait,
@@ -201,6 +205,7 @@ export function LigneEcheance({
 
   const ficheEtat: EtatBadge = ficheOk ? "ok" : passeportsRecus ? "partiel" : ficheEnAttenteEnvoyee ? "envoye" : tone === "urgent" ? "urgent" : "afaire";
   const contratEtat: EtatBadge = !contratRequis ? "na" : contratOk ? "ok" : tone === "urgent" ? "urgent" : "afaire";
+  const extrasEtat: EtatBadge = etatExtras(extras === true, checkIn, now);
   const cautionEtat: EtatBadge = cautionStatut === "recue" ? "ok" : cautionStatut === "a_recevoir" ? "afaire" : "na";
   // Plus de mot « Villa » / « Appartement » sous le nom (Kamel, 2026-12-04 : « c'est bon, on a
   // compris ») : la couleur du liseré le dit déjà.
@@ -218,6 +223,18 @@ export function LigneEcheance({
       </span>
       <span className="flex min-w-0">
         <Badge etat={cautionEtat} Icone={ShieldCheck} label={cautionTexte} court={cautionStatut === "a_recevoir" && cautionMontant ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(cautionMontant)} ${symboleDevise(cautionDevise)}` : null} />
+      </span>
+      {/* Extras (Kamel, 2027-01-01) : vert = le client en a choisi ; rouge = aucun à moins de 3 jours
+          de l'arrivée, à proposer ; gris = aucun pour l'instant. */}
+      <span className="flex min-w-0">
+        {extras === undefined ? null : (
+          <Badge
+            etat={extrasEtat}
+            Icone={ConciergeBell}
+            label={extrasEtat === "ok" ? "Extra choisi par le client" : extrasEtat === "urgent" ? "Aucun extra : à proposer au client" : "Pas encore d'extra"}
+            court={null}
+          />
+        )}
       </span>
       {numeroManquant ? (
         <span className="flex min-w-0" title="Numéro WhatsApp à ajouter">
@@ -250,7 +267,7 @@ export function LigneEcheance({
     // (Kamel, 2026-12-21 : « en bas il y a un espace blanc, on perd beaucoup de place »).
     "relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 px-4 py-2.5 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.06]",
     "sm:grid-cols-[minmax(0,1fr)_7rem] sm:gap-x-3 sm:py-2",
-    "xl:min-h-[46px] xl:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_8rem] xl:py-0",
+    "xl:min-h-[46px] xl:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1.3fr)_4.5rem_3rem_5.5rem_2rem_2rem_8rem] xl:py-0",
     // Mode retrait : la place de la croix à droite ; une arrivée déjà retirée est grisée.
     retrait && "pr-11",
     retrait === "remettre" && "opacity-55"

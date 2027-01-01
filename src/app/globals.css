@@ -1491,6 +1491,8 @@ svg.lucide[stroke-width="2"] {
    la suite sur le même fond de nuit. Tout s'arrête après le film : rien ne tourne derrière l'app. */
 .film { z-index: 110; animation: film-fin 0.4s ease-in 4.6s both; }
 html[data-film="vu"] .film { display: none; }
+/* Déjà vu aujourd'hui : plus aucune animation de lancement, l'app arrive directement. */
+html[data-lancement="calme"] .lancement { display: none; }
 html:not([data-film="vu"]) .lancement { background: linear-gradient(to bottom, #010208, #040716, #0b1230); }
 .film .heb-etoiles { animation-duration: 5s; }
 .film .heb-etoile, .heb-espace .heb-etoile { animation: none; }

@@ -3,6 +3,7 @@ import { calculerEcheance } from "@/lib/echeance-documents";
 import { perimetreDuCompte, typeVisible } from "@/lib/vue-villas";
 import { ListeEcheances } from "@/components/app/liste-echeances";
 import { echeancesMasquees } from "@/lib/echeances-masquees";
+import { reservationsAvecExtras } from "@/lib/actualite";
 
 // « Prochaines échéances » — Fouad, 2026-10-31 : « je voulais un vrai compteur qu'on voit tout le
 // temps. Par exemple pour la villa Sophia j'ai une réservation vendredi prochain et j'aimerais
@@ -42,12 +43,15 @@ function statutCautionLigne(a: { caution: string | null; cautionPayee: boolean }
 export async function EcheancesArrivees({ now }: { now: Date }) {
   const [arrivees, perimetre, masquees] = await Promise.all([chargerArriveesDocuments(now, NB_JOURS), perimetreDuCompte(), echeancesMasquees()]);
   // Kamel, 2026-11-05 : pour lui et Mohamed, seulement les villas de Moderna 1 (Zaraba) et Moderna 2 (lib/vue-villas.ts).
-  const aSurveiller = arrivees
+  const dansLePerimetre = arrivees
     // Séjour du propriétaire du logement : rien à lui réclamer (Kamel, 2026-12-09).
     .filter((a) => !a.sejourProprietaire)
     .filter((a) => typeVisible(perimetre, a.villaType))
     // Mohamed : seulement les villas de Moderna 1 (Zaraba) et Moderna 2 (lib/perimetre-logements.ts).
-    .filter((a) => perimetre !== "villas" || (a.domaineNom !== null && DOMAINES_SUIVIS.includes(a.domaineNom)))
+    .filter((a) => perimetre !== "villas" || (a.domaineNom !== null && DOMAINES_SUIVIS.includes(a.domaineNom)));
+  // Extras : qui en a choisi, et le score du mois à venir (toutes les arrivées, papiers faits ou non).
+  const avecExtras = await reservationsAvecExtras(dansLePerimetre.map((a) => a.id));
+  const aSurveiller = dansLePerimetre
     .map((a) => {
       const cautionStatut = statutCautionLigne(a);
       return { ...a, cautionStatut, echeance: calculerEcheance({ checkIn: a.checkIn, ficheStatut: a.ficheStatut, contratStatut: a.contratStatut, cautionStatut }, now) };
@@ -69,6 +73,7 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
   // (lib/echeances-masquees.ts) restent envoyées, marquées, pour pouvoir être remises.
   return (
     <ListeEcheances
+      extrasScore={{ avec: dansLePerimetre.filter((a) => avecExtras.has(a.id)).length, total: dansLePerimetre.length }}
       lignes={aSurveiller.map((a) => ({
         reservationId: a.id,
         villaNom: a.villaNom ?? "Logement",
@@ -89,6 +94,7 @@ export async function EcheancesArrivees({ now }: { now: Date }) {
         cautionStatut: a.cautionStatut,
         cautionMontant: Number(a.caution) > 0 ? Number(a.caution) : null,
         cautionDevise: a.devisePaiement,
+        extras: avecExtras.has(a.id),
         masquee: masquees.has(a.id),
       }))}
     />

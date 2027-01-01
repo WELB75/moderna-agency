@@ -6,10 +6,11 @@ import { Logo } from "@/components/app/logo";
 // l'espace. 5 secondes. L'app se charge dessous pendant ce temps. Uniquement du CSS (globals.css,
 // « film-* » et « asc-* ») : ça part dès l'arrivée du HTML.
 //
-// Une fois par ouverture : un rechargement ou une mise à jour garde le petit écran bordeaux
-// (ecran-lancement.tsx). Un appui passe le film. Posé hors du <Suspense> du layout, sinon il
+// Une fois par jour et par appareil (Kamel, 2027-01-01 : « pas à chaque fois qu'on lance un truc ou
+// qu'on ouvre un autre lien ») : ensuite, ni film ni écran bordeaux animé, l'app arrive directement
+// (globals.css, data-lancement="calme"). Un appui passe le film. Posé hors du <Suspense> du layout, sinon il
 // repartirait de zéro à l'arrivée de l'app.
-const SCRIPT = `try{var d=document.documentElement;if(sessionStorage.getItem("sh-film"))d.dataset.film="vu";else{sessionStorage.setItem("sh-film","1");d.dataset.film="attente";document.addEventListener("click",function f(e){var c=e.target.closest&&e.target.closest(".film");if(c)d.dataset.film="vu";document.removeEventListener("click",f)})}}catch(e){}`;
+const SCRIPT = `try{var d=document.documentElement,k="sh-film-jour",j=new Date().toDateString();if(localStorage.getItem(k)===j){d.dataset.film="vu";d.dataset.lancement="calme"}else{localStorage.setItem(k,j);d.dataset.film="attente";document.addEventListener("click",function f(e){var c=e.target.closest&&e.target.closest(".film");if(c)d.dataset.film="vu";document.removeEventListener("click",f)})}}catch(e){}`;
 
 // Démarre quand les deux images sont prêtes (1,2 s au plus) : sinon la carte surgit en cours de route.
 const DEPART = `try{var d=document.documentElement;if(d.dataset.film==="attente"){var go=function(){if(d.dataset.film==="attente")delete d.dataset.film};setTimeout(go,1200);Promise.all(Array.prototype.map.call(document.querySelectorAll(".film img"),function(i){return i.decode()})).then(go,go)}}catch(e){}`;

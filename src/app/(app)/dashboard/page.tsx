@@ -683,12 +683,13 @@ function SurPlaceMaintenant({ reservations: resas }: { reservations: Reservation
     // 2026-12-20 au soir (Kamel : « même le Sur place maintenant faut le changer, le background
     // c'est pas top du tout », puis « mets des fonds unis ») : plus de dégradé bordeaux, un panneau
     // uni (panneauUniClass), comme « Avant l'arrivée ».
-    <section id="sur-place" className={cn("scroll-mt-20", panneauUniClass)} aria-label="Clients sur place">
+    <section id="sur-place" className={cn("scroll-mt-20", panneauUniClass)} aria-label="Voyageurs en séjour">
       <div className="flex items-center gap-2 px-4 pb-1 pt-3">
         <span className={panneauUniIconeClass}>
           <BedDouble className="h-3.5 w-3.5" />
         </span>
-        <h2 className="text-[0.9375rem] font-semibold">Sur place maintenant</h2>
+        {/* Kamel, 2027-01-01 : ce sont les voyageurs présents dans les logements, pas l'équipe « sur place ». */}
+        <h2 className="text-[0.9375rem] font-semibold">Voyageurs en séjour</h2>
         <span className={compteurSectionClass}>{resas.length}</span>
       </div>
       {/* 2026-12-21, Fouad : « entre les appartements et les villas, je m'y perds ». Deux groupes,
@@ -898,7 +899,7 @@ function Agenda({
                         <span className="block truncate text-[0.9375rem] font-semibold leading-tight text-foreground">{r.villaNom ?? "Logement"}</span>
                         <span className="block truncate text-[0.8125rem] leading-tight">{r.guestName}</span>
                       </span>
-                      <span className="mt-auto text-xs @min-[44rem]:ml-auto @min-[44rem]:mt-0">Voir « Sur place » ↑</span>
+                      <span className="mt-auto text-xs @min-[44rem]:ml-auto @min-[44rem]:mt-0">Voir « En séjour » ↑</span>
                     </a>
                   );
                 }

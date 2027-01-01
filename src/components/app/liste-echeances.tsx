@@ -1,7 +1,8 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { ChevronDown, PlaneLanding, TriangleAlert } from "lucide-react";
+import { ChevronDown, ConciergeBell, PlaneLanding, TriangleAlert } from "lucide-react";
+import Link from "@/components/app/link";
 import { toast } from "sonner";
 import { LigneEcheance, type LigneEcheanceProps } from "@/components/app/ligne-echeance";
 import { definirEcheanceMasquee } from "@/lib/actions/echeances-masquees";
@@ -40,7 +41,7 @@ function ligneProps(l: LigneListe): LigneEcheanceProps {
   return reste;
 }
 
-export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
+export function ListeEcheances({ lignes, extrasScore }: { lignes: LigneListe[]; extrasScore?: { avec: number; total: number } }) {
   const [tout, setTout] = useState(false);
   const [retrait, setRetrait] = useState(false);
   const [, startTransition] = useTransition();
@@ -103,6 +104,13 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
             <span className="max-sm:sr-only">en retard</span>
           </span>
         ) : null}
+        {/* Défi extras : combien d'arrivées à venir ont déjà un extra. Sur téléphone, dessous. */}
+        {extrasScore && extrasScore.total > 0 ? (
+          <Link href="/extras" className="hidden h-[1.375rem] shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium tabular-nums text-muted-foreground transition-colors hover:text-foreground sm:inline-flex" title="Arrivées à venir avec au moins un extra (voir le défi extras)">
+            <ConciergeBell className={cn("h-3 w-3", extrasScore.avec > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")} aria-hidden />
+            Extras {extrasScore.avec}/{extrasScore.total}
+          </Link>
+        ) : null}
         <button
           type="button"
           onClick={() => setRetrait((r) => !r)}
@@ -115,6 +123,12 @@ export function ListeEcheances({ lignes }: { lignes: LigneListe[] }) {
           {retrait ? "Terminé" : "Retirer"}
         </button>
       </div>
+      {extrasScore && extrasScore.total > 0 && !retrait ? (
+        <Link href="/extras" className="flex items-center gap-1.5 px-4 pb-2 text-xs tabular-nums text-muted-foreground sm:hidden">
+          <ConciergeBell className={cn("h-3.5 w-3.5", extrasScore.avec > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")} aria-hidden />
+          Extras : {extrasScore.avec} arrivée{extrasScore.avec > 1 ? "s" : ""} sur {extrasScore.total}
+        </Link>
+      ) : null}
       {retrait ? (
         <p className="px-4 pb-2 text-xs text-muted-foreground">
           Touchez une arrivée pour la retirer de la liste.

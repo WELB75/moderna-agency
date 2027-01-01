@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { CanalVoyageur } from "@/components/app/canal-badge";
 import { FondSection, PastilleType, compteurSectionClass, panneauImageClass, panneauImageIconeClass } from "@/components/app/dashboard-ui";
 import { ListeRepliable } from "@/components/app/liste-repliable";
+import { ActualiteDirect } from "@/components/app/actualite-direct";
+import { etatActualite, type VoyageurEnLigne } from "@/lib/actualite";
 import { MarquerActiviteVue } from "@/components/app/marquer-activite-vue";
 
 // Tableau de bord : ce que les voyageurs ont fait dans leur espace depuis la dernière fois (non
@@ -42,18 +44,26 @@ const ICONES: Record<IconeRepere, LucideIcon> = {
 
 
 export async function NouveautesVoyageur({ nouveautes }: { nouveautes: NouveauteVoyageur[] }) {
-  if (nouveautes.length === 0) return null;
+  // Actualité en direct (Kamel, 2027-01-01) : qui est dans son espace en ce moment, et une mise à
+  // jour automatique dès qu'un voyageur fait quelque chose (fiche de police, extra, paiement).
+  const { signature, enLigne } = await etatActualite();
+  if (nouveautes.length === 0 && enLigne.length === 0) return <ActualiteDirect signature={signature} />;
   // Détail de la commande, seulement pour les voyageurs dont une nouveauté parle de la cuisinière.
   const avecCuisine = [...new Set(nouveautes.filter((e) => concerneCuisiniere(e) || e.cle === "proposition-cuisiniere").map((e) => e.reservationId))];
   const commandes = await commandesCuisine(avecCuisine);
   // Température de la piscine, comme la voit le voyageur, pour ceux qui parlent de piscine chauffée.
   const avecPiscine = nouveautes.filter((e) => e.villaId && /piscine/i.test(`${e.titre} ${e.detail ?? ""} ${e.cle ?? ""}`)).map((e) => e.villaId as string);
   const temperatures = await temperaturesPiscine(avecPiscine);
-  return <BlocEspaceVoyageur nouveautes={nouveautes} commandes={commandes} maintenant={new Date()} temperatures={temperatures} />;
+  return (
+    <>
+      <ActualiteDirect signature={signature} />
+      <BlocEspaceVoyageur nouveautes={nouveautes} commandes={commandes} maintenant={new Date()} temperatures={temperatures} enLigne={enLigne} />
+    </>
+  );
 }
 
 // Affichage seul (sans lecture en base), un voyageur par ligne, le plus récent en premier.
-export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperatures }: { nouveautes: NouveauteVoyageur[]; commandes: Map<string, CommandeCuisine>; maintenant: Date; temperatures?: Map<string, TemperaturePiscine> }) {
+export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperatures, enLigne = [] }: { nouveautes: NouveauteVoyageur[]; commandes: Map<string, CommandeCuisine>; maintenant: Date; temperatures?: Map<string, TemperaturePiscine>; enLigne?: VoyageurEnLigne[] }) {
   const parResa = new Map<string, NouveauteVoyageur[]>();
   for (const n of nouveautes) parResa.set(n.reservationId, [...(parResa.get(n.reservationId) ?? []), n]);
   return (
@@ -64,22 +74,54 @@ export function BlocEspaceVoyageur({ nouveautes, commandes, maintenant, temperat
     // qui garde les lignes lisibles (FondSection). Seule section en photo (« garde que l'Espace
     // voyageur comme ça, le reste mets des fonds unis ») : elle coupe l'accueil entre deux panneaux
     // unis, « Avant l'arrivée » au-dessus et « Sur place maintenant » en dessous.
-    <section className={panneauImageClass} aria-label="Nouveautés espace voyageur">
+    <section className={panneauImageClass} aria-label="Actualité des voyageurs">
       <FondSection fond="voyageur" />
       <div className="flex items-center gap-2 pb-1 pl-4 pr-2 pt-3">
         <span className={panneauImageIconeClass}>
           <Palmtree className="h-3.5 w-3.5" aria-hidden />
         </span>
-        <h2 className="truncate text-[0.9375rem] font-semibold text-white">Espace voyageur</h2>
-        <span className={cn(compteurSectionClass, "border-white/50 text-white")}>{parResa.size}</span>
-        <MarquerActiviteVue reservationId={null} label="Tout vu" className="ml-auto shrink-0 border-0 bg-transparent px-2 text-white/85 hover:text-white" />
+        <h2 className="truncate text-[0.9375rem] font-semibold text-white">Actualité</h2>
+        {parResa.size > 0 ? <span className={cn(compteurSectionClass, "border-white/50 text-white")}>{parResa.size}</span> : null}
+        <span className="inline-flex items-center gap-1.5 text-xs text-white/85">
+          <PointDirect />
+          en direct
+        </span>
+        {parResa.size > 0 ? <MarquerActiviteVue reservationId={null} label="Tout vu" className="ml-auto shrink-0 border-0 bg-transparent px-2 text-white/85 hover:text-white" /> : null}
       </div>
+      {/* En ce moment dans leur espace : ce qu'ils regardent ou remplissent, à la minute. */}
+      {enLigne.length > 0 ? (
+        <ul className="space-y-1 px-4 pb-2 pt-1">
+          {enLigne.map((v) => (
+            <li key={v.reservationId} className="flex min-w-0 items-baseline gap-2 text-[0.8125rem] leading-snug">
+              <span className="self-center"><PointDirect /></span>
+              <Link href={`/reservations/${v.reservationId}`} className="max-w-[45%] shrink-0 truncate font-semibold underline-offset-4 hover:underline">
+                {v.guestName}
+              </Link>
+              <span className="min-w-0 truncate">{v.quoi}</span>
+              <span className="ml-auto shrink-0 pl-1 text-xs tabular-nums text-muted-foreground">
+                {v.villaNom ? `${v.villaNom.replace(/^Villa\s+/i, "")} · ` : ""}
+                {quandCourt(v.derniere, maintenant)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <ListeRepliable visibles={VISIBLES} singulier="autre voyageur" pluriel="autres voyageurs" className="[&>button]:border-white/10 [&>button]:text-white/85 [&>div]:divide-white/10">
         {[...parResa.entries()].map(([id, evts]) => (
           <LigneVoyageur key={id} reservationId={id} evts={evts} commande={commandes.get(id) ?? null} maintenant={maintenant} temperature={(evts[0].villaId && temperatures?.get(evts[0].villaId)) || null} />
         ))}
       </ListeRepliable>
     </section>
+  );
+}
+
+// Point vert qui bat : un voyageur est actif en ce moment.
+function PointDirect() {
+  return (
+    <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden>
+      <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping" />
+      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+    </span>
   );
 }
 
