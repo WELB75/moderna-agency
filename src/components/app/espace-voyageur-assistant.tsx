@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Check, ChevronLeft, X } from "lucide-react";
 import { envoyerDemandesServices } from "@/lib/actions/services-voyageur";
 import { repondreProposition } from "@/lib/actions/espace-voyageur";
-import { HEURE_FLEXIBLE } from "@/lib/services-catalogue";
+import { eurDepuisMad, HEURE_FLEXIBLE, TARIF_CUISINIERE_JOUR_MAD } from "@/lib/services-catalogue";
 import { HEURES_PETIT_DEJ, HEURES_DEJEUNER } from "@/components/app/carte-cuisiniere";
 import { TXT_ANNULATION } from "@/lib/sejour/textes-annulation";
 import { PiscineAnimee } from "@/components/app/espace-voyageur-profil";
@@ -39,6 +39,10 @@ const TX = {
     cuisiniereTexte: "Choisissez petit-déjeuner, déjeuner ou les deux, puis l'heure. Vous composerez le menu ensuite, dans Extras.",
     heureRepas: "Heure",
     formules: { "cuisiniere-petit-dejeuner": "Petit-déjeuner", "cuisiniere-dejeuner": "Déjeuner", "cuisiniere-complet": "Petit-déjeuner et déjeuner" } as Record<string, string>,
+    // Le prix se lit avant de valider (2027-01-01 : une voyageuse a réservé les deux repas sans voir aucun tarif).
+    cuisinierePrix: (eur: number, mad: number) => `${eur} € par jour pour tout le groupe (${mad} MAD) : petit-déjeuner, déjeuner ou les deux, c'est le même prix.`,
+    cuisiniereComprise: "La cuisinière est comprise dans votre séjour : vous ne payez que les courses.",
+    petitDejOffert: "Le petit-déjeuner est offert.",
     cuisiniereOui: "Oui, réserver la cuisinière",
     cuisiniereNon: "Non merci",
     arriveeTitre: "Votre arrivée",
@@ -83,6 +87,9 @@ const TX = {
     cuisiniereTexte: "Choose breakfast, lunch or both, then the time. You will compose the menu afterwards, in Extras.",
     heureRepas: "Time",
     formules: { "cuisiniere-petit-dejeuner": "Breakfast", "cuisiniere-dejeuner": "Lunch", "cuisiniere-complet": "Breakfast and lunch" } as Record<string, string>,
+    cuisinierePrix: (eur: number, mad: number) => `€${eur} per day for the whole group (${mad} MAD): breakfast, lunch or both, same price.`,
+    cuisiniereComprise: "The cook is included in your stay: you only pay for the groceries.",
+    petitDejOffert: "Breakfast is on us.",
     cuisiniereOui: "Yes, book the cook",
     cuisiniereNon: "No thanks",
     arriveeTitre: "Your arrival",
@@ -346,6 +353,10 @@ export function AssistantSejour({
             <div>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight">{t.cuisiniereTitre}</h2>
               <p className="mt-2 text-[0.9375rem] leading-snug text-neutral-600">{t.cuisiniereTexte}</p>
+              <p className="mt-3 rounded-xl border border-neutral-900 px-4 py-3 text-[0.9375rem] font-medium leading-snug text-neutral-900">
+                {d.cuisiniereIncluse ? t.cuisiniereComprise : t.cuisinierePrix(eurDepuisMad(TARIF_CUISINIERE_JOUR_MAD), TARIF_CUISINIERE_JOUR_MAD)}
+                {!d.cuisiniereIncluse && d.petitDejOffert ? ` ${t.petitDejOffert}` : ""}
+              </p>
               <div className="mt-4 grid gap-2">
                 {(["cuisiniere-petit-dejeuner", "cuisiniere-dejeuner"] as const).map((cle) => {
                   const r = repasChoisis[cle];
