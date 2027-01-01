@@ -24,6 +24,7 @@ export function DemandeServiceActions({
   montantMad,
   inclus = false,
   jours,
+  aide,
 }: {
   id: string;
   statut: Statut;
@@ -35,6 +36,8 @@ export function DemandeServiceActions({
   inclus?: boolean;
   // Piscine chauffée « tout le séjour » : nombre de jours facturés, le prix du jour est multiplié.
   jours?: number;
+  // Rappel affiché dans le formulaire de prix (ex. repas déjà compté dans le tarif du jour).
+  aide?: string;
 }) {
   const [enCours, startTransition] = useTransition();
   const [saisie, setSaisie] = useState(false);
@@ -109,6 +112,7 @@ export function DemandeServiceActions({
             Annuler
           </Button>
         </div>
+        {aide ? <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{aide}</p> : null}
         <p className="text-xs text-muted-foreground">Le voyageur paie ce montant en ligne depuis son espace. Laisse vide pour un règlement sur place.</p>
       </form>
     );
