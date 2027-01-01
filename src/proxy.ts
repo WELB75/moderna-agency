@@ -4,6 +4,7 @@ import { accesRequete } from "@/lib/acces";
 import { accueilDuRole, cheminAutorise } from "@/lib/acces-roles";
 
 const isPublicRoute = createRouteMatcher([
+  "/carte", // carte de la cuisinière en consultation, sans donnée de voyageur
   "/",
   "/sign-in(.*)",
   "/sign-up(.*)",
