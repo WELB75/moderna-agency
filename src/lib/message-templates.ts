@@ -61,13 +61,13 @@ export function buildArrivalMessage(
     return [
       `Hello ${guestName},`,
       "Thank you for your booking, and welcome!",
-      `This is Mohamed, regarding your check-in ${when}. Do you have an idea of your arrival time at ${appartement ? "the apartment" : "the villa"}?`,
+      `This is the Moderna Agency team, regarding your check-in ${when}. Do you have an idea of your arrival time at ${appartement ? "the apartment" : "the villa"}?`,
       `We have prepared your personal guest area, where everything is in one place:\n\n${liste}\n\n👉 ${espaceLink}`,
       ficheAFaire
         ? `The police form is required (security of ${appartement ? "the residence" : "the domain"}, and protection for you and the owner): each adult fills in their own, it takes 2 minutes with a photo of the passport. Forward this link to the other travellers and do it at the latest the day before your arrival.`
         : null,
       incluse ? "A cook is already included in your stay, at no extra cost. Only the extra-guest supplement (beyond the villa's capacity) and groceries remain payable, if needed." : null,
-      "See you very soon!\nMohamed, Moderna Agency",
+      "See you very soon!\nModerna Agency",
     ].filter(Boolean).join("\n\n");
   }
 
@@ -87,19 +87,19 @@ export function buildArrivalMessage(
   return [
     `Bonjour ${guestName},`,
     "Merci pour votre réservation et bienvenue !",
-    `C'est Mohamed, pour votre check-in ${quand}. Avez-vous une idée de votre horaire d'arrivée à ${appartement ? "l'appartement" : "la villa"} ?`,
+    `C'est l'équipe Moderna Agency, pour votre check-in ${quand}. Avez-vous une idée de votre horaire d'arrivée à ${appartement ? "l'appartement" : "la villa"} ?`,
     `Nous avons préparé votre espace voyageur, où tout est réuni au même endroit :\n\n${liste}\n\n👉 ${espaceLink}`,
     ficheAFaire
       ? `La fiche de police est obligatoire (sécurité ${appartement ? "de la résidence" : "du domaine"}, protection du client comme du propriétaire) : chaque adulte remplit la sienne, en 2 minutes avec la photo du passeport. Transférez ce lien aux autres voyageurs et faites-le au plus tard la veille de votre arrivée.`
       : null,
     incluse ? "Une cuisinière est déjà incluse dans votre séjour, sans supplément. Seuls restent à votre charge, si besoin : le supplément au-delà de la capacité de la villa et les courses/épicerie." : null,
-    "À très bientôt !\nMohamed, Moderna Agency",
+    "À très bientôt !\nModerna Agency",
   ].filter(Boolean).join("\n\n");
 }
 
 // Message court : juste le lien de l'espace voyageur (Kamel, 2026-12-24).
 export function buildEspaceMessage(guestName: string, espaceLink: string, lang: MessageLang = "fr", appartement = false): string {
-  const signature = appartement ? "Moderna Agency" : "Mohamed, Moderna Agency";
+  const signature = "Moderna Agency";
   if (lang === "en") {
     return `Hello ${guestName},\n\nHere is your personal guest area, with everything you need for your stay (documents, address, access codes, WiFi):\n\n${espaceLink}\n\n${signature}`;
   }
@@ -196,9 +196,9 @@ export function buildCuisineCoursesMessage(guestName: string, lang: MessageLang 
 // buildDepartureMessage (qui remercie APRÈS le départ, une fois le client déjà parti).
 export function buildCheckoutMessage(guestName: string, villaNom: string, lang: MessageLang = "fr"): string {
   if (lang === "en") {
-    return `Hello ${guestName},\n\nWe hope you enjoyed your stay at ${villaNom}!\n\nCheck-out is at 11:00 AM at the latest. Before you leave:\n\n1. Gather the trash in the kitchen bag\n2. Leave towels on the beds, sorted by room\n3. Turn off lights and AC\n4. Lock the door by 11:00 AM\n5. Drop the keys in the lockbox (or contact us)\n6. Take your car out of the parking spot\n\nMohamed will contact you to agree on your check-out time and to settle what remains due (cook, groceries, heated pool…).\n\nAny question before you go? We're here. Thank you and see you soon!\nModerna Agency Team`;
+    return `Hello ${guestName},\n\nWe hope you enjoyed your stay at ${villaNom}!\n\nCheck-out is at 11:00 AM at the latest. Before you leave:\n\n1. Gather the trash in the kitchen bag\n2. Leave towels on the beds, sorted by room\n3. Turn off lights and AC\n4. Lock the door by 11:00 AM\n5. Drop the keys in the lockbox (or contact us)\n6. Take your car out of the parking spot\n\nOur team will contact you to agree on your check-out time and to settle what remains due (cook, groceries, heated pool…).\n\nAny question before you go? We're here. Thank you and see you soon!\nModerna Agency Team`;
   }
-  return `Bonjour ${guestName},\n\nNous espérons que votre séjour à ${villaNom} s'est bien passé !\n\nDépart à 11h00 maximum. Avant de partir :\n\n1. Regrouper les ordures dans le sac poubelle de la cuisine\n2. Regrouper les serviettes par chambre sur le lit\n3. Éteindre les lumières et la climatisation\n4. Fermer la porte à clé à 11h00 maximum\n5. Déposer les clés dans la boîte à clé (ou nous contacter)\n6. Sortir votre véhicule du parking\n\nMohamed vous contactera pour définir l'heure de votre check-out et solder ce qui reste dû (cuisinière, courses, piscine chauffée…).\n\nUne question avant de partir ? On est là. Merci et à bientôt !\nL'équipe Moderna Agency`;
+  return `Bonjour ${guestName},\n\nNous espérons que votre séjour à ${villaNom} s'est bien passé !\n\nDépart à 11h00 maximum. Avant de partir :\n\n1. Regrouper les ordures dans le sac poubelle de la cuisine\n2. Regrouper les serviettes par chambre sur le lit\n3. Éteindre les lumières et la climatisation\n4. Fermer la porte à clé à 11h00 maximum\n5. Déposer les clés dans la boîte à clé (ou nous contacter)\n6. Sortir votre véhicule du parking\n\nNotre équipe vous contactera pour définir l'heure de votre check-out et solder ce qui reste dû (cuisinière, courses, piscine chauffée…).\n\nUne question avant de partir ? On est là. Merci et à bientôt !\nL'équipe Moderna Agency`;
 }
 
 // Message envoyé après le départ du client : remercie et souhaite un bon voyage. Il ne demande plus
@@ -212,10 +212,10 @@ export function buildDepartureMessage(guestName: string, lang: MessageLang = "fr
   const date = promo?.expireAt.toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   if (lang === "en") {
     const bon = promo ? `As a thank-you, here is a personal code for your next stay with us: *${promo.code}* — *${promo.pourcentage}% off* any direct booking, valid until ${date}. Just send us your dates on this WhatsApp number with the code.\n\n` : "";
-    return `Hello ${guestName},\n\nThank you very much for your stay with us. We hope you had a wonderful time and a safe trip back.\n\n${bon}It was a pleasure hosting you, and we hope to welcome you again soon!\n\nMohamed, Moderna Agency`;
+    return `Hello ${guestName},\n\nThank you very much for your stay with us. We hope you had a wonderful time and a safe trip back.\n\n${bon}It was a pleasure hosting you, and we hope to welcome you again soon!\n\nModerna Agency`;
   }
   const bon = promo ? `Pour vous remercier, voici un code personnel pour votre prochain séjour chez nous : *${promo.code}* — *${promo.pourcentage} % de réduction* sur toute réservation en direct, valable jusqu'au ${date}. Il suffit de nous envoyer vos dates sur ce WhatsApp avec le code.\n\n` : "";
-  return `Bonjour ${guestName},\n\nMerci beaucoup pour votre séjour parmi nous. Nous espérons que vous avez passé un excellent moment et que vous avez fait bon voyage.\n\n${bon}Ce fut un plaisir de vous accueillir, et nous espérons vous revoir bientôt !\n\nMohamed, Moderna Agency`;
+  return `Bonjour ${guestName},\n\nMerci beaucoup pour votre séjour parmi nous. Nous espérons que vous avez passé un excellent moment et que vous avez fait bon voyage.\n\n${bon}Ce fut un plaisir de vous accueillir, et nous espérons vous revoir bientôt !\n\nModerna Agency`;
 }
 
 // Message envoyé au gardien/sécurité du domaine (en arabe, car ils ne lisent pas le français) :
