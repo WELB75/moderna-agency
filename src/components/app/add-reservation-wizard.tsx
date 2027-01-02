@@ -4,7 +4,7 @@ import { MAD_PAR_EUR_FIXE, MAD_PAR_EUR_TARIFS } from "@/lib/devises";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { differenceInCalendarDays } from "date-fns";
-import { Check, Copy, MessageCircle, Loader2 } from "lucide-react";
+import { Check, Copy, MessageCircle, MessageCircleMore, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createReservation } from "@/lib/actions/reservations";
+import { preparerBienvenue } from "@/lib/actions/bienvenue";
 import { calculerPrixSejourAction, indisponibilitesAction } from "@/lib/actions/recaps";
 import { DisponibiliteCalendar } from "@/components/app/disponibilite-calendar";
 import type { PrixSejour } from "@/lib/pricelabs/sejour";
@@ -104,6 +105,7 @@ export function AddReservationWizard({
   const [step, setStep] = useState(0);
   const [isPending, startTransition] = useTransition();
   const [createdReservationId, setCreatedReservationId] = useState<string | null>(null);
+  const [lienBienvenue, setLienBienvenue] = useState<string | null>(null);
   // Miroir local de ce que PersonnelAffectationEditor affecte réellement en base — sans lui,
   // l'ajout retombait à vide dès que l'action serveur se terminait (voir onAssignedChange dans
   // personnel-affectation-editor.tsx). Kamel, 2026-09-15 : "QUAND JE VEUX AJOUTE FEMME DE MENAGE
@@ -327,6 +329,11 @@ export function AddReservationWizard({
     formData.set("fraisMenage", fraisMenage.trim());
     formData.set("notes", notes.trim());
 
+    // Fenêtre ouverte pendant le clic : après l'enregistrement, le navigateur la bloquerait.
+    const bienvenue = estClient && !reservationPassee && composePhone() ? window.open("", "_blank") : null;
+    const avecBienvenue = estClient && !reservationPassee && Boolean(composePhone());
+    if (bienvenue) bienvenue.document.body.textContent = "Préparation du message de bienvenue...";
+
     startTransition(async () => {
       try {
         const result = await createReservation(formData);
@@ -340,9 +347,20 @@ export function AddReservationWizard({
           );
         }
         setCreatedReservationId(result.id);
+        if (avecBienvenue) {
+          const url = await preparerBienvenue(result.id).catch(() => null);
+          if (url) {
+            setLienBienvenue(url);
+            if (bienvenue) bienvenue.location.href = url;
+          } else {
+            bienvenue?.close();
+            toast.error("Message de bienvenue non préparé : envoie-le depuis la réservation.");
+          }
+        }
         setShareToken(result.token ?? null);
         setStep(personnelStepIndex);
       } catch (err) {
+        bienvenue?.close();
         toast.error(err instanceof Error ? err.message : "Erreur lors de l'ajout.");
       }
     });
@@ -799,6 +817,15 @@ export function AddReservationWizard({
               <Textarea id="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex. Prévoir une cuisinière" />
             </div>
           </div>
+        ) : null}
+
+        {step === personnelStepIndex && lienBienvenue ? (
+          <Button asChild variant="outline" className="w-full">
+            <a href={lienBienvenue} target="_blank" rel="noreferrer">
+              <MessageCircleMore className="h-4 w-4" />
+              Envoyer le message de bienvenue sur WhatsApp
+            </a>
+          </Button>
         ) : null}
 
         {step === personnelStepIndex && createdReservationId ? (
