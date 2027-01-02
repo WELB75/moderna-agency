@@ -320,8 +320,6 @@ export default async function ReservationDetailPage({ params }: { params: Promis
         </p>
       </div>
 
-      <ReservationRowCard r={row} kind="both" />
-
       {estProprietaireDuLogement(row) || normaliseCanal(r.canal) === "bloque" ? null : (
         <VoyageursReservation
           key={`${r.nbAdultes}-${r.nbEnfants}`}
@@ -333,6 +331,9 @@ export default async function ReservationDetailPage({ params }: { params: Promis
           ficheId={ficheId}
         />
       )}
+
+      <ReservationRowCard r={row} kind="both" />
+
 
       <SuiviVol
           reservationId={r.id}
