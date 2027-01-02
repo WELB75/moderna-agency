@@ -38,6 +38,8 @@ import { DemandesFiche } from "@/components/app/demandes-fiche";
 import { ComptaReservationCard } from "@/components/app/compta-reservation-card";
 import { SuiviVol } from "@/components/app/suivi-vol";
 import { volDeLaReservation } from "@/lib/vols";
+import { VoyageursReservation } from "@/components/app/voyageurs-reservation";
+import { chargerEtatFichePublic } from "@/lib/actions/gendarmerie-progressif";
 
 // Fiche complète d'une réservation, identique à sa carte du tableau de bord (ménage/cuisine
 // éditables, validation check-in/out, documents...), mais accessible directement par id — pour
@@ -302,6 +304,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
   }
 
   const volInitial = await volDeLaReservation(r.id);
+  const fichePolice = ficheId ? await chargerEtatFichePublic(ficheId).catch(() => null) : null;
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -318,6 +321,18 @@ export default async function ReservationDetailPage({ params }: { params: Promis
       </div>
 
       <ReservationRowCard r={row} kind="both" />
+
+      {estProprietaireDuLogement(row) || normaliseCanal(r.canal) === "bloque" ? null : (
+        <VoyageursReservation
+          key={`${r.nbAdultes}-${r.nbEnfants}`}
+          reservationId={r.id}
+          adultes={r.nbAdultes ?? 1}
+          enfants={r.nbEnfants ?? 0}
+          enregistres={fichePolice?.prenoms ?? []}
+          photosEnfants={fichePolice?.enfantsPhotos ?? 0}
+          ficheId={ficheId}
+        />
+      )}
 
       <SuiviVol
           reservationId={r.id}
