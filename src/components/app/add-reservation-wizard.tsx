@@ -820,7 +820,7 @@ export function AddReservationWizard({
         ) : null}
 
         {step === personnelStepIndex && lienBienvenue ? (
-          <Button asChild variant="outline" className="w-full">
+          <Button asChild className="h-12 w-full">
             <a href={lienBienvenue} target="_blank" rel="noreferrer">
               <MessageCircleMore className="h-4 w-4" />
               Envoyer le message de bienvenue sur WhatsApp
@@ -928,7 +928,7 @@ function ShareRecapCard({ token, guestName }: { token: string; guestName: string
         </Button>
         <Button type="button" size="sm" variant="outline" className="h-11 md:h-7" asChild>
           <a href={`https://wa.me/?text=${encodeURIComponent(texte)}`} target="_blank" rel="noopener noreferrer">
-            <MessageCircle className="h-3.5 w-3.5" /> Envoyer par WhatsApp
+            <MessageCircle className="h-3.5 w-3.5" /> Envoyer le récapitulatif
           </a>
         </Button>
       </div>
